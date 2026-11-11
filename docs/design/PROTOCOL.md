@@ -1,0 +1,287 @@
+# GodotForge 接口协议设计（Godot ↔ Agent）
+
+| 项目 | 内容 |
+|---|---|
+| 文档版本 | v0.1.0 |
+| 编制日期 | 2026-11-11 |
+| 状态 | 待评审；拟定协议，未实现 |
+| 上级文档 | [DESIGN.md](../DESIGN.md) |
+| 相关文档 | [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
+
+本协议是 Godot 侧（编辑器进程）与 Agent 侧（Runtime 进程）之间**唯一的耦合点**。两侧只依赖本协议，不依赖对方的实现语言与内部结构。协议的权威定义是仓库中的 JSON Schema（`schemas/v2/`），本文是其说明；两者冲突时以 Schema 为准，并修正本文。
+
+文中所有方法名、字段与错误码均为 GodotForge 拟定协议，不是 Godot 或任何框架已有的 API。
+
+## 1. 设计目标
+
+| 目标 | 做法 |
+|---|---|
+| 两侧可并行开发 | 协议先行；双方各有 mock 对端（第 10 节） |
+| 双向通信 | 连接建立后双方都可以发请求、发通知 |
+| 流式与长任务 | 事件带递增序号，可断线续读；长操作可取消 |
+| 安全 | 本机鉴权；控制面消息与模型工具调用严格分离 |
+| 可演进 | 语义化版本 + 能力协商；不兼容时拒绝写操作 |
+
+## 2. 连接与生命周期
+
+### 2.1 拓扑
+
+- MVP 中，每个编辑器实例对应一个 Runtime 进程，由插件启动。
+- Runtime 在 `127.0.0.1` 的随机端口监听 WebSocket（传输方式最终由 M0 ADR 确定，备选命名管道）；EditorHost 作为客户端连接。
+- 传输上的客户端 / 服务端与逻辑角色无关：连接建立后，Runtime 可以向 EditorHost 发起 `tool.invoke` 请求。
+
+### 2.2 发现与启动
+
+1. 插件启用时，EditorHost 检查会话发现文件 `<用户数据目录>/GodotForge/runtime/<editor_instance_id>.json`。
+2. 文件不存在或其中的进程已退出时，EditorHost 启动 Runtime（固定可执行路径 + 参数数组），并传入一次性启动凭据。
+3. Runtime 写入发现文件：`port`、`token`、`pid`、`protocol_version`、`started_at`。文件权限仅限当前用户。
+4. EditorHost 读取后连接，执行握手。
+
+token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
+
+### 2.3 握手
+
+```json
+{
+  "jsonrpc": "2.0", "id": 1, "method": "session.hello",
+  "params": {
+    "protocol_version": "2.0.0",
+    "token": "<from discovery file>",
+    "editor_instance_id": "ed-7f3a",
+    "godot_version": "4.x.y-stable",
+    "project": {"root": "D:/Games/MyGame", "project_id": "demo-001"},
+    "capabilities": ["undo_redo", "script_buffer", "debugger_bridge"],
+    "resume": {"session_id": null, "last_sequence": null}
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0", "id": 1,
+  "result": {
+    "protocol_version": "2.0.0",
+    "runtime_version": "0.1.0",
+    "capabilities": ["providers", "transactions", "validation"],
+    "connection_id": "conn-001",
+    "resumed": false
+  }
+}
+```
+
+- 主版本不同：Runtime 拒绝握手，返回 `PROTOCOL_INCOMPATIBLE`，插件提示升级。
+- 次版本不同：按能力交集工作；任何一方都不得调用对方未声明的能力。
+- `resume` 用于断线重连后续读事件（第 6 节）。
+
+### 2.4 断连与退出
+
+- EditorHost 断连后，Runtime 把所有会话置为 `PAUSED`，停止一切写操作；批量事务若正在提交，按 DESIGN 第 9.5 节恢复。
+- EditorHost 按退避策略重连；重连成功后用 `resume` 恢复。
+- 编辑器正常关闭时发送 `session.bye`；Runtime 在宽限期（默认 30 秒）内无新连接即退出。会话状态已持久化，下次启动可继续。
+
+## 3. 消息信封
+
+采用 JSON-RPC 2.0：
+
+| 类型 | 字段 | 说明 |
+|---|---|---|
+| 请求 | `jsonrpc`、`id`、`method`、`params` | 必须得到响应 |
+| 响应 | `jsonrpc`、`id`、`result` 或 `error` | — |
+| 通知 | `jsonrpc`、`method`、`params`（无 `id`） | 不需要响应；事件流使用通知 |
+
+所有 `params` 中的业务对象携带 `schema_version`。`error` 对象为 `{code, message, data: {gf_code, retryable, details}}`，其中 `gf_code` 是第 8 节的错误码。
+
+单条消息上限默认 4MB；更大的载荷（大 diff、截图、长日志）以引用方式传递：消息中给出 `blob_ref`（SHA-256），接收方用 `blob.get` 分块获取。
+
+## 4. 方法清单
+
+### 4.1 Godot → Agent
+
+| 方法 | 类型 | 说明 | 控制面 |
+|---|---|---|---|
+| `session.hello` / `session.bye` | 请求 | 握手、正常关闭 | — |
+| `context.update` | 通知 | 选中、当前脚本与光标、报错、`editor_epoch` 变化（防抖后发送） | — |
+| `task.start` | 请求 | 开发者发起任务：文本、模式、来源触点、附带上下文 | 是 |
+| `task.cancel` | 请求 | 取消任务 | 是 |
+| `task.set_mode` | 请求 | 切换问答 / 建议 / 执行 | 是 |
+| `ask.answer` | 请求 | 回答 `ask_developer` | 是 |
+| `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤的操作 | 是 |
+| `txn.preview` / `txn.approve` / `txn.commit` / `txn.restore` | 请求 | 批量事务控制 | 是 |
+| `policy.get` / `policy.update` | 请求 | 读取 / 修改自主度与外发策略 | 是（update） |
+| `egress.grant` / `exec.grant` | 请求 | 外发授权、执行授权 | 是 |
+| `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
+| `blob.get` | 请求 | 分块获取大载荷 | — |
+
+### 4.2 Agent → Godot
+
+| 方法 | 类型 | 说明 |
+|---|---|---|
+| `tool.invoke` | 请求 | 执行编辑器工具（第 5 节），返回 `tool.result` |
+| `tool.cancel` | 通知 | 取消尚未执行的工具请求 |
+| `task.event` | 通知 | 流式文本、步骤状态、工具调用摘要、预算变化 |
+| `ask.question` | 通知 | 显示问题卡片 |
+| `step.proposed` | 通知 | 新步骤及其 diff，等待开发者操作 |
+| `txn.state` | 通知 | 批量事务状态变化 |
+| `notify` | 通知 | 非打断式提示（等待决策、外发确认等） |
+| `blob.get` | 请求 | 获取编辑器侧的大载荷（如截图） |
+
+### 4.3 控制面隔离
+
+- 标记为“控制面”的方法只能由开发者在 UI 上的真实操作触发。EditorHost 只在 UI 事件回调中发送它们，并附带 `origin: {kind: "ui", widget, action}`。
+- Runtime 只接受来自已鉴权编辑器连接的控制面请求。模型工具调用、MCP 客户端、外部框架适配器的路径中**不存在**发送控制面请求的代码路径；该约束由 Runtime 的结构保证，并由合同测试覆盖。
+- 控制面请求全部写入审计。
+
+## 5. 工具调用
+
+### 5.1 执行位置
+
+| 位置 | 工具 |
+|---|---|
+| EditorHost（经 `tool.invoke`） | `project.inspect`、`scene.inspect`、`node.inspect`、`script.read`、`editor.context`、`errors.read`、`node.*`、`signal.connect`、`script.edit`、`script.create`、`script.attach`、`scene.create`、`resource.assign`、`input.configure`、`project_setting.set`、`game.run`、`game.stop`、`runtime.*` |
+| Runtime 本地 | `plan.propose`、`ask_developer`、`batch.prepare`、`validate.run`（headless）、`lsp.diagnostics`（Runtime 直接连接编辑器内置 LSP） |
+
+工具的完整清单、参数与风险类别见 DESIGN 第 6.2 节；参数的权威定义在 `schemas/v2/tools/`。
+
+### 5.2 `tool.invoke`
+
+```json
+{
+  "jsonrpc": "2.0", "id": 57, "method": "tool.invoke",
+  "params": {
+    "schema_version": "2.0",
+    "request_id": "req-001",
+    "session_id": "sess-001",
+    "step_id": "step-002",
+    "base_epoch": 17,
+    "undo_label": "AI: 添加 Hurtbox",
+    "tool": "node.add",
+    "arguments": {
+      "scene_path": "res://scenes/player.tscn",
+      "parent_path": ".",
+      "type": "Area2D",
+      "name": "Hurtbox"
+    },
+    "deadline_ms": 5000
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0", "id": 57,
+  "result": {
+    "schema_version": "2.0",
+    "request_id": "req-001",
+    "success": true,
+    "new_epoch": 18,
+    "data": {"node_path": "Hurtbox"},
+    "diff": {"nodes_added": ["res://scenes/player.tscn::Hurtbox"], "files": []},
+    "undo": {"label": "AI: 添加 Hurtbox", "history_id": 0},
+    "file_ops": []
+  }
+}
+```
+
+规则：
+- `tool.invoke` 只会在 PolicyEngine 已判定为可执行（auto，或 ask 后已被开发者确认）后发出；EditorHost 仍独立做参数与路径校验（纵深防御）。
+- EditorHost 执行前比较 `base_epoch`；不一致时返回 `EDITOR_STATE_CHANGED`，不执行。
+- 同一 `step_id` 的多个工具调用可以合并为一条 Undo 记录：Runtime 发送 `undo_group: {id, final: bool}`，EditorHost 在 `final: true` 时提交该 Undo 动作。
+- 文件级操作（新建 / 写入未打开的文件）在 `file_ops` 中回报路径与前后 Hash，供 Runtime 记录到文件操作账本。
+
+### 5.3 超时与取消
+
+- 每个请求带 `deadline_ms`；超时返回 `TIMEOUT`，结果未知时标注 `outcome: "unknown"`，Runtime 必须先对账（重新读取状态）再继续。
+- `tool.cancel` 只能取消尚未开始执行的请求；已在主线程执行的操作不中途打断。
+
+## 6. 事件流
+
+- `task.event`、`ask.question`、`step.proposed`、`txn.state` 等通知带会话内递增的 `sequence`。
+- EditorHost 记录已处理的最大 `sequence`；重连时在 `session.hello.resume` 中提供，Runtime 补发之后的事件。
+- 事件超出保留期（默认 1000 条或 24 小时）时，Runtime 返回 `resync_required`，并附带会话完整快照。
+- 网络层不承诺 exactly-once；接收方按 `(session_id, sequence)` 去重。
+
+事件类型（`task.event.params.type`）：`text_delta`、`text_done`、`tool_started`、`tool_finished`、`step_state`、`plan_proposed`、`budget`、`validation`、`error`、`session_state`。
+
+## 7. 上下文推送
+
+- `context.update` 由 EditorHost 在相关信号触发后防抖（默认 300ms）发送，只包含变化的部分。
+- 内容：`editor_epoch`、活动场景、选中对象、当前脚本路径 / 光标行 / 选区范围、未保存资源列表、新增报错。
+- 不推送脚本全文或场景全量；Runtime 需要时通过 `script.read`、`scene.inspect` 拉取。
+- `task.start` 附带发起时刻的上下文快照，确保任务依据确定的状态。
+
+## 8. 错误码与幂等
+
+| 错误码 | 含义 | 可重试 |
+|---|---|---|
+| `PROTOCOL_INCOMPATIBLE` | 协议主版本不兼容 | 否 |
+| `AUTH_DENIED` | 鉴权失败 | 否 |
+| `INVALID_ARGUMENT` | 参数不符合 Schema 或 Godot 类型 | 否 |
+| `PATH_OUTSIDE_PROJECT` | 路径越界 | 否 |
+| `DIRTY_RESOURCE` | 受影响资源未保存（批量轨道） | 否 |
+| `EDITOR_STATE_CHANGED` | `editor_epoch` 或读集合已变化 | 否，需重新读取 |
+| `REVISION_CONFLICT` | 磁盘 revision 冲突 | 否，需重新规划 |
+| `UNSUPPORTED_OPERATION` | 不支持的操作或场景结构 | 否 |
+| `POLICY_DENIED` | 策略拒绝 | 否 |
+| `POLICY_REQUIRES_APPROVAL` | 需要开发者确认 | 否 |
+| `DEVELOPER_DECLINED` | 开发者拒绝 | 否 |
+| `EGRESS_DENIED` | 外发策略拒绝 | 否 |
+| `EDITOR_DISCONNECTED` | 编辑器断连 | 是 |
+| `TIMEOUT` | 超时 | 视 `outcome` |
+| `ENGINE_ERROR` | 引擎执行错误 | 否 |
+| `PROVIDER_ERROR` / `MODEL_UNAVAILABLE` | 模型服务错误 | 是（退避） |
+| `VALIDATION_FAILED` | 验证失败 | 否 |
+| `BUDGET_EXCEEDED` | 超出预算 | 否 |
+| `RECOVERY_REQUIRED` | 需要人工恢复 | 否 |
+
+幂等：EditorHost 缓存最近的 `request_id → (参数 Hash, 结果)`。同 ID 同参数返回已有结果；同 ID 不同参数返回 `INVALID_ARGUMENT`。
+
+## 9. 版本管理
+
+- 协议版本采用语义化版本：主版本表示不兼容，次版本表示新增可选能力，修订号表示文档与校验修正。
+- 新增方法或可选字段：提升次版本，并通过能力名声明。
+- 删除或改变字段含义：提升主版本。
+- Alpha（M8）之后，同一主版本内不得有破坏性变更；1.0（M10）冻结 `schemas/v2`。
+
+## 10. 合同测试与 mock 对端
+
+> **M0 现状（2026-11-12）：** `schemas/v2/` 已包含 M0 子集（6 个方法、9 个工具、注册表 `registry.json`）。合同测试 `tests/contract/test_contract.py` 已覆盖：Schema 自检、注册表一致性、29 个夹具用例、Runtime 工具清单与 GDScript 执行器是否与注册表一致，以及**录制的真实流量**逐条校验（`tests/contract/recordings/`，由 `GODOTFORGE_RECORD` 开启，token 与本地路径已脱敏），另有 5 个故意破坏流量的变异测试，用来证明检查器确实有效。Mock Runtime / Mock Editor 尚未实现（I1-2）。
+
+为了让两侧并行开发，协议轨道（I 轨道）同时交付：
+
+| 交付物 | 用途 |
+|---|---|
+| `schemas/v2/` | JSON Schema，两侧代码生成或运行时校验的来源 |
+| `tests/contract/fixtures/` | 黄金消息夹具：每个方法的合法与非法示例 |
+| Mock Runtime | 供 Godot 侧开发：按脚本回放事件、发起 `tool.invoke`、校验收到的消息 |
+| Mock Editor | 供 Agent 侧开发：模拟 EditorHost 执行工具（内存中的场景树模型）、推送上下文、模拟开发者回答 |
+| 合同测试套件 | 两侧在 CI 中分别对夹具和 mock 对端运行；任何一侧变更都不能破坏夹具 |
+
+## 11. 端到端示例
+
+```mermaid
+sequenceDiagram
+    participant D as 开发者
+    participant G as Godot 侧（插件 + EditorHost）
+    participant A as Agent 侧（Runtime）
+    participant M as 模型
+    D->>G: 在 Dock 输入“受伤后加 1 秒无敌”
+    G->>A: task.start（模式=执行，附上下文快照）
+    A->>M: 上下文 + 工具清单
+    M-->>A: plan.propose
+    A-->>G: task.event(plan_proposed)
+    D->>G: 确认计划
+    G->>A: ask.answer / step.apply（控制面，origin=ui）
+    A->>M: 继续
+    M-->>A: ask_developer（扣血逻辑放哪里？）
+    A-->>G: ask.question
+    D->>G: 选 B
+    G->>A: ask.answer
+    M-->>A: node.add（Hurtbox）
+    A->>A: PolicyEngine：scene_edit = ask
+    A-->>G: step.proposed（diff）
+    D->>G: 应用
+    G->>A: step.apply
+    A->>G: tool.invoke(node.add, base_epoch=17)
+    G-->>A: result(new_epoch=18, undo=AI: 添加 Hurtbox)
+    A-->>G: task.event(step_state=APPLIED)
+```

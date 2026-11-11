@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.scene_close.args.json",
+  "title": "debug.scene_close arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {}
+}

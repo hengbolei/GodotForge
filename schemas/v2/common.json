@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/common.json",
+  "title": "GodotForge v2 common definitions",
+  "$defs": {
+    "MessageId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Always a string: GDScript's JSON parser turns integers into floats, which breaks id matching."
+    },
+    "SchemaVersion": { "type": "string", "pattern": "^2\\.\\d+$" },
+    "ProtocolVersion": { "type": "string", "pattern": "^2\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$" },
+    "Epoch": { "type": "integer", "minimum": 0 },
+    "ResPath": { "type": "string", "pattern": "^res://[^\\\\]*$", "maxLength": 512 },
+    "OptionalResPath": {
+      "description": "A res:// path, or empty string meaning 'none / the current scene'.",
+      "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "const": "" } ]
+    },
+    "NodePath": {
+      "description": "Path relative to the scene root. '.' is the root. No absolute paths, no ':' property sub-paths.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(\\.|[^/:][^:]*)$"
+    },
+    "NodeName": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^.:@/\"%]+$" },
+    "ClassName": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+    "PropertyName": { "type": "string", "maxLength": 128, "pattern": "^[a-z_][a-z0-9_/]*$" },
+    "ErrorCode": {
+      "enum": [
+        "PROTOCOL_INCOMPATIBLE", "AUTH_DENIED", "INVALID_ARGUMENT", "PATH_OUTSIDE_PROJECT",
+        "DIRTY_RESOURCE", "EDITOR_STATE_CHANGED", "REVISION_CONFLICT", "UNSUPPORTED_OPERATION",
+        "POLICY_DENIED", "POLICY_REQUIRES_APPROVAL", "DEVELOPER_DECLINED", "EGRESS_DENIED",
+        "EDITOR_DISCONNECTED", "TIMEOUT", "ENGINE_ERROR", "PROVIDER_ERROR", "MODEL_UNAVAILABLE",
+        "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED"
+      ]
+    },
+    "TypedValueIn": {
+      "description": "A Godot Variant sent to the editor. Only these types are accepted in M0.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "x", "y"],
+          "properties": { "type": { "const": "Vector2" }, "x": { "type": "number" }, "y": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "r", "g", "b"],
+          "properties": {
+            "type": { "const": "Color" }, "r": { "type": "number" }, "g": { "type": "number" },
+            "b": { "type": "number" }, "a": { "type": "number" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "int" }, "value": { "type": "integer" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "float" }, "value": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "bool" }, "value": { "type": "boolean" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "String" }, "value": { "type": "string", "maxLength": 10000 } }
+        }
+      ]
+    },
+    "TypedValueOut": {
+      "description": "A Godot Variant reported by the editor: the input types plus null, Object references and an opaque fallback.",
+      "anyOf": [
+        { "$ref": "#/$defs/TypedValueIn" },
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "class", "path"],
+          "properties": { "type": { "const": "Object" }, "class": { "type": "string" }, "path": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "repr"],
+          "properties": { "type": { "type": "string" }, "repr": { "type": "string" } }
+        }
+      ]
+    },
+    "ToolResultBase": {
+      "description": "Fields every successful editor tool result carries.",
+      "type": "object",
+      "required": ["new_epoch"],
+      "properties": {
+        "new_epoch": { "$ref": "#/$defs/Epoch" },
+        "exec_us": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

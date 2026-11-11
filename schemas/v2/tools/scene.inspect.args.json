@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/scene.inspect.args.json",
+  "title": "scene.inspect arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/OptionalResPath",
+      "description": "res:// path of the scene; omit or '' for the active scene."
+    }
+  }
+}

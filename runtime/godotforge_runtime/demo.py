@@ -1,0 +1,99 @@
+"""Scripted M0 round trip (no model): exercises protocol, tool execution,
+EditorUndoRedoManager integration, editor_epoch conflict detection, and
+scene persistence (owner) on a throwaway scene."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from .connection import EditorConnection, ToolError
+
+SCENE = "res://scenes/m0_roundtrip.tscn"
+
+
+async def run_demo(conn: EditorConnection) -> dict:
+    steps: list[dict] = []
+    ok_all = True
+
+    async def step(name: str, coro, check=None):
+        nonlocal ok_all
+        t0 = time.perf_counter()
+        rec: dict = {"step": name}
+        try:
+            result = await coro
+            rec["result"] = result
+            rec["ok"] = check(result) if check else True
+        except ToolError as e:
+            rec["error"] = {"gf_code": e.gf_code, "message": e.message}
+            rec["ok"] = False
+        rec["roundtrip_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+        ok_all = ok_all and rec["ok"]
+        steps.append(rec)
+        return rec
+
+    async def expect_error(name: str, coro, code: str):
+        nonlocal ok_all
+        t0 = time.perf_counter()
+        rec: dict = {"step": name, "expected_error": code}
+        try:
+            rec["result"] = await coro
+            rec["ok"] = False
+        except ToolError as e:
+            rec["error"] = {"gf_code": e.gf_code, "message": e.message}
+            rec["ok"] = e.gf_code == code
+        rec["roundtrip_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+        ok_all = ok_all and rec["ok"]
+        steps.append(rec)
+
+    def pos(r, x, y):
+        p = r["properties"]["position"]
+        return abs(p["x"] - x) < 1e-4 and abs(p["y"] - y) < 1e-4
+
+    await step("editor.context", conn.invoke("editor.context", {}, base_epoch=None))
+    await step("debug.scene_open", conn.invoke("debug.scene_open", {"scene_path": SCENE}, base_epoch=None),
+               lambda r: r["active_scene"] == SCENE)
+    await step("scene.inspect", conn.invoke("scene.inspect", {"scene_path": SCENE}),
+               lambda r: r["nodes"][0]["type"] == "CharacterBody2D")
+    await step("node.add Hurtbox", conn.invoke("node.add", {
+        "scene_path": SCENE, "parent_path": ".", "type": "Area2D", "name": "Hurtbox"},
+        undo_label="AI: 添加 Hurtbox"), lambda r: r["node_path"] == "Hurtbox")
+    await step("node.set_property position=(16,0)", conn.invoke("node.set_property", {
+        "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
+        "value": {"type": "Vector2", "x": 16, "y": 0}}, undo_label="AI: 移动 Hurtbox"))
+    await step("node.inspect expect (16,0)", conn.invoke("node.inspect", {
+        "scene_path": SCENE, "node_path": "Hurtbox", "properties": ["position"]}), lambda r: pos(r, 16, 0))
+    await step("debug.undo (set_property)", conn.invoke("debug.undo", {}), lambda r: r["undone"] is True)
+    await step("node.inspect expect (0,0) after undo", conn.invoke("node.inspect", {
+        "scene_path": SCENE, "node_path": "Hurtbox", "properties": ["position"]}), lambda r: pos(r, 0, 0))
+
+    stale = (conn.epoch or 0) - 1
+    await expect_error("stale base_epoch rejected", conn.invoke("node.set_property", {
+        "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
+        "value": {"type": "Vector2", "x": 99, "y": 99}}, base_epoch=stale), "EDITOR_STATE_CHANGED")
+    await expect_error("invalid type rejected", conn.invoke("node.add", {
+        "scene_path": SCENE, "parent_path": ".", "type": "NotARealClass", "name": "X"}), "INVALID_ARGUMENT")
+    await expect_error("wrong value type rejected", conn.invoke("node.set_property", {
+        "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
+        "value": {"type": "bool", "value": True}}), "INVALID_ARGUMENT")
+
+    await step("node.set_property position=(12,4)", conn.invoke("node.set_property", {
+        "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
+        "value": {"type": "Vector2", "x": 12, "y": 4}}, undo_label="AI: 移动 Hurtbox"))
+    await step("debug.scene_save", conn.invoke("debug.scene_save", {}), lambda r: r["error"] == 0)
+
+    # Verify persistence on disk (owner set correctly => node is serialized).
+    root = Path(conn.hello.get("project", {}).get("root", "."))
+    text = (root / "scenes" / "m0_roundtrip.tscn").read_text(encoding="utf-8")
+    disk_ok = '[node name="Hurtbox" type="Area2D" parent="."' in text and "Vector2(12, 4)" in text
+    steps.append({"step": "scene file contains Hurtbox at (12,4)", "ok": disk_ok, "file_excerpt": text[-300:]})
+    ok_all = ok_all and disk_ok
+
+    tool_ms = [s["roundtrip_ms"] for s in steps if "roundtrip_ms" in s]
+    return {
+        "ok": ok_all,
+        "godot_version": conn.hello.get("godot_version"),
+        "steps": steps,
+        "latency_ms": {"min": min(tool_ms), "max": max(tool_ms), "avg": round(sum(tool_ms) / len(tool_ms), 2)},
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }

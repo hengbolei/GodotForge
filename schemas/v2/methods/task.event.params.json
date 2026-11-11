@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/task.event.params.json",
+  "title": "task.event params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "sequence",
+    "type"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "type": {
+      "enum": [
+        "text_delta",
+        "text_done",
+        "tool_started",
+        "tool_finished",
+        "step_state",
+        "plan_proposed",
+        "budget",
+        "validation",
+        "error",
+        "session_state"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.hello.result.json",
+  "title": "session.hello result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "runtime_version",
+    "capabilities",
+    "connection_id",
+    "resumed"
+  ],
+  "properties": {
+    "protocol_version": {
+      "$ref": "../common.json#/$defs/ProtocolVersion"
+    },
+    "runtime_version": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "connection_id": {
+      "type": "string"
+    },
+    "resumed": {
+      "type": "boolean"
+    }
+  }
+}

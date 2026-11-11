@@ -1,0 +1,24 @@
+# Engine binaries (pinned in toolchain.lock.json, not committed)
+engine/bin/
+
+# Godot generated
+.godot/
+*.import
+editor/.godot/
+
+# GDExtension build output
+editor_host/target/
+editor/addons/godotforge/bin/
+
+# Python
+runtime/.venv/
+__pycache__/
+*.pyc
+
+# M0 local outputs
+docs/m0/*.log
+editor/scenes/m0_roundtrip.tscn
+editor/scenes/m0_eval/
+editor/scenes/m0_behavior.tscn
+editor/scripts/m0_buffer_test.gd
+editor/scripts/m0_buffer_test.gd.uid

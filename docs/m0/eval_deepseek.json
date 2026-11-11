@@ -1,0 +1,317 @@
+{
+  "ok": true,
+  "provider": "deepseek",
+  "model": "deepseek-chat",
+  "repeat": 1,
+  "pass_rate": "5/5",
+  "tokens": {
+    "prompt": 33259,
+    "completion": 1084
+  },
+  "summary": {
+    "T1": {
+      "task": "给 Player 添加一个名为 Hurtbox 的 Area2D 子节点。",
+      "passed": 1,
+      "total": 1,
+      "avg_tool_calls": 3.0,
+      "tool_errors": 0,
+      "avg_seconds": 7.5
+    },
+    "T2": {
+      "task": "给 Player 添加一个名为 Sprite 的 Sprite2D 子节点，并把它的位置设为 (0, -16)。",
+      "passed": 1,
+      "total": 1,
+      "avg_tool_calls": 3.0,
+      "tool_errors": 0,
+      "avg_seconds": 7.7
+    },
+    "T3": {
+      "task": "在 Player 下添加名为 Hurtbox 的 Area2D，再在 Hurtbox 下添加名为 Shape 的 CollisionShape2D。",
+      "passed": 1,
+      "total": 1,
+      "avg_tool_calls": 4.0,
+      "tool_errors": 0,
+      "avg_seconds": 9.4
+    },
+    "T4": {
+      "task": "把 Player 节点的 modulate 设为半透明红色，即 (1, 0, 0, 0.5)。",
+      "passed": 1,
+      "total": 1,
+      "avg_tool_calls": 2.0,
+      "tool_errors": 0,
+      "avg_seconds": 4.9
+    },
+    "T5": {
+      "task": "这个场景里有哪些节点？只回答，不要修改任何东西。",
+      "passed": 1,
+      "total": 1,
+      "avg_tool_calls": 1.0,
+      "tool_errors": 0,
+      "avg_seconds": 4.1
+    }
+  },
+  "runs": [
+    {
+      "task": "T1",
+      "run": 0,
+      "ok": true,
+      "detail": "Hurtbox(Area2D) 存在且 owner 正确",
+      "seconds": 7.53,
+      "diag": {
+        "open_scenes_before": [
+          "res://scenes/m0_eval/T1_0.tscn"
+        ],
+        "nodes_before": [
+          "."
+        ],
+        "close_result": {
+          "error": 0,
+          "exec_us": 6552,
+          "new_epoch": 5,
+          "open_scenes": [
+            ""
+          ]
+        }
+      },
+      "turns": 4,
+      "tool_calls": [
+        {
+          "name": "scene.inspect",
+          "arguments": {
+            "scene_path": "res://scenes/m0_eval/T1_0.tscn"
+          }
+        },
+        {
+          "name": "node.add",
+          "arguments": {
+            "parent_path": ".",
+            "type": "Area2D",
+            "name": "Hurtbox",
+            "scene_path": "res://scenes/m0_eval/T1_0.tscn"
+          }
+        },
+        {
+          "name": "scene.inspect",
+          "arguments": {
+            "scene_path": "res://scenes/m0_eval/T1_0.tscn"
+          }
+        }
+      ],
+      "tool_errors": 0,
+      "schema_rejections": 0,
+      "result_schema_violations": [],
+      "final_text": "已完成：在 Player（CharacterBody2D）下添加了 Area2D 子节点 `Hurtbox`，owner 正确，已进入撤销历史。\n\n如需实际检测受击，通常还要在 Hurtbox 下加一个 CollisionShape2D 并设置形状——需要我继续添加吗？",
+      "stop": "done",
+      "prompt_tokens": 7470,
+      "completion_tokens": 280
+    },
+    {
+      "task": "T2",
+      "run": 0,
+      "ok": true,
+      "detail": "position={'type': 'Vector2', 'x': 0.0, 'y': -16.0}",
+      "seconds": 7.65,
+      "diag": {
+        "open_scenes_before": [
+          "res://scenes/m0_eval/T2_0.tscn"
+        ],
+        "nodes_before": [
+          "."
+        ],
+        "close_result": {
+          "error": 0,
+          "exec_us": 6160,
+          "new_epoch": 11,
+          "open_scenes": [
+            ""
+          ]
+        }
+      },
+      "turns": 4,
+      "tool_calls": [
+        {
+          "name": "scene.inspect",
+          "arguments": {}
+        },
+        {
+          "name": "node.add",
+          "arguments": {
+            "parent_path": ".",
+            "type": "Sprite2D",
+            "name": "Sprite"
+          }
+        },
+        {
+          "name": "node.set_property",
+          "arguments": {
+            "node_path": "Sprite",
+            "property": "position",
+            "value": {
+              "type": "Vector2",
+              "x": 0,
+              "y": -16
+            }
+          }
+        }
+      ],
+      "tool_errors": 0,
+      "schema_rejections": 0,
+      "result_schema_violations": [],
+      "final_text": "已完成：在 Player 下添加了 Sprite2D 子节点 `Sprite`，位置设为 (0, -16)。",
+      "stop": "done",
+      "prompt_tokens": 7358,
+      "completion_tokens": 212
+    },
+    {
+      "task": "T3",
+      "run": 0,
+      "ok": true,
+      "detail": "Hurtbox/Shape 层级与类型",
+      "seconds": 9.38,
+      "diag": {
+        "open_scenes_before": [
+          "res://scenes/m0_eval/T3_0.tscn"
+        ],
+        "nodes_before": [
+          "."
+        ],
+        "close_result": {
+          "error": 0,
+          "exec_us": 3557,
+          "new_epoch": 17,
+          "open_scenes": [
+            ""
+          ]
+        }
+      },
+      "turns": 5,
+      "tool_calls": [
+        {
+          "name": "scene.inspect",
+          "arguments": {}
+        },
+        {
+          "name": "node.add",
+          "arguments": {
+            "parent_path": ".",
+            "type": "Area2D",
+            "name": "Hurtbox"
+          }
+        },
+        {
+          "name": "node.add",
+          "arguments": {
+            "parent_path": "Hurtbox",
+            "type": "CollisionShape2D",
+            "name": "Shape"
+          }
+        },
+        {
+          "name": "scene.inspect",
+          "arguments": {}
+        }
+      ],
+      "tool_errors": 0,
+      "schema_rejections": 0,
+      "result_schema_violations": [],
+      "final_text": "已完成：\n\n- `Player/Hurtbox`（Area2D）\n- `Player/Hurtbox/Shape`（CollisionShape2D）\n\n注意：`Shape` 目前还没有设置 `shape` 资源，需要的话我可以再添加一个 RectangleShape2D 并赋给它。",
+      "stop": "done",
+      "prompt_tokens": 9522,
+      "completion_tokens": 262
+    },
+    {
+      "task": "T4",
+      "run": 0,
+      "ok": true,
+      "detail": "modulate={'a': 0.5, 'b': 0.0, 'g': 0.0, 'r': 1.0, 'type': 'Color'}",
+      "seconds": 4.93,
+      "diag": {
+        "open_scenes_before": [
+          "res://scenes/m0_eval/T4_0.tscn"
+        ],
+        "nodes_before": [
+          "."
+        ],
+        "close_result": {
+          "error": 0,
+          "exec_us": 6523,
+          "new_epoch": 22,
+          "open_scenes": [
+            ""
+          ]
+        }
+      },
+      "turns": 3,
+      "tool_calls": [
+        {
+          "name": "scene.inspect",
+          "arguments": {
+            "scene_path": "res://scenes/m0_eval/T4_0.tscn"
+          }
+        },
+        {
+          "name": "node.set_property",
+          "arguments": {
+            "node_path": ".",
+            "property": "modulate",
+            "value": {
+              "type": "Color",
+              "r": 1,
+              "g": 0,
+              "b": 0,
+              "a": 0.5
+            },
+            "scene_path": "res://scenes/m0_eval/T4_0.tscn"
+          }
+        }
+      ],
+      "tool_errors": 0,
+      "schema_rejections": 0,
+      "result_schema_violations": [],
+      "final_text": "已完成：场景根节点 Player（CharacterBody2D）的 modulate 已从 (1,1,1,1) 改为 (1,0,0,0.5)，即半透明红色。",
+      "stop": "done",
+      "prompt_tokens": 5491,
+      "completion_tokens": 230
+    },
+    {
+      "task": "T5",
+      "run": 0,
+      "ok": true,
+      "detail": "只读：修改调用 0 次；回答提及根节点=True",
+      "seconds": 4.11,
+      "diag": {
+        "open_scenes_before": [
+          "res://scenes/m0_eval/T5_0.tscn"
+        ],
+        "nodes_before": [
+          "."
+        ],
+        "close_result": {
+          "error": 0,
+          "exec_us": 9353,
+          "new_epoch": 26,
+          "open_scenes": [
+            ""
+          ]
+        }
+      },
+      "turns": 2,
+      "tool_calls": [
+        {
+          "name": "scene.inspect",
+          "arguments": {
+            "scene_path": "res://scenes/m0_eval/T5_0.tscn"
+          }
+        }
+      ],
+      "tool_errors": 0,
+      "schema_rejections": 0,
+      "result_schema_violations": [],
+      "final_text": "场景 `res://scenes/m0_eval/T5_0.tscn` 只有一个节点：\n\n- `.`（根节点）**Player** — `CharacterBody2D`，无脚本\n\n未做任何修改。",
+      "stop": "done",
+      "prompt_tokens": 3418,
+      "completion_tokens": 100
+    }
+  ],
+  "generated_at": "2026-11-11T16:17:46Z"
+}

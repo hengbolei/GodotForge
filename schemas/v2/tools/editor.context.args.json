@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/editor.context.args.json",
+  "title": "editor.context arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {}
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/node.inspect.args.json",
+  "title": "node.inspect arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_path",
+    "properties"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/OptionalResPath",
+      "description": "res:// path of the scene; omit or '' for the active scene."
+    },
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "properties": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "$ref": "../common.json#/$defs/PropertyName"
+      }
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "provider": "deepseek",
+  "model": "deepseek-chat",
+  "base_url": "https://api.deepseek.com",
+  "checks": {
+    "tool_calling": {
+      "passed": 5,
+      "total": 5,
+      "runs": [
+        {
+          "ok": true,
+          "turns": 3,
+          "malformed_calls": 0,
+          "ms": 3662,
+          "trace": [
+            {
+              "name": "editor.context",
+              "arguments": {}
+            },
+            {
+              "name": "scene.inspect",
+              "arguments": {}
+            },
+            {
+              "name": "node.add",
+              "arguments": {
+                "parent_path": ".",
+                "type": "Area2D",
+                "name": "Hurtbox"
+              }
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "turns": 3,
+          "malformed_calls": 0,
+          "ms": 3569,
+          "trace": [
+            {
+              "name": "editor.context",
+              "arguments": {}
+            },
+            {
+              "name": "scene.inspect",
+              "arguments": {}
+            },
+            {
+              "name": "node.add",
+              "arguments": {
+                "parent_path": ".",
+                "type": "Area2D",
+                "name": "Hurtbox"
+              }
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "turns": 3,
+          "malformed_calls": 0,
+          "ms": 3124,
+          "trace": [
+            {
+              "name": "editor.context",
+              "arguments": {}
+            },
+            {
+              "name": "scene.inspect",
+              "arguments": {}
+            },
+            {
+              "name": "node.add",
+              "arguments": {
+                "parent_path": ".",
+                "type": "Area2D",
+                "name": "Hurtbox"
+              }
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "turns": 3,
+          "malformed_calls": 0,
+          "ms": 2987,
+          "trace": [
+            {
+              "name": "editor.context",
+              "arguments": {}
+            },
+            {
+              "name": "scene.inspect",
+              "arguments": {}
+            },
+            {
+              "name": "node.add",
+              "arguments": {
+                "parent_path": ".",
+                "type": "Area2D",
+                "name": "Hurtbox"
+              }
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "turns": 3,
+          "malformed_calls": 0,
+          "ms": 3905,
+          "trace": [
+            {
+              "name": "editor.context",
+              "arguments": {}
+            },
+            {
+              "name": "scene.inspect",
+              "arguments": {}
+            },
+            {
+              "name": "node.add",
+              "arguments": {
+                "parent_path": ".",
+                "type": "Area2D",
+                "name": "Hurtbox"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "streaming": {
+      "ok": true,
+      "chunks": 89,
+      "first_token_ms": 1090,
+      "total_ms": 1916
+    },
+    "cancellation": {
+      "ok": true,
+      "chunks_before_cancel": 3,
+      "ms_until_closed": 1191
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.scene_save.result.json",
+  "title": "debug.scene_save result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "error",
+    "error_string"
+  ],
+  "properties": {
+    "error": {
+      "type": "integer"
+    },
+    "error_string": {
+      "type": "string"
+    }
+  },
+  "unevaluatedProperties": false
+}

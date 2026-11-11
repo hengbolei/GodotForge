@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/task.start.params.json",
+  "title": "task.start params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "text",
+    "mode",
+    "origin",
+    "context"
+  ],
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "mode": {
+      "enum": [
+        "ask",
+        "suggest",
+        "execute"
+      ]
+    },
+    "origin": {
+      "description": "Control-plane requests must come from a real UI action.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "widget",
+        "action"
+      ],
+      "properties": {
+        "kind": {
+          "const": "ui"
+        },
+        "widget": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        }
+      }
+    },
+    "context": {
+      "$ref": "context.update.params.json"
+    }
+  }
+}

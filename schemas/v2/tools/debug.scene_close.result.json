@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.scene_close.result.json",
+  "title": "debug.scene_close result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "error",
+    "open_scenes"
+  ],
+  "properties": {
+    "error": {
+      "type": "integer"
+    },
+    "open_scenes": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.json#/$defs/OptionalResPath"
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

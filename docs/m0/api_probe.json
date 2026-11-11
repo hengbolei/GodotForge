@@ -1,0 +1,193 @@
+{
+  "classes": {
+    "CodeEdit": true,
+    "EditorContextMenuPlugin": true,
+    "EditorDebuggerPlugin": true,
+    "EditorDebuggerSession": true,
+    "EditorDock": true,
+    "EditorExportPlugin": true,
+    "EditorFileSystem": true,
+    "EditorInspectorPlugin": true,
+    "EditorInterface": true,
+    "EditorPlugin": true,
+    "EditorSelection": true,
+    "EditorSettings": true,
+    "EditorUndoRedoManager": true,
+    "EngineDebugger": true,
+    "GDExtensionManager": true,
+    "Logger": true,
+    "ScriptEditor": true,
+    "ScriptEditorBase": true,
+    "WebSocketPeer": true
+  },
+  "editor_settings": {
+    "network/debug/remote_port": 6007,
+    "network/language_server/remote_host": "127.0.0.1",
+    "network/language_server/remote_port": 6005,
+    "network/language_server/use_thread": false
+  },
+  "gdextension": {
+    "class_exists": true,
+    "edited_scene_path": "",
+    "gdscript_hash_tree": {
+      "elapsed_us": 169914,
+      "files": 18
+    },
+    "hash_tree": {
+      "elapsed_ms": 48.552,
+      "files": 18.0,
+      "manifest_sha256": "72f9e22394452c3e37422ae7116e052809763ac344f813fda3d18dab7753ae2f"
+    },
+    "hash_tree_call_us": 48733,
+    "version": "0.0.1"
+  },
+  "generated_at": "2026-11-11T15:40:39",
+  "godot_version": {
+    "build": "official",
+    "hash": "ed1daf0bf001b61586d9930840f2f1394092c079",
+    "hex": 263938,
+    "major": 4,
+    "minor": 7,
+    "patch": 2,
+    "status": "stable",
+    "string": "4.7.2-stable (official)",
+    "timestamp": 0
+  },
+  "methods": {
+    "CodeEdit": {
+      "add_code_completion_option": true,
+      "update_code_completion_options": true
+    },
+    "EditorDebuggerSession": {
+      "is_active": true,
+      "send_message": true,
+      "toggle_profiler": true
+    },
+    "EditorFileSystem": {
+      "reimport_files": true,
+      "scan": true,
+      "scan_sources": true,
+      "update_file": true
+    },
+    "EditorInterface": {
+      "get_edited_scene_root": true,
+      "get_editor_settings": true,
+      "get_editor_undo_redo": true,
+      "get_open_scenes": true,
+      "get_resource_filesystem": true,
+      "get_script_editor": true,
+      "get_selection": true,
+      "is_playing_scene": true,
+      "mark_scene_as_unsaved": true,
+      "open_scene_from_path": true,
+      "play_current_scene": true,
+      "play_custom_scene": true,
+      "play_main_scene": true,
+      "save_scene": true,
+      "stop_playing_scene": true
+    },
+    "EditorPlugin": {
+      "add_autoload_singleton": true,
+      "add_context_menu_plugin": true,
+      "add_control_to_bottom_panel": true,
+      "add_control_to_dock": true,
+      "add_debugger_plugin": true,
+      "add_dock": true,
+      "add_export_plugin": true,
+      "add_inspector_plugin": true,
+      "get_undo_redo": true,
+      "remove_autoload_singleton": true
+    },
+    "EditorSelection": {
+      "get_selected_nodes": true,
+      "get_top_selected_nodes": true
+    },
+    "EditorUndoRedoManager": {
+      "add_do_method": true,
+      "add_do_property": true,
+      "add_do_reference": true,
+      "add_undo_method": true,
+      "add_undo_property": true,
+      "commit_action": true,
+      "create_action": true,
+      "get_history_undo_redo": true,
+      "get_object_history_id": true,
+      "is_committing_action": true
+    },
+    "EngineDebugger": {
+      "is_active": true,
+      "register_message_capture": true,
+      "send_message": true
+    },
+    "Input": {
+      "parse_input_event": true
+    },
+    "OS": {
+      "add_logger": true,
+      "remove_logger": true
+    },
+    "ScriptEditor": {
+      "get_current_editor": true,
+      "get_current_script": true,
+      "get_open_script_editors": true,
+      "get_open_scripts": true,
+      "goto_line": true
+    },
+    "ScriptEditorBase": {
+      "get_base_editor": true
+    },
+    "TextEdit": {
+      "begin_complex_operation": true,
+      "end_complex_operation": true,
+      "get_caret_line": true,
+      "get_selected_text": true,
+      "get_selection_from_line": true,
+      "insert_text": true,
+      "set_text": true
+    },
+    "UndoRedo": {
+      "get_current_action_name": true,
+      "get_version": true,
+      "redo": true,
+      "undo": true
+    }
+  },
+  "notes": "ClassDB presence only; behaviour must be verified separately (see docs/m0).",
+  "runtime_checks": {
+    "headless": true,
+    "script_editor_available": true,
+    "undo_redo_instance_has_version_changed": true
+  },
+  "signals": {
+    "EditorDebuggerSession": {
+      "breaked": true,
+      "started": true,
+      "stopped": true
+    },
+    "EditorFileSystem": {
+      "filesystem_changed": true,
+      "resources_reimported": true,
+      "sources_changed": true
+    },
+    "EditorPlugin": {
+      "resource_saved": true,
+      "scene_changed": true,
+      "scene_closed": true
+    },
+    "EditorSelection": {
+      "selection_changed": true
+    },
+    "EditorUndoRedoManager": {
+      "history_changed": true,
+      "version_changed": true
+    },
+    "ScriptEditor": {
+      "editor_script_changed": true,
+      "script_close": true
+    },
+    "TextEdit": {
+      "caret_changed": true,
+      "text_changed": true
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "context_menu": {
+    "ok": true,
+    "registered_and_removed": true,
+    "ui_click": "needs manual check in GUI editor"
+  },
+  "generated_at": "2026-11-11T16:11:06",
+  "headless": false,
+  "logger": {
+    "error_captured": true,
+    "error_sample": {
+      "backtraces": 1,
+      "code": "gf-probe-error",
+      "error_type": 0,
+      "file": "core/variant/variant_utility.cpp",
+      "function": "push_error",
+      "line": 1023,
+      "rationale": ""
+    },
+    "message_captured": true,
+    "ok": true,
+    "warning_captured": true
+  },
+  "lsp": {
+    "connected": true,
+    "diagnostic_count": 4,
+    "diagnostics": [
+      {
+        "line": 3.0,
+        "message": "Cannot assign a value of type \"String\" as \"int\"."
+      },
+      {
+        "line": 3.0,
+        "message": "Cannot assign a value of type String to variable \"x\" with specified type int."
+      },
+      {
+        "line": 4.0,
+        "message": "Function \"undefined_call()\" not found in base self."
+      },
+      {
+        "line": 3.0,
+        "message": "(UNUSED_VARIABLE): The local variable \"x\" is declared but never used in the block. If this is intended, prefix it with an underscore: \"_x\"."
+      }
+    ],
+    "diagnostics_received": true,
+    "endpoint": "127.0.0.1:6005",
+    "initialize_ok": true,
+    "ok": true,
+    "server_capabilities_keys": [
+      "codeActionProvider",
+      "colorProvider",
+      "completionProvider",
+      "declarationProvider",
+      "definitionProvider",
+      "documentFormattingProvider",
+      "documentHighlightProvider",
+      "documentLinkProvider",
+      "documentOnTypeFormattingProvider",
+      "documentRangeFormattingProvider",
+      "documentSymbolProvider",
+      "executeCommandProvider",
+      "foldingRangeProvider",
+      "hoverProvider",
+      "implementationProvider",
+      "referencesProvider",
+      "renameProvider",
+      "signatureHelpProvider",
+      "textDocumentSync",
+      "typeDefinitionProvider",
+      "workspace",
+      "workspaceSymbolProvider"
+    ]
+  },
+  "script_buffer": {
+    "base_editor_is_code_edit": true,
+    "buffer_changed": true,
+    "buffer_marked_unsaved": true,
+    "buffer_matches_disk_initially": true,
+    "disk_unchanged": true,
+    "filesystem_type_after_update_file": "GDScript",
+    "has_undo": true,
+    "ok": true,
+    "redo_reapplies": true,
+    "single_undo_restores_text": true,
+    "undo_back_to_saved_version": true
+  },
+  "undo_shortcut": {
+    "added": true,
+    "current_action_name": "AI: 添加 UndoProbe",
+    "ok": true,
+    "removed_by_ctrl_z": true
+  }
+}

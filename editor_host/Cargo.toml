@@ -1,0 +1,16 @@
+[package]
+name = "editor_host"
+version = "0.0.1"
+edition = "2024"
+description = "GodotForge EditorHost (GDExtension, M0 prototype)"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+godot = { version = "0.5.5", features = ["api-4-7"] }
+sha2 = "0.11.1"
+
+[profile.release]
+opt-level = 3

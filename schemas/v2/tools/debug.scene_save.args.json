@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.scene_save.args.json",
+  "title": "debug.scene_save arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {}
+}
