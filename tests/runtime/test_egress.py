@@ -23,7 +23,7 @@ def test_cloud_provider_needs_confirmation_once_per_project(env, monkeypatch):
     replay = Replay([(200, fixture("text"), {}), (200, fixture("text"), {})])
 
     async def body(ed, fake):
-        assert (await ed.request("policy.get", {}))["result"] == {"egress": {"mode": "confirm", "granted": []}}
+        assert (await ed.request("policy.get", {}))["result"]["egress"] == {"mode": "confirm", "granted": []}
         listing = (await ed.request("provider.list", {}))["result"]["providers"]
         cloud = {p["id"]: p for p in listing if p["egress"]}
         assert cloud["anthropic"]["egress_granted"] is False
@@ -39,7 +39,7 @@ def test_cloud_provider_needs_confirmation_once_per_project(env, monkeypatch):
         bad = await ed.request("egress.grant", {"provider_id": "anthropic", "origin": {"kind": "model", "widget": "", "action": ""}})
         assert bad["error"]["data"]["gf_code"] == "POLICY_DENIED"
         ok = await ed.request("egress.grant", {"provider_id": "anthropic", "origin": UI})
-        assert ok["result"] == {"egress": {"mode": "confirm", "granted": ["anthropic"]}}
+        assert ok["result"]["egress"] == {"mode": "confirm", "granted": ["anthropic"]}
         ed.events.clear()
         await ed.start_task("云端问题")
         assert (await ed.wait_event(done))["message"] == "completed"

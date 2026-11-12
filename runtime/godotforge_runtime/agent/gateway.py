@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 
 from .. import schemas
 from ..ipc.connection import ToolError
+from ..policy import PolicyEngine
+from ..policy import config as policy_config
 from . import runtime_tools
 from .suggest import is_edit_tool
 
@@ -39,6 +41,8 @@ class GatewayStats:
     retries: int = 0
     replayed: int = 0
     result_schema_violations: list = field(default_factory=list)
+    decisions: dict = field(default_factory=dict)        # PolicyEngine outcomes: allow / ask / deny -> count
+    policy_denials: list = field(default_factory=list)   # denials by path / permission / autonomy / plan
 
 
 def args_sha256(args) -> str:
@@ -50,7 +54,8 @@ def request_id_for(session_id: str, call_id: str) -> str:
 
 
 class ToolGateway:
-    def __init__(self, conn, session_id: str, mode: str, *, reconnect_wait: float | None = None):
+    def __init__(self, conn, session_id: str, mode: str, *, reconnect_wait: float | None = None,
+                 policy: PolicyEngine | None = None):
         self.conn = conn                # EditorLink (sessions) or EditorConnection (tests)
         self.session_id = session_id
         self.mode = mode
@@ -58,22 +63,32 @@ class ToolGateway:
         self.stats = GatewayStats()
         self.visible = schemas.model_tools(mode)
         self.proposals = None   # suggest mode: a ChangeGroupBuilder; edit tools become proposals, never executions
+        root = ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
+        # enforce_plan stays off until the execute-mode loop (M3 step 3) can ask for a plan; the only
+        # execute path before that is the M0 evaluation (GODOTFORGE_ALLOW_EDIT_MODES)
+        self.policy = policy or PolicyEngine(mode, policy_config.effective_levels(root), enforce_plan=False)
+        self.last_decision = None
 
     # ---- 1. check ---------------------------------------------------------------------
     def check(self, name: str, args) -> dict | None:
-        """None if the call may proceed, else the error content for the model."""
-        if name not in self.visible:
-            spec = schemas.registry()["tools"].get(name)
-            if spec is not None and spec.get("model_visible") and spec.get("available", True):
-                self.stats.mode_rejections += 1
-                return {"error": "POLICY_DENIED", "message": f"{name} 在 {self.mode} 模式下不可用"}
-            # unknown, not offered to models (debug.*), or not implemented yet: indistinguishable to the model
-            return {"error": "INVALID_ARGUMENT", "message": f"unknown tool {name}"}
-        errors = schemas.tool_args_errors(name, args)
-        if errors:
+        """None if the call may proceed (allowed, or to be shown to the developer), else the error
+        content for the model. The decision is the PolicyEngine's (AGENT.md 4.1); it is kept in
+        self.last_decision for the caller that has to ask."""
+        ctx = getattr(self.conn, "context", None) or {}
+        self.policy.active_scene = ctx.get("active_scene") or None
+        self.policy.current_script = (ctx.get("current_script") or {}).get("path")
+        d = self.last_decision = self.policy.evaluate(name, args)
+        self.stats.decisions[d.outcome] = self.stats.decisions.get(d.outcome, 0) + 1
+        if d.outcome != "deny":
+            return None
+        if d.stage == "mode":
+            self.stats.mode_rejections += 1
+        elif d.stage == "schema" and name in self.visible:
             self.stats.schema_rejections += 1
-            return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": errors}
-        return None
+            return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": schemas.tool_args_errors(name, args)}
+        else:
+            self.stats.policy_denials.append({"tool": name, "code": d.code, "stage": d.stage, "checkpoint": d.checkpoint})
+        return d.error()
 
     # ---- 2-4. route, record, retry ------------------------------------------------------
     async def call(self, call_id: str, name: str, args: dict, *, undo_label: str | None = None, on_start=None) -> dict:
@@ -85,6 +100,12 @@ class ToolGateway:
             await on_start()
         if self.proposals is not None and is_edit_tool(name):
             return await self.proposals.propose(name, args)
+        if self.last_decision.outcome == "ask" and self.policy.enforce_plan:
+            # An "ask" may only proceed through a review the developer answers (a change group). With no
+            # such path for this call, it is refused - never executed on the model's say-so.
+            self.stats.policy_denials.append({"tool": name, "code": "POLICY_REQUIRES_APPROVAL", "stage": "ask",
+                                              "checkpoint": self.last_decision.checkpoint})
+            return {"error": "POLICY_REQUIRES_APPROVAL", "message": f"{name} 需要开发者确认，当前没有可用的确认途径"}
         store = getattr(self.conn, "store", None)
         rid = request_id_for(self.session_id, call_id)
         digest = args_sha256(args)

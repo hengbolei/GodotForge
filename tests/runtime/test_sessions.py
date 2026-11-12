@@ -38,7 +38,7 @@ def env(tmp_path, monkeypatch):
     provider_registry.reset()
 
 
-def run(env: Path, script: list[dict], body, lsp: bool = False):
+def run(env: Path, script: list[dict], body, lsp: bool = False, project_root: str | None = None):
     """Start the Runtime in-process with a Fake Provider, run body(editor, fake), then check all traffic.
     lsp: also start a mock GDScript language server (editor.lsp) and report its port in the handshake."""
     fake = FakeProvider(script)
@@ -46,7 +46,7 @@ def run(env: Path, script: list[dict], body, lsp: bool = False):
 
     async def main():
         rt = asyncio.create_task(amain("serve", "test", None))
-        editor = MockEditor(env, "test")
+        editor = MockEditor(env, "test", **({"project_root": project_root} if project_root else {}))
         editor.scripts["res://player.gd"] = PLAYER_GD
         editor.lsp = MockLsp() if lsp else None
         if editor.lsp is not None:

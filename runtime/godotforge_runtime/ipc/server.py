@@ -23,6 +23,7 @@ from websockets.exceptions import ConnectionClosed
 
 from .. import PROTOCOL_VERSION, __version__, logs, schemas
 from ..config import project_dir
+from ..policy import config as policy_config
 from ..procutil import is_process_alive
 from ..providers import registry as provider_registry
 from ..blobs import BlobStore
@@ -245,6 +246,10 @@ class Runtime:
                     p["unavailable_reason"] = "本项目已禁止外发"
         return listing
 
+    @staticmethod
+    def _root(conn: EditorConnection) -> str | None:
+        return (conn.hello.get("project") or {}).get("root")
+
     CONTROL_PLANE = {name for name, spec in schemas.registry()["methods"].items() if spec.get("control_plane")}
 
     async def _dispatch_request(self, conn: EditorConnection, msg: dict) -> None:
@@ -293,7 +298,16 @@ class Runtime:
             else:
                 await conn.respond(rid, chunk)
         elif method == "policy.get":
-            await conn.respond(rid, {"egress": conn.store.egress()})
+            await conn.respond(rid, {"egress": conn.store.egress(), "autonomy": policy_config.describe(self._root(conn))})
+        elif method == "policy.update" and "autonomy" in params and "egress" not in params:
+            a = params["autonomy"]
+            try:
+                autonomy = policy_config.update(self._root(conn), str(a.get("scope", "")), dict(a.get("levels", {})))
+            except (ValueError, OSError) as e:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", str(e))
+                return
+            self.log.info("autonomy updated (%s): %s", a.get("scope"), a.get("levels"))
+            await conn.respond(rid, {"egress": conn.store.egress(), "autonomy": autonomy})
         elif method == "policy.update":
             e = params.get("egress", {})
             unknown = [p for p in e.get("granted", []) if provider_registry.get(p) is None]
@@ -302,7 +316,15 @@ class Runtime:
                 return
             state = conn.store.set_egress(e.get("mode"), e.get("granted"))
             self.log.info("egress policy updated: %s", state)
-            await conn.respond(rid, {"egress": state})
+            autonomy = policy_config.describe(self._root(conn))
+            if "autonomy" in params:   # both in one request: egress first, then autonomy
+                a = params["autonomy"]
+                try:
+                    autonomy = policy_config.update(self._root(conn), str(a.get("scope", "")), dict(a.get("levels", {})))
+                except (ValueError, OSError) as err:
+                    await conn.respond_error(rid, "INVALID_ARGUMENT", str(err))
+                    return
+            await conn.respond(rid, {"egress": state, "autonomy": autonomy})
         elif method == "egress.grant":
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:
