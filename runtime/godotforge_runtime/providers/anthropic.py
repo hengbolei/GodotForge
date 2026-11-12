@@ -38,6 +38,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Models that accept the scalar `fallbacks: "default"` form.
 FALLBACK_MODELS = {"claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"}
 NON_STREAMING_MAX_TOKENS = 16000   # keeps a non-streaming request well inside HTTP timeouts
+STREAMING_MAX_TOKENS = 64000
 
 
 # ---- format translation (pure functions, unit-tested) ----------------------------------
@@ -170,15 +171,21 @@ class AnthropicProvider:
     def available(self) -> tuple[bool, str]:
         return (True, "") if credentials.has(self.cfg.key_env) else (False, f"未设置 {self.cfg.key_env}（环境变量或系统凭据库）")
 
-    def build_request(self, messages: list[dict], tools: list[dict] | None) -> tuple[dict, bool]:
-        """Request kwargs for messages.create, and whether the beta endpoint is needed."""
+    def build_request(self, messages: list[dict], tools: list[dict] | None, *, streaming: bool = False) -> tuple[dict, bool]:
+        """Request kwargs for messages.create / messages.stream, and whether the beta endpoint is needed."""
         prof = self.profile()
         system, msgs = to_anthropic_messages(messages)
-        req: dict = {"model": self.model, "max_tokens": min(prof.max_output, NON_STREAMING_MAX_TOKENS), "messages": msgs}
+        cap = STREAMING_MAX_TOKENS if streaming else NON_STREAMING_MAX_TOKENS
+        req: dict = {"model": self.model, "max_tokens": min(prof.max_output, cap), "messages": msgs}
         if system:
             req["system"] = system
         if tools:
             req["tools"] = to_anthropic_tools(tools)
+            if streaming:
+                # Tool inputs stream as generated; the loop validates every input against its
+                # schema and never runs tool calls from a turn cut off by max_tokens.
+                for t in req["tools"]:
+                    t["eager_input_streaming"] = True
             req["tool_choice"] = {"type": "auto"}
         if prof.prompt_caching:
             req["cache_control"] = {"type": "ephemeral"}
@@ -191,18 +198,25 @@ class AnthropicProvider:
             req["fallbacks"] = "default"
         return req, beta
 
-    async def generate(self, messages: list[dict], tools: list[dict] | None = None, *, timeout: float = 120.0) -> Reply:
+    async def generate(self, messages: list[dict], tools: list[dict] | None = None, *, timeout: float = 120.0,
+                       on_text=None) -> Reply:
         import anthropic  # imported lazily: the Runtime must start even if the SDK is missing
 
         key = credentials.get(self.cfg.key_env)
         if not key:
             raise RuntimeError(f"未设置 {self.cfg.key_env}")
-        req, beta = self.build_request(messages, tools)
+        req, beta = self.build_request(messages, tools, streaming=on_text is not None)
         client = anthropic.AsyncAnthropic(api_key=key, base_url=self.cfg.base_url, timeout=timeout,
                                           max_retries=self._max_retries, http_client=self._http_client)
         try:
             api = client.beta.messages if beta else client.messages
-            resp = await api.create(**req)
+            if on_text is None:
+                resp = await api.create(**req)
+            else:
+                async with api.stream(**req) as stream:
+                    async for delta in stream.text_stream:
+                        await on_text(delta)
+                    resp = await stream.get_final_message()
         finally:
             if self._http_client is None:   # an injected client belongs to the caller
                 await client.close()

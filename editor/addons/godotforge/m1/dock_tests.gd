@@ -1,0 +1,116 @@
+@tool
+extends RefCounted
+## M1 Dock test (scripts/m1_dock.ps1): drives the real Dock against a Runtime that uses the
+## Fake Provider script written by the test script. Checks streaming, BBCode safety, follow-up,
+## cancel, provider switch (and that the saved choice is restored), new conversation.
+
+const ANSWER1 := "res://player.gd:6 每帧把 velocity 设为 ZERO。注意 [b]这不是粗体[/b]。"
+const ANSWER2_HEAD := "下面详细解释"
+
+var plugin
+var checks: Array = []
+var _deltas := 0
+
+
+func _init(p) -> void:
+	plugin = p
+
+
+func _wait(cond: Callable, timeout := 10.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() - t0 > int(timeout * 1000.0):
+			return false
+		await plugin.get_tree().process_frame
+	return true
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	checks.append({"name": name, "ok": ok, "detail": detail})
+	print("GodotForge dock test: [%s] %s %s" % ["PASS" if ok else "FAIL", name, "" if detail == null else str(detail)])
+
+
+func _on_note(method: String, params: Dictionary) -> void:
+	if method == "task.event" and params.get("type", "") == "text_delta":
+		_deltas += 1
+
+
+func run() -> Dictionary:
+	var dock = plugin.dock
+	var es := EditorInterface.get_editor_settings()
+	var had_saved := es.has_setting(plugin.PROVIDER_SETTING)
+	var saved_before = es.get_setting(plugin.PROVIDER_SETTING) if had_saved else null
+	plugin.ipc.notification_received.connect(_on_note)
+
+	var ok: bool = await _wait(func(): return plugin.ipc.is_open() and dock.provider_count() > 0, 30.0)
+	_check("connected and provider list shown", ok, dock.provider_count())
+	_check("default provider selected in picker", dock.selected_provider() == "fake", dock.selected_provider())
+
+	# 1. streamed answer, rendered as plain text (model output is not BBCode)
+	dock.submit("为什么角色不动？")
+	_check("running state shown while answering", await _wait(func(): return dock.is_running(), 5.0))
+	ok = await _wait(func(): return not dock.is_running(), 20.0)
+	var text: String = dock.log_text()
+	_check("streamed answer completed", ok and text.contains(ANSWER1), _deltas)
+	_check("answer arrived in several deltas", _deltas > 1, _deltas)
+	_check("tool use is shown", text.contains("查看 script.read ok"))
+	_check("model text is not interpreted as BBCode", text.contains("[b]这不是粗体[/b]"))
+	var sid: String = plugin.session_id
+	_check("conversation id kept for follow-ups", not sid.is_empty(), sid)
+
+	# 2. follow-up in the same conversation, cancelled mid-stream
+	var before := _deltas
+	dock.submit("再详细解释一下")
+	ok = await _wait(func(): return _deltas >= before + 2, 10.0)
+	dock.press_cancel()
+	ok = ok and await _wait(func(): return not dock.is_running(), 10.0)
+	text = dock.log_text()
+	_check("cancel stops the answer", ok and text.contains("已取消"))
+	_check("partial answer stays visible", text.contains(ANSWER2_HEAD), text.right(160))
+	_check("follow-up used the same conversation", plugin.session_id == sid, plugin.session_id)
+	var after_cancel := _deltas
+	await plugin.get_tree().create_timer(0.5).timeout
+	_check("no text after cancel", _deltas == after_cancel, _deltas - after_cancel)
+
+	# 3. switch provider from the picker; the choice is saved in editor settings
+	ok = dock.select_provider("deepseek")
+	ok = ok and await _wait(func(): return dock.log_text().contains("已切换到 DeepSeek"), 5.0)
+	_check("provider switched from the picker", ok)
+	_check("choice saved in editor settings", str(es.get_setting(plugin.PROVIDER_SETTING)) == "deepseek")
+	ok = await _wait(func(): return dock.selected_provider() == "deepseek", 5.0)
+	_check("picker reflects the Runtime's selection", ok, dock.selected_provider())
+
+	# 4. new conversation
+	dock._on_new_conversation()
+	_check("new conversation clears the conversation id", plugin.session_id.is_empty())
+
+	if not DisplayServer.get_name() == "headless":
+		# The dock shares a tab container with the Inspector; bring it to the front for the picture.
+		var parent: Node = dock.get_parent()
+		while parent != null and not (parent is TabContainer):
+			parent = parent.get_parent()
+		if parent is TabContainer:
+			var node: Node = dock
+			while node.get_parent() != parent:
+				node = node.get_parent()
+			parent.current_tab = node.get_index()
+		await plugin.get_tree().create_timer(0.5).timeout
+		var img: Image = EditorInterface.get_base_control().get_viewport().get_texture().get_image()
+		if parent is TabContainer:   # keep only the dock panel
+			var r := Rect2i((parent as Control).get_global_rect())
+			img = img.get_region(r.intersection(Rect2i(Vector2i.ZERO, img.get_size())))
+		var shot := ProjectSettings.globalize_path("res://").path_join("../docs/m1/dock_screenshot.png").simplify_path()
+		img.save_png(shot)
+
+	# restore the developer's own setting
+	if had_saved:
+		es.set_setting(plugin.PROVIDER_SETTING, saved_before)
+	else:
+		es.erase(plugin.PROVIDER_SETTING)
+	plugin.ipc.notification_received.disconnect(_on_note)
+
+	var all_ok := true
+	for c in checks:
+		all_ok = all_ok and c["ok"]
+	return {"ok": all_ok, "display": DisplayServer.get_name(), "checks": checks,
+		"generated_at": Time.get_datetime_string_from_system(true)}

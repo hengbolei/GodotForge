@@ -33,7 +33,7 @@
 | 2 | I1-1、I1-2、P1-2 | 协议扩展（task.cancel、provider.*、更完整的上下文、errors / script 工具）；Fake Provider；Mock Editor | 已完成 |
 | 3 | A1-2 | Provider 层 v1：OpenAI 兼容（DeepSeek、本地）、Anthropic 适配器、能力档案、系统凭据库 | 已完成（Anthropic 仅离线测试，有 Key 后实测） |
 | 4 | A1-3、G1-3 | 只读工具（`script.read`、`errors.read`、`editor.context` 扩展）、上下文选择、Runtime 侧 LSP 客户端 | 进行中（只读工具与编辑器上下文已完成；LSP 客户端、上下文选择未做） |
-| 5 | G1-1、G1-2、G1-4 | 插件：自动启动 Runtime、断线降级与重连、Dock 流式输出、模型选择、取消 | 进行中（自动启动、降级与重连已完成） |
+| 5 | G1-1、G1-2、G1-4 | 插件：自动启动 Runtime、断线降级与重连、Dock 流式输出、模型选择、取消 | 已完成（Dock 流式输出、模型选择、取消见 4.4） |
 | 6 | G1-5 | Rust EditorHost：工程扫描与哈希 | 未开始 |
 | 7 | A1-4、P1-3、P0-1 | 最低外发控制；评测集 v1（只读理解类 ≥10）；本地模型实测与 manifest | 未开始 |
 | 8 | P1-1、I1-3 | 本地 CI 脚本；退出标准验收 | 未开始 |
@@ -129,3 +129,37 @@ M0 移交事项一并处理：精简给模型看的工具清单（O-15）、`deb
 **过程中发现：** SDK 2.x 用 `Authorization: Bearer` 而不是 `x-api-key` 发送 Key，beta 请求也不再在 URL 上加 `?beta=true`。测试按实际行为修正；日志脱敏规则本来就覆盖 Bearer。
 
 **尚未验证：** Anthropic 没有真实调用过（无 Key）。有 Key 后需要实测：工具调用、思考块回传、提示缓存命中、拒绝回退，并把结果写入 measured 档案。
+
+### 4.4 Dock：流式输出、模型选择、取消（2026-11-12）
+
+![Dock 截图](dock_screenshot.png)
+
+（截图由 `scripts/m1_dock.ps1 -Gui` 自动生成；对话内容来自 Fake Provider 脚本。）
+
+**Dock（`dock.gd`，G1-4）**
+- 顶部：连接状态；模型下拉框（标注云端 / 本地；不可用的项置灰，悬停显示原因；云端项提示“问题与相关工程内容会发送到该服务”）；“新对话”。
+- 中部：对话记录。模型输出按纯文本显示（`[` 转义），不会被当成 BBCode 解析。工具调用显示为一行“· 查看 script.read ok”，结束时显示 token 用量。
+- 底部：输入框、发送、取消。回答进行中禁止再发送、禁止切换模型；断线时整体禁用，重连后恢复。
+- 同一对话中的追问自动带上会话 ID；“新对话”清空会话 ID。
+- 模型选择保存在编辑器设置 `godotforge/provider/selected`，重连或重启后自动恢复（模型可用时）。Runtime 侧也按编辑器实例记住选择，重连不丢。
+
+**Runtime**
+- 三个适配器都支持流式（`on_text` 回调）：OpenAI 兼容端解析 SSE 并按序号拼接工具调用片段，请求带 `include_usage`；Anthropic 用 SDK 的 `messages.stream()`，流式请求的 `max_tokens` 上限 64000，工具开启 `eager_input_streaming`；Fake 可按脚本分块并延迟。
+- `TextStream` 把文本片段合并成 `text_delta` 事件（每 48 字或 80ms 一次），既保持流畅又不会每个字一条持久化事件；最终回复比已流出的多出的部分（如截断、拒绝说明）会补发。
+- 新事件：`tool_finished`（工具名 + 结果）、`budget`（token 用量，含缓存命中）。
+- 因长度上限被截断的回合里的工具调用**不执行**，并为每个调用补上错误结果，保证历史合法。
+- 取消：已显示的文字保留；该回合的问题和已显示的部分回答写入会话历史（标注“回答被开发者取消”），未完成的工具往来丢弃，追问时上下文连贯。
+
+**测试**
+- `scripts/m1_dock.ps1 [-Gui]`：在真实编辑器中驱动 Dock（Runtime 用 Fake Provider），16 项检查全部通过，无头与窗口模式各一次：连接与模型列表、发送、运行状态、流式多段、工具行、BBCode 不被解析、追问同一会话、流式中取消、部分回答保留、取消后无新文本、从下拉框切换模型、设置保存、下拉框与 Runtime 一致、新对话。测试结束恢复开发者原有的设置。
+- Dock 测试的全部流量录制为 `tests/contract/recordings/m1_dock.jsonl`，由合同测试逐条按 Schema 校验（真实 GDScript 端发出的 provider.* 与 task.cancel）。
+- 新增 `tests/runtime/test_streaming.py` 12 项：合并不丢字、多段回答与工具/用量事件、流式中取消、截断的工具调用不执行、模型选择跨重连保留、Anthropic 流式请求形状与 SSE 重组（含思考块签名）、OpenAI 兼容流式拼接工具调用、流式 HTTP 错误、以及下面两个回归。
+- 全部 151 项通过；回归：M0 往返（平均 7.8 ms）、生命周期 10/10、编辑器行为全部通过、DeepSeek 评测 5/5（现在走流式，输入 token 约 3.2 万）。
+
+**过程中发现并修正的问题**
+1. 会话被取消且尚无消息时，再次追问会因重复创建会话触发数据库唯一约束错误，请求得不到应答。改为按会话是否存在判断。
+2. 由环境变量创建的 Fake Provider 每次查找都重新构造，脚本从头开始（Dock 测试发现）。改为缓存单例。
+3. **检查本地模型是否可达的 TCP 探测在 Runtime 事件循环上同步执行**：Windows 上连接被拒也要等满 0.3s 超时，期间所有消息停顿。Dock 连接时会请求模型列表，因此 M0 往返的首个请求从约 30ms 变成 320ms（回归测试发现）。可用性检查改到线程中执行，并加了回归测试。
+4. Windows PowerShell 5.1 把不带 BOM 的 UTF-8 脚本当成 ANSI 读取，脚本里的中文导致解析失败。测试数据移到 `tests/fixtures/m1_dock_fake_script.json`，脚本保持纯 ASCII。
+
+**尚未验证：** 真实模型的流式输出只验证了 DeepSeek（评测）；Anthropic 与本地模型的流式要等有 Key 和第 7 步本地实测。Dock 的交互是脚本驱动的，还没有人工试用。

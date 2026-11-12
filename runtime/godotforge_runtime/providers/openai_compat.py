@@ -64,6 +64,21 @@ LOCAL_LLAMA = ProviderConfig(
 )
 
 
+def _reply(text: str, tool_calls: list[dict], usage: dict, finish: str) -> Reply:
+    calls = []
+    for tc in tool_calls:
+        raw = tc["function"].get("arguments") or "{}"
+        try:
+            args, err = json.loads(raw), None
+        except json.JSONDecodeError as e:
+            args, err = {}, str(e)
+        calls.append(ToolCall(tc["id"], from_fn_name(tc["function"]["name"]), args, raw, err))
+    raw_msg: dict = {"role": "assistant", "content": text}
+    if tool_calls:
+        raw_msg["tool_calls"] = tool_calls
+    return Reply(text, calls, raw_msg, usage or {}, finish)
+
+
 class OpenAICompatProvider:
     def __init__(self, cfg: ProviderConfig, *, transport=None):
         self.cfg = cfg
@@ -96,28 +111,61 @@ class OpenAICompatProvider:
             h["Authorization"] = f"Bearer {key}"
         return h
 
-    async def generate(self, messages: list[dict], tools: list[dict] | None = None, *, timeout: float = 120.0) -> Reply:
+    async def generate(self, messages: list[dict], tools: list[dict] | None = None, *, timeout: float = 120.0,
+                       on_text=None) -> Reply:
         body: dict = {"model": self.cfg.model, "messages": sanitize(messages), "temperature": 0,
                       "max_tokens": self.profile().max_output}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
+        if on_text is not None:
+            return await self._generate_streaming(body, on_text, timeout)
         async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
             r = await client.post(f"{self.cfg.base_url}/chat/completions", headers=self._headers(), json=body)
             r.raise_for_status()
             data = r.json()
         msg = data["choices"][0]["message"]
-        calls = []
-        for tc in msg.get("tool_calls") or []:
-            raw = tc["function"].get("arguments") or "{}"
-            try:
-                args, err = json.loads(raw), None
-            except json.JSONDecodeError as e:
-                args, err = {}, str(e)
-            calls.append(ToolCall(tc["id"], from_fn_name(tc["function"]["name"]), args, raw, err))
-        raw_msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
-        return Reply(msg.get("content") or "", calls, raw_msg, data.get("usage", {}),
-                     data["choices"][0].get("finish_reason") or "")
+        return _reply(msg.get("content") or "", msg.get("tool_calls") or [], data.get("usage", {}),
+                      data["choices"][0].get("finish_reason") or "")
+
+    async def _generate_streaming(self, body: dict, on_text, timeout: float) -> Reply:
+        """SSE Chat Completions: text deltas go to on_text; tool-call fragments are joined by index."""
+        body = {**body, "stream": True, "stream_options": {"include_usage": True}}
+        text: list[str] = []
+        calls: dict[int, dict] = {}
+        usage: dict = {}
+        finish = ""
+        async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
+            async with client.stream("POST", f"{self.cfg.base_url}/chat/completions",
+                                     headers=self._headers(), json=body) as r:
+                if r.status_code >= 400:
+                    await r.aread()
+                    r.raise_for_status()
+                async for line in r.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    payload = line[5:].strip()
+                    if payload == "[DONE]":
+                        break
+                    chunk = json.loads(payload)
+                    if chunk.get("usage"):
+                        usage = chunk["usage"]
+                    for choice in chunk.get("choices") or []:
+                        delta = choice.get("delta") or {}
+                        if delta.get("content"):
+                            text.append(delta["content"])
+                            await on_text(delta["content"])
+                        for tc in delta.get("tool_calls") or []:
+                            slot = calls.setdefault(int(tc.get("index", 0)), {"id": "", "name": "", "arguments": ""})
+                            slot["id"] = tc.get("id") or slot["id"]
+                            fn = tc.get("function") or {}
+                            slot["name"] += fn.get("name") or ""
+                            slot["arguments"] += fn.get("arguments") or ""
+                        finish = choice.get("finish_reason") or finish
+        tool_calls = [{"id": c["id"] or f"call_{i}", "type": "function",
+                       "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
+                      for i, c in sorted(calls.items())]
+        return _reply("".join(text), tool_calls, usage, finish)
 
     async def stream_text(self, messages: list[dict], *, max_chunks: int | None = None, timeout: float = 120.0):
         """Yield text deltas. Stops early after max_chunks (used to test cancellation)."""

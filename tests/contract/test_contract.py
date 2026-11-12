@@ -143,7 +143,9 @@ def _mutations():
 @pytest.mark.skipif(not RECORDINGS, reason="no recordings; run scripts/m0_roundtrip.ps1 first")
 @pytest.mark.parametrize("mutate", _mutations(), ids=lambda f: f.__name__)
 def test_checker_detects_broken_traffic(mutate):
-    lines = [json.loads(l) for l in RECORDINGS[-1].read_text(encoding="utf-8").splitlines() if l.strip()]
+    # the M0 round trip exercises every tool, including scene edits and negative tests
+    src = next(p for p in RECORDINGS if p.name == "m0_roundtrip.jsonl")
+    lines = [json.loads(l) for l in src.read_text(encoding="utf-8").splitlines() if l.strip()]
     assert not check_recording(lines)
     assert mutate(lines), "mutation not applicable to this recording"
     assert check_recording(lines), f"checker missed: {mutate.__name__}"

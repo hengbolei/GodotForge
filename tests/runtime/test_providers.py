@@ -51,8 +51,46 @@ def env(tmp_path, monkeypatch):
     provider_registry.reset()
 
 
+def sse(message: dict, chunk: int = 6) -> bytes:
+    """Server-sent events equivalent to one Messages API response (for streaming requests)."""
+    out: list[str] = []
+
+    def add(kind: str, data: dict) -> None:
+        out.append(f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n")
+
+    usage = message["usage"]
+    add("message_start", {"type": "message_start", "message": {**message, "content": [], "stop_reason": None,
+                                                               "stop_details": None, "usage": {**usage, "output_tokens": 1}}})
+    for i, b in enumerate(message["content"]):
+        if b["type"] == "text":
+            add("content_block_start", {"type": "content_block_start", "index": i, "content_block": {"type": "text", "text": ""}})
+            for j in range(0, len(b["text"]), chunk):
+                add("content_block_delta", {"type": "content_block_delta", "index": i,
+                                            "delta": {"type": "text_delta", "text": b["text"][j:j + chunk]}})
+        elif b["type"] == "thinking":
+            add("content_block_start", {"type": "content_block_start", "index": i,
+                                        "content_block": {"type": "thinking", "thinking": "", "signature": ""}})
+            add("content_block_delta", {"type": "content_block_delta", "index": i,
+                                        "delta": {"type": "signature_delta", "signature": b["signature"]}})
+        elif b["type"] == "tool_use":
+            add("content_block_start", {"type": "content_block_start", "index": i,
+                                        "content_block": {"type": "tool_use", "id": b["id"], "name": b["name"], "input": {}}})
+            raw = json.dumps(b["input"], ensure_ascii=False)
+            for part in (raw[:len(raw) // 2], raw[len(raw) // 2:]):
+                add("content_block_delta", {"type": "content_block_delta", "index": i,
+                                            "delta": {"type": "input_json_delta", "partial_json": part}})
+        add("content_block_stop", {"type": "content_block_stop", "index": i})
+    add("message_delta", {"type": "message_delta",
+                          "delta": {"stop_reason": message["stop_reason"], "stop_sequence": None,
+                                    "stop_details": message.get("stop_details")},
+                          "usage": usage})
+    add("message_stop", {"type": "message_stop"})
+    return "".join(out).encode("utf-8")
+
+
 class Replay:
-    """MockTransport handler: answers each request with the next scripted response and records it."""
+    """MockTransport handler: answers each request with the next scripted response and records it.
+    Streaming requests get the same response as server-sent events."""
 
     def __init__(self, responses: list[tuple[int, dict, dict]]):
         self.responses = list(responses)
@@ -62,6 +100,8 @@ class Replay:
         self.requests.append({"url": str(request.url), "headers": dict(request.headers),
                               "body": json.loads(request.content or b"{}")})
         status, body, headers = self.responses.pop(0)
+        if status == 200 and self.requests[-1]["body"].get("stream"):
+            return httpx2.Response(200, content=sse(body), headers={"request-id": "req_test", "content-type": "text/event-stream"})
         return httpx2.Response(status, json=body, headers={"request-id": "req_test", **headers})
 
 

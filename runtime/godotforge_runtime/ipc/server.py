@@ -90,6 +90,7 @@ class Runtime:
         self.stores: dict[str, Store] = {}
         self.tasks: dict[str, asyncio.Task] = {}
         self.links: dict[str, EditorLink] = {}
+        self.selected_provider: dict[str, str] = {}   # editor instance -> provider id (survives reconnects)
 
     # ---- storage --------------------------------------------------------------
     def store_for(self, project_root: str) -> Store:
@@ -121,8 +122,8 @@ class Runtime:
             instance = str(conn.hello.get("editor_instance_id", "default"))
             link = self.links.setdefault(instance, EditorLink())
             conn.link = link
-            if link.conn is None:
-                conn.provider_id = provider_registry.default_id()
+            # Availability checks may touch the network (local endpoint probe): keep them off the event loop.
+            conn.provider_id = self.selected_provider.get(instance) or await asyncio.to_thread(provider_registry.default_id)
 
             resume = params.get("resume") or {}
             await conn.respond(str(msg["id"]), {
@@ -214,8 +215,9 @@ class Runtime:
             if session_id in self.tasks and not self.tasks[session_id].done():
                 await conn.respond_error(rid, "POLICY_DENIED", "this session is still running")
                 return
-            history = conn.store.messages(session_id) if conn.store.session(session_id) else []
-            if not history:
+            exists = conn.store.session(session_id) is not None
+            history = conn.store.messages(session_id) if exists else []
+            if not exists:
                 conn.store.create_session(session_id, mode, conn.provider_id, str(params.get("text", "")))
             await conn.respond(rid, {"session_id": session_id})
             ctx = params.get("context", {})
@@ -228,13 +230,14 @@ class Runtime:
         elif method == "task.cancel":
             await conn.respond(rid, await self._cancel(conn, str(params.get("session_id", ""))))
         elif method == "provider.list":
-            await conn.respond(rid, provider_registry.describe(conn.provider_id))
+            await conn.respond(rid, await asyncio.to_thread(provider_registry.describe, conn.provider_id))
         elif method == "provider.select":
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {pid!r}")
                 return
             conn.provider_id = pid
+            self.selected_provider[str(conn.hello.get("editor_instance_id", "default"))] = pid
             self.log.info("provider selected: %s", pid)
             await conn.respond(rid, {"selected": pid})
         else:
@@ -244,14 +247,18 @@ class Runtime:
                            history: list[dict]) -> None:
         from ..agent import run_task
         await conn.event(session_id, "session_state", message="running")
+        trace: dict = {}
         try:
-            trace = await run_task(conn, session_id, text, mode=mode, history=history)
+            await run_task(conn, session_id, text, mode=mode, history=history, trace=trace)
         except asyncio.CancelledError:
+            # Keep the question and whatever answer was shown, so a follow-up has the context.
+            for m in trace.get("new_messages", []):
+                conn.store.append_message(session_id, m)
             conn.store.set_state(session_id, "CANCELLED")
             return
         for m in trace.get("new_messages", []):
             conn.store.append_message(session_id, m)
-        state = "COMPLETED" if trace.get("stop") == "done" else "FAILED"
+        state = "COMPLETED" if trace.get("stop") in ("done", "refusal") else "FAILED"
         conn.store.set_state(session_id, state)
         await conn.event(session_id, "session_state", message=state.lower())
 

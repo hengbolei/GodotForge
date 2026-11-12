@@ -177,7 +177,7 @@ def test_resume_after_disconnect_mid_session(env):
         end = await ed.wait_event(done)
         assert end["message"] == "completed"
         texts = [e["text"] for e in ed.events if e["type"] == "text_delta"]
-        assert texts == ["断线期间产生的回答"], "missed events replayed exactly once"
+        assert "".join(texts) == "断线期间产生的回答", "missed (streamed) events replayed exactly once"
         seqs = [e["sequence"] for e in ed.events if e["session_id"] == sid]
         assert seqs == sorted(seqs) and len(seqs) == len(set(seqs)) and seqs[0] == 1, seqs
         assert seqs == list(range(1, seqs[-1] + 1)), "no gaps after resume"

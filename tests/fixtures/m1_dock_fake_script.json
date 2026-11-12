@@ -1,0 +1,5 @@
+[
+  {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://addons/godotforge/plugin.cfg"}}]},
+  {"text": "res://player.gd:6 每帧把 velocity 设为 ZERO。注意 [b]这不是粗体[/b]。", "chunk": 3, "chunk_delay": 0.01},
+  {"text": "下面详细解释：move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。move_and_slide() 使用 velocity 计算位移，而 velocity 在每一帧开始时都被清零，所以角色停在原地。", "chunk": 2, "chunk_delay": 0.05}
+]

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 from .. import logs, schemas
 from ..ipc.connection import EditorConnection, ToolError
@@ -39,20 +40,22 @@ def tool_manifest(mode: str = "execute") -> list[dict]:
 
 
 async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: str = "execute",
-                   provider=None, history: list[dict] | None = None) -> dict:
+                   provider=None, history: list[dict] | None = None, stream: bool = True,
+                   trace: dict | None = None) -> dict:
     """Run one turn of a session. Returns a trace (used by tests and evaluations).
 
     history: earlier messages of this session (follow-up questions). New messages are
     returned in trace["new_messages"] for the caller to persist."""
-    trace: dict = {"turns": 0, "tool_calls": [], "tool_errors": 0, "schema_rejections": 0,
+    trace = trace if trace is not None else {}
+    trace.update({"turns": 0, "tool_calls": [], "tool_errors": 0, "schema_rejections": 0,
                    "mode_rejections": 0, "result_schema_violations": [], "final_text": "", "stop": "",
-                   "prompt_tokens": 0, "completion_tokens": 0, "new_messages": []}
+                   "prompt_tokens": 0, "completion_tokens": 0, "new_messages": []})
     log = logs.get()
     if conn.store is not None and conn.store.session(session_id) is None:
         conn.store.create_session(session_id, mode, None, text)
     if provider is None:
-        provider = provider_registry.get(getattr(conn, "provider_id", None) or provider_registry.default_id())
-    ok, reason = provider.available() if provider else (False, "未知的 Provider")
+        provider = provider_registry.get(getattr(conn, "provider_id", None) or await asyncio.to_thread(provider_registry.default_id))
+    ok, reason = await asyncio.to_thread(provider.available) if provider else (False, "未知的 Provider")
     if not ok:
         await conn.event(session_id, "error", message=f"模型不可用：{reason}")
         trace["stop"] = "provider_unavailable"
@@ -68,23 +71,33 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     messages.append(user_msg)
     first_new = len(messages) - 1
     tools = tool_manifest(mode)
+    streamer = TextStream(conn, session_id)
     try:
         for _ in range(MAX_TURNS):
-            reply = await provider.generate(messages, tools)
+            reply = await provider.generate(messages, tools, on_text=streamer if stream else None)
             trace["turns"] += 1
             trace["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0) or 0)
             trace["completion_tokens"] += int(reply.usage.get("completion_tokens", 0) or 0)
             trace["cache_read_tokens"] = trace.get("cache_read_tokens", 0) + int(reply.usage.get("cache_read_tokens", 0) or 0)
             if reply.text:
                 trace["final_text"] = reply.text
-                await conn.event(session_id, "text_delta", text=reply.text)
-                await conn.event(session_id, "text_done")
+            await streamer.finish(reply.text)
             messages.append(reply.raw_message)
             if reply.stop_reason == "refusal":
                 trace["stop"] = "refusal"
+                await _budget(conn, session_id, trace)
+                return trace
+            if reply.tool_calls and reply.stop_reason in ("max_tokens", "length"):
+                # Tool input may be cut off: never run it. Answer each call so the history stays valid.
+                for call in reply.tool_calls:
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(
+                        {"error": "INVALID_ARGUMENT", "message": "输出被截断，工具调用未执行"}, ensure_ascii=False)})
+                trace["stop"] = "truncated"
+                await conn.event(session_id, "error", message="模型输出达到长度上限，工具调用未执行")
                 return trace
             if not reply.tool_calls:
                 trace["stop"] = "done"
+                await _budget(conn, session_id, trace)
                 return trace
             for call in reply.tool_calls:
                 rec = {"name": call.name, "arguments": call.arguments}
@@ -93,11 +106,14 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                     trace["tool_errors"] += 1
                     rec["error"] = content["error"]
                 trace["tool_calls"].append(rec)
+                await conn.event(session_id, "tool_finished",
+                                 message=f"{call.name} {'ok' if 'error' not in content else content['error']}")
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(content, ensure_ascii=False)})
         trace["stop"] = "max_turns"
         await conn.event(session_id, "error", message=f"达到 {MAX_TURNS} 轮上限，已停止")
     except asyncio.CancelledError:
         trace["stop"] = "cancelled"
+        await streamer.finish(None)   # whatever was already generated stays visible
         await conn.event(session_id, "session_state", message="cancelled")
         raise
     except Exception as e:  # surface everything to the Dock; details go to the (redacted) log
@@ -105,8 +121,64 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         log.exception("session %s failed", session_id)
         await conn.event(session_id, "error", message=f"{type(e).__name__}: {e}")
     finally:
-        trace["new_messages"] = messages[first_new:]
+        if trace["stop"] == "cancelled":
+            # Tool exchanges of an unfinished turn are dropped (they may lack results); the question
+            # and the text the developer already saw are kept.
+            partial = streamer.shown.strip()
+            trace["new_messages"] = [user_msg] + ([{"role": "assistant", "content": partial + "\n（回答被开发者取消）"}]
+                                                  if partial else [])
+        else:
+            trace["new_messages"] = messages[first_new:]
     return trace
+
+
+class TextStream:
+    """Turns provider text fragments into text_delta events.
+
+    Fragments are coalesced (every FLUSH_CHARS characters or FLUSH_SECONDS) so a long answer is a
+    few dozen persisted events, not thousands. finish() emits whatever the final reply adds beyond
+    what was streamed (e.g. a refusal note), then text_done."""
+
+    FLUSH_CHARS = 48
+    FLUSH_SECONDS = 0.08
+
+    def __init__(self, conn, session_id: str):
+        self.conn, self.session_id = conn, session_id
+        self.buf: list[str] = []
+        self.sent = ""
+        self.shown = ""          # all text shown in this run, across turns
+        self.last = time.monotonic()
+
+    async def __call__(self, delta: str) -> None:
+        self.buf.append(delta)
+        if sum(map(len, self.buf)) >= self.FLUSH_CHARS or time.monotonic() - self.last >= self.FLUSH_SECONDS:
+            await self.flush()
+
+    async def flush(self) -> None:
+        if self.buf:
+            text = "".join(self.buf)
+            self.buf.clear()
+            self.sent += text
+            self.shown += text
+            await self.conn.event(self.session_id, "text_delta", text=text)
+        self.last = time.monotonic()
+
+    async def finish(self, full_text: str | None) -> None:
+        await self.flush()
+        rest = ""
+        if full_text:
+            rest = full_text[len(self.sent):] if full_text.startswith(self.sent) else ("\n" + full_text if self.sent else full_text)
+        if rest:
+            self.shown += rest
+            await self.conn.event(self.session_id, "text_delta", text=rest)
+        if self.sent or rest:
+            await self.conn.event(self.session_id, "text_done")
+        self.sent = ""
+
+
+async def _budget(conn, session_id: str, trace: dict) -> None:
+    await conn.event(session_id, "budget", message=f"tokens 输入 {trace['prompt_tokens']} / 输出 {trace['completion_tokens']}"
+                     + (f"（缓存命中 {trace['cache_read_tokens']}）" if trace.get("cache_read_tokens") else ""))
 
 
 async def _run_tool(conn, session_id, call, visible, mode, trace) -> dict:

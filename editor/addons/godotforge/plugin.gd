@@ -13,6 +13,7 @@ const ApiProbe := preload("res://addons/godotforge/m0/api_probe.gd")
 const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
 const CONTEXT_DEBOUNCE := 0.3
+const PROVIDER_SETTING := "godotforge/provider/selected"
 
 var ipc
 var executor
@@ -24,6 +25,8 @@ var _next_ensure := 0.0
 var _context_dirty := false
 var _context_due := 0.0
 var _errors_seen := 0
+var session_id := ""          # current conversation; "" = the next question starts a new one
+var providers: Array = []     # last provider.list result
 
 
 func _enter_tree() -> void:
@@ -44,6 +47,9 @@ func _enter_tree() -> void:
 
 	dock = AgentDock.new()
 	dock.send_requested.connect(_on_send)
+	dock.cancel_requested.connect(_on_cancel)
+	dock.provider_selected.connect(_on_provider_selected)
+	dock.new_conversation_requested.connect(_on_new_conversation)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 
 	scene_changed.connect(executor.bump)
@@ -56,6 +62,8 @@ func _enter_tree() -> void:
 		_run_probe.call_deferred()
 	if OS.get_environment("GODOTFORGE_M0_BEHAVIOR") == "1":
 		_run_behavior.call_deferred()
+	if OS.get_environment("GODOTFORGE_TEST_DOCK") == "1":
+		_run_dock_tests.call_deferred()
 	set_process(true)
 
 
@@ -140,11 +148,46 @@ func _on_connected(info: Dictionary) -> void:
 		if _test_connects >= int(quit_after):
 			get_tree().quit(0)
 	dock.set_status("Runtime: 已连接 (%s)" % str(info.get("runtime_version", "?")))
+	dock.set_connected(true)
 	ipc.notify("context.update", executor.context())
+	refresh_providers(true)
 
 
 func _on_disconnected() -> void:
 	dock.set_status("Runtime: 已断开，重试中…")
+	dock.set_connected(false)
+
+
+## provider.list -> dock. On (re)connect, re-apply the developer's saved choice if it is available.
+func refresh_providers(apply_saved := false) -> void:
+	ipc.request("provider.list", {}, func(msg: Dictionary) -> void:
+		if not msg.has("result"):
+			return
+		providers = msg["result"].get("providers", [])
+		var selected = msg["result"].get("selected")
+		dock.set_providers(providers, selected)
+		var saved := str(EditorInterface.get_editor_settings().get_setting(PROVIDER_SETTING)) \
+			if EditorInterface.get_editor_settings().has_setting(PROVIDER_SETTING) else ""
+		if apply_saved and not saved.is_empty() and saved != str(selected):
+			for p in providers:
+				if str(p.get("id", "")) == saved and p.get("available", false):
+					_on_provider_selected(saved)
+	)
+
+
+func _on_provider_selected(provider_id: String) -> void:
+	ipc.request("provider.select", {"provider_id": provider_id,
+		"origin": {"kind": "ui", "widget": "dock", "action": "select_provider"}}, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			EditorInterface.get_editor_settings().set_setting(PROVIDER_SETTING, provider_id)
+			for p in providers:
+				if str(p.get("id", "")) == provider_id:
+					var where := "内容会发送到该服务" if p.get("egress", false) else "在本机运行"
+					dock.note("已切换到 %s · %s（%s）" % [str(p.get("label", "")), str(p.get("model", "")), where])
+		else:
+			dock.note("切换模型失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+		refresh_providers()
+	)
 
 
 func _on_request(id: String, method: String, params: Dictionary) -> void:
@@ -159,7 +202,6 @@ func _on_request(id: String, method: String, params: Dictionary) -> void:
 		ipc.respond(id, r["result"])
 	else:
 		ipc.respond_error(id, str(r.get("gf_code", "ENGINE_ERROR")), str(r.get("message", "")))
-	dock.append("[color=gray]工具 %s → %s (%d µs)[/color]" % [str(params.get("tool", "")), "ok" if r.get("ok", false) else str(r.get("gf_code", "")), us])
 
 
 func _on_notification(method: String, params: Dictionary) -> void:
@@ -172,29 +214,91 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				if params["session_id"] != ipc.resume_session_id:
 					ipc.resume_session_id = params["session_id"]
 				ipc.resume_sequence = seq
-			var t := str(params.get("type", ""))
-			if t == "text_delta":
-				dock.append_delta(str(params.get("text", "")))
-			elif t == "text_done":
-				dock.append("")
-			else:
-				dock.append("[color=gray][%s] %s[/color]" % [t, str(params.get("message", ""))])
+			_show_event(params)
 		"m0.done":
 			dock.append("M0 演示结束：%s" % ("通过" if params.get("ok", false) else "失败"))
 			if _autoquit:
 				get_tree().quit(0 if params.get("ok", false) else 1)
 
 
+func _show_event(params: Dictionary) -> void:
+	var t := str(params.get("type", ""))
+	var msg := str(params.get("message", ""))
+	var mine: bool = session_id.is_empty() or str(params.get("session_id", "")) == session_id
+	match t:
+		"text_delta":
+			dock.append_delta(str(params.get("text", "")))
+		"text_done":
+			dock.end_answer()
+		"tool_started":
+			pass  # tool_finished carries the outcome
+		"tool_finished":
+			dock.note("· 查看 " + msg)
+		"budget":
+			dock.note(msg)
+		"error":
+			dock.note(msg, "orange")
+		"session_state":
+			if msg == "running":
+				if mine:
+					dock.set_running(true)
+			elif msg in ["completed", "failed", "cancelled"]:
+				if msg == "cancelled":
+					dock.note("已取消", "orange")
+				elif msg == "failed":
+					dock.note("未完成", "orange")
+				if mine:
+					dock.set_running(false)
+		_:
+			dock.note("[%s] %s" % [t, msg])
+
+
 func _on_send(text: String) -> void:
 	if not ipc.is_open():
-		dock.append("[color=orange]Runtime 未连接[/color]")
+		dock.note("Runtime 未连接", "orange")
 		return
-	ipc.request("task.start", {
+	var params := {
 		"text": text,
 		"mode": "ask",
 		"origin": {"kind": "ui", "widget": "dock", "action": "send"},
 		"context": executor.context(),
-	})
+	}
+	if not session_id.is_empty():
+		params["session_id"] = session_id  # follow-up in the same conversation
+	dock.set_running(true)
+	ipc.request("task.start", params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			session_id = str(msg["result"].get("session_id", ""))
+		else:
+			dock.note("无法开始：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.set_running(false)
+	)
+
+
+func _on_cancel() -> void:
+	if session_id.is_empty() or not ipc.is_open():
+		return
+	ipc.request("task.cancel", {"session_id": session_id,
+		"origin": {"kind": "ui", "widget": "dock", "action": "cancel"}}, func(msg: Dictionary) -> void:
+		if not msg.has("result") or not msg["result"].get("cancelled", false):
+			dock.set_running(false)  # nothing was running any more
+	)
+
+
+func _on_new_conversation() -> void:
+	session_id = ""
+
+func _run_dock_tests() -> void:
+	var suite = load("res://addons/godotforge/m1/dock_tests.gd").new(self)
+	var report: Dictionary = await suite.run()
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m1/dock_report%s.json" % \
+		("" if DisplayServer.get_name() == "headless" else "_gui")).simplify_path()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	print("GodotForge dock report written: ", out)
+	get_tree().quit(0 if report.get("ok", false) else 1)
 
 
 func _run_behavior() -> void:

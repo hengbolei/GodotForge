@@ -9,6 +9,7 @@ from .fake import FakeProvider
 from .openai_compat import DEEPSEEK, LOCAL_LLAMA, OpenAICompatProvider
 
 _override: dict[str, object] = {}
+_env_fake: dict[str, FakeProvider] = {}   # GODOTFORGE_FAKE_SCRIPT path -> one instance (its script is consumed)
 
 
 def install(provider) -> None:
@@ -18,6 +19,7 @@ def install(provider) -> None:
 
 def reset() -> None:
     _override.clear()
+    _env_fake.clear()
 
 
 def all_providers() -> dict[str, object]:
@@ -26,9 +28,11 @@ def all_providers() -> dict[str, object]:
         "anthropic": AnthropicProvider(ANTHROPIC),
         "local": OpenAICompatProvider(LOCAL_LLAMA),
     }
-    fake = FakeProvider.from_env()
-    if fake is not None:
-        providers["fake"] = fake
+    path = os.environ.get("GODOTFORGE_FAKE_SCRIPT")
+    if path:
+        if path not in _env_fake:
+            _env_fake[path] = FakeProvider.from_env()
+        providers["fake"] = _env_fake[path]
     providers.update(_override)
     return providers
 
