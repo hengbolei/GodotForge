@@ -20,12 +20,19 @@ func bump(_a = null) -> void:
 	epoch += 1
 
 
+static func test_tools_enabled() -> bool:
+	return OS.get_environment("GODOTFORGE_TEST_TOOLS") == "1"
+
+
 func invoke(params: Dictionary) -> Dictionary:
 	var tool := str(params.get("tool", ""))
 	var args: Dictionary = params.get("arguments", {}) if typeof(params.get("arguments")) == TYPE_DICTIONARY else {}
 	if params.has("base_epoch") and params["base_epoch"] != null and int(params["base_epoch"]) != epoch:
 		return _err("EDITOR_STATE_CHANGED", "editor_epoch is %d, request was based on %d" % [epoch, int(params["base_epoch"])])
 	var label := str(params.get("undo_label", "AI: %s" % tool))
+	# debug.* open / save / close scenes and trigger undo on demand: test runs only (G2-1)
+	if tool.begins_with("debug.") and not test_tools_enabled():
+		return _err("UNSUPPORTED_OPERATION", "debug tools are only available in test runs (GODOTFORGE_TEST_TOOLS=1)")
 	var r: Dictionary
 	match tool:
 		"editor.context":

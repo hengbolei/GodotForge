@@ -11,6 +11,11 @@
       "ok": true
     },
     {
+      "detail": "debug tools are only available in test runs (GODOTFORGE_TEST_TOOLS=1)",
+      "name": "debug.* tools refused outside test runs (G2-1)",
+      "ok": true
+    },
+    {
       "detail": null,
       "name": "running state shown while answering",
       "ok": true
@@ -36,7 +41,7 @@
       "ok": true
     },
     {
-      "detail": "sess-e5c7609f",
+      "detail": "sess-03dd9ba9",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -51,7 +56,7 @@
       "ok": true
     },
     {
-      "detail": "sess-e5c7609f",
+      "detail": "sess-03dd9ba9",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -117,6 +122,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T06:51:48",
+  "generated_at": "2026-11-12T07:25:44",
   "ok": true
 }

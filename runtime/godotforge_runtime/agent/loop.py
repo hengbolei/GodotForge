@@ -15,7 +15,7 @@ from .. import logs, schemas
 from ..ipc.connection import EditorConnection, ToolError
 from ..providers import registry as provider_registry
 from ..providers import to_fn_name
-from . import runtime_tools
+from .gateway import ToolGateway
 
 MAX_TURNS = 8
 
@@ -66,7 +66,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     if hasattr(provider, "profile"):
         prof = provider.profile()
         trace["profile"] = {**prof.summary(), "strategy_hints": prof.strategy_hints()}
-    visible = schemas.model_tools(mode)
+    gateway = ToolGateway(conn, session_id, mode)
     user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(conn.context, ensure_ascii=False)}\n\n{text}"}
     messages: list[dict] = [{"role": "system", "content": SYSTEM + MODE_PROMPTS.get(mode, "")}]
     messages += list(history or [])
@@ -108,7 +108,9 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 return trace
             for call in reply.tool_calls:
                 rec = {"name": call.name, "arguments": call.arguments}
-                content = await _run_tool(conn, session_id, call, visible, mode, trace)
+                # position in the history + the provider's call id: unique within the session even if a
+                # provider reuses simple call ids ("call_0") from one turn to the next
+                content = await _run_tool(conn, session_id, call, gateway, trace, f"{len(messages)}:{call.id}")
                 if "error" in content:
                     trace["tool_errors"] += 1
                     rec["error"] = content["error"]
@@ -188,33 +190,16 @@ async def _budget(conn, session_id: str, trace: dict) -> None:
                      + (f"（缓存命中 {trace['cache_read_tokens']}）" if trace.get("cache_read_tokens") else ""))
 
 
-async def _run_tool(conn, session_id, call, visible, mode, trace) -> dict:
+async def _run_tool(conn, session_id, call, gateway: ToolGateway, trace, call_key: str) -> dict:
     if call.parse_error:
         return {"error": "INVALID_ARGUMENT", "message": call.parse_error}
-    if call.name not in visible:
-        # Unknown tool, or a real tool that this mode does not allow (e.g. node.add in ask mode).
-        if call.name in schemas.registry()["tools"]:
-            trace["mode_rejections"] += 1
-            return {"error": "POLICY_DENIED", "message": f"{call.name} 在 {mode} 模式下不可用"}
-        return {"error": "INVALID_ARGUMENT", "message": f"unknown tool {call.name}"}
-    arg_errors = schemas.tool_args_errors(call.name, call.arguments)
-    if arg_errors:
-        # ToolGateway seed: reject before anything reaches the editor.
-        trace["schema_rejections"] += 1
-        return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": arg_errors}
-    await conn.event(session_id, "tool_started", message=f"{call.name} {json.dumps(call.arguments, ensure_ascii=False)}")
-    try:
-        if schemas.registry()["tools"][call.name].get("executor") == "runtime":
-            content = runtime_tools.run(call.name, conn, call.arguments)
-        else:
-            content = await conn.invoke(call.name, call.arguments, undo_label=f"AI: {call.name}")
-        violations = schemas.tool_result_errors(call.name, content)
-        if violations:
-            trace["result_schema_violations"].append({"tool": call.name, "errors": violations})
-        return content
-    except ToolError as e:
-        content = {"error": e.gf_code, "message": e.message}
-        if e.gf_code == "EDITOR_STATE_CHANGED":
-            conn.context = await conn.invoke("editor.context", {}, base_epoch=None)
-            content["hint"] = "编辑器状态已变化，请重新读取后再修改"
-        return content
+
+    async def started():
+        await conn.event(session_id, "tool_started", message=f"{call.name} {json.dumps(call.arguments, ensure_ascii=False)}")
+
+    content = await gateway.call(call_key, call.name, call.arguments, on_start=started)
+    s = gateway.stats
+    trace["mode_rejections"], trace["schema_rejections"] = s.mode_rejections, s.schema_rejections
+    trace["result_schema_violations"] = s.result_schema_violations
+    trace["tool_retries"] = s.retries
+    return content

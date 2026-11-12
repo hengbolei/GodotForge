@@ -1,0 +1,140 @@
+"""ToolGateway (AGENT.md 5, ROADMAP A2-1): the only way a session's tool calls reach an executor.
+
+For every model tool call:
+1. check   - known tool, available, allowed in this mode, arguments valid against the Schema;
+             anything else is answered to the model without touching an executor;
+2. route   - registry "executor": "runtime" tools run in this process, "editor" tools go over
+             tool.invoke;
+   (the call key is "position in the history:provider call id": unique within a session even when a
+   provider reuses simple ids such as "call_0" from one turn to the next)
+3. record  - request_id -> (argument hash, state, outcome) in the project's SQLite. The request_id is
+             derived from the session and the model's call id, so the same call always has the same
+             id: a call already done is answered from the record instead of being executed again;
+4. retry   - if the editor disconnects mid-call, wait for it to reconnect and resend with the SAME
+             request_id. The editor remembers recent request ids and returns the earlier outcome
+             instead of executing twice, so this is safe even when the first attempt did run and
+             only its response was lost. If the editor does not come back, the outcome is recorded
+             as "unknown" and the model is told to re-read before relying on it.
+Results are checked against the tool's result Schema (violations are recorded, not fatal)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+
+from .. import schemas
+from ..ipc.connection import ToolError
+from . import runtime_tools
+
+RECONNECT_WAIT = 30.0
+MAX_ATTEMPTS = 3
+
+
+@dataclass
+class GatewayStats:
+    mode_rejections: int = 0
+    schema_rejections: int = 0
+    retries: int = 0
+    replayed: int = 0
+    result_schema_violations: list = field(default_factory=list)
+
+
+def args_sha256(args) -> str:
+    return hashlib.sha256(json.dumps(args, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def request_id_for(session_id: str, call_id: str) -> str:
+    return "req-" + hashlib.sha256(f"{session_id}\0{call_id}".encode("utf-8")).hexdigest()[:20]
+
+
+class ToolGateway:
+    def __init__(self, conn, session_id: str, mode: str, *, reconnect_wait: float | None = None):
+        self.conn = conn                # EditorLink (sessions) or EditorConnection (tests)
+        self.session_id = session_id
+        self.mode = mode
+        self.reconnect_wait = RECONNECT_WAIT if reconnect_wait is None else reconnect_wait
+        self.stats = GatewayStats()
+        self.visible = schemas.model_tools(mode)
+
+    # ---- 1. check ---------------------------------------------------------------------
+    def check(self, name: str, args) -> dict | None:
+        """None if the call may proceed, else the error content for the model."""
+        if name not in self.visible:
+            spec = schemas.registry()["tools"].get(name)
+            if spec is not None and spec.get("model_visible") and spec.get("available", True):
+                self.stats.mode_rejections += 1
+                return {"error": "POLICY_DENIED", "message": f"{name} 在 {self.mode} 模式下不可用"}
+            # unknown, not offered to models (debug.*), or not implemented yet: indistinguishable to the model
+            return {"error": "INVALID_ARGUMENT", "message": f"unknown tool {name}"}
+        errors = schemas.tool_args_errors(name, args)
+        if errors:
+            self.stats.schema_rejections += 1
+            return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": errors}
+        return None
+
+    # ---- 2-4. route, record, retry ------------------------------------------------------
+    async def call(self, call_id: str, name: str, args: dict, *, undo_label: str | None = None, on_start=None) -> dict:
+        """Result content for the model. on_start() is awaited once the call has passed the checks."""
+        refused = self.check(name, args)
+        if refused is not None:
+            return refused
+        if on_start is not None:
+            await on_start()
+        store = getattr(self.conn, "store", None)
+        rid = request_id_for(self.session_id, call_id)
+        digest = args_sha256(args)
+        if store is not None:
+            prior = store.tool_request(rid)
+            if prior is not None and prior["args_sha256"] != digest:
+                return {"error": "INVALID_ARGUMENT", "message": "同一请求 ID 的参数不同"}
+            if prior is not None and prior["state"] in ("done", "failed"):
+                self.stats.replayed += 1
+                return prior["outcome"]
+        spec = schemas.registry()["tools"][name]
+        if spec.get("executor") == "runtime":
+            if store is not None:
+                store.begin_tool_request(rid, self.session_id, name, digest)
+            outcome = runtime_tools.run(name, self.conn, args)
+            self._check_result(name, outcome)
+            if store is not None:
+                store.finish_tool_request(rid, "done", outcome)
+            return outcome
+        return await self._editor_call(rid, name, args, digest, undo_label, store)
+
+    async def _editor_call(self, rid, name, args, digest, undo_label, store) -> dict:
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            if store is not None:
+                store.begin_tool_request(rid, self.session_id, name, digest)
+            try:
+                result = await self.conn.invoke(name, args, undo_label=undo_label or f"AI: {name}", request_id=rid)
+            except ToolError as e:
+                if e.gf_code == "EDITOR_DISCONNECTED" and attempt < MAX_ATTEMPTS and hasattr(self.conn, "wait_connected"):
+                    if await self.conn.wait_connected(self.reconnect_wait):
+                        self.stats.retries += 1
+                        continue   # same request_id: the editor de-duplicates
+                if e.gf_code in ("EDITOR_DISCONNECTED", "TIMEOUT"):
+                    outcome = {"error": e.gf_code, "message": f"{e.message}；该操作是否已在编辑器中执行未知，请重新读取后再继续"}
+                    if store is not None:
+                        store.finish_tool_request(rid, "unknown", outcome)
+                    return outcome
+                outcome = {"error": e.gf_code, "message": e.message}
+                if e.gf_code == "EDITOR_STATE_CHANGED":
+                    try:
+                        self.conn.context = await self.conn.invoke("editor.context", {}, base_epoch=None)
+                    except ToolError:
+                        pass
+                    outcome["hint"] = "编辑器状态已变化，请重新读取后再修改"
+                if store is not None:
+                    store.finish_tool_request(rid, "failed", outcome)
+                return outcome
+            self._check_result(name, result)
+            if store is not None:
+                store.finish_tool_request(rid, "done", result)
+            return result
+        raise AssertionError("unreachable")
+
+    def _check_result(self, name: str, result: dict) -> None:
+        violations = schemas.tool_result_errors(name, result)
+        if violations:
+            self.stats.result_schema_violations.append({"tool": name, "errors": violations})

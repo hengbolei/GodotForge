@@ -95,13 +95,14 @@ class EditorConnection:
             fut.set_result(msg)
 
     async def invoke(self, tool: str, arguments: dict, *, base_epoch: int | None | str = "auto",
-                     undo_label: str | None = None, timeout: float = 15.0, negative_test: bool = False) -> dict:
+                     undo_label: str | None = None, timeout: float = 15.0, negative_test: bool = False,
+                     request_id: str | None = None) -> dict:
         """Call an editor tool. Raises ToolError on failure; tracks editor_epoch.
 
         negative_test: the request is deliberately invalid (tests the editor's own checks). Its
         request_id starts with "neg-"; the contract checker then requires an error response."""
         prefix = "neg" if negative_test else "req"
-        params: dict[str, Any] = {"schema_version": "2.0", "request_id": f"{prefix}-{uuid.uuid4().hex[:12]}",
+        params: dict[str, Any] = {"schema_version": "2.0", "request_id": request_id or f"{prefix}-{uuid.uuid4().hex[:12]}",
                                   "tool": tool, "arguments": arguments}
         if base_epoch == "auto":
             base_epoch = self.epoch
@@ -126,11 +127,24 @@ class EditorLink:
     editor's current connection. The lock makes "replay missed events, then go live"
     atomic with respect to new events, so the editor never sees them out of order."""
 
-    _own = ("conn", "lock")
+    _own = ("conn", "lock", "ready")
 
     def __init__(self):
         object.__setattr__(self, "conn", None)
         object.__setattr__(self, "lock", asyncio.Lock())
+        object.__setattr__(self, "ready", asyncio.Event())   # set while an editor is connected
+
+    def detach(self, conn: "EditorConnection") -> None:
+        """The connection closed. The link keeps it (attributes stay readable) but is not ready."""
+        if self.conn is conn:
+            self.ready.clear()
+
+    async def wait_connected(self, timeout: float) -> bool:
+        try:
+            await asyncio.wait_for(self.ready.wait(), timeout)
+            return True
+        except asyncio.TimeoutError:
+            return False
 
     def __getattr__(self, name):
         if self.conn is None:
@@ -153,6 +167,7 @@ class EditorLink:
                     if getattr(conn, attr, None) is None:
                         setattr(conn, attr, getattr(prev, attr, None))
             object.__setattr__(self, "conn", conn)
+            self.ready.set()
             replay = conn.store.events_after(session_id, last_sequence) if session_id and conn.store.session(session_id) else []
             for seq, type_, payload in replay:
                 await conn.notify("task.event", {"session_id": session_id, "sequence": seq, "type": type_, **payload})

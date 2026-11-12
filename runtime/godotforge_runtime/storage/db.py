@@ -30,6 +30,16 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT NOT NULL,
     PRIMARY KEY (session_id, sequence)
 );
+CREATE TABLE IF NOT EXISTS tool_requests (
+    request_id TEXT PRIMARY KEY,
+    session_id TEXT,
+    tool TEXT NOT NULL,
+    args_sha256 TEXT NOT NULL,
+    state TEXT NOT NULL,          -- started | done | failed | unknown
+    outcome TEXT,                 -- JSON: the result, or {"error": ..., "message": ...}
+    attempts INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS messages (
     session_id TEXT NOT NULL REFERENCES sessions(id),
     idx INTEGER NOT NULL,
@@ -92,6 +102,29 @@ class Store:
         self.conn.execute("INSERT INTO messages VALUES (?,?,?)",
                           (session_id, cur.fetchone()[0], json.dumps(message, ensure_ascii=False)))
         self.conn.commit()
+
+    # tool requests (A2-1): request_id -> outcome, so a retried call is never executed twice
+    def tool_request(self, request_id: str) -> dict | None:
+        row = self.conn.execute("SELECT request_id, session_id, tool, args_sha256, state, outcome, attempts FROM tool_requests "
+                                "WHERE request_id=?", (request_id,)).fetchone()
+        if row is None:
+            return None
+        return {"request_id": row[0], "session_id": row[1], "tool": row[2], "args_sha256": row[3], "state": row[4],
+                "outcome": json.loads(row[5]) if row[5] else None, "attempts": row[6]}
+
+    def begin_tool_request(self, request_id: str, session_id: str | None, tool: str, args_sha256: str) -> int:
+        """Record an attempt; returns the attempt number (1 for the first)."""
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO tool_requests(request_id, session_id, tool, args_sha256, state, attempts, updated_at) "
+                "VALUES (?,?,?,?,'started',1,?) ON CONFLICT(request_id) DO UPDATE SET state='started', "
+                "attempts=attempts+1, updated_at=excluded.updated_at", (request_id, session_id, tool, args_sha256, _now()))
+        return self.tool_request(request_id)["attempts"]
+
+    def finish_tool_request(self, request_id: str, state: str, outcome: dict) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE tool_requests SET state=?, outcome=?, updated_at=? WHERE request_id=?",
+                              (state, json.dumps(outcome, ensure_ascii=False), _now(), request_id))
 
     # egress policy (A1-4): per project, never per connection
     def egress(self) -> dict:

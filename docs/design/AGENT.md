@@ -147,7 +147,7 @@ PolicyEngine 是安全核心，MUST 有独立的表驱动测试：每个风险�
 
 - **注册表：** 每个工具定义 `name`、`schema`、`risk_class`、`executor`（`editor` 或 `runtime`）、`idempotent`、`mode_availability`。注册表从 `schemas/v2/tools/` 生成。
 - **路由：** `executor = editor` 的工具经 IpcServer 发送 `tool.invoke`；`runtime` 工具在本进程执行。
-- **幂等：** `request_id → (参数 Hash, 结果)` 存入 SQLite；崩溃后结果未知的请求先对账再决定是否重做。
+- **幂等：** `request_id → (参数 Hash, 结果)` 存入 SQLite；崩溃后结果未知的请求先对账再决定是否重做。M2 实现（`agent/gateway.py`）：`request_id` 由“会话 + 调用在历史中的位置 + 模型给的调用 id”派生，同一次调用总是同一个 id；已完成的调用直接用记录作答；编辑器在调用中途断开时，等待重连后用**同一个** `request_id` 重发，编辑器记住最近 64 个请求的结果并原样返回，因此即使第一次已经执行、只是回复丢失，也不会执行两次；编辑器没有回来时记为“结果未知”，并让模型先重新读取。
 - **文件操作账本：** `tool.result.file_ops` 中的每项写入 FileOpsLedger（会话、步骤、路径、前后 Hash），用于轨道 A 的步骤撤销。
 
 ## 6. Provider 层

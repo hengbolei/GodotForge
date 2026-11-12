@@ -186,9 +186,10 @@ def test_resume_after_disconnect_mid_session(env):
     run(env, script, body)
 
 
-def test_tool_call_while_editor_is_gone_fails_cleanly(env):
+def test_tool_call_waits_for_the_editor_to_come_back(env):
+    # M2 (ToolGateway): a call made while the editor is away is retried after it reconnects
     script = [{"delay": 0.5, "tool_calls": [{"name": "scene.inspect", "arguments": {}}]},
-              {"text": "编辑器断开了，稍后再试。"}]
+              {"text": "场景里只有 Player。"}]
 
     async def body(ed, fake):
         await ed.start_task("看看场景")
@@ -199,7 +200,27 @@ def test_tool_call_while_editor_is_gone_fails_cleanly(env):
         end = await ed.wait_event(done)
         assert end["message"] == "completed"
         tool_result = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"][0]["content"]
-        assert "EDITOR_DISCONNECTED" in tool_result
+        assert "CharacterBody2D" in tool_result and "error" not in tool_result
+
+    run(env, script, body)
+
+
+def test_tool_call_while_editor_stays_gone_fails_cleanly(env, monkeypatch):
+    from godotforge_runtime.agent import gateway
+    monkeypatch.setattr(gateway, "RECONNECT_WAIT", 0.5)
+    script = [{"delay": 0.5, "tool_calls": [{"name": "scene.inspect", "arguments": {}}]},
+              {"text": "编辑器断开了，稍后再试。"}]
+
+    async def body(ed, fake):
+        await ed.start_task("看看场景")
+        await ed.wait_event(lambda e: e["type"] == "session_state" and e.get("message") == "running")
+        await ed.disconnect()
+        await asyncio.sleep(2.0)
+        await ed.connect()
+        end = await ed.wait_event(done)
+        assert end["message"] == "completed"
+        tool_result = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"][0]["content"]
+        assert "EDITOR_DISCONNECTED" in tool_result and "重新读取" in tool_result
 
     run(env, script, body)
 
@@ -239,3 +260,101 @@ def test_provider_list_and_select_without_leaking_keys(env):
     assert files, "runtime must log to a file"
     for f in files:
         assert "sk-test-value-that-must-not-leak-123" not in Path(f).read_text(encoding="utf-8")
+
+
+def test_lost_reply_is_retried_without_executing_twice(env, monkeypatch):
+    # ToolGateway idempotency: the editor executes node.add but the reply is lost with the connection.
+    # The gateway waits for the editor, resends with the same request_id, and the editor answers from
+    # memory: the node exists once, and the model gets the real result.
+    monkeypatch.setenv("GODOTFORGE_ALLOW_EDIT_MODES", "1")
+    script = [{"tool_calls": [{"name": "node.add", "arguments": {"parent_path": ".", "type": "Area2D", "name": "Hurtbox"}}]},
+              {"text": "加好了。"}]
+
+    async def body(ed, fake):
+        ed.drop_reply_once.add("node.add")
+        await ed.start_task("加个 Hurtbox", mode="execute")
+        for _ in range(100):                          # the mock closed the socket after executing
+            if ed.ws.close_code is not None:
+                break
+            await asyncio.sleep(0.05)
+        await ed.connect()
+        end = await ed.wait_event(done)
+        assert end["message"] == "completed"
+        assert [t for t, _ in ed.tool_calls] == ["node.add", "node.add"], "resent once"
+        assert [t for t, _ in ed.executions] == ["node.add"], "executed once"
+        assert list(ed.nodes) == [".", "Hurtbox"]
+        result = json.loads([m for m in fake.calls[1]["messages"] if m["role"] == "tool"][0]["content"])
+        assert result["node_path"] == "Hurtbox"
+
+    run(env, script, body)
+
+
+def test_completed_tool_call_is_answered_from_the_record(env, tmp_path):
+    # The same model call (same session + call id) is never executed twice, even by a new gateway.
+    from godotforge_runtime.agent.gateway import ToolGateway
+    from godotforge_runtime.storage import Store
+
+    class Conn:
+        store = Store(tmp_path / "s.sqlite")
+        epoch = 0
+        n = 0
+
+        async def invoke(self, tool, args, **kw):
+            Conn.n += 1
+            return {"scene_path": "res://a.tscn", "nodes": [], "new_epoch": 0}
+
+    async def go():
+        a = await ToolGateway(Conn(), "s1", "ask").call("call_1", "scene.inspect", {})
+        b = await ToolGateway(Conn(), "s1", "ask").call("call_1", "scene.inspect", {})
+        c = await ToolGateway(Conn(), "s1", "ask").call("call_1", "scene.inspect", {"scene_path": "res://b.tscn"})
+        return a, b, c
+
+    a, b, c = asyncio.run(go())
+    assert a == b and Conn.n == 1
+    assert c["error"] == "INVALID_ARGUMENT", "a reused id with different arguments is refused"
+
+def test_models_cannot_reach_debug_or_unavailable_tools(tmp_path):
+    from godotforge_runtime.agent.gateway import ToolGateway
+
+    class Conn:
+        calls = []
+
+        async def invoke(self, tool, args, **kw):
+            Conn.calls.append(tool)
+            return {"new_epoch": 0}
+
+    async def go():
+        gw = ToolGateway(Conn(), "s", "execute")
+        return [await gw.call(f"c{i}", name, {}) for i, name in enumerate(["debug.undo", "debug.scene_save", "script.create"])]
+
+    for r in asyncio.run(go()):
+        assert r["error"] == "INVALID_ARGUMENT" and "unknown tool" in r["message"]
+    assert Conn.calls == []
+
+def test_reused_provider_call_ids_are_still_distinct_calls(env):
+    # Some OpenAI-compatible servers number tool calls per turn ("call_0" every time). Two different
+    # calls with the same provider id must both execute, not be answered from the first's record.
+    from godotforge_runtime.providers import FakeProvider
+    from godotforge_runtime.providers.base import Reply, ToolCall
+
+    class SameIds(FakeProvider):
+        async def generate(self, messages, tools=None, **kw):
+            r = await super().generate(messages, tools, **kw)
+            for c in r.tool_calls:
+                c.id = "call_0"
+            if r.tool_calls:
+                r.raw_message["tool_calls"][0]["id"] = "call_0"
+            return r
+
+    from godotforge_runtime.providers import registry
+
+    async def body(ed, fake):
+        registry.install(SameIds([   # replaces the harness' Fake (same id "fake")
+            {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd", "from_line": 1, "to_line": 2}}]},
+            {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd", "from_line": 1, "to_line": 2}}]},
+            {"text": "读了两次。"}]))
+        await ed.start_task("读两次")
+        assert (await ed.wait_event(done))["message"] == "completed"
+        assert [t for t, _ in ed.executions] == ["script.read", "script.read"]
+
+    run(env, [], lambda ed, fake: body(ed, fake))

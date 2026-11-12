@@ -24,7 +24,10 @@ class MockEditor:
         self.epoch = 0
         self.events: list[dict] = []
         self.duplicates = 0
-        self.tool_calls: list[tuple[str, dict]] = []
+        self.tool_calls: list[tuple[str, dict]] = []      # every tool.invoke received (including resends)
+        self.executions: list[tuple[str, dict]] = []      # tools actually executed
+        self.recent: dict[str, tuple[str, dict]] = {}     # request_id -> (args json, reply), like plugin.gd
+        self.drop_reply_once: set[str] = set()            # tools whose next reply is "lost": execute, then drop the connection
         self.resume_session = None
         self.resume_seq = 0
         self.ws = None
@@ -104,16 +107,30 @@ class MockEditor:
     async def _handle_request(self, msg: dict) -> None:
         p = msg["params"]
         self.tool_calls.append((p["tool"], p.get("arguments", {})))
+        rid, args_key = p.get("request_id", ""), json.dumps(p.get("arguments", {}), sort_keys=True)
+        if rid in self.recent:                      # resent after a lost reply: answer from memory
+            prev_args, reply = self.recent[rid]
+            if prev_args != args_key:
+                await self._error(msg["id"], "INVALID_ARGUMENT", "request_id reused with different arguments")
+            else:
+                await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], **reply}))
+            return
         if p.get("base_epoch") is not None and p["base_epoch"] != self.epoch:
-            await self._error(msg["id"], "EDITOR_STATE_CHANGED", "stale epoch")
+            reply = {"error": {"code": -32000, "message": "stale epoch", "data": {"gf_code": "EDITOR_STATE_CHANGED", "retryable": False}}}
+        else:
+            try:
+                result = self.execute(p["tool"], p.get("arguments", {}))
+                self.executions.append((p["tool"], p.get("arguments", {})))
+                result["new_epoch"] = self.epoch
+                reply = {"result": result}
+            except KeyError as e:
+                reply = {"error": {"code": -32000, "message": f"not found: {e}", "data": {"gf_code": "INVALID_ARGUMENT", "retryable": False}}}
+        self.recent[rid] = (args_key, reply)
+        if p["tool"] in self.drop_reply_once:
+            self.drop_reply_once.discard(p["tool"])
+            await self.ws.close()                   # executed, but the reply never arrives
             return
-        try:
-            result = self.execute(p["tool"], p.get("arguments", {}))
-        except KeyError as e:
-            await self._error(msg["id"], "INVALID_ARGUMENT", f"not found: {e}")
-            return
-        result["new_epoch"] = self.epoch
-        await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}))
+        await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], **reply}))
 
     async def _error(self, rid, code, message):
         await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {

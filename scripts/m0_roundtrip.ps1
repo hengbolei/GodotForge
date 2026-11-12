@@ -36,6 +36,7 @@ while (-not (Test-Path $disc)) {
 }
 
 $env:GODOTFORGE_M0_AUTOQUIT = "1"
+$env:GODOTFORGE_TEST_TOOLS = "1"   # this run drives the editor with the debug.* tools
 $env:GODOTFORGE_INSTANCE = $instance
 $ed = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" `
     -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $m0 "editor_stdout.log") -RedirectStandardError (Join-Path $m0 "editor_stderr.log")

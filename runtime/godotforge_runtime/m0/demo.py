@@ -84,6 +84,21 @@ async def run_demo(conn: EditorConnection) -> dict:
     await step("node.set_property position=(12,4)", conn.invoke("node.set_property", {
         "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
         "value": {"type": "Vector2", "x": 12, "y": 4}}, undo_label="AI: 移动 Hurtbox"))
+    # ---- M2 idempotency: the editor answers a resent request_id from memory ----------
+    dup_args = {"scene_path": SCENE, "node_path": "Hurtbox", "property": "position", "value": {"type": "Vector2", "x": 12, "y": 4}}
+    before = conn.epoch
+    first = await step("set_property with a fixed request_id", conn.invoke(
+        "node.set_property", dup_args, request_id="req-m2-dedupe-1", undo_label="AI: 移动 Hurtbox"))
+    applied_epoch = conn.epoch
+    await step("same request_id again: earlier outcome, not applied twice", conn.invoke(
+        "node.set_property", dup_args, request_id="req-m2-dedupe-1", base_epoch=before),
+        lambda r: first.get("result") is not None and r == first["result"] and conn.epoch == applied_epoch)
+    await step("editor epoch did not move on the resend", conn.invoke("editor.context", {}, base_epoch=None),
+               lambda r: r["epoch"] == applied_epoch)
+    await expect_error("same request_id with different arguments rejected", conn.invoke(
+        "node.set_property", {**dup_args, "value": {"type": "Vector2", "x": 1, "y": 1}}, request_id="req-m2-dedupe-1"),
+        "INVALID_ARGUMENT")
+
     await step("debug.scene_save", conn.invoke("debug.scene_save", {}), lambda r: r["error"] == 0)
 
     # ---- M1 read-only tools, against the real editor --------------------------------

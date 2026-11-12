@@ -11,6 +11,11 @@
       "ok": true
     },
     {
+      "detail": "debug tools are only available in test runs (GODOTFORGE_TEST_TOOLS=1)",
+      "name": "debug.* tools refused outside test runs (G2-1)",
+      "ok": true
+    },
+    {
       "detail": "Runtime: 已连接 (0.1.0-m1) · 工程索引不可用",
       "name": "without EditorHost: Dock says the project index is unavailable",
       "ok": true
@@ -41,7 +46,7 @@
       "ok": true
     },
     {
-      "detail": "sess-2f16fd5d",
+      "detail": "sess-65bec7b0",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -56,7 +61,7 @@
       "ok": true
     },
     {
-      "detail": "sess-2f16fd5d",
+      "detail": "sess-65bec7b0",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -122,6 +127,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T06:51:56",
+  "generated_at": "2026-11-12T07:25:52",
   "ok": true
 }

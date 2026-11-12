@@ -162,6 +162,8 @@ class Runtime:
             pass
         finally:
             conn.fail_pending()
+            if conn.link is not None:
+                conn.link.detach(conn)
             if conn.hello:
                 self.active_connections -= 1
                 self.last_disconnect = time.monotonic()

@@ -271,15 +271,39 @@ func _on_provider_selected(provider_id: String) -> void:
 	)
 
 
+## Idempotency (ROADMAP A2-1): the Runtime resends a request with the SAME request_id after a
+## reconnect. If this editor already handled it (only the reply was lost), the earlier outcome is
+## returned instead of executing a second time.
+const RECENT_REQUESTS := 64
+var _recent: Dictionary = {}          # request_id -> {"args": canonical JSON, "reply": executor result}
+var _recent_order: Array[String] = []
+
+
 func _on_request(id: String, method: String, params: Dictionary) -> void:
 	if method != "tool.invoke":
 		ipc.respond_error(id, "UNSUPPORTED_OPERATION", "unknown method: %s" % method)
 		return
+	var rid := str(params.get("request_id", ""))
+	var args_key := JSON.stringify(params.get("arguments", {}), "", true)
+	if _recent.has(rid):
+		if _recent[rid]["args"] != args_key:
+			ipc.respond_error(id, "INVALID_ARGUMENT", "request_id %s was already used with different arguments" % rid)
+		else:
+			_reply(id, _recent[rid]["reply"])
+		return
 	var t0 := Time.get_ticks_usec()
 	var r: Dictionary = executor.invoke(params)
-	var us := Time.get_ticks_usec() - t0
 	if r.get("ok", false):
-		r["result"]["exec_us"] = us
+		r["result"]["exec_us"] = Time.get_ticks_usec() - t0
+	_recent[rid] = {"args": args_key, "reply": r}
+	_recent_order.append(rid)
+	if _recent_order.size() > RECENT_REQUESTS:
+		_recent.erase(_recent_order.pop_front())
+	_reply(id, r)
+
+
+func _reply(id: String, r: Dictionary) -> void:
+	if r.get("ok", false):
 		ipc.respond(id, r["result"])
 	else:
 		ipc.respond_error(id, str(r.get("gf_code", "ENGINE_ERROR")), str(r.get("message", "")))
