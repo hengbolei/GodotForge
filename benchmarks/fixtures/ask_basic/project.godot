@@ -1,0 +1,11 @@
+; Eval fixture for GodotForge ask-mode tasks (benchmarks/tasks/ask_v1.json).
+config_version=5
+
+[application]
+
+config/name="AskBasic"
+run/main_scene="res://scenes/main.tscn"
+
+[autoload]
+
+Game="*res://scripts/game.gd"

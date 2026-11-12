@@ -13,6 +13,17 @@
     "ProtocolVersion": { "type": "string", "pattern": "^2\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$" },
     "Epoch": { "type": "integer", "minimum": 0 },
     "ResPath": { "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*$", "maxLength": 512, "description": "res:// path; no backslashes, no .. segments" },
+    "ProviderId": { "type": "string", "pattern": "^[a-z0-9_\\-]+$", "maxLength": 64 },
+    "EgressMode": { "enum": ["confirm", "deny"], "description": "confirm: each cloud provider needs a one-time confirmation per project; deny: no project content leaves this machine" },
+    "EgressPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "granted"],
+      "properties": {
+        "mode": { "$ref": "#/$defs/EgressMode" },
+        "granted": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/ProviderId" } }
+      }
+    },
     "UidRef": { "type": "string", "pattern": "^uid://[A-Za-z0-9_]+$", "maxLength": 64, "description": "Godot resource uid" },
     "DepRef": { "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "$ref": "#/$defs/UidRef" } ], "description": "a referenced resource: res:// path, or uid:// when only the uid is written" },
     "IndexRevision": { "type": "string", "pattern": "^rev-[0-9a-f]{16}$", "description": "SHA-256 over the sorted (path, sha256) pairs of the index, first 16 hex digits" },

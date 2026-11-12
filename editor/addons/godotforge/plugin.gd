@@ -33,6 +33,7 @@ var _index_full_due := false  # a full scan is owed to the Runtime (after each c
 var _index_dirty := false
 var _index_due := 0.0
 var index_files := 0
+var _pending_text := ""       # question held back until the developer confirms egress
 
 
 func _enter_tree() -> void:
@@ -61,6 +62,9 @@ func _enter_tree() -> void:
 	dock.cancel_requested.connect(_on_cancel)
 	dock.provider_selected.connect(_on_provider_selected)
 	dock.new_conversation_requested.connect(_on_new_conversation)
+	dock.egress_allowed.connect(_on_egress_allowed)
+	dock.egress_declined.connect(_on_egress_declined)
+	dock.egress_deny_toggled.connect(_on_egress_deny_toggled)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 
 	scene_changed.connect(executor.bump)
@@ -212,6 +216,10 @@ func _on_connected(info: Dictionary) -> void:
 	_index_full_due = true
 	ipc.notify("context.update", executor.context())
 	refresh_providers(true)
+	ipc.request("policy.get", {}, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.set_egress_policy(str(msg["result"]["egress"]["mode"]))
+	)
 
 
 func _on_disconnected() -> void:
@@ -330,9 +338,54 @@ func _on_send(text: String) -> void:
 	ipc.request("task.start", params, func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			session_id = str(msg["result"].get("session_id", ""))
+			return
+		dock.set_running(false)
+		var err: Dictionary = msg.get("error", {})
+		if str(err.get("data", {}).get("gf_code", "")) == "POLICY_REQUIRES_APPROVAL":
+			_pending_text = text
+			dock.show_egress_confirm(_provider_label(dock.selected_provider()))
 		else:
-			dock.note("无法开始：%s" % str(msg.get("error", {}).get("message", "")), "orange")
-			dock.set_running(false)
+			dock.note("无法开始：%s" % str(err.get("message", "")), "orange")
+	)
+
+
+func _provider_label(provider_id: String) -> String:
+	for p in providers:
+		if str(p.get("id", "")) == provider_id:
+			return "%s（%s）" % [str(p.get("label", provider_id)), str(p.get("model", ""))]
+	return provider_id
+
+
+## CP-EGRESS confirmed in the Dock: remember it for this project, then send the held question.
+func _on_egress_allowed() -> void:
+	var provider_id: String = dock.selected_provider()
+	ipc.request("egress.grant", {"provider_id": provider_id,
+		"origin": {"kind": "ui", "widget": "dock", "action": "allow_egress"}}, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.note("已允许本项目向 %s 发送内容" % _provider_label(provider_id))
+			refresh_providers()
+			var text := _pending_text
+			_pending_text = ""
+			if not text.is_empty():
+				_on_send(text)
+		else:
+			dock.note("未能允许外发：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
+
+
+func _on_egress_declined() -> void:
+	_pending_text = ""
+	dock.note("未发送。可以切换到本地模型后再问。", "orange")
+
+
+func _on_egress_deny_toggled(deny: bool) -> void:
+	ipc.request("policy.update", {"egress": {"mode": "deny" if deny else "confirm"},
+		"origin": {"kind": "ui", "widget": "dock", "action": "toggle_egress"}}, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			var mode := str(msg["result"]["egress"]["mode"])
+			dock.set_egress_policy(mode)
+			dock.note("本项目已禁止外发，只能使用本地模型" if mode == "deny" else "本项目允许外发（每个云端模型首次使用时确认）")
+		refresh_providers()
 	)
 
 

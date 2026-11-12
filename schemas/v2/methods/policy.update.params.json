@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/policy.update.params.json",
+  "title": "policy.update params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["egress", "origin"],
+  "properties": {
+    "egress": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "mode": { "$ref": "../common.json#/$defs/EgressMode" },
+        "granted": { "type": "array", "uniqueItems": true, "items": { "$ref": "../common.json#/$defs/ProviderId" },
+                     "description": "replaces the list of cloud providers already confirmed for this project (use to revoke)" }
+      }
+    },
+    "origin": { "$ref": "../common.json#/$defs/UiOrigin" }
+  }
+}

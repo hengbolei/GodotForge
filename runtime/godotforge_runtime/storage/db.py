@@ -93,6 +93,21 @@ class Store:
                           (session_id, cur.fetchone()[0], json.dumps(message, ensure_ascii=False)))
         self.conn.commit()
 
+    # egress policy (A1-4): per project, never per connection
+    def egress(self) -> dict:
+        rows = dict(self.conn.execute("SELECT key, value FROM meta WHERE key IN ('egress_mode', 'egress_granted')").fetchall())
+        return {"mode": rows.get("egress_mode", "confirm"), "granted": json.loads(rows.get("egress_granted", "[]"))}
+
+    def set_egress(self, mode: str | None = None, granted: list[str] | None = None) -> dict:
+        with self.conn:
+            if mode is not None:
+                self.conn.execute("INSERT INTO meta(key, value) VALUES ('egress_mode', ?) "
+                                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (mode,))
+            if granted is not None:
+                self.conn.execute("INSERT INTO meta(key, value) VALUES ('egress_granted', ?) "
+                                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(sorted(set(granted))),))
+        return self.egress()
+
     def messages(self, session_id: str) -> list[dict]:
         rows = self.conn.execute("SELECT message FROM messages WHERE session_id=? ORDER BY idx", (session_id,)).fetchall()
         return [json.loads(r[0]) for r in rows]

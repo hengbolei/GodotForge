@@ -168,7 +168,7 @@ flowchart LR
 | A1-1 | Runtime 骨架：IpcServer、会话、SQLite、日志、发现文件 | Runtime 骨架 | I1-1 | 已完成 |
 | A1-2 | Provider 层 v1：Anthropic + OpenAI 兼容；能力档案；凭据库 | Provider 模块 | A0-2 | 已完成（Anthropic 适配器仅离线测试，有 Key 后实测） |
 | A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 进行中（只读工具与问答模式已完成） |
-| A1-4 | 最低外发控制：项目开关 + 首次外发确认 | 外发 v0 | A1-2 | 未开始 |
+| A1-4 | 最低外发控制：项目开关 + 首次外发确认 | 外发 v0 | A1-2 | 已完成 |
 | A2-1 | ToolGateway：注册表（由 Schema 生成）、路由、幂等 | 工具网关 | I2-1 | 未开始 |
 | A2-2 | 建议模式：提案生成与提案 diff；FileOpsLedger | 建议模式 | A2-1 | 未开始 |
 | A3-1 | AgentLoop v1：执行模式、计划、步骤状态机、按模式的工具清单 | Agent 循环 | A2-1 | 未开始 |
@@ -191,11 +191,11 @@ flowchart LR
 
 | 编号 | 工作项 | 交付物 | 依赖 | 状态 |
 |---|---|---|---|---|
-| P0-1 | 确认本地推理服务与模型文件，建立模型 manifest | `models/manifests/` | — | 已调整 |
+| P0-1 | 确认本地推理服务与模型文件，建立模型 manifest | `models/manifests/` | — | 已完成（M1：llama-server + Qwen3.5-4B，见 `docs/m1` 4.6） |
 | P0-2 | 能力探测脚本 | `models/probe/` | — | 进行中 |
 | P1-1 | 仓库结构、CI 三层流水线、`toolchain.lock.json` | 基础设施 | — | 未开始 |
 | P1-2 | Fake Provider | 测试工具 | A1-2 | 已完成 |
-| P1-3 | 评测任务集 v1（只读理解类 ≥ 10 个）与评估器 | `benchmarks/` | — | 未开始 |
+| P1-3 | 评测任务集 v1（只读理解类 ≥ 10 个）与评估器 | `benchmarks/` | — | 已完成（12 个任务；DeepSeek 12/12，本地 Qwen3.5-4B 14/24） |
 | P3-1 | 评测任务集 v2：执行类任务，标注应询问点，模拟开发者 | 评测集 v2 | P1-3 | 未开始 |
 | P4-1 | Godot 工具脚本（候选区场景操作） | `tools/godot_executor/` | G0-1 | 未开始 |
 | P5-1 | 测试驱动器 `runner.gd`：固定帧率与种子、真实输入注入、断言报告 | `tools/test_runner/` | G0-1 | 未开始 |

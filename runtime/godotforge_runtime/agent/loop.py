@@ -97,6 +97,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 trace["stop"] = "truncated"
                 await conn.event(session_id, "error", message="模型输出达到长度上限，工具调用未执行")
                 return trace
+            if not reply.tool_calls and not trace["final_text"].strip():
+                # e.g. a local reasoning model that put everything into its (unshown) thinking
+                trace["stop"] = "empty_answer"
+                await conn.event(session_id, "error", message="模型没有给出回答")
+                return trace
             if not reply.tool_calls:
                 trace["stop"] = "done"
                 await _budget(conn, session_id, trace)

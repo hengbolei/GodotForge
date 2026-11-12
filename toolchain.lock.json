@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "updated_at": "2026-11-11",
+  "updated_at": "2026-11-12",
   "godot": {
     "version": "4.7.2.stable.official.ed1daf0bf",
     "platform": "windows-x86_64",
@@ -26,11 +26,12 @@
   "runtime": {
     "language": "python",
     "python": "3.12.10",
-    "dependencies": "runtime/requirements.txt"
+    "dependencies": "runtime/requirements.txt",
+    "anthropic_sdk": "2.8.0"
   },
   "providers": {
-    "cloud": ["deepseek (OpenAI-compatible)"],
-    "local": []
+    "cloud": ["deepseek (OpenAI-compatible)", "anthropic (official SDK, offline-tested only)"],
+    "local": ["llama.cpp llama-server b11370-bed0a8566 (OpenAI-compatible)"]
   },
-  "models": []
+  "models": ["models/manifests/qwen3.5-4b-q4km.json"]
 }

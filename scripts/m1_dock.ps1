@@ -24,7 +24,8 @@ $fakeFile = Join-Path $root "tests\fixtures\m1_dock_fake_script.json"
 # Runtime-only environment (this script's process and its children).
 $env:GODOTFORGE_FAKE_SCRIPT = $fakeFile
 $env:GODOTFORGE_DEFAULT_PROVIDER = "fake"
-$env:DEEPSEEK_API_KEY = "sk-dock-test-placeholder-not-a-real-key"   # makes DeepSeek selectable; never called
+$env:DEEPSEEK_API_KEY = "sk-dock-test-placeholder-not-a-real-key"   # makes DeepSeek selectable
+$env:DEEPSEEK_BASE_URL = "http://127.0.0.1:9"   # and any call to it fails locally: nothing leaves this machine
 $env:GODOTFORGE_RECORD = Join-Path $root "tests\contract\recordings\m1_dock.jsonl"
 $rt = Start-Process -FilePath $py -ArgumentList "-m","godotforge_runtime","--mode","serve","--instance",$instance `
     -WorkingDirectory (Join-Path $root "runtime") -NoNewWindow -PassThru `

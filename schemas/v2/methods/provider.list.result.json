@@ -20,6 +20,7 @@
           "available": { "type": "boolean", "description": "Credentials / endpoint present. Never includes the credential itself." },
           "unavailable_reason": { "type": "string" },
           "egress": { "type": "boolean", "description": "true if using it sends project content off this machine" },
+          "egress_granted": { "type": "boolean", "description": "cloud providers: the developer confirmed egress for this project" },
           "credential_source": { "enum": ["env", "credential_store", null], "description": "Where the key comes from. Never the key itself." },
           "capabilities": {
             "type": "object",

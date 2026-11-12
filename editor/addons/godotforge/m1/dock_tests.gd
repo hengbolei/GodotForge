@@ -30,6 +30,14 @@ func _check(name: String, ok: bool, detail = null) -> void:
 	print("GodotForge dock test: [%s] %s %s" % ["PASS" if ok else "FAIL", name, "" if detail == null else str(detail)])
 
 
+func _set_policy(egress: Dictionary) -> void:
+	var done := [false]
+	plugin.ipc.request("policy.update", {"egress": egress, "origin": {"kind": "ui", "widget": "dock_test", "action": "reset"}},
+		func(_m): done[0] = true)
+	await _wait(func(): return done[0], 5.0)
+	plugin.refresh_providers()
+
+
 func _on_note(method: String, params: Dictionary) -> void:
 	if method == "task.event" and params.get("type", "") == "text_delta":
 		_deltas += 1
@@ -44,6 +52,12 @@ func run() -> Dictionary:
 
 	var ok: bool = await _wait(func(): return plugin.ipc.is_open() and dock.provider_count() > 0, 30.0)
 	_check("connected and provider list shown", ok, dock.provider_count())
+	# start from a clean egress policy for this project; the original is restored at the end
+	var policy := [null]
+	plugin.ipc.request("policy.get", {}, func(m): policy[0] = m.get("result", {}).get("egress"))
+	await _wait(func(): return policy[0] != null, 5.0)
+	var original_policy = policy[0]
+	await _set_policy({"mode": "confirm", "granted": []})
 	_check("default provider selected in picker", dock.selected_provider() == "fake", dock.selected_provider())
 
 	# 1. streamed answer, rendered as plain text (model output is not BBCode)
@@ -80,7 +94,30 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return dock.selected_provider() == "deepseek", 5.0)
 	_check("picker reflects the Runtime's selection", ok, dock.selected_provider())
 
-	# 4. new conversation
+	# 4. egress: first-time confirmation for a cloud provider (DeepSeek points at a dead local port in this test)
+	before = _deltas
+	dock.submit("这个工程有哪些场景？")
+	ok = await _wait(func(): return dock.is_egress_confirm_visible(), 5.0)
+	_check("cloud provider asks for confirmation before sending", ok and not dock.is_running())
+	dock.press_egress(false)
+	ok = await _wait(func(): return dock.log_text().contains("未发送"), 5.0)
+	_check("declining sends nothing", ok and not dock.is_egress_confirm_visible() and _deltas == before)
+	dock.submit("这个工程有哪些场景？")
+	await _wait(func(): return dock.is_egress_confirm_visible(), 5.0)
+	dock.press_egress(true)
+	ok = await _wait(func(): return dock.log_text().contains("已允许本项目向 DeepSeek"), 5.0)
+	ok = ok and await _wait(func(): return dock.log_text().contains("未完成"), 20.0)
+	_check("allowing remembers the grant and sends the held question", ok, dock.log_text().right(120))
+	# project switch
+	dock._deny_check.button_pressed = true
+	ok = await _wait(func(): return not dock.provider_enabled("deepseek") and dock.log_text().contains("已禁止外发"), 5.0)
+	_check("project switch disables cloud providers", ok and dock.provider_enabled("fake"))
+	dock._deny_check.button_pressed = false
+	ok = await _wait(func(): return dock.provider_enabled("deepseek"), 5.0)
+	_check("switch off re-enables them", ok)
+	await _set_policy(original_policy if original_policy != null else {"mode": "confirm", "granted": []})
+
+	# 5. new conversation
 	dock._on_new_conversation()
 	_check("new conversation clears the conversation id", plugin.session_id.is_empty())
 

@@ -214,7 +214,30 @@ class Runtime:
                 self.log.warning("index revision differs from the editor's (%s vs %s)",
                                  summary["revision"], summary["editor_revision"])
 
-    CONTROL_PLANE = {"task.start", "task.cancel", "provider.select"}
+    # Control-plane methods (registry "control_plane": true) must come from a UI action.
+    def _egress_refusal(self, conn: EditorConnection) -> tuple[str, str] | None:
+        """(gf_code, message) if the selected provider may not receive this project's content (A1-4)."""
+        provider = provider_registry.get(conn.provider_id) if conn.provider_id else None
+        if provider is None or not getattr(provider, "egress", False):
+            return None
+        state = conn.store.egress()
+        if state["mode"] == "deny":
+            return "EGRESS_DENIED", f"本项目已禁止外发，{provider.label} 是云端模型。请切换到本地模型，或在 Dock 中关闭“禁止外发”。"
+        if provider.id not in state["granted"]:
+            return "POLICY_REQUIRES_APPROVAL", f"首次向 {provider.label} 发送本项目内容，需要开发者确认。"
+        return None
+
+    def _with_egress(self, conn: EditorConnection, listing: dict) -> dict:
+        state = conn.store.egress()
+        for p in listing["providers"]:
+            if p["egress"]:
+                p["egress_granted"] = p["id"] in state["granted"]
+                if state["mode"] == "deny" and p["available"]:
+                    p["available"] = False
+                    p["unavailable_reason"] = "本项目已禁止外发"
+        return listing
+
+    CONTROL_PLANE = {name for name, spec in schemas.registry()["methods"].items() if spec.get("control_plane")}
 
     async def _dispatch_request(self, conn: EditorConnection, msg: dict) -> None:
         method, rid, params = msg["method"], str(msg["id"]), msg.get("params", {})
@@ -226,6 +249,10 @@ class Runtime:
             if mode != "ask" and self.mode == "serve" and os.environ.get("GODOTFORGE_ALLOW_EDIT_MODES") != "1":
                 # M1 is read-only Q&A; suggest/execute need the M2/M3 review and policy machinery.
                 await conn.respond_error(rid, "POLICY_DENIED", f"mode {mode!r} is not available yet (M1 supports 'ask')")
+                return
+            refusal = self._egress_refusal(conn)
+            if refusal is not None:
+                await conn.respond_error(rid, *refusal)
                 return
             session_id = params.get("session_id") or f"sess-{uuid.uuid4().hex[:8]}"
             if session_id in self.tasks and not self.tasks[session_id].done():
@@ -246,7 +273,31 @@ class Runtime:
         elif method == "task.cancel":
             await conn.respond(rid, await self._cancel(conn, str(params.get("session_id", ""))))
         elif method == "provider.list":
-            await conn.respond(rid, await asyncio.to_thread(provider_registry.describe, conn.provider_id))
+            listing = await asyncio.to_thread(provider_registry.describe, conn.provider_id)
+            await conn.respond(rid, self._with_egress(conn, listing))
+        elif method == "policy.get":
+            await conn.respond(rid, {"egress": conn.store.egress()})
+        elif method == "policy.update":
+            e = params.get("egress", {})
+            unknown = [p for p in e.get("granted", []) if provider_registry.get(p) is None]
+            if unknown:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {unknown[0]!r}")
+                return
+            state = conn.store.set_egress(e.get("mode"), e.get("granted"))
+            self.log.info("egress policy updated: %s", state)
+            await conn.respond(rid, {"egress": state})
+        elif method == "egress.grant":
+            pid = str(params.get("provider_id", ""))
+            if provider_registry.get(pid) is None:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {pid!r}")
+                return
+            state = conn.store.egress()
+            if state["mode"] == "deny":
+                await conn.respond_error(rid, "EGRESS_DENIED", "本项目已禁止外发，需先在 Dock 中关闭“禁止外发”")
+                return
+            state = conn.store.set_egress(granted=state["granted"] + [pid])
+            self.log.info("egress granted for this project: %s", pid)
+            await conn.respond(rid, {"egress": state})
         elif method == "provider.select":
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:

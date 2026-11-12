@@ -2,7 +2,8 @@
 
 A profile is built in three layers, later layers winning field by field:
   1. declared  - vendor-declared defaults, in BUILTIN below;
-  2. measured  - written by the capability probe: <data>/profiles/measured/<provider>.json;
+  2. measured  - a local model's manifest (models/manifests/<model>.json, "profile") and/or the
+                 capability probe's output: <data>/profiles/measured/<provider>.json;
   3. override  - set by the developer: <data>/profiles/overrides.json  {"<provider>": {field: value}}.
 Unknown or wrongly-typed fields in files are ignored (and logged), never fatal.
 
@@ -12,12 +13,17 @@ use from them so weak models get smaller steps and fewer tools."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, field, fields
+
+from pathlib import Path
 
 from .. import logs
 from ..config import data_dir
 
 TOOL_CALLING = ("native", "json_constrained", "none")
+MANIFESTS = Path(__file__).resolve().parents[3] / "models" / "manifests"
+_SAFE_NAME = re.compile(r"[a-z0-9][a-z0-9._\-]{0,63}")
 
 
 @dataclass
@@ -133,6 +139,11 @@ def load(provider_id: str, model: str) -> ModelProfile:
     profile = ModelProfile(provider=provider_id, model=model)
     _apply(profile, BUILTIN.get(provider_id, {}), "declared", "builtin")
     profile.source = "declared"
+    # measured: a local model manifest in the repository (models/manifests/<model>.json, P0-1) ...
+    manifest = _read_json(MANIFESTS / f"{model}.json") if _SAFE_NAME.fullmatch(model) else {}
+    if isinstance(manifest.get("profile"), dict):
+        _apply(profile, manifest["profile"], "measured", f"manifest {model}")
+    # ... or the capability probe's output on this machine
     measured = _read_json(profiles_dir() / "measured" / f"{provider_id}.json")
     if measured and measured.get("model", model) == model:
         _apply(profile, {k: v for k, v in measured.items() if k != "model"}, "measured", "measured profile")

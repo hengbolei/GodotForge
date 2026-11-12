@@ -234,3 +234,16 @@ def test_slow_availability_check_does_not_block_the_runtime(env):
         assert listing >= 0.5 and quick < 0.3, (listing, quick)
 
     run(env, [], body)
+
+def test_empty_final_answer_is_a_failure_not_silence(env):
+    # Found by eval v1: a local reasoning model returned no text after six tool calls and the
+    # session was reported "completed" with nothing shown.
+    script = [{"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}]}, {"text": ""}]
+
+    async def body(ed, fake):
+        await ed.start_task("为什么角色不动？")
+        end = await ed.wait_event(done)
+        assert end["message"] == "failed"
+        assert any(e["type"] == "error" and e["message"] == "模型没有给出回答" for e in ed.events)
+
+    run(env, script, body)

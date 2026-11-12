@@ -330,6 +330,10 @@ def done(e):
     return e["type"] == "session_state" and e.get("message") in ("completed", "failed", "cancelled")
 
 
+def grant(ed, pid):
+    return ed.request("egress.grant", {"provider_id": pid, "origin": {"kind": "ui", "widget": "dock", "action": "allow_egress"}})
+
+
 def select(ed, pid):
     return ed.request("provider.select", {"provider_id": pid, "origin": {"kind": "ui", "widget": "dock", "action": "pick"}})
 
@@ -341,6 +345,10 @@ def test_ask_session_end_to_end_with_anthropic_adapter(env, monkeypatch):
     async def body(ed):
         ed.errors.append({"kind": "warning", "message": "Player doesn't move", "file": "res://player.gd", "line": 6,
                           "function": "_physics_process", "script_backtrace": []})
+        refused = await ed.start_task("为什么角色不动？")
+        assert refused["error"]["data"]["gf_code"] == "POLICY_REQUIRES_APPROVAL", "cloud egress needs a first confirmation"
+        assert replay.requests == []
+        assert "error" not in await grant(ed, "anthropic")
         await ed.start_task("为什么角色不动？")
         end = await ed.wait_event(done)
         assert end["message"] == "completed"
@@ -374,6 +382,7 @@ def test_switching_provider_mid_session_keeps_history(env, monkeypatch):
         await ed.wait_event(done)
         ed.events.clear()
         assert "error" not in await select(ed, "anthropic")
+        assert "error" not in await grant(ed, "anthropic")
         await ed.start_task("那为什么角色不动？", session_id=sid)
         end = await ed.wait_event(done)
         assert end["message"] == "completed"
@@ -391,3 +400,10 @@ def test_provider_list_validates_with_capabilities(env):
     listing = provider_registry.describe("anthropic")
     assert not schemas.errors("methods/provider.list.result.json", listing)
     assert FAKE_KEY not in json.dumps(listing)
+
+
+def test_local_model_manifest_supplies_the_measured_profile(env):
+    p = profiles.load("local", "qwen3.5-4b-q4km")
+    assert p.source == "measured" and p.measured_at == "2026-11-12" and p.parallel_tool_calls is False
+    assert profiles.load("local", "some-other-model").source == "declared"
+    assert profiles.load("local", "../../etc/passwd").source == "declared", "model names never become paths"

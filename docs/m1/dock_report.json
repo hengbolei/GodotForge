@@ -36,7 +36,7 @@
       "ok": true
     },
     {
-      "detail": "sess-5fbb3681",
+      "detail": "sess-5f84aa0e",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -51,7 +51,7 @@
       "ok": true
     },
     {
-      "detail": "sess-5fbb3681",
+      "detail": "sess-5f84aa0e",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -77,11 +77,36 @@
     },
     {
       "detail": null,
+      "name": "cloud provider asks for confirmation before sending",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "declining sends nothing",
+      "ok": true
+    },
+    {
+      "detail": "景？\n未发送。可以切换到本地模型后再问。\n你：这个工程有哪些场景？\n已允许本项目向 DeepSeek（deepseek-chat） 发送内容\nConnectError: All connection attempts failed\n未完成\n",
+      "name": "allowing remembers the grant and sends the held question",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "project switch disables cloud providers",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "switch off re-enables them",
+      "ok": true
+    },
+    {
+      "detail": null,
       "name": "new conversation clears the conversation id",
       "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T04:53:22",
+  "generated_at": "2026-11-12T05:25:32",
   "ok": true
 }

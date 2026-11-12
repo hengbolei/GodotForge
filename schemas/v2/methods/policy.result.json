@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/policy.result.json",
+  "title": "policy.get / policy.update / egress.grant result",
+  "description": "The project's current policy. M1 covers egress only (A1-4); autonomy arrives in M3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["egress"],
+  "properties": { "egress": { "$ref": "../common.json#/$defs/EgressPolicy" } }
+}

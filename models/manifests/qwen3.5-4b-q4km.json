@@ -1,0 +1,40 @@
+{
+  "name": "qwen3.5-4b-q4km",
+  "file": "Qwen3.5-4B-Q4_K_M.gguf",
+  "file_note": "the local path is machine-specific and is not recorded here",
+  "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+  "size_bytes": 2740937888,
+  "source": "待确认：本机已有文件，下载来源未记录",
+  "license": "待确认",
+  "chat_template": "GGUF 内置 Jinja 模板（支持工具调用与思考）",
+  "quantization": "Q4_K_M",
+  "parameters": 4205751296,
+  "context_train": 262144,
+  "recommended_context": 32768,
+  "server": {
+    "engine": "llama.cpp llama-server",
+    "build": "b11370-bed0a8566 (CUDA, win32-x64)",
+    "args": ["--host", "127.0.0.1", "--port", "18080", "-c", "32768", "-ngl", "99", "-np", "1", "--jinja"],
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU (8 GB)",
+    "notes": "Listens on 127.0.0.1 only. llama-server warns that it has no API key and allows all CORS origins; while it runs, a web page in a local browser could call it. Port 8080 was taken by another service on this machine."
+  },
+  "profile": {
+    "tool_calling": "native",
+    "parallel_tool_calls": false,
+    "context_limit": 32768,
+    "max_output": 4096,
+    "streaming": true,
+    "cancellation": true,
+    "vision": false,
+    "prompt_caching": false,
+    "concurrency": 1,
+    "measured_at": "2026-11-12"
+  },
+  "evaluations": [
+    {"eval": "ask_v1", "reasoning": "on (default)", "passed": 14, "total": 24, "avg_seconds": 12.8,
+     "report": "benchmarks/reports/ask_v1_local.json"},
+    {"eval": "ask_v1", "reasoning": "off (--reasoning off)", "passed": 12, "total": 24, "avg_seconds": 8.2,
+     "report": "benchmarks/reports/ask_v1_local_nothink.json"}
+  ],
+  "verified_at": "2026-11-12"
+}

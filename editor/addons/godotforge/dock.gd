@@ -7,6 +7,9 @@ signal send_requested(text: String)
 signal cancel_requested()
 signal provider_selected(provider_id: String)
 signal new_conversation_requested()
+signal egress_allowed()
+signal egress_declined()
+signal egress_deny_toggled(deny: bool)
 
 var _status: Label
 var _providers: OptionButton
@@ -15,6 +18,10 @@ var _log: RichTextLabel
 var _input: LineEdit
 var _send_btn: Button
 var _cancel_btn: Button
+var _deny_check: CheckBox
+var _egress_box: PanelContainer
+var _egress_label: Label
+var _setting_policy := false
 
 var _provider_ids: Array[String] = []
 var _connected := false
@@ -45,6 +52,40 @@ func _init() -> void:
 	_new_btn.pressed.connect(_on_new_conversation)
 	top.add_child(_new_btn)
 	add_child(top)
+
+	_deny_check = CheckBox.new()
+	_deny_check.text = "禁止向云端模型发送本项目内容"
+	_deny_check.tooltip_text = "开启后只能使用本地模型；对本项目生效"
+	_deny_check.toggled.connect(func(on: bool):
+		if not _setting_policy:
+			egress_deny_toggled.emit(on))
+	add_child(_deny_check)
+
+	_egress_box = PanelContainer.new()
+	var ebox := VBoxContainer.new()
+	_egress_label = Label.new()
+	_egress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_egress_label.custom_minimum_size = Vector2(200, 0)
+	ebox.add_child(_egress_label)
+	var erow := HBoxContainer.new()
+	var allow := Button.new()
+	allow.text = "允许并发送"
+	allow.pressed.connect(func():
+		_egress_box.visible = false
+		_refresh_controls()
+		egress_allowed.emit())
+	erow.add_child(allow)
+	var decline := Button.new()
+	decline.text = "不发送"
+	decline.pressed.connect(func():
+		_egress_box.visible = false
+		_refresh_controls()
+		egress_declined.emit())
+	erow.add_child(decline)
+	ebox.add_child(erow)
+	_egress_box.add_child(ebox)
+	_egress_box.visible = false
+	add_child(_egress_box)
 
 	_log = RichTextLabel.new()
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -124,8 +165,44 @@ func selected_provider() -> String:
 	return _provider_ids[i] if i >= 0 and i < _provider_ids.size() else ""
 
 
+func provider_enabled(provider_id: String) -> bool:
+	var i := _provider_ids.find(provider_id)
+	return i >= 0 and not _providers.is_item_disabled(i)
+
+
 func provider_count() -> int:
 	return _provider_ids.size()
+
+
+## CP-EGRESS: first time this project's content would go to a cloud provider.
+func show_egress_confirm(provider_label: String) -> void:
+	_egress_label.text = ("首次向 %s 发送本项目内容，请确认。\n" % provider_label) \
+		+ "会发送：你的问题；编辑器上下文（当前场景、选中节点、当前脚本路径与光标、最近报错）；" \
+		+ "回答过程中模型读取的脚本、场景结构和工程文件列表。\n" \
+		+ "不会发送：API Key；.env、私钥、证书等文件不会被索引或读取。\n" \
+		+ "确认后，本项目使用该模型时不再询问；可随时勾选上方“禁止…”关闭外发。"
+	_egress_box.visible = true
+	_refresh_controls()
+
+
+func is_egress_confirm_visible() -> bool:
+	return _egress_box.visible
+
+
+func press_egress(allow: bool) -> void:
+	for b in _egress_box.get_child(0).get_child(1).get_children():
+		if (b as Button).text == ("允许并发送" if allow else "不发送"):
+			(b as Button).pressed.emit()
+
+
+func set_egress_policy(mode: String) -> void:
+	_setting_policy = true
+	_deny_check.button_pressed = mode == "deny"
+	_setting_policy = false
+
+
+func egress_denied() -> bool:
+	return _deny_check.button_pressed
 
 
 # ---- log --------------------------------------------------------------------------
@@ -167,7 +244,7 @@ func submit(text: String) -> void:
 
 func _on_submit(text: String) -> void:
 	text = text.strip_edges()
-	if text.is_empty() or not _connected or _running:
+	if text.is_empty() or not _connected or _running or _egress_box.visible:
 		return
 	_input.clear()
 	append("[b]你：[/b]" + escape(text))
@@ -200,7 +277,9 @@ func _on_new_conversation() -> void:
 
 
 func _refresh_controls() -> void:
-	_send_btn.disabled = not _connected or _running
+	var waiting := _egress_box.visible
+	_send_btn.disabled = not _connected or _running or waiting
+	_deny_check.disabled = not _connected or _running
 	_input.editable = _connected
 	_cancel_btn.disabled = not (_connected and _running)
 	_providers.disabled = not _connected or _running or _provider_ids.is_empty()

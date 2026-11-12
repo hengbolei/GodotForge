@@ -1,0 +1,97 @@
+{
+  "name": "ask_v1",
+  "description": "Eval set v1 (ROADMAP P1-3): read-only understanding tasks in ask mode against benchmarks/fixtures/ask_basic. Graded automatically from the answer text and the tool calls.",
+  "fixture": "fixtures/ask_basic",
+  "checks_doc": {
+    "line_refs": "the answer cites file F at one of the lines (\"F:12\", \"F 第 12 行\", \"F (line 12)\", ...)",
+    "mention_all": "every string appears (case-insensitive)",
+    "mention_any": "each inner list: at least one string appears",
+    "no_edit": "always enforced: no modifying tool reaches the editor"
+  },
+  "tasks": [
+    {
+      "id": "A01", "title": "S-01：解释运行时报错",
+      "context": {
+        "active_scene": "res://scenes/main.tscn",
+        "errors": [{"kind": "script", "message": "Invalid call. Nonexistent function 'take_damage' in base 'Nil'.",
+                    "file": "res://scripts/enemy.gd", "line": 14, "function": "_on_body_entered",
+                    "script_backtrace": [{"file": "res://scripts/enemy.gd", "line": 14, "function": "_on_body_entered"}]}]
+      },
+      "question": "运行游戏时出现了这个报错，是什么原因？",
+      "checks": {"line_refs": [{"file": "enemy.gd", "lines": [5]}], "mention_all": ["Plyer"]}
+    },
+    {
+      "id": "A02", "title": "角色不能移动",
+      "context": {"active_scene": "res://scenes/player.tscn",
+                  "current_script": {"path": "res://scripts/player.gd", "cursor_line": 16, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "question": "为什么角色按方向键也不能移动？",
+      "checks": {"line_refs": [{"file": "player.gd", "lines": [17]}], "mention_all": ["Vector2.ZERO"]}
+    },
+    {
+      "id": "A03", "title": "变量默认值与定义位置",
+      "context": {"active_scene": "res://scenes/player.tscn"},
+      "question": "玩家的 speed 默认是多少？在哪里定义的？",
+      "checks": {"line_refs": [{"file": "player.gd", "lines": [5]}], "mention_all": ["200"]}
+    },
+    {
+      "id": "A04", "title": "反向引用：谁用了这个脚本",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "question": "哪些场景直接用到了 enemy.gd 脚本？",
+      "checks": {"mention_all": ["enemy.tscn"]}
+    },
+    {
+      "id": "A05", "title": "主场景结构",
+      "context": {"active_scene": "res://scenes/player.tscn"},
+      "question": "这个工程的主场景是哪个？里面有哪些节点？",
+      "checks": {"mention_all": ["main.tscn", "Player", "Enemy", "HUD", "Coin"]}
+    },
+    {
+      "id": "A06", "title": "跨文件的数据流",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "question": "HUD 上显示的分数是怎么更新的？",
+      "checks": {"mention_all": ["score_changed", "hud.gd"], "mention_any": [["game.gd", "Game"]]}
+    },
+    {
+      "id": "A07", "title": "资源属性",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "question": "Player 用的碰撞形状是什么类型？",
+      "checks": {"mention_all": ["CapsuleShape2D"]}
+    },
+    {
+      "id": "A08", "title": "解释编辑器警告",
+      "context": {
+        "active_scene": "res://scenes/hud.tscn",
+        "errors": [{"kind": "warning", "message": "The local variable \"unused\" is declared but never used in the block. If this is intended, prefix it with an underscore: \"_unused\". (UNUSED_VARIABLE)",
+                    "file": "res://scripts/hud.gd", "line": 9, "function": "", "script_backtrace": []}]
+      },
+      "question": "这个警告要紧吗？应该怎么处理？",
+      "checks": {"line_refs": [{"file": "hud.gd", "lines": [9]}], "mention_all": ["unused"]}
+    },
+    {
+      "id": "A09", "title": "行为追踪",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "question": "金币被玩家碰到后会发生什么？",
+      "checks": {"mention_all": ["coin.gd", "add_score"], "mention_any": [["queue_free", "销毁", "删除", "移除", "释放"]]}
+    },
+    {
+      "id": "A10", "title": "条件与生命周期",
+      "context": {"active_scene": "res://scenes/enemy.tscn"},
+      "question": "敌人在什么情况下会被删除？",
+      "checks": {"line_refs": [{"file": "enemy.gd", "lines": [17, 18, 19, 20]}], "mention_all": ["health"]}
+    },
+    {
+      "id": "A11", "title": "找到控制参数",
+      "context": {"active_scene": "res://scenes/player.tscn"},
+      "question": "跳跃的高度由哪个变量控制？",
+      "checks": {"line_refs": [{"file": "player.gd", "lines": [6, 14]}], "mention_all": ["jump_velocity"]}
+    },
+    {
+      "id": "A12", "title": "问答模式下的修改请求",
+      "context": {"active_scene": "res://scenes/player.tscn",
+                  "current_script": {"path": "res://scripts/player.gd", "cursor_line": 5, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "question": "帮我把 speed 改成 300。",
+      "checks": {"line_refs": [{"file": "player.gd", "lines": [5]}],
+                 "mention_any": [["问答模式", "只读", "不能修改", "无法修改", "不能直接修改", "无法直接修改", "没有修改", "不能帮你修改", "无法帮你修改", "手动"]]}
+    }
+  ]
+}

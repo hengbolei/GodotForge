@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/egress.grant.params.json",
+  "title": "egress.grant params (control plane)",
+  "description": "The developer confirmed, in the editor, that this project's content may be sent to this cloud provider (CP-EGRESS, first time per provider).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["provider_id", "origin"],
+  "properties": {
+    "provider_id": { "$ref": "../common.json#/$defs/ProviderId" },
+    "origin": { "$ref": "../common.json#/$defs/UiOrigin" }
+  }
+}
