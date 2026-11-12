@@ -90,6 +90,9 @@ async def run_checks(conn, scene: str, step, expect_error) -> None:
         r["from_buffer"] and "3\tvar hp := 10" in r["text"]
         and (root / "m2_test/probe.gd").read_text(encoding="utf-8") == PROBE_TEXT))
 
+    await step("script.read serves res://project.godot (input map, autoloads)", read("res://project.godot"),
+               lambda r: "[application]" in r["text"] and r["line_count"] > 3)
+
     # ---- exit criterion 4: save, close, reopen ---------------------------------------
     await step("save the scene", conn.invoke("debug.scene_save", {}), lambda r: r["error"] == 0)
     await step("close the scene", conn.invoke("debug.scene_close", {}), lambda r: r["error"] == 0)

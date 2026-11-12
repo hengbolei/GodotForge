@@ -7,9 +7,9 @@
   "required": ["path"],
   "properties": {
     "path": {
-      "description": "res:// path of a text file: .gd, .gdshader, .tscn, .tres, .cfg, .json, .md, .txt",
+      "description": "res:// path of a text file: .gd, .gdshader, .tscn, .tres, .cfg, .json, .md, .txt, or res://project.godot (project settings: input map, autoloads)",
       "type": "string",
-      "pattern": "^res://(?!.*\\.\\.)[^\\\\]*\\.(gd|gdshader|tscn|tres|cfg|json|md|txt)$"
+      "pattern": "^(res://(?!.*\\.\\.)[^\\\\]*\\.(gd|gdshader|tscn|tres|cfg|json|md|txt)|res://project\\.godot)$"
     },
     "from_line": { "type": "integer", "minimum": 1, "description": "1-based, inclusive" },
     "to_line": { "type": "integer", "minimum": 1, "description": "1-based, inclusive" }

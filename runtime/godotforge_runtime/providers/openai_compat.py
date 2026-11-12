@@ -76,7 +76,12 @@ def _reply(text: str, tool_calls: list[dict], usage: dict, finish: str) -> Reply
     raw_msg: dict = {"role": "assistant", "content": text}
     if tool_calls:
         raw_msg["tool_calls"] = tool_calls
-    return Reply(text, calls, raw_msg, usage or {}, finish)
+    usage = dict(usage or {})
+    # prompt-cache hits: DeepSeek reports prompt_cache_hit_tokens, OpenAI prompt_tokens_details.cached_tokens
+    cached = usage.get("prompt_cache_hit_tokens", (usage.get("prompt_tokens_details") or {}).get("cached_tokens"))
+    if cached is not None and "cache_read_tokens" not in usage:
+        usage["cache_read_tokens"] = int(cached or 0)
+    return Reply(text, calls, raw_msg, usage, finish)
 
 
 class OpenAICompatProvider:

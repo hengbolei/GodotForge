@@ -407,3 +407,9 @@ def test_local_model_manifest_supplies_the_measured_profile(env):
     assert p.source == "measured" and p.measured_at == "2026-11-12" and p.parallel_tool_calls is False
     assert profiles.load("local", "some-other-model").source == "declared"
     assert profiles.load("local", "../../etc/passwd").source == "declared", "model names never become paths"
+
+def test_openai_compatible_cache_hits_are_reported():
+    from godotforge_runtime.providers.openai_compat import _reply
+    assert _reply("x", [], {"prompt_tokens": 100, "prompt_cache_hit_tokens": 64}, "stop").usage["cache_read_tokens"] == 64
+    assert _reply("x", [], {"prompt_tokens": 100, "prompt_tokens_details": {"cached_tokens": 32}}, "stop").usage["cache_read_tokens"] == 32
+    assert "cache_read_tokens" not in _reply("x", [], {"prompt_tokens": 100}, "stop").usage

@@ -5,8 +5,9 @@
 #           GDExtension build
 #   editor  pinned Godot 4.7.2, headless: round trip, lifecycle, editor behaviour, Dock; then the
 #           contract tests again, on the traffic those runs just recorded (both sides of the protocol)
-#   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1 and the
-#           execute eval on DeepSeek, live S-01 in the editor (DeepSeek, then local if configured)
+#   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1, suggest
+#           eval set v1 and the execute eval on DeepSeek, live S-01 in the editor (DeepSeek, then local
+#           if configured)
 # After every layer: a secret scan of logs, recordings and reports for the real API keys.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
@@ -113,6 +114,7 @@ if ($Layer -in "editor", "all") {
 if ($Models) {
     if (-not $env:DEEPSEEK_API_KEY) { $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User") }
     Step "models: ask eval v1 on DeepSeek" { & $py (Join-Path $root "benchmarks\evaluator\run_ask.py") --provider deepseek --record (Join-Path $root "tests\contract\recordings\ask_v1_deepseek.jsonl") }
+    Step "models: suggest eval v1 on DeepSeek (graded by Godot's language server)" { & $py (Join-Path $root "benchmarks\evaluator\run_suggest.py") --provider deepseek --record (Join-Path $root "tests\contract\recordings\suggest_v1_deepseek.jsonl") }
     Step "models: execute eval (M0 tasks) on DeepSeek" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m0_eval.ps1") -Repeat 1 }
     $local = ($env:GODOTFORGE_LLAMA_SERVER -or [Environment]::GetEnvironmentVariable("GODOTFORGE_LLAMA_SERVER", "User"))
     $providers = if ($local) { "deepseek,local" } else { "deepseek" }

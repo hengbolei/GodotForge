@@ -165,7 +165,8 @@ func _script_read(args: Dictionary) -> Dictionary:
 	var path := str(args.get("path", ""))
 	if not path.begins_with("res://") or ".." in path or path.begins_with("res://.godot/"):
 		return _err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
-	if not path.get_extension().to_lower() in READ_EXTENSIONS:
+	# project.godot: input map, autoloads, main scene (M2 step 7: models looked for it and gave up)
+	if not path.get_extension().to_lower() in READ_EXTENSIONS and path != "res://project.godot":
 		return _err("INVALID_ARGUMENT", "not a readable text file: %s" % path)
 	var text = _current_buffer(path)
 	var from_buffer: bool = text != null

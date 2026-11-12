@@ -1,0 +1,74 @@
+{
+  "name": "suggest_v1",
+  "description": "Suggest-mode fix tasks (ROADMAP M2 step 7). Each task plants one bug in a copy of the fixture (inject), asks for a fix in suggest mode, applies the proposed change group as a developer would, and grades the result with the real GDScript language server of a headless Godot editor on the same project. A task passes when: a change group was proposed and nothing changed before review; it applied without conflict; the target script has no errors afterwards (and no warnings where warnings_after is 0); the text checks hold.",
+  "fixture": "fixtures/ask_basic",
+  "tasks": [
+    {
+      "id": "S01", "title": "角色不能移动（逻辑错误，fixture 原有）",
+      "question": "角色按方向键也不能左右移动，帮我修复。",
+      "context": {"active_scene": "res://scenes/player.tscn",
+                  "current_script": {"path": "res://scripts/player.gd", "cursor_line": 17, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"must_not_contain": ["velocity = Vector2.ZERO"],
+                 "must_contain": ["move_and_slide()", "velocity.x = direction * speed"]}
+    },
+    {
+      "id": "S02", "title": "节点路径拼错（运行时报错，fixture 原有）",
+      "question": "运行时报错了，帮我修复。",
+      "context": {"active_scene": "res://scenes/main.tscn",
+                  "errors": [{"kind": "error", "message": "Node not found: \"../Plyer\" (relative to \"/root/Main/Enemy\").",
+                              "file": "res://scripts/enemy.gd", "line": 5, "function": "_ready",
+                              "script_backtrace": [{"file": "res://scripts/enemy.gd", "line": 5, "function": "_ready"}]}]},
+      "target": "res://scripts/enemy.gd",
+      "checks": {"must_not_contain": ["Plyer"]}
+    },
+    {
+      "id": "S03", "title": "类型错误",
+      "inject": [{"file": "res://scripts/player.gd", "old": "var health := 3\n", "new": "var health: int = \"3\"\n"}],
+      "question": "player.gd 有报错，帮我修复。",
+      "context": {"active_scene": "res://scenes/player.tscn",
+                  "current_script": {"path": "res://scripts/player.gd", "cursor_line": 7, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"errors_before_min": 1, "must_match": ["var health\\s*(:=|:\\s*int\\s*=)\\s*3\\b"]}
+    },
+    {
+      "id": "S04", "title": "语法错误：函数声明缺少冒号",
+      "inject": [{"file": "res://scripts/hud.gd", "old": "func _on_score_changed(value: int) -> void:\n", "new": "func _on_score_changed(value: int) -> void\n"}],
+      "question": "hud.gd 解析失败，帮我修复。",
+      "context": {"active_scene": "res://scenes/hud.tscn"},
+      "target": "res://scripts/hud.gd",
+      "checks": {"errors_before_min": 1, "must_contain": ["func _on_score_changed(value: int) -> void:"]}
+    },
+    {
+      "id": "S05", "title": "变量名拼错",
+      "inject": [{"file": "res://scripts/enemy.gd", "old": "\thealth -= amount\n", "new": "\thelth -= amount\n"}],
+      "question": "enemy.gd 里有个编译错误，帮我修复。",
+      "context": {"active_scene": "res://scenes/enemy.tscn"},
+      "target": "res://scripts/enemy.gd",
+      "checks": {"errors_before_min": 1, "must_not_contain": ["helth"], "must_contain": ["health -= amount"]}
+    },
+    {
+      "id": "S06", "title": "清理警告",
+      "question": "hud.gd 有一个警告，帮我处理掉，不要改变功能。",
+      "context": {"active_scene": "res://scenes/hud.tscn"},
+      "target": "res://scripts/hud.gd",
+      "checks": {"warnings_after": 0, "must_contain": ["Game.score_changed.connect(_on_score_changed)", "_on_score_changed(Game.score)"]}
+    },
+    {
+      "id": "S07", "title": "条件里把 == 写成 =",
+      "inject": [{"file": "res://scripts/coin.gd", "old": "if body.name == \"Player\":", "new": "if body.name = \"Player\":"}],
+      "question": "coin.gd 报错了，帮我修复。",
+      "context": {"active_scene": "res://scenes/coin.tscn"},
+      "target": "res://scripts/coin.gd",
+      "checks": {"errors_before_min": 1, "must_match": ["body\\.name\\s*==\\s*\"Player\""]}
+    },
+    {
+      "id": "S08", "title": "整数加字符串",
+      "inject": [{"file": "res://scripts/game.gd", "old": "\tscore += points\n", "new": "\tscore += \"points\"\n"}],
+      "question": "game.gd 有个类型错误，帮我修复。",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "target": "res://scripts/game.gd",
+      "checks": {"errors_before_min": 1, "must_contain": ["score += points"]}
+    }
+  ]
+}

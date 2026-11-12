@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 
 from .. import logs, schemas
@@ -80,7 +81,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     builder = None
     if mode == "suggest":
         builder = gateway.proposals = ChangeGroupBuilder(conn, session_id)
-    # A2-4: tools, editor context and history sized to the model profile
+    # A2-4: tools, editor context and history sized to the model profile. GODOTFORGE_CONTEXT_SELECTION=off
+    # (evaluations only) offers every tool and drops the budget, to measure what the selection saves.
+    if os.environ.get("GODOTFORGE_CONTEXT_SELECTION", "on") == "off":
+        hints = {**hints, "plan_granularity": "coarse", "context_budget": 10**9}
+        trace["context_selection"] = "off"
     all_tools = tool_manifest(mode)
     by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode)}
     offered, omitted = ctxsel.select_tools([by_fn[t["function"]["name"]] for t in all_tools], mode, hints, text)
@@ -150,6 +155,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         await conn.event(session_id, "error", message=f"达到 {MAX_TURNS} 轮上限，已停止")
         if builder is not None and builder.items:
             await _propose(conn, session_id, builder, text, trace)   # what was proposed is still reviewable
+        await _budget(conn, session_id, trace)   # the tokens were spent all the same
     except asyncio.CancelledError:
         trace["stop"] = "cancelled"
         await streamer.finish(None)   # whatever was already generated stays visible
@@ -225,7 +231,8 @@ async def _propose(conn, session_id: str, builder: ChangeGroupBuilder, text: str
 
 async def _budget(conn, session_id: str, trace: dict) -> None:
     await conn.event(session_id, "budget", message=f"tokens 输入 {trace['prompt_tokens']} / 输出 {trace['completion_tokens']}"
-                     + (f"（缓存命中 {trace['cache_read_tokens']}）" if trace.get("cache_read_tokens") else ""))
+                     + (f"（缓存命中 {trace['cache_read_tokens']}）" if trace.get("cache_read_tokens") else "")
+                     + f" · 模型调用 {trace['turns']} 次")
 
 
 async def _run_tool(conn, session_id, call, gateway: ToolGateway, trace, call_key: str) -> dict:

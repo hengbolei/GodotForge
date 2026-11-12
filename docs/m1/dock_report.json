@@ -41,7 +41,7 @@
       "ok": true
     },
     {
-      "detail": "sess-9f73a27b",
+      "detail": "sess-3da02d69",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -51,12 +51,12 @@
       "ok": true
     },
     {
-      "detail": "你：为什么角色不动？\n· 查看 script.read ok\nGodotForge：res://player.gd:6 每帧把 velocity 设为 ZERO。注意 [b]这不是粗体[/b]。\ntokens 输入 0 / 输出 0\n你：再详细解释一下\nGodotForge：下面详细解释：mov\n已取消\n",
+      "detail": "么角色不动？\n· 查看 script.read ok\nGodotForge：res://player.gd:6 每帧把 velocity 设为 ZERO。注意 [b]这不是粗体[/b]。\ntokens 输入 0 / 输出 0 · 模型调用 2 次\n你：再详细解释一下\nGodotForge：下面详细解释：mov\n已取消\n",
       "name": "partial answer stays visible",
       "ok": true
     },
     {
-      "detail": "sess-9f73a27b",
+      "detail": "sess-3da02d69",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -71,7 +71,7 @@
       "ok": true
     },
     {
-      "detail": "ce.（res://scripts/m1_s01_probe.gd:8，函数 hit_player）\nGodotForge：res://scripts/m1_s01_probe.gd:8 里 player 是 null：第 7 行找的是 \"Plyer\"，节点实际叫 Player。\ntokens 输入 0 / 输出 0\n",
+      "detail": "cripts/m1_s01_probe.gd:8，函数 hit_player）\nGodotForge：res://scripts/m1_s01_probe.gd:8 里 player 是 null：第 7 行找的是 \"Plyer\"，节点实际叫 Player。\ntokens 输入 0 / 输出 0 · 模型调用 1 次\n",
       "name": "asking about the picked error sends its message and location",
       "ok": true
     },
@@ -122,6 +122,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T12:22:02",
+  "generated_at": "2026-11-12T13:26:12",
   "ok": true
 }
