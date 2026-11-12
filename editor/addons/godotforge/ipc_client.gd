@@ -9,7 +9,7 @@ signal disconnected()
 signal request_received(id: String, method: String, params: Dictionary)
 signal notification_received(method: String, params: Dictionary)
 
-const PROTOCOL_VERSION := "2.1.0-m1"
+const PROTOCOL_VERSION := "2.2.0-m1"
 const BUFFER_SIZE := 4 * 1024 * 1024
 const RETRY_SECONDS := 3.0
 
@@ -113,6 +113,14 @@ func request(method: String, params: Dictionary, callback: Callable = Callable()
 
 func notify(method: String, params: Dictionary) -> void:
 	_send({"jsonrpc": "2.0", "method": method, "params": params})
+
+
+## Notification whose params are already JSON text (e.g. from the Rust IndexScanner). Avoids a
+## parse / stringify round trip in GDScript, which would turn integers into floats.
+func notify_raw(method: String, params_json: String) -> void:
+	if _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return
+	_ws.send_text("{\"jsonrpc\":\"2.0\",\"method\":%s,\"params\":%s}" % [JSON.stringify(method), params_json])
 
 
 func respond(id: String, result: Dictionary) -> void:

@@ -14,6 +14,7 @@ const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
+const INDEX_DEBOUNCE := 1.0
 
 var ipc
 var executor
@@ -27,6 +28,11 @@ var _context_due := 0.0
 var _errors_seen := 0
 var session_id := ""          # current conversation; "" = the next question starts a new one
 var providers: Array = []     # last provider.list result
+var scanner = null            # GfIndexScanner from the Rust EditorHost; null if the extension did not load
+var _index_full_due := false  # a full scan is owed to the Runtime (after each connect)
+var _index_dirty := false
+var _index_due := 0.0
+var index_files := 0
 
 
 func _enter_tree() -> void:
@@ -37,6 +43,11 @@ func _enter_tree() -> void:
 	EditorInterface.get_selection().selection_changed.connect(_mark_context_dirty)
 	EditorInterface.get_script_editor().editor_script_changed.connect(_mark_context_dirty)
 	scene_changed.connect(_mark_context_dirty)
+	if ClassDB.class_exists("GfIndexScanner"):
+		scanner = ClassDB.instantiate("GfIndexScanner")
+		EditorInterface.get_resource_filesystem().filesystem_changed.connect(_mark_index_dirty)
+	else:
+		push_warning("GodotForge: EditorHost extension not loaded; project index disabled")
 	RuntimeLauncher.ensure_settings()
 	launcher = RuntimeLauncher.new()
 	ipc = IpcClient.new()
@@ -78,6 +89,11 @@ func _exit_tree() -> void:
 		ipc.close()
 		if launcher != null:
 			launcher.forget()
+	if scanner != null:
+		scanner.cancel()
+		if EditorInterface.get_resource_filesystem().filesystem_changed.is_connected(_mark_index_dirty):
+			EditorInterface.get_resource_filesystem().filesystem_changed.disconnect(_mark_index_dirty)
+		scanner = null
 	if errors != null:
 		OS.remove_logger(errors)
 		errors = null
@@ -117,6 +133,49 @@ func _process(_delta: float) -> void:
 					dock.set_status("Runtime: 离线（%s）" % launcher.last_error)
 	ipc.poll()
 	_push_context_if_due()
+	_index_step()
+
+
+func _mark_index_dirty() -> void:
+	_index_dirty = true
+	_index_due = Time.get_ticks_msec() / 1000.0 + INDEX_DEBOUNCE
+
+
+## IndexScanner (G1-5): a full scan after every connect, incremental scans after file-system changes
+## (debounced). Results are forwarded one batch per frame.
+func _index_step() -> void:
+	if scanner == null:
+		return
+	var batch: String = scanner.poll_batch()
+	if not batch.is_empty():
+		if ipc.is_open():
+			ipc.notify_raw("index.update", batch)
+		else:
+			_index_full_due = true  # the Runtime missed it: resend everything on the next connect
+		if batch.contains("\"final\":true"):
+			index_files = scanner.file_count()
+			_show_status()
+	if scanner.is_running() or not ipc.is_open():
+		return
+	if _index_full_due:
+		if scanner.start("res://", true):
+			_index_full_due = false
+			_index_dirty = false
+	elif _index_dirty and Time.get_ticks_msec() / 1000.0 >= _index_due:
+		if scanner.start("res://", false):
+			_index_dirty = false
+
+
+var _runtime_version := ""
+
+
+func _show_status() -> void:
+	var s := "Runtime: 已连接 (%s)" % _runtime_version
+	if scanner == null:
+		s += " · 工程索引不可用"
+	elif index_files > 0:
+		s += " · 索引 %d 个文件" % index_files
+	dock.set_status(s)
 
 
 func _mark_context_dirty(_a = null) -> void:
@@ -147,8 +206,10 @@ func _on_connected(info: Dictionary) -> void:
 		print("GodotForge test: connected #%d" % _test_connects)
 		if _test_connects >= int(quit_after):
 			get_tree().quit(0)
-	dock.set_status("Runtime: 已连接 (%s)" % str(info.get("runtime_version", "?")))
+	_runtime_version = str(info.get("runtime_version", "?"))
+	_show_status()
 	dock.set_connected(true)
+	_index_full_due = true
 	ipc.notify("context.update", executor.context())
 	refresh_providers(true)
 

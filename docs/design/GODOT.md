@@ -162,6 +162,7 @@ ToolExecutor 在执行前比较 `base_epoch`。AI 自己的操作也会使 epoch
 - 首次连接时扫描全工程，生成“路径 + 大小 + 修改时间 + SHA-256”清单与场景 / 资源依赖摘要（解析 `.tscn` / `.tres` 的外部资源引用）。
 - 之后根据文件系统信号增量更新；大文件只算 Hash 不读内容。
 - 结果以分批通知发给 Runtime，由 Agent 侧语义层建图。
+- M1 实现（`editor_host/src/scan.rs`）：增量扫描不依赖文件系统信号的完整性，而是重新遍历并按“大小 + 修改时间”复用缓存的 Hash，只重算变化的文件；文件系统信号只用来触发（防抖 1 秒）。依赖摘要：`.tscn` / `.tres` 的 `ext_resource`（path 或 uid），`.gd` / `.gdshader` / `project.godot` 中的 `res://` 字符串字面量。不索引：隐藏目录、`.import` / `.uid` 元数据、符号链接与 junction、疑似凭据与私钥的文件。
 
 ## 5. 编辑器 API 可用性矩阵
 
@@ -200,7 +201,7 @@ ToolExecutor 在执行前比较 `base_epoch`。AI 自己的操作也会使 epoch
 |---|---|
 | Runtime 未启动或崩溃 | Dock 显示离线；编辑器所有原生功能正常；自动重试启动，失败时提示 |
 | 协议主版本不兼容 | 只读提示，禁止任何修改 |
-| GDExtension 加载失败 | 插件显示错误说明并停用 AI 功能 |
+| GDExtension 加载失败 | M1：只停用工程索引（Dock 状态栏显示“工程索引不可用”），问答等功能照常；等 EditorHost 承担工具执行后，再按原设计停用 AI 功能 |
 | 工具执行中编辑器状态变化 | 返回 `EDITOR_STATE_CHANGED`，不执行 |
 | 主线程队列积压 | 超过阈值时拒绝新的工具请求（背压），提示 Runtime 稍后重试 |
 

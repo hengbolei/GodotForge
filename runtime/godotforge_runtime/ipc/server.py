@@ -21,7 +21,7 @@ from pathlib import Path
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
-from .. import PROTOCOL_VERSION, __version__, logs
+from .. import PROTOCOL_VERSION, __version__, logs, schemas
 from ..config import project_dir
 from ..procutil import is_process_alive
 from ..providers import registry as provider_registry
@@ -193,10 +193,26 @@ class Runtime:
                 self.log.info("shutting down (managed runtime, editor left)")
                 self.stop.set()
             return
+        if msg["method"] == "index.update":
+            self._apply_index(conn, msg.get("params", {}))
+            return
         if msg["method"] == "context.update":
             conn.context = msg.get("params", {})
             if "epoch" in conn.context:
                 conn.epoch = int(conn.context["epoch"])
+
+    def _apply_index(self, conn: EditorConnection, params: dict) -> None:
+        # Index data comes from the editor process: validate before it reaches the store.
+        errs = schemas.errors("methods/index.update.params.json", params)
+        if errs:
+            self.log.warning("index.update rejected: %s", errs[:3])
+            return
+        summary = conn.store.index.apply(params)
+        if summary is not None:
+            self.log.info("index %s scan done: %d files, revision %s", params["kind"], summary["files"], summary["revision"])
+            if not summary["consistent"]:
+                self.log.warning("index revision differs from the editor's (%s vs %s)",
+                                 summary["revision"], summary["editor_revision"])
 
     CONTROL_PLANE = {"task.start", "task.cancel", "provider.select"}
 

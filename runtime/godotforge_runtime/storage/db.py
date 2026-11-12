@@ -1,4 +1,4 @@
-"""Per-project SQLite store: sessions, ordered events (for resume), conversation messages."""
+"""Per-project SQLite store: sessions, ordered events (for resume), conversation messages, file index."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import json
 import sqlite3
 import time
 from pathlib import Path
+
+from .index import ProjectIndex
 
 SCHEMA_VERSION = 1
 
@@ -50,6 +52,7 @@ class Store:
         self.conn.executescript(_DDL)
         self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
         self.conn.commit()
+        self.index = ProjectIndex(self.conn)
 
     def close(self) -> None:
         self.conn.close()

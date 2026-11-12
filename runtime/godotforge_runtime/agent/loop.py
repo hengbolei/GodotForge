@@ -15,6 +15,7 @@ from .. import logs, schemas
 from ..ipc.connection import EditorConnection, ToolError
 from ..providers import registry as provider_registry
 from ..providers import to_fn_name
+from . import runtime_tools
 
 MAX_TURNS = 8
 
@@ -27,7 +28,8 @@ SYSTEM = (
 MODE_PROMPTS = {
     "ask": ("当前是问答模式：只能读取，不能修改任何东西。"
             "回答时引用具体的文件路径与行号（如 res://player.gd:12）以及节点路径。"
-            "需要看代码时用 script.read，需要看报错时用 errors.read。"),
+            "需要看代码时用 script.read，需要看报错时用 errors.read；"
+            "找文件或查“谁引用了某个文件”时用 project.index。"),
     "suggest": "当前是建议模式：可以提出修改，但每个修改都会先给开发者审查。",
     "execute": ("当前是执行模式。修改前先用 scene.inspect 了解场景结构。"
                 "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"),
@@ -197,7 +199,10 @@ async def _run_tool(conn, session_id, call, visible, mode, trace) -> dict:
         return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": arg_errors}
     await conn.event(session_id, "tool_started", message=f"{call.name} {json.dumps(call.arguments, ensure_ascii=False)}")
     try:
-        content = await conn.invoke(call.name, call.arguments, undo_label=f"AI: {call.name}")
+        if schemas.registry()["tools"][call.name].get("executor") == "runtime":
+            content = runtime_tools.run(call.name, conn, call.arguments)
+        else:
+            content = await conn.invoke(call.name, call.arguments, undo_label=f"AI: {call.name}")
         violations = schemas.tool_result_errors(call.name, content)
         if violations:
             trace["result_schema_violations"].append({"tool": call.name, "errors": violations})

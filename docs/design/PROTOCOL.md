@@ -101,6 +101,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 |---|---|---|---|
 | `session.hello` / `session.bye` | 请求 | 握手、正常关闭 | — |
 | `context.update` | 通知 | 选中、当前脚本与光标、报错、`editor_epoch` 变化（防抖后发送） | — |
+| `index.update` | 通知 | IndexScanner 结果：每批最多 200 个文件（路径、大小、修改时间、SHA-256、uid、依赖摘要）；最后一批带删除列表、revision 与统计（M1 起） | — |
 | `task.start` | 请求 | 开发者发起任务：文本、模式、来源触点、附带上下文 | 是 |
 | `task.cancel` | 请求 | 取消任务 | 是 |
 | `task.set_mode` | 请求 | 切换问答 / 建议 / 执行 | 是 |

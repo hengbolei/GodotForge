@@ -83,7 +83,7 @@ def test_ask_session_reads_code_and_answers(env):
         answer = "".join(e.get("text", "") for e in ed.events if e["type"] == "text_delta")
         assert "res://player.gd:6" in answer
         # the model saw only read tools, and the script text with line numbers
-        assert set(fake.calls[0]["tools"]) == {"editor__context", "scene__inspect", "node__inspect", "script__read", "errors__read"}
+        assert set(fake.calls[0]["tools"]) == {"editor__context", "scene__inspect", "node__inspect", "script__read", "errors__read", "project__index"}
         tool_msgs = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"]
         assert "6\t\tvelocity = Vector2.ZERO" in json.loads(tool_msgs[1]["content"])["text"]
 

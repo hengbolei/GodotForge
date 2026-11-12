@@ -4,9 +4,13 @@ scene persistence (owner) on a throwaway scene."""
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import time
 from pathlib import Path
 
+from .. import schemas
+from ..agent import runtime_tools
 from ..ipc.connection import EditorConnection, ToolError
 
 SCENE = "res://scenes/m0_roundtrip.tscn"
@@ -103,6 +107,44 @@ async def run_demo(conn: EditorConnection) -> dict:
     # Verify persistence on disk (owner set correctly => node is serialized).
     root = Path(conn.hello.get("project", {}).get("root", "."))
     text = (root / "scenes" / "m0_roundtrip.tscn").read_text(encoding="utf-8")
+
+    # ---- M1 IndexScanner (Rust EditorHost) ------------------------------------------
+    index = conn.store.index if conn.store is not None else None
+    disk_sha = hashlib.sha256((root / "scenes" / "m0_roundtrip.tscn").read_bytes()).hexdigest()
+
+    async def wait_for(pred, timeout=15.0):
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout:
+            if pred():
+                return True
+            await asyncio.sleep(0.1)
+        return False
+
+    t0 = time.perf_counter()
+    ok = index is not None and await wait_for(lambda: index.scans_completed["full"] >= 1)
+    steps.append({"step": "index: full scan received from the editor", "ok": ok,
+                  "files": index.count() if index else 0, "scanner_stats": index.last_stats if index else None,
+                  "wait_ms": round((time.perf_counter() - t0) * 1000, 1)})
+    ok_all = ok_all and ok
+    ok = index is not None and await wait_for(
+        lambda: (e := index.entry(SCENE)) is not None and e["sha256"] == disk_sha and e["generation"] == "incremental")
+    steps.append({"step": "index: saved scene re-hashed by an incremental scan", "ok": ok,
+                  "entry": index.entry(SCENE) if index else None, "disk_sha256": disk_sha})
+    ok_all = ok_all and ok
+    if index is not None:
+        refs = runtime_tools.run("project.index", conn, {"references": "res://addons/godotforge/ipc_client.gd"})
+        cfg_refs = runtime_tools.run("project.index", conn, {"references": "res://addons/godotforge/plugin.cfg"})
+        gds = runtime_tools.run("project.index", conn, {"path_prefix": "res://addons/godotforge/", "extension": "gd", "limit": 3})
+        ok = (not schemas.tool_result_errors("project.index", refs)
+              and [f["path"] for f in refs["files"]] == ["res://addons/godotforge/plugin.gd"]
+              and "res://project.godot" in [f["path"] for f in cfg_refs["files"]]
+              and gds["truncated"] and len(gds["files"]) == 3 and index.stored_revision() == index.revision()
+              and index.consistent()   # the Rust scanner and the Runtime compute the same revision
+              and not any(f["path"].endswith((".import", ".uid")) or "/.godot/" in f["path"] for f in gds["files"]))
+        steps.append({"step": "index: project.index finds references and filters", "ok": ok,
+                      "references_ipc_client": refs["files"], "references_plugin_cfg": [f["path"] for f in cfg_refs["files"]],
+                      "gd_total": gds["total"], "revision": refs["revision"]})
+        ok_all = ok_all and ok
     disk_ok = '[node name="Hurtbox" type="Area2D" parent="."' in text and "Vector2(12, 4)" in text
     steps.append({"step": "scene file contains Hurtbox at (12,4)", "ok": disk_ok, "file_excerpt": text[-300:]})
     ok_all = ok_all and disk_ok

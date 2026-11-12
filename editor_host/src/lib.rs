@@ -1,12 +1,19 @@
-//! GodotForge EditorHost — M0 prototype.
+//! GodotForge EditorHost.
 //!
-//! Proves three things for the GDExtension ADR:
+//! - `GfIndexScanner` (M1, G1-5): background project scan, see scan.rs.
+//! - `GfEditorHost`: M0 prototype that proved three things for the GDExtension ADR:
 //! 1. the gdext toolchain builds a DLL that loads in the pinned Godot 4.7.2 editor;
 //! 2. Rust code can call editor APIs (EditorInterface);
 //! 3. performance-sensitive work (IndexScanner-style hashing) runs natively.
 
+mod scan;
+
+use std::collections::VecDeque;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::Instant;
 
 use godot::classes::{EditorInterface, ProjectSettings};
@@ -86,5 +93,134 @@ impl GfEditorHost {
             hex(&manifest.finalize())
         );
         GString::from(json.as_str())
+    }
+}
+
+// ---- IndexScanner ------------------------------------------------------------------------
+
+/// Files per index.update notification (keeps each message far below the 4 MB limit).
+const BATCH: usize = 200;
+
+#[derive(Default)]
+struct Shared {
+    cache: scan::Cache,
+    batches: VecDeque<String>,
+    running: bool,
+    scans: u64,
+    revision: String,
+    last_stats: String,
+}
+
+/// Background project scanner. The editor thread calls `start()`, then `poll_batch()` every frame;
+/// each non-empty result is the params JSON of one `index.update` notification.
+#[derive(GodotClass)]
+#[class(tool, init, base = RefCounted)]
+struct GfIndexScanner {
+    base: Base<RefCounted>,
+    shared: Arc<Mutex<Shared>>,
+    cancel: Arc<AtomicBool>,
+    worker: Option<JoinHandle<()>>,
+}
+
+fn batches_for(scan_id: &str, full: bool, out: scan::ScanOutcome, revision: &str) -> Vec<String> {
+    let kind = if full { "full" } else { "incremental" };
+    let chunks: Vec<&[scan::FileEntry]> = if out.entries.is_empty() { vec![&[]] } else { out.entries.chunks(BATCH).collect() };
+    let last = chunks.len() - 1;
+    chunks
+        .into_iter()
+        .enumerate()
+        .map(|(i, files)| {
+            let mut msg = serde_json::json!({
+                "scan_id": scan_id, "kind": kind, "batch": i + 1, "final": i == last, "files": files,
+            });
+            if i == last {
+                msg["removed"] = serde_json::json!(out.removed);
+                msg["revision"] = serde_json::json!(revision);
+                msg["stats"] = serde_json::json!(out.stats);
+            }
+            msg.to_string()
+        })
+        .collect()
+}
+
+#[godot_api]
+impl GfIndexScanner {
+    /// Start a scan of `res_root` on a worker thread. `full`: report every file (first scan after
+    /// connecting); otherwise only changes since the previous scan. Returns false if one is running.
+    #[func]
+    fn start(&mut self, res_root: GString, full: bool) -> bool {
+        let scan_id = {
+            let mut s = self.shared.lock().unwrap();
+            if s.running {
+                return false;
+            }
+            s.running = true;
+            s.scans += 1;
+            format!("scan-{}", s.scans)
+        };
+        if let Some(h) = self.worker.take() {
+            let _ = h.join(); // the previous scan already finished (running was false)
+        }
+        let root = PathBuf::from(ProjectSettings::singleton().globalize_path(&res_root).to_string());
+        let shared = Arc::clone(&self.shared);
+        let cancel = Arc::clone(&self.cancel);
+        cancel.store(false, Ordering::Relaxed);
+        self.worker = Some(std::thread::spawn(move || {
+            let mut cache = std::mem::take(&mut shared.lock().unwrap().cache);
+            let out = scan::scan(&root, &mut cache, full, &cancel);
+            let revision = scan::revision(&cache);
+            let mut s = shared.lock().unwrap();
+            if !out.cancelled {
+                s.last_stats = serde_json::to_string(&out.stats).unwrap_or_default();
+                s.revision = revision.clone();
+                let batches = batches_for(&scan_id, full, out, &revision);
+                s.batches.extend(batches);
+            }
+            s.cache = cache;
+            s.running = false;
+        }));
+        true
+    }
+
+    #[func]
+    fn is_running(&self) -> bool {
+        self.shared.lock().unwrap().running
+    }
+
+    /// Next index.update params as JSON, or "" when nothing is pending.
+    #[func]
+    fn poll_batch(&mut self) -> GString {
+        self.shared.lock().unwrap().batches.pop_front().map(|b| GString::from(b.as_str())).unwrap_or_default()
+    }
+
+    #[func]
+    fn revision(&self) -> GString {
+        GString::from(self.shared.lock().unwrap().revision.as_str())
+    }
+
+    #[func]
+    fn file_count(&self) -> i64 {
+        self.shared.lock().unwrap().cache.len() as i64
+    }
+
+    /// Stats of the last completed scan as JSON.
+    #[func]
+    fn last_stats(&self) -> GString {
+        GString::from(self.shared.lock().unwrap().last_stats.as_str())
+    }
+
+    /// Ask a running scan to stop; its results are discarded.
+    #[func]
+    fn cancel(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Drop for GfIndexScanner {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+        if let Some(h) = self.worker.take() {
+            let _ = h.join();
+        }
     }
 }

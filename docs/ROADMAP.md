@@ -114,7 +114,7 @@ flowchart LR
 | G1-2 | IpcClient 与 RuntimeLauncher：发现、启动、握手、重连、事件去重 | EditorHost 通信模块 | I1-1 | 已完成（M1 留在 GDScript，ADR-0004） |
 | G1-3 | ContextCollector：场景树、选择、当前脚本 / 光标 / 选区、报错、`editor_epoch` | 感知模块 | G0-3 | 已完成（GDScript） |
 | G1-4 | AgentDock：对话、流式输出、模型选择、取消、连接状态 | Dock UI | G1-2 | 已完成（真实编辑器自动化测试，无头与窗口模式） |
-| G1-5 | IndexScanner：全量与增量扫描、Hash、依赖摘要 | 索引模块 | G1-2 | 未开始 |
+| G1-5 | IndexScanner：全量与增量扫描、Hash、依赖摘要 | 索引模块 | G1-2 | 已完成（Rust；Agent 侧索引与 `project.index` 工具） |
 | G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压 | 工具执行模块 | I2-1 | 未开始 |
 | G2-2 | UndoIntegration：步骤 = 一条 `AI:` Undo 记录；Undo 组 | Undo 集成 | G2-1 | 未开始 |
 | G2-3 | ScriptBufferBridge 与 FileOps | 脚本与文件修改 | G2-1 | 未开始 |

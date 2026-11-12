@@ -1,8 +1,8 @@
 [package]
 name = "editor_host"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
-description = "GodotForge EditorHost (GDExtension, M0 prototype)"
+description = "GodotForge EditorHost (GDExtension): editor bridge and IndexScanner"
 publish = false
 
 [lib]
@@ -11,6 +11,8 @@ crate-type = ["cdylib"]
 [dependencies]
 godot = { version = "0.5.5", features = ["api-4-7"] }
 sha2 = "0.11.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [profile.release]
 opt-level = 3
