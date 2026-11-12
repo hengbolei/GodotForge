@@ -143,7 +143,14 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 	match tool:
 		"script.edit":
 			var path := str(a.get("path", ""))
-			if not _res_ok(path) or not FileAccess.file_exists(path) and _open_code_edit(path) == null:
+			if not _res_ok(path):
+				return ex._err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
+			if creating.has(path) or creating.has("edited:" + path):
+				# created or already edited earlier in this group: its text exists only after those
+				# operations, so the check happens when this one is performed
+				return {"ok": true}
+			creating["edited:" + path] = true
+			if not FileAccess.file_exists(path) and _open_code_edit(path) == null:
 				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s" % path)
 			var ce := _open_code_edit(path)
 			var text: String = ce.text if ce != null else FileAccess.get_file_as_string(path)

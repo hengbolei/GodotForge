@@ -121,6 +121,12 @@ def test_control_plane_requires_ui_origin(env):
             ("task.start", {"text": "x", "mode": "ask", "context": ed.context()}),
             ("provider.select", {"provider_id": "fake"}),
             ("task.cancel", {"session_id": "s"}),
+            ("step.apply", {"session_id": "s", "step_id": "step-x"}),
+            ("step.reject", {"session_id": "s", "step_id": "step-x"}),
+            ("step.takeover", {"session_id": "s", "step_id": "step-x"}),
+            ("step.undo", {"session_id": "s", "step_id": "step-x"}),
+            ("egress.grant", {"provider_id": "deepseek"}),
+            ("policy.update", {"egress": {"mode": "confirm"}}),
         ]:
             r = await ed.request(method, {**params, "origin": {"kind": "model", "widget": "", "action": ""}})
             assert r["error"]["data"]["gf_code"] == "POLICY_DENIED", method

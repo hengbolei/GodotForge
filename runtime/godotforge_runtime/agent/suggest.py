@@ -1,0 +1,391 @@
+"""Suggest mode (ROADMAP A2-2): proposals, change groups, and the developer's review.
+
+During a suggest-mode turn the model's edit tool calls are NOT executed. ChangeGroupBuilder checks
+each one against a virtual copy of the project (so later proposals can build on earlier ones in
+the same turn), computes the proposal diff, and answers the model at once - an invalid proposal
+(old_text not found, node missing, file exists) comes back as an error the model can fix in the
+same turn. When the turn ends, the items form one change group: step.proposed goes to the editor
+and the session waits for the developer.
+
+StepService carries out the developer's decision (step.apply with exclusions / reject / takeover /
+undo). Applying sends ONE edit.apply - the editor validates everything before changing anything -
+and compares every item's actual diff with its proposal. The decision is written into the session
+history, so the model knows what happened on its next turn."""
+
+from __future__ import annotations
+
+import difflib
+import hashlib
+import json
+import uuid
+
+from .. import schemas
+from ..blobs import BlobStore, inline_or_ref
+from ..ipc.connection import ToolError
+
+EDIT_RISKS = {"edit_script", "create_file", "scene_edit"}
+SCENE_TOOLS = {"node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"}
+RECONNECT_WAIT = 30.0
+
+
+class ProposalError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def is_edit_tool(name: str) -> bool:
+    spec = schemas.registry()["tools"].get(name, {})
+    return spec.get("risk_class") in EDIT_RISKS
+
+
+def _fmt(value) -> str:
+    if not isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    t = value.get("type")
+    if t == "Vector2":
+        return f"Vector2({value['x']:g}, {value['y']:g})"
+    if t == "Color":
+        return f"Color({value['r']:g}, {value['g']:g}, {value['b']:g}, {value.get('a', 1):g})"
+    if t == "Object":
+        return value.get("path") or value.get("class", "Object")
+    return json.dumps(value.get("value", value), ensure_ascii=False)
+
+
+def _unified(path: str, before: str, after: str) -> tuple[str, int, int]:
+    lines = list(difflib.unified_diff(before.splitlines(keepends=True), after.splitlines(keepends=True),
+                                      fromfile=path, tofile=path, n=3))
+    added = sum(1 for l in lines if l.startswith("+") and not l.startswith("+++"))
+    removed = sum(1 for l in lines if l.startswith("-") and not l.startswith("---"))
+    text = "".join(l if l.endswith("\n") else l + "\n\\ No newline at end of file\n" for l in lines)
+    return text, added, removed
+
+
+# ---- building a change group ------------------------------------------------------------
+class ChangeGroupBuilder:
+    def __init__(self, conn, session_id: str, blobs: BlobStore | None = None):
+        self.conn = conn
+        self.session_id = session_id
+        self.blobs = blobs or getattr(conn, "blobs", None) or BlobStore()
+        self.items: list[dict] = []
+        self.virtual: dict[str, str] = {}       # path -> text as it will be after the proposals so far
+        self.touched: set[str] = set()          # scripts already edited or created in this group
+        self.nodes: dict[str, str] | None = None  # node path -> type, for the active scene (+ proposed nodes)
+
+    async def propose(self, name: str, args: dict) -> dict:
+        try:
+            item = await getattr(self, "_" + name.replace(".", "_"))(dict(args))
+        except ProposalError as e:
+            return {"error": e.code, "message": e.message}
+        item_id = f"item-{len(self.items) + 1}"
+        self.items.append({"item_id": item_id, "tool": name, "status": "proposed", **item})
+        return {"proposed": True, "item_id": item_id, "summary": item["summary"],
+                "message": "已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。"}
+
+    # -- reading the project -------------------------------------------------------------
+    async def _read(self, path: str) -> str | None:
+        """Full text of a file as the editor sees it (open buffer or disk), or None if it does not exist."""
+        if path in self.virtual:
+            return self.virtual[path]
+        lines: list[str] = []
+        first = None
+        start = 1
+        while True:
+            try:
+                r = await self.conn.invoke("script.read", {"path": path, "from_line": start}, base_epoch=None)
+            except ToolError as e:
+                if e.gf_code == "INVALID_ARGUMENT" and "not found" in e.message:
+                    return None
+                raise ProposalError(e.gf_code, e.message)
+            first = first or r
+            if r["text"]:
+                lines += [l.split("\t", 1)[1] if "\t" in l else "" for l in r["text"].split("\n")]
+            if r["to_line"] >= r["line_count"]:
+                break
+            start = r["to_line"] + 1
+        body = "\n".join(lines)
+        for candidate in (body + "\n", body):   # script.read drops the final newline; the hash tells which
+            if sha(candidate) == first["sha256"]:
+                self.virtual[path] = candidate
+                return candidate
+        raise ProposalError("ENGINE_ERROR", f"无法还原 {path} 的全文（Hash 不一致）")
+
+    async def _scene(self, args: dict) -> str:
+        active = (getattr(self.conn, "context", None) or {}).get("active_scene") or ""
+        scene = args.get("scene_path") or active
+        if not active:
+            raise ProposalError("INVALID_ARGUMENT", "编辑器中没有打开的场景")
+        if scene != active:
+            raise ProposalError("UNSUPPORTED_OPERATION", f"只能修改编辑器中当前打开的场景（{active}），请让开发者先切换到 {scene}")
+        if self.nodes is None:
+            r = await self.conn.invoke("scene.inspect", {"scene_path": active}, base_epoch=None)
+            self.nodes = {n["path"]: n["type"] for n in r["nodes"]}
+        return active
+
+    def _need(self, path: str) -> None:
+        if path not in self.nodes:
+            raise ProposalError("INVALID_ARGUMENT", f"节点不存在：{path}（先用 scene.inspect 确认节点路径）")
+
+    async def _current(self, scene: str, node: str, prop: str):
+        if node in getattr(self, "_new_nodes", set()):
+            return None
+        r = await self.conn.invoke("node.inspect", {"scene_path": scene, "node_path": node, "properties": [prop]}, base_epoch=None)
+        if prop not in r["properties"]:
+            raise ProposalError("INVALID_ARGUMENT", f"{node}（{r['type']}）没有属性 {prop}")
+        return r["properties"][prop]
+
+    def _text_diff(self, path: str, before: str | None, after: str) -> dict:
+        unified, added, removed = _unified(path, before or "", after)
+        return {"kind": "text", "path": path, "before_sha256": sha(before) if before is not None else None,
+                "after_sha256": sha(after), "added": added, "removed": removed, "new_file": before is None,
+                **inline_or_ref(self.blobs, unified)}
+
+    # -- proposals, one per tool -----------------------------------------------------------
+    async def _script_edit(self, a: dict) -> dict:
+        path = a["path"]
+        text = await self._read(path)
+        if text is None:
+            raise ProposalError("INVALID_ARGUMENT", f"脚本不存在：{path}")
+        n = text.count(a["old_text"])
+        if n == 0:
+            raise ProposalError("INVALID_ARGUMENT", f"old_text 在 {path} 中找不到：需要从 script.read 的结果中逐字复制（去掉行号与制表符前缀）")
+        if n > 1:
+            raise ProposalError("INVALID_ARGUMENT", f"old_text 在 {path} 中出现了 {n} 次，请包含更多上下文使其唯一")
+        after = text.replace(a["old_text"], a["new_text"], 1)
+        if path not in self.touched:
+            a["expected_sha256"] = sha(text)   # the editor refuses if the script changed before applying
+        else:
+            a.pop("expected_sha256", None)     # checked against the text after the earlier edit instead
+        self.touched.add(path)
+        self.virtual[path] = after
+        diff = self._text_diff(path, text, after)
+        return {"arguments": a, "proposed": diff, "summary": f"修改 {path}（+{diff['added']} -{diff['removed']} 行）"}
+
+    async def _script_create(self, a: dict) -> dict:
+        path = a["path"]
+        if await self._read(path) is not None:
+            raise ProposalError("INVALID_ARGUMENT", f"文件已存在：{path}（新建工具不会覆盖，修改请用 script.edit）")
+        self.virtual[path] = a["content"]
+        self.touched.add(path)
+        diff = self._text_diff(path, None, a["content"])
+        return {"arguments": a, "proposed": diff, "summary": f"新建 {path}（{diff['added']} 行）"}
+
+    async def _scene_create(self, a: dict) -> dict:
+        if await self._read(a["path"]) is not None:
+            raise ProposalError("INVALID_ARGUMENT", f"文件已存在：{a['path']}")
+        self.virtual[a["path"]] = ""
+        return {"arguments": a, "summary": f"新建场景 {a['path']}（根节点 {a['root_name']}：{a['root_type']}）",
+                "proposed": {"kind": "scene_create", "path": a["path"], "root_type": a["root_type"], "root_name": a["root_name"]}}
+
+    async def _node_add(self, a: dict) -> dict:
+        scene = await self._scene(a)
+        parent = a.get("parent_path", ".")
+        self._need(parent)
+        path = a["name"] if parent == "." else f"{parent}/{a['name']}"
+        if path in self.nodes:
+            raise ProposalError("INVALID_ARGUMENT", f"{parent} 下已有名为 {a['name']} 的节点")
+        self.nodes[path] = a["type"]
+        self._new_nodes = getattr(self, "_new_nodes", set()) | {path}
+        return {"arguments": a, "summary": f"在 {parent} 下添加 {a['name']}（{a['type']}）",
+                "proposed": {"kind": "node_add", "scene_path": scene, "node_path": path, "type": a["type"]}}
+
+    async def _node_set_property(self, a: dict) -> dict:
+        scene = await self._scene(a)
+        self._need(a["node_path"])
+        old = await self._current(scene, a["node_path"], a["property"])
+        return {"arguments": a, "summary": f"设置 {a['node_path']}.{a['property']} = {_fmt(a['value'])}",
+                "proposed": {"kind": "property", "scene_path": scene, "node_path": a["node_path"],
+                             "property": a["property"], "old": old, "new": a["value"]}}
+
+    async def _node_reparent(self, a: dict) -> dict:
+        scene = await self._scene(a)
+        self._need(a["node_path"])
+        self._need(a["new_parent_path"])
+        name = a["node_path"].rsplit("/", 1)[-1]
+        to = name if a["new_parent_path"] == "." else f"{a['new_parent_path']}/{name}"
+        for p in [p for p in self.nodes if p == a["node_path"] or p.startswith(a["node_path"] + "/")]:
+            self.nodes[to + p[len(a["node_path"]):]] = self.nodes.pop(p)
+        return {"arguments": a, "summary": f"把 {a['node_path']} 移到 {a['new_parent_path']} 下",
+                "proposed": {"kind": "node_move", "scene_path": scene, "from_path": a["node_path"], "to_path": to}}
+
+    async def _signal_connect(self, a: dict) -> dict:
+        scene = await self._scene(a)
+        self._need(a["source_path"])
+        self._need(a["target_path"])
+        return {"arguments": a, "summary": f"连接信号 {a['source_path']}.{a['signal']} → {a['target_path']}.{a['method']}()",
+                "proposed": {"kind": "signal_connect", "scene_path": scene, **{k: a[k] for k in
+                             ("source_path", "signal", "target_path", "method")}}}
+
+    async def _script_attach(self, a: dict) -> dict:
+        scene = await self._scene(a)
+        self._need(a["node_path"])
+        if await self._read(a["script_path"]) is None:
+            raise ProposalError("INVALID_ARGUMENT", f"脚本不存在：{a['script_path']}（可以在同一组里先 script.create）")
+        old = await self._current(scene, a["node_path"], "script")
+        return {"arguments": a, "summary": f"给 {a['node_path']} 挂载 {a['script_path']}",
+                "proposed": {"kind": "script_attach", "scene_path": scene, "node_path": a["node_path"],
+                             "old_script": (old or {}).get("path", ""), "new_script": a["script_path"]}}
+
+    async def _resource_assign(self, a: dict) -> dict:
+        scene = await self._scene(a)
+        self._need(a["node_path"])
+        old = await self._current(scene, a["node_path"], a["property"])
+        return {"arguments": a, "summary": f"把 {a['resource_path']} 赋给 {a['node_path']}.{a['property']}",
+                "proposed": {"kind": "property", "scene_path": scene, "node_path": a["node_path"], "property": a["property"],
+                             "old": old, "new": {"type": "Object", "class": "Resource", "path": a["resource_path"]}}}
+
+    # -- the group ---------------------------------------------------------------------------
+    async def finalize(self, title: str) -> dict | None:
+        """Store the change group and tell the editor; None if nothing was proposed."""
+        if not self.items:
+            return None
+        step = {"step_id": f"step-{uuid.uuid4().hex[:10]}", "session_id": self.session_id, "state": "PROPOSED",
+                "title": title[:200] or "修改", "items": self.items, "undo": None}
+        self.conn.store.save_step(step)
+        await self.conn.notify("step.proposed", {
+            "session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
+            "items": [public_item(i) for i in self.items], "undo_scope": undo_scope(self.items)})
+        return step
+
+
+def public_item(item: dict) -> dict:
+    return {k: v for k, v in item.items() if k in ("item_id", "tool", "summary", "status", "proposed", "actual", "mismatch", "message")}
+
+
+def undo_scope(items: list[dict]) -> dict:
+    tools = {i["tool"] for i in items}
+    return {"scene": bool(tools & SCENE_TOOLS), "script": "script.edit" in tools,
+            "files": bool(tools & {"script.create", "scene.create"})}
+
+
+# ---- the developer's decision -------------------------------------------------------------
+def _same(proposed: dict | None, actual: dict | None) -> bool:
+    """Does the editor's actual change match the proposal (on the fields a proposal can know)?"""
+    if not proposed or not actual or proposed.get("kind") != actual.get("kind"):
+        return False
+    kind = proposed["kind"]
+    if kind == "text":
+        return proposed["after_sha256"] == actual["after_sha256"]
+    if kind == "property":
+        pn, an = proposed["new"], actual["new"]
+        if isinstance(pn, dict) and pn.get("type") == "Object":
+            return proposed["node_path"] == actual["node_path"] and isinstance(an, dict) and an.get("path") == pn.get("path")
+        return proposed["node_path"] == actual["node_path"] and proposed["property"] == actual["property"] and pn == an
+    keys = {"node_add": ("node_path", "type"), "node_move": ("from_path", "to_path"), "script_attach": ("node_path", "new_script"),
+            "signal_connect": ("source_path", "signal", "target_path", "method"), "scene_create": ("path", "root_type")}[kind]
+    return all(proposed.get(k) == actual.get(k) for k in keys)
+
+
+class StepError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+class StepService:
+    def __init__(self, conn):
+        self.conn = conn   # EditorLink
+
+    def _load(self, session_id: str, step_id: str, *states: str) -> dict:
+        step = self.conn.store.step(step_id)
+        if step is None or step["session_id"] != session_id:
+            raise StepError("INVALID_ARGUMENT", f"没有这个修改组：{step_id}")
+        if states and step["state"] not in states:
+            raise StepError("INVALID_ARGUMENT", f"修改组当前状态为 {step['state']}，不能执行这个操作")
+        return step
+
+    async def _request(self, method: str, params: dict) -> dict:
+        """Editor request that survives a reconnect: resent with the same group_id (the editor de-duplicates)."""
+        for attempt in range(3):
+            try:
+                return await self.conn.request(method, params, timeout=30.0)
+            except ToolError as e:
+                if e.gf_code == "EDITOR_DISCONNECTED" and attempt < 2 and await self.conn.wait_connected(RECONNECT_WAIT):
+                    continue
+                raise StepError(e.gf_code, e.message)
+        raise AssertionError("unreachable")
+
+    async def _finish(self, step: dict, message: str, note: str) -> dict:
+        self.conn.store.save_step(step)
+        self.conn.store.append_message(step["session_id"], {"role": "user", "content": f"[开发者审查] {note}"})
+        result = {"step_id": step["step_id"], "state": step["state"], "items": [public_item(i) for i in step["items"]]}
+        if message:
+            result["message"] = message
+        await self.conn.notify("step.state", {"session_id": step["session_id"], **result})
+        return result
+
+    async def apply(self, session_id: str, step_id: str, exclude: list[str]) -> dict:
+        step = self._load(session_id, step_id, "PROPOSED")
+        chosen = [i for i in step["items"] if i["item_id"] not in exclude]
+        for i in step["items"]:
+            if i["item_id"] in exclude:
+                i["status"] = "excluded"
+        if not chosen:
+            step["state"] = "REJECTED"
+            return await self._finish(step, "所有项都被去掉，没有应用任何修改", f"修改组「{step['title']}」的所有项都被去掉，没有应用。")
+        params = {"group_id": "grp-" + step_id[5:], "session_id": session_id, "step_id": step_id,
+                  "undo_label": ("AI: " + step["title"])[:200],
+                  "operations": [{"request_id": f"req-{step_id[5:]}-{i['item_id']}", "tool": i["tool"], "arguments": i["arguments"]}
+                                 for i in chosen]}
+        msg = await self._request("edit.apply", params)
+        if "error" in msg:
+            err = msg["error"]
+            code = err.get("data", {}).get("gf_code", "ENGINE_ERROR")
+            index = err.get("data", {}).get("details", {}).get("operation_index")
+            if isinstance(index, int) and 0 <= index < len(chosen):
+                chosen[index]["status"] = "failed"
+                chosen[index]["message"] = err.get("message", "")
+            step["state"] = "CONFLICTED" if code == "EDITOR_STATE_CHANGED" else "FAILED"
+            hint = "编辑器中的内容在提出修改之后已经变化，请重新生成修改" if step["state"] == "CONFLICTED" else err.get("message", "")
+            return await self._finish(step, hint, f"修改组「{step['title']}」没有应用：{hint}。项目没有任何变化。")
+        result = msg["result"]
+        self.conn.epoch = result.get("new_epoch", getattr(self.conn, "epoch", None))
+        for item, r in zip(chosen, result["results"]):
+            item["status"] = "applied"
+            item["actual"] = r["result"].get("diff")
+            item["mismatch"] = not _same(item.get("proposed"), item["actual"])
+        step["state"] = "APPLIED"
+        step["undo"] = result["undo"]
+        excluded = [i["item_id"] for i in step["items"] if i["status"] == "excluded"]
+        mismatched = [i["item_id"] for i in chosen if i["mismatch"]]
+        note = f"修改组「{step['title']}」已应用" + (f"（去掉了 {', '.join(excluded)}）" if excluded else "") + "。"
+        message = f"实际修改与提案不一致：{', '.join(mismatched)}" if mismatched else ""
+        return await self._finish(step, message, note + (" " + message if message else ""))
+
+    async def reject(self, session_id: str, step_id: str, reason: str = "") -> dict:
+        step = self._load(session_id, step_id, "PROPOSED")
+        step["state"] = "REJECTED"
+        return await self._finish(step, "", f"修改组「{step['title']}」被拒绝，没有应用。" + (f"原因：{reason}" if reason else ""))
+
+    async def takeover(self, session_id: str, step_id: str) -> dict:
+        step = self._load(session_id, step_id, "PROPOSED")
+        step["state"] = "TAKEN_OVER"
+        return await self._finish(step, "", f"修改组「{step['title']}」没有应用：开发者要自己修改。下次回答前请重新读取相关文件。")
+
+    async def undo(self, session_id: str, step_id: str) -> dict:
+        step = self._load(session_id, step_id, "APPLIED")
+        msg = await self._request("edit.undo", {"group_id": "grp-" + step_id[5:], "undo": step["undo"]})
+        if "error" in msg:
+            raise StepError(msg["error"].get("data", {}).get("gf_code", "ENGINE_ERROR"), msg["error"].get("message", ""))
+        parts = msg["result"]["parts"]
+        self.conn.epoch = msg["result"].get("new_epoch", getattr(self.conn, "epoch", None))
+        for item in step["items"]:
+            if item["status"] != "applied":
+                continue
+            if item["tool"] in SCENE_TOOLS:
+                part = next((p for p in parts if p["kind"] == "scene"), None)
+            else:
+                part = next((p for p in parts if p["kind"] in ("script", "file") and p["target"] == item["arguments"]["path"]), None)
+            if part is None:
+                continue
+            item["status"] = part["status"]
+            if part.get("reason"):
+                item["message"] = part["reason"]
+        all_undone = all(p["status"] == "undone" for p in parts)
+        step["state"] = "UNDONE" if all_undone else "PARTIALLY_UNDONE"
+        skipped = "; ".join(f"{p['target']}：{p['reason']}" for p in parts if p["status"] == "skipped")
+        return await self._finish(step, skipped, f"修改组「{step['title']}」已撤销" + (f"，部分未撤销：{skipped}" if skipped else "") + "。")

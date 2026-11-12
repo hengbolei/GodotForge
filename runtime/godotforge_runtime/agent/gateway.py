@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from .. import schemas
 from ..ipc.connection import ToolError
 from . import runtime_tools
+from .suggest import is_edit_tool
 
 RECONNECT_WAIT = 30.0
 MAX_ATTEMPTS = 3
@@ -56,6 +57,7 @@ class ToolGateway:
         self.reconnect_wait = RECONNECT_WAIT if reconnect_wait is None else reconnect_wait
         self.stats = GatewayStats()
         self.visible = schemas.model_tools(mode)
+        self.proposals = None   # suggest mode: a ChangeGroupBuilder; edit tools become proposals, never executions
 
     # ---- 1. check ---------------------------------------------------------------------
     def check(self, name: str, args) -> dict | None:
@@ -81,6 +83,8 @@ class ToolGateway:
             return refused
         if on_start is not None:
             await on_start()
+        if self.proposals is not None and is_edit_tool(name):
+            return await self.proposals.propose(name, args)
         store = getattr(self.conn, "store", None)
         rid = request_id_for(self.session_id, call_id)
         digest = args_sha256(args)

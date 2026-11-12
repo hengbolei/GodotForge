@@ -30,6 +30,9 @@ from ..storage import Store
 from . import discovery
 from .connection import EditorConnection, EditorLink
 
+_ERROR_CODES = set(json.loads((schemas.schemas_dir() / "common.json").read_text(encoding="utf-8"))
+                   ["$defs"]["ErrorCode"]["enum"])
+
 IDLE_GRACE_SECONDS = 30.0
 STARTUP_GRACE_SECONDS = 60.0
 
@@ -121,6 +124,7 @@ class Runtime:
             store = self.store_for(conn.hello.get("project", {}).get("root", "."))
             conn.store = store
             conn.event_store = store.append_event
+            conn.blobs = self.blobs
             instance = str(conn.hello.get("editor_instance_id", "default"))
             link = self.links.setdefault(instance, EditorLink())
             conn.link = link
@@ -250,9 +254,9 @@ class Runtime:
             return
         if method == "task.start":
             mode = str(params.get("mode", "ask"))
-            if mode != "ask" and self.mode == "serve" and os.environ.get("GODOTFORGE_ALLOW_EDIT_MODES") != "1":
-                # M1 is read-only Q&A; suggest/execute need the M2/M3 review and policy machinery.
-                await conn.respond_error(rid, "POLICY_DENIED", f"mode {mode!r} is not available yet (M1 supports 'ask')")
+            if mode == "execute" and self.mode == "serve" and os.environ.get("GODOTFORGE_ALLOW_EDIT_MODES") != "1":
+                # M2 has ask and suggest; execute needs the M3 plan confirmation and policy engine.
+                await conn.respond_error(rid, "POLICY_DENIED", "mode 'execute' is not available yet (ask and suggest are)")
                 return
             refusal = self._egress_refusal(conn)
             if refusal is not None:
@@ -314,6 +318,24 @@ class Runtime:
             state = conn.store.set_egress(granted=state["granted"] + [pid])
             self.log.info("egress granted for this project: %s", pid)
             await conn.respond(rid, {"egress": state})
+        elif method in ("step.apply", "step.reject", "step.takeover", "step.undo"):
+            from ..agent.suggest import StepError, StepService
+            service = StepService(conn.link)
+            sid, step_id = str(params.get("session_id", "")), str(params.get("step_id", ""))
+            try:
+                if method == "step.apply":
+                    result = await service.apply(sid, step_id, list(params.get("exclude", [])))
+                elif method == "step.reject":
+                    result = await service.reject(sid, step_id, str(params.get("reason", "")))
+                elif method == "step.takeover":
+                    result = await service.takeover(sid, step_id)
+                else:
+                    result = await service.undo(sid, step_id)
+            except StepError as e:
+                await conn.respond_error(rid, e.code if e.code in _ERROR_CODES else "ENGINE_ERROR", e.message)
+                return
+            self.log.info("%s %s -> %s", method, step_id, result["state"])
+            await conn.respond(rid, result)
         elif method == "provider.select":
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:
@@ -341,6 +363,11 @@ class Runtime:
             return
         for m in trace.get("new_messages", []):
             conn.store.append_message(session_id, m)
+        if trace.get("stop") == "proposed":
+            # suggest mode: a change group is waiting for the developer (step.apply / reject / takeover)
+            conn.store.set_state(session_id, "WAITING_FOR_DEVELOPER")
+            await conn.event(session_id, "session_state", message="waiting")
+            return
         state = "COMPLETED" if trace.get("stop") in ("done", "refusal") else "FAILED"
         conn.store.set_state(session_id, state)
         await conn.event(session_id, "session_state", message=state.lower())

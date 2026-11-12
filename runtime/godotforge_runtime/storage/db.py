@@ -40,6 +40,16 @@ CREATE TABLE IF NOT EXISTS tool_requests (
     attempts INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS steps (
+    step_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    state TEXT NOT NULL,          -- PROPOSED | APPLIED | REJECTED | TAKEN_OVER | UNDONE | PARTIALLY_UNDONE | FAILED | CONFLICTED
+    title TEXT NOT NULL,
+    items TEXT NOT NULL,          -- JSON: [{item_id, tool, arguments, summary, status, proposed, actual?, ...}]
+    undo TEXT,                    -- JSON: edit.apply result "undo", once applied
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS messages (
     session_id TEXT NOT NULL REFERENCES sessions(id),
     idx INTEGER NOT NULL,
@@ -125,6 +135,26 @@ class Store:
         with self.conn:
             self.conn.execute("UPDATE tool_requests SET state=?, outcome=?, updated_at=? WHERE request_id=?",
                               (state, json.dumps(outcome, ensure_ascii=False), _now(), request_id))
+
+    # change groups (A2-2): one row per proposed step
+    def save_step(self, step: dict) -> None:
+        now = _now()
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO steps(step_id, session_id, state, title, items, undo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(step_id) DO UPDATE SET state=excluded.state, items=excluded.items, undo=excluded.undo, "
+                "updated_at=excluded.updated_at",
+                (step["step_id"], step["session_id"], step["state"], step["title"],
+                 json.dumps(step["items"], ensure_ascii=False),
+                 json.dumps(step["undo"], ensure_ascii=False) if step.get("undo") is not None else None, now, now))
+
+    def step(self, step_id: str) -> dict | None:
+        row = self.conn.execute("SELECT step_id, session_id, state, title, items, undo FROM steps WHERE step_id=?",
+                                (step_id,)).fetchone()
+        if row is None:
+            return None
+        return {"step_id": row[0], "session_id": row[1], "state": row[2], "title": row[3], "items": json.loads(row[4]),
+                "undo": json.loads(row[5]) if row[5] else None}
 
     # egress policy (A1-4): per project, never per connection
     def egress(self) -> dict:

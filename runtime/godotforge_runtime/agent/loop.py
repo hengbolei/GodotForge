@@ -16,6 +16,7 @@ from ..ipc.connection import EditorConnection, ToolError
 from ..providers import registry as provider_registry
 from ..providers import to_fn_name
 from .gateway import ToolGateway
+from .suggest import ChangeGroupBuilder
 
 MAX_TURNS = 8
 
@@ -30,7 +31,12 @@ MODE_PROMPTS = {
             "回答时引用具体的文件路径与行号（如 res://player.gd:12）以及节点路径。"
             "需要看代码时用 script.read，需要看报错时用 errors.read；"
             "找文件或查“谁引用了某个文件”时用 project.index。"),
-    "suggest": "当前是建议模式：可以提出修改，但每个修改都会先给开发者审查。",
+    "suggest": ("当前是建议模式：可以调用修改工具提出修改，但修改不会立即生效——本轮提出的所有修改组成一个修改组，"
+                "由开发者审查后决定是否应用。提出修改前先读取最新内容（script.read / scene.inspect）。"
+                "script.edit 的 old_text 必须从 script.read 结果中逐字复制（去掉每行开头的行号和制表符），且在文件中只出现一次；"
+                "同一脚本的多处修改可以分多次提出，后一次基于前一次修改后的内容。"
+                "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"
+                "提出全部修改后，用一两句话说明改了什么、为什么；引用文件路径与行号。不要声称已经修改完成。"),
     "execute": ("当前是执行模式。修改前先用 scene.inspect 了解场景结构。"
                 "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"),
 }
@@ -67,6 +73,9 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         prof = provider.profile()
         trace["profile"] = {**prof.summary(), "strategy_hints": prof.strategy_hints()}
     gateway = ToolGateway(conn, session_id, mode)
+    builder = None
+    if mode == "suggest":
+        builder = gateway.proposals = ChangeGroupBuilder(conn, session_id)
     user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(conn.context, ensure_ascii=False)}\n\n{text}"}
     messages: list[dict] = [{"role": "system", "content": SYSTEM + MODE_PROMPTS.get(mode, "")}]
     messages += list(history or [])
@@ -97,13 +106,16 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 trace["stop"] = "truncated"
                 await conn.event(session_id, "error", message="模型输出达到长度上限，工具调用未执行")
                 return trace
-            if not reply.tool_calls and not trace["final_text"].strip():
+            proposed = builder is not None and bool(builder.items)
+            if not reply.tool_calls and not trace["final_text"].strip() and not proposed:
                 # e.g. a local reasoning model that put everything into its (unshown) thinking
                 trace["stop"] = "empty_answer"
                 await conn.event(session_id, "error", message="模型没有给出回答")
                 return trace
             if not reply.tool_calls:
                 trace["stop"] = "done"
+                if proposed:
+                    await _propose(conn, session_id, builder, text, trace)
                 await _budget(conn, session_id, trace)
                 return trace
             for call in reply.tool_calls:
@@ -120,6 +132,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(content, ensure_ascii=False)})
         trace["stop"] = "max_turns"
         await conn.event(session_id, "error", message=f"达到 {MAX_TURNS} 轮上限，已停止")
+        if builder is not None and builder.items:
+            await _propose(conn, session_id, builder, text, trace)   # what was proposed is still reviewable
     except asyncio.CancelledError:
         trace["stop"] = "cancelled"
         await streamer.finish(None)   # whatever was already generated stays visible
@@ -183,6 +197,14 @@ class TextStream:
         if self.sent or rest:
             await self.conn.event(self.session_id, "text_done")
         self.sent = ""
+
+
+async def _propose(conn, session_id: str, builder: ChangeGroupBuilder, text: str, trace: dict) -> None:
+    """Suggest mode: the turn's proposals become one change group for the developer to review."""
+    step = await builder.finalize(text.strip().splitlines()[0][:60] if text.strip() else "修改")
+    trace["step_id"] = step["step_id"]
+    trace["proposed_items"] = len(step["items"])
+    trace["stop"] = "proposed"
 
 
 async def _budget(conn, session_id: str, trace: dict) -> None:

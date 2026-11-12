@@ -28,6 +28,9 @@ class MockEditor:
         self.executions: list[tuple[str, dict]] = []      # tools actually executed
         self.recent: dict[str, tuple[str, dict]] = {}     # request_id -> (args json, reply), like plugin.gd
         self.drop_reply_once: set[str] = set()            # tools whose next reply is "lost": execute, then drop the connection
+        self.notes: list[tuple[str, dict]] = []           # notifications other than task.event
+        self.groups_received: list[dict] = []             # edit.apply / edit.undo params, in order
+        self._applied: dict[str, dict] = {}               # group_id -> snapshots for edit.undo
         self.resume_session = None
         self.resume_seq = 0
         self.ws = None
@@ -87,7 +90,9 @@ class MockEditor:
     async def _read_loop(self) -> None:
         async for raw in self.ws:
             msg = json.loads(raw)
-            if "method" in msg and "id" in msg:
+            if msg.get("method") in ("edit.apply", "edit.undo"):
+                await self._handle_group(msg)
+            elif "method" in msg and "id" in msg:
                 await self._handle_request(msg)
             elif "method" in msg:
                 self._handle_notification(msg)
@@ -96,6 +101,7 @@ class MockEditor:
 
     def _handle_notification(self, msg: dict) -> None:
         if msg["method"] != "task.event":
+            self.notes.append((msg["method"], msg.get("params", {})))   # step.proposed, step.state, ...
             return
         p = msg["params"]
         if p["session_id"] == self.resume_session and p["sequence"] <= self.resume_seq:
@@ -132,6 +138,105 @@ class MockEditor:
             return
         await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], **reply}))
 
+    # ---- change groups (edit.apply / edit.undo), like editing.gd --------------------------
+    async def _handle_group(self, msg: dict) -> None:
+        p = msg["params"]
+        self.groups_received.append({"method": msg["method"], **p})
+        key = ("a:" if msg["method"] == "edit.apply" else "u:") + p["group_id"]
+        args_key = json.dumps(p.get("operations", p.get("undo")), sort_keys=True)
+        if key in self.recent:
+            prev_args, reply = self.recent[key]
+            reply = reply if prev_args == args_key else {"error": {"code": -32000, "message": "reused group id",
+                                                                   "data": {"gf_code": "INVALID_ARGUMENT", "retryable": False}}}
+        elif msg["method"] == "edit.apply":
+            reply = self._apply_group(p)
+        else:
+            reply = self._undo_group(p)
+        self.recent[key] = (args_key, reply)
+        await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], **reply}))
+
+    def _apply_group(self, p: dict) -> dict:
+        import copy
+        scripts_before, nodes_before = dict(self.scripts), copy.deepcopy(self.nodes)
+        results, undo = [], {"scene_actions": [], "scripts": [], "file_ops": []}
+        sha = lambda t: hashlib.sha256(t.encode()).hexdigest()  # noqa: E731
+        for i, op in enumerate(p["operations"]):
+            t, a = op["tool"], op["arguments"]
+            try:
+                if t == "script.edit":
+                    text = self.scripts[a["path"]]
+                    if a.get("expected_sha256") and sha(text) != a["expected_sha256"]:
+                        raise ValueError("EDITOR_STATE_CHANGED", "script changed since the proposal")
+                    if text.count(a["old_text"]) != 1:
+                        raise ValueError("INVALID_ARGUMENT", "old_text must occur exactly once")
+                    after = text.replace(a["old_text"], a["new_text"], 1)
+                    self.scripts[a["path"]] = after
+                    line = text[:text.index(a["old_text"])].count("\n") + 1
+                    n_new = a["new_text"].count("\n") + (0 if a["new_text"].endswith("\n") or not a["new_text"] else 1)
+                    diff = {"kind": "text", "path": a["path"], "before_sha256": sha(text), "after_sha256": sha(after),
+                            "added": n_new, "removed": a["old_text"].count("\n") or 1, "new_file": False}
+                    res = {"path": a["path"], "before_sha256": sha(text), "after_sha256": sha(after), "from_line": line,
+                           "to_line": line + n_new - 1, "in_buffer": True, "diff": diff}
+                    undo["scripts"] = [s for s in undo["scripts"] if s["path"] != a["path"]] + [{"path": a["path"], "after_sha256": sha(after)}]
+                elif t == "script.create":
+                    if a["path"] in self.scripts:
+                        raise ValueError("INVALID_ARGUMENT", "exists")
+                    self.scripts[a["path"]] = a["content"]
+                    fop = {"op": "create", "path": a["path"], "before_sha256": None, "after_sha256": sha(a["content"])}
+                    res = {"path": a["path"], "sha256": sha(a["content"]), "file_ops": [fop],
+                           "diff": {"kind": "text", "path": a["path"], "before_sha256": None, "after_sha256": sha(a["content"]),
+                                    "added": a["content"].count("\n"), "removed": 0, "new_file": True}}
+                    undo["file_ops"].append(fop)
+                elif t in ("node.add", "node.set_property"):
+                    res = self.execute(t, a)
+                    res["diff"] = ({"kind": "node_add", "scene_path": "res://scenes/player.tscn", "node_path": res["node_path"], "type": a["type"]}
+                                   if t == "node.add" else
+                                   {"kind": "property", "scene_path": "res://scenes/player.tscn", "node_path": res["node_path"],
+                                    "property": a["property"], "old": res["old"], "new": res["new"]})
+                else:
+                    raise ValueError("UNSUPPORTED_OPERATION", t)
+            except (ValueError, KeyError) as e:
+                self.scripts, self.nodes = scripts_before, nodes_before        # all or nothing
+                code, message = e.args if isinstance(e, ValueError) else ("INVALID_ARGUMENT", f"not found: {e}")
+                return {"error": {"code": -32000, "message": message, "data": {
+                    "gf_code": code, "retryable": False, "details": {"operation_index": i, "request_id": op["request_id"]}}}}
+            results.append({"request_id": op["request_id"], "tool": t, "result": res})
+        if any(op["tool"].startswith("node.") for op in p["operations"]):
+            undo["scene_actions"].append({"scene_path": "res://scenes/player.tscn", "undo_label": p["undo_label"]})
+        self.epoch += 1
+        for r in results:
+            r["result"]["new_epoch"] = self.epoch
+        import copy as _c
+        self._applied[p["group_id"]] = {"nodes_before": nodes_before, "nodes_after": _c.deepcopy(self.nodes),
+                                        "scripts_before": scripts_before}
+        self.executions += [(op["tool"], op["arguments"]) for op in p["operations"]]
+        return {"result": {"group_id": p["group_id"], "results": results, "undo": undo, "new_epoch": self.epoch}}
+
+    def _undo_group(self, p: dict) -> dict:
+        snap = self._applied.get(p["group_id"], {})
+        sha = lambda t: hashlib.sha256(t.encode()).hexdigest()  # noqa: E731
+        parts = []
+        for a in p["undo"]["scene_actions"]:
+            ok = self.nodes == snap.get("nodes_after")
+            if ok:
+                self.nodes = snap["nodes_before"]
+            parts.append({"kind": "scene", "target": a["scene_path"], "status": "undone" if ok else "skipped",
+                          **({} if ok else {"reason": "scene changed since"})})
+        for s in p["undo"]["scripts"]:
+            ok = sha(self.scripts.get(s["path"], "")) == s["after_sha256"]
+            if ok:
+                self.scripts[s["path"]] = snap["scripts_before"][s["path"]]
+            parts.append({"kind": "script", "target": s["path"], "status": "undone" if ok else "skipped",
+                          **({} if ok else {"reason": "脚本在应用之后又被修改过"})})
+        for f in p["undo"]["file_ops"]:
+            ok = sha(self.scripts.get(f["path"], "")) == f["after_sha256"]
+            if ok:
+                del self.scripts[f["path"]]
+            parts.append({"kind": "file", "target": f["path"], "status": "undone" if ok else "skipped",
+                          **({} if ok else {"reason": "file changed since"})})
+        self.epoch += 1
+        return {"result": {"group_id": p["group_id"], "parts": parts, "new_epoch": self.epoch}}
+
     async def _error(self, rid, code, message):
         await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {
             "code": -32000, "message": message, "data": {"gf_code": code, "retryable": False}}}))
@@ -167,4 +272,10 @@ class MockEditor:
             self.nodes[path] = {"name": args["name"], "type": args["type"], "props": {}}
             self.epoch += 1
             return {"node_path": path, "undo_label": "AI: node.add"}
+        if tool == "node.set_property":
+            n = self.nodes[args["node_path"]]
+            old = n["props"].get(args["property"])
+            n["props"][args["property"]] = args["value"]
+            self.epoch += 1
+            return {"node_path": args["node_path"], "old": old, "new": args["value"], "undo_label": "AI: node.set_property"}
         raise KeyError(tool)

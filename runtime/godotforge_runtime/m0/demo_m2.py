@@ -121,6 +121,22 @@ async def run_checks(conn, scene: str, step, expect_error) -> None:
     ]), "EDITOR_STATE_CHANGED")
     await step("still nothing changed", inspect(), lambda n: n == before)
 
+    # ---- edits that build on earlier ones in the same group (suggest mode produces these) ----
+    buf = (await read(PROBE))["sha256"]
+    await step("edit.apply: second edit of a script builds on the first; edit of a script created in the group",
+               apply("grp-m2-7", "AI: M2 组 7", [
+                   op("script.edit", {"path": PROBE, "old_text": "var hp := 10\n", "new_text": "var hp := 12\n", "expected_sha256": buf}),
+                   op("script.edit", {"path": PROBE, "old_text": "var hp := 12\n", "new_text": "var hp := 13\n"}),
+                   op("script.create", {"path": "res://m2_test/fresh.gd", "content": "extends Node\n\nvar n := 1\n"}),
+                   op("script.edit", {"path": "res://m2_test/fresh.gd", "old_text": "var n := 1\n", "new_text": "var n := 2\n"}),
+               ]), lambda r: [s["path"] for s in r["undo"]["scripts"]] == [PROBE, "res://m2_test/fresh.gd"])
+    await step("both edits landed in the buffer", read(PROBE), lambda r: "3\tvar hp := 13" in r["text"])
+    await step("the created script was edited in its buffer", read("res://m2_test/fresh.gd"),
+               lambda r: r["from_buffer"] and "3\tvar n := 2" in r["text"])
+    g7_undo = (await read(PROBE))["sha256"]
+    await apply("grp-m2-8", "AI: M2 组 8", [   # back to "var hp := 10" for the checks below
+        op("script.edit", {"path": PROBE, "old_text": "var hp := 13\n", "new_text": "var hp := 10\n", "expected_sha256": g7_undo})])
+
     # ---- edit.undo -------------------------------------------------------------------
     buf10 = (await read(PROBE))["sha256"]
     g4 = (await step("edit.apply: group to undo", apply("grp-m2-4", "AI: M2 组 4", [

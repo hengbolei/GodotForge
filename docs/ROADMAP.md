@@ -171,7 +171,7 @@ flowchart LR
 | A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 已完成只读工具、问答模式、工程索引；LspClient、上下文选择 v1 转入 M2（A2-3、A2-4） |
 | A1-4 | 最低外发控制：项目开关 + 首次外发确认 | 外发 v0 | A1-2 | 已完成 |
 | A2-1 | ToolGateway：注册表（由 Schema 生成）、路由、幂等 | 工具网关 | I2-1 | 已完成（含断线后同 id 安全重试） |
-| A2-2 | 建议模式：提案生成与提案 diff；FileOpsLedger | 建议模式 | A2-1 | 未开始 |
+| A2-2 | 建议模式：提案生成与提案 diff；FileOpsLedger | 建议模式 | A2-1 | 已完成（Runtime 侧；审查界面见 G2-4） |
 | A2-3 | Runtime 侧 LspClient：诊断与符号，用于读取代码与验证修改（M1 遗留） | LSP 客户端 | A1-1 | 未开始 |
 | A2-4 | 上下文选择 v1：按能力档案的 `strategy_hints` 裁剪上下文与工具（M1 遗留） | 上下文选择 | A1-2 | 未开始 |
 | A3-1 | AgentLoop v1：执行模式、计划、步骤状态机、按模式的工具清单 | Agent 循环 | A2-1 | 未开始 |

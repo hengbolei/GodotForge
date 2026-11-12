@@ -395,11 +395,13 @@ func _show_event(params: Dictionary) -> void:
 			if msg == "running":
 				if mine:
 					dock.set_running(true)
-			elif msg in ["completed", "failed", "cancelled"]:
+			elif msg in ["completed", "failed", "cancelled", "waiting"]:
 				if msg == "cancelled":
 					dock.note("已取消", "orange")
 				elif msg == "failed":
 					dock.note("未完成", "orange")
+				elif msg == "waiting":
+					dock.note("修改已提出，等待你审查（审查界面在第 5 步完成）")
 				if mine:
 					dock.set_running(false)
 		_:
