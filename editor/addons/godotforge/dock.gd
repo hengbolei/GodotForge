@@ -56,6 +56,7 @@ func _init() -> void:
 	_mode.add_item("建议")
 	_mode.set_item_tooltip(1, "提出修改：先给你看 diff，由你决定是否应用")
 	_mode.tooltip_text = "模式"
+	_mode.item_selected.connect(func(_i): _update_explain_label())
 	top.add_child(_mode)
 	_providers = OptionButton.new()
 	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -180,6 +181,20 @@ func set_mode(m: String) -> void:
 	var i := MODES.find(m)
 	if i >= 0:
 		_mode.select(i)
+		_update_explain_label()
+
+
+## The error button follows the mode: ask -> "问为什么", suggest -> "修复这条报错".
+func _update_explain_label() -> void:
+	if _explain_btn == null:
+		return
+	var fix := mode() == "suggest"
+	_explain_btn.text = "修复这条报错" if fix else "问为什么"
+	_explain_btn.tooltip_text = "让 AI 提出修复（先给你看 diff，由你决定是否应用）" if fix else "解释选中的这条报错"
+
+
+func explain_label() -> String:
+	return _explain_btn.text
 
 
 ## providers: provider.list entries; selected: id or null.

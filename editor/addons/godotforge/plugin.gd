@@ -97,6 +97,8 @@ func _enter_tree() -> void:
 		_run_review_tests.call_deferred()
 	if not OS.get_environment("GODOTFORGE_TEST_S01").is_empty():
 		_run_s01_live.call_deferred()
+	if not OS.get_environment("GODOTFORGE_TEST_S02").is_empty():
+		_run_s02_live.call_deferred()
 	set_process(true)
 
 
@@ -517,7 +519,8 @@ func _on_explain_error(index: int) -> void:
 	var e: Dictionary = _shown_errors[index]
 	var where := "%s:%d" % [str(e.get("file", "")), int(e.get("line", 0))]
 	var fn := str(e.get("function", ""))
-	dock.submit("为什么会出现这条报错？\n%s（%s%s）" % [str(e.get("message", "")), where, "，函数 %s" % fn if not fn.is_empty() else ""])
+	var ask := "请修复这条报错：" if dock.mode() == "suggest" else "为什么会出现这条报错？"
+	dock.submit("%s\n%s（%s%s）" % [ask, str(e.get("message", "")), where, "，函数 %s" % fn if not fn.is_empty() else ""])
 
 
 ## Change-group review from the Dock card (control plane: origin ui).
@@ -605,6 +608,21 @@ func _run_s01_live() -> void:
 	var suite = load("res://addons/godotforge/m1/s01_live_test.gd").new(self)
 	var report: Dictionary = await suite.run(OS.get_environment("GODOTFORGE_TEST_S01").split(","))
 	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m1/s01_report.json").simplify_path()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	get_tree().quit(0 if report.get("ok", false) else 1)
+
+
+func _run_s02_live() -> void:
+	var cls = load("res://addons/godotforge/m2/s02_live_test.gd")
+	if cls == null or not cls.can_instantiate():
+		get_tree().quit(2)   # a broken test script must not leave the editor running
+		return
+	var suite = cls.new(self)
+	var report: Dictionary = await suite.run(OS.get_environment("GODOTFORGE_TEST_S02").split(","))
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m2/s02_report.json").simplify_path()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(report, "  "))

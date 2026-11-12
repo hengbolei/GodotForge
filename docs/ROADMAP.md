@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.2.2 |
+| 文档版本 | v0.2.3 |
 | 编制日期 | 2026-11-11（Asia/Shanghai） |
 | 状态 | 待评审；规划文档，所有里程碑与工作项均未开始 |
 | 关联文档 | [DESIGN.md](DESIGN.md) · [GODOT.md](design/GODOT.md) · [AGENT.md](design/AGENT.md) · [PROTOCOL.md](design/PROTOCOL.md) · [PERIPHERALS.md](design/PERIPHERALS.md) |
@@ -244,10 +244,10 @@ flowchart LR
 **工作项：** G2-1~4、I2-1~3、A2-1~4（I2-3、A2-3、A2-4 与 G2-1 中的 `debug.*` 限制为 M1 遗留）。
 
 **退出标准：**
-- [ ] “修复这个报错”经建议模式完成：先看到 diff，应用后报错消失（S-02）。
-- [ ] 应用后一次 Ctrl+Z 完整撤销；新建文件可按账本撤销。
-- [ ] 模型给出无效参数时被拒绝，项目无变化。
-- [ ] 场景保存后重新打开，owner 与引用完整。
+- [x] “修复这个报错”经建议模式完成：先看到 diff，应用后报错消失（S-02）。
+- [x] 应用后一次 Ctrl+Z 完整撤销；新建文件可按账本撤销。
+- [x] 模型给出无效参数时被拒绝，项目无变化。
+- [x] 场景保存后重新打开，owner 与引用完整。
 
 ### M3 协作式 Agent
 
@@ -353,7 +353,7 @@ flowchart LR
 |---|---|---|---|---|
 | M0 技术验证与设计定稿 | 已完成 | 2026-11-11 | 2026-11-12 | [docs/m0/README.md](m0/README.md)；DESIGN v0.3；ADR-0001~0003；本地模型移至 M1 |
 | M1 行走骨架 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m1/README.md](m1/README.md) 4.7（证据）与 5（遗留项转入 M2）；`scripts/ci.ps1 -Models` 全部通过 |
-| M2 原生编辑 | 进行中 | 2026-11-12 | | 见 [docs/m2/README.md](m2/README.md)；工具核心集、整组应用、Dock + 底部面板、执行层留在 GDScript（ADR-0005） |
+| M2 原生编辑 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m2/README.md](m2/README.md) 5.8（证据）与 6（遗留项）；S-02 真实编辑器实测（`scripts/m2_s02.ps1`，DeepSeek 与本地模型）；建议模式评测 suggest_v1：DeepSeek 24/24、本地 8/8；`scripts/ci.ps1 -Models` 全部通过 |
 | M3 协作式 Agent | 未开始 | | | |
 | M4 安全与事务底座 | 未开始 | | | |
 | M5 验证闭环 | 未开始 | | | |
@@ -374,3 +374,4 @@ flowchart LR
 | 2026-11-11 | v0.2.0 | 改为四轨道（G / I / A / P）组织：新增轨道协作规则、里程碑 × 轨道矩阵、分轨工作项表（含依赖与状态）；里程碑详情改为集成视角 |
 | 2026-11-12 | v0.2.1 | 登记 M0 完成；本地 Provider 实测移至 M1 |
 | 2026-11-12 | v0.2.2 | 登记 M1 完成（退出标准全部满足）；M1 遗留项转入 M2：LspClient（A2-3）、上下文选择 v1（A2-4）、`blob.get`（I2-3）、`debug.*` 只在测试构建可用（G2-1） |
+| 2026-11-12 | v0.2.3 | 登记 M2 完成（退出标准全部满足）；LSP 符号查询（A2-3 的后半）、`input.configure` / `project_setting.set`、执行模式按计划留给 M3 / M4 |
