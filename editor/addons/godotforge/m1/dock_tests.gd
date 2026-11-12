@@ -6,6 +6,7 @@ extends RefCounted
 
 const ANSWER1 := "res://player.gd:6 每帧把 velocity 设为 ZERO。注意 [b]这不是粗体[/b]。"
 const ANSWER2_HEAD := "下面详细解释"
+const S01 := preload("res://addons/godotforge/m1/s01.gd")
 
 var plugin
 var checks: Array = []
@@ -59,6 +60,10 @@ func run() -> Dictionary:
 	var original_policy = policy[0]
 	await _set_policy({"mode": "confirm", "granted": []})
 	_check("default provider selected in picker", dock.selected_provider() == "fake", dock.selected_provider())
+	if OS.get_environment("GODOTFORGE_TEST_NO_EXTENSION") == "1":
+		# G1-1: without the EditorHost extension only the project index is lost
+		ok = await _wait(func(): return dock.status_text().contains("工程索引不可用"), 5.0)
+		_check("without EditorHost: Dock says the project index is unavailable", ok and plugin.scanner == null, dock.status_text())
 
 	# 1. streamed answer, rendered as plain text (model output is not BBCode)
 	dock.submit("为什么角色不动？")
@@ -85,6 +90,21 @@ func run() -> Dictionary:
 	var after_cancel := _deltas
 	await plugin.get_tree().create_timer(0.5).timeout
 	_check("no text after cancel", _deltas == after_cancel, _deltas - after_cancel)
+
+	# 3b. S-01 UI: a genuine script error appears in the picker; "问为什么" asks about exactly that error
+	S01.trigger_error()
+	ok = await _wait(func(): return S01.find_error(plugin) >= 0, 5.0)
+	_check("captured script error listed in the Dock picker", ok, dock.error_count())
+	dock._on_new_conversation()
+	before = _deltas
+	dock.select_error(S01.find_error(plugin))
+	dock.press_explain()
+	ok = await _wait(func(): return dock.log_text().contains("为什么会出现这条报错？"), 5.0)
+	ok = ok and await _wait(func(): return not dock.is_running() and _deltas > before, 15.0)
+	var asked: String = dock.log_text()
+	_check("asking about the picked error sends its message and location",
+		ok and asked.contains("take_damage") and asked.contains("%s:%d" % [S01.PROBE_PATH, S01.ERROR_LINE]), asked.right(160))
+	S01.remove_probe()
 
 	# 3. switch provider from the picker; the choice is saved in editor settings
 	ok = dock.select_provider("deepseek")

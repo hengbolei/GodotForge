@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.2.0 |
+| 文档版本 | v0.2.2 |
 | 编制日期 | 2026-11-11（Asia/Shanghai） |
 | 状态 | 待评审；规划文档，所有里程碑与工作项均未开始 |
 | 关联文档 | [DESIGN.md](DESIGN.md) · [GODOT.md](design/GODOT.md) · [AGENT.md](design/AGENT.md) · [PROTOCOL.md](design/PROTOCOL.md) · [PERIPHERALS.md](design/PERIPHERALS.md) |
@@ -110,12 +110,12 @@ flowchart LR
 | G0-1 | 锁定 Godot 补丁版本与二进制 Hash | `toolchain.lock.json` 条目 | — | 已完成 |
 | G0-2 | godot-cpp 与 gdext 各做最小 EditorPlugin 扩展并比较 | 选型 ADR | G0-1 | 已调整 |
 | G0-3 | 编辑器 API 逐项验证 | API 可用性矩阵（GODOT 第 5 节） | G0-1 | 已完成 |
-| G1-1 | 插件骨架：生命周期、成对注册清理、加载失败降级 | `addons/godotforge/` 骨架 | G0-2 | 进行中 |
+| G1-1 | 插件骨架：生命周期、成对注册清理、加载失败降级 | `addons/godotforge/` 骨架 | G0-2 | 已完成（EditorHost 不可用时只停用工程索引，有自动化测试） |
 | G1-2 | IpcClient 与 RuntimeLauncher：发现、启动、握手、重连、事件去重 | EditorHost 通信模块 | I1-1 | 已完成（M1 留在 GDScript，ADR-0004） |
 | G1-3 | ContextCollector：场景树、选择、当前脚本 / 光标 / 选区、报错、`editor_epoch` | 感知模块 | G0-3 | 已完成（GDScript） |
 | G1-4 | AgentDock：对话、流式输出、模型选择、取消、连接状态 | Dock UI | G1-2 | 已完成（真实编辑器自动化测试，无头与窗口模式） |
 | G1-5 | IndexScanner：全量与增量扫描、Hash、依赖摘要 | 索引模块 | G1-2 | 已完成（Rust；Agent 侧索引与 `project.index` 工具） |
-| G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压 | 工具执行模块 | I2-1 | 未开始 |
+| G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压；`debug.*` 工具只在测试构建中可用（M1 遗留） | 工具执行模块 | I2-1 | 未开始 |
 | G2-2 | UndoIntegration：步骤 = 一条 `AI:` Undo 记录；Undo 组 | Undo 集成 | G2-1 | 未开始 |
 | G2-3 | ScriptBufferBridge 与 FileOps | 脚本与文件修改 | G2-1 | 未开始 |
 | G2-4 | DiffModel 与 StepPanel：提案 diff / 实际 diff、应用 / 拒绝 / 我自己改 | diff 审查 UI | I2-2 | 未开始 |
@@ -142,11 +142,12 @@ flowchart LR
 |---|---|---|---|---|
 | I0-1 | 协议草案：传输、握手、信封、`tool.invoke`、`task.event` | PROTOCOL 草案 + 传输 ADR | — | 已完成 |
 | I0-2 | 最小往返原型：上下文 → 模型工具调用 → 编辑器执行 → 结果 | 原型代码与演示 | I0-1、G0-2、A0-1 | 已完成 |
-| I1-1 | Schema v2.0：session / context / task / event / blob | `schemas/v2/` | I0-1 | 进行中（2.1.0：会话、上下文、取消、Provider；blob 未做） |
+| I1-1 | Schema v2.0：session / context / task / event / blob | `schemas/v2/` | I0-1 | 已完成（2.3.0）；`blob.get` 转入 M2（I2-3） |
 | I1-2 | Mock Runtime 与 Mock Editor | 两个 mock 对端 | I1-1 | 已完成（Mock Runtime = Runtime + Fake Provider） |
-| I1-3 | 合同测试框架与黄金消息夹具；接入 CI | `tests/contract/` | I1-1、P1-1 | 进行中（框架与录制校验已完成，未接 CI） |
+| I1-3 | 合同测试框架与黄金消息夹具；接入 CI | `tests/contract/` | I1-1、P1-1 | 已完成（本地 CI `scripts/ci.ps1`） |
 | I2-1 | 编辑工具 Schema：node.* / script.* / signal / resource / input / project_setting | `schemas/v2/tools/` | I1-1 | 未开始 |
 | I2-2 | step.* 消息、Undo 组、diff 载荷格式、file_ops | Schema + 夹具 | I1-1 | 未开始 |
+| I2-3 | `blob.get` 大载荷分块（M1 遗留） | 协议扩展 | I1-1 | 未开始 |
 | I3-1 | ask.* / plan / task.set_mode / 会话恢复（resume） | Schema + 夹具 | I1-1 | 未开始 |
 | I3-2 | policy.* 消息 | Schema + 夹具 | I1-1 | 未开始 |
 | I4-1 | txn.* / egress.* / exec.*；控制面隔离规则与测试 | Schema + 隔离测试 | I1-1 | 未开始 |
@@ -167,10 +168,12 @@ flowchart LR
 | A0-3 | 模型能力摸底：最简 agent 循环在副本工程上跑标准场景 | 能力摸底报告 | A0-2、P0-2 | 已调整（仅 DeepSeek，15/15） |
 | A1-1 | Runtime 骨架：IpcServer、会话、SQLite、日志、发现文件 | Runtime 骨架 | I1-1 | 已完成 |
 | A1-2 | Provider 层 v1：Anthropic + OpenAI 兼容；能力档案；凭据库 | Provider 模块 | A0-2 | 已完成（Anthropic 适配器仅离线测试，有 Key 后实测） |
-| A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 进行中（只读工具与问答模式已完成） |
+| A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 已完成只读工具、问答模式、工程索引；LspClient、上下文选择 v1 转入 M2（A2-3、A2-4） |
 | A1-4 | 最低外发控制：项目开关 + 首次外发确认 | 外发 v0 | A1-2 | 已完成 |
 | A2-1 | ToolGateway：注册表（由 Schema 生成）、路由、幂等 | 工具网关 | I2-1 | 未开始 |
 | A2-2 | 建议模式：提案生成与提案 diff；FileOpsLedger | 建议模式 | A2-1 | 未开始 |
+| A2-3 | Runtime 侧 LspClient：诊断与符号，用于读取代码与验证修改（M1 遗留） | LSP 客户端 | A1-1 | 未开始 |
+| A2-4 | 上下文选择 v1：按能力档案的 `strategy_hints` 裁剪上下文与工具（M1 遗留） | 上下文选择 | A1-2 | 未开始 |
 | A3-1 | AgentLoop v1：执行模式、计划、步骤状态机、按模式的工具清单 | Agent 循环 | A2-1 | 未开始 |
 | A3-2 | PolicyEngine v1：判定流水线、关键点、自主度、配置合并；表驱动测试 | 策略引擎 | A3-1 | 未开始 |
 | A3-3 | 会话持久化与恢复；项目记忆 `GODOTFORGE.md`；PromptBuilder | 会话模块 | A3-1 | 未开始 |
@@ -193,7 +196,7 @@ flowchart LR
 |---|---|---|---|---|
 | P0-1 | 确认本地推理服务与模型文件，建立模型 manifest | `models/manifests/` | — | 已完成（M1：llama-server + Qwen3.5-4B，见 `docs/m1` 4.6） |
 | P0-2 | 能力探测脚本 | `models/probe/` | — | 进行中 |
-| P1-1 | 仓库结构、CI 三层流水线、`toolchain.lock.json` | 基础设施 | — | 未开始 |
+| P1-1 | 仓库结构、CI 三层流水线、`toolchain.lock.json` | 基础设施 | — | 已完成（本地 CI；尚无托管 CI） |
 | P1-2 | Fake Provider | 测试工具 | A1-2 | 已完成 |
 | P1-3 | 评测任务集 v1（只读理解类 ≥ 10 个）与评估器 | `benchmarks/` | — | 已完成（12 个任务；DeepSeek 12/12，本地 Qwen3.5-4B 14/24） |
 | P3-1 | 评测任务集 v2：执行类任务，标注应询问点，模拟开发者 | 评测集 v2 | P1-3 | 未开始 |
@@ -229,16 +232,16 @@ flowchart LR
 **工作项：** G1-1~5、I1-1~3、A1-1~4、P1-1~3。
 
 **退出标准：**
-- [ ] 选中一条报错后问“为什么”，回答引用正确的文件、行号、节点（S-01）。
-- [ ] 同一问题在云端模型与本地模型之间切换后都能完成。
-- [ ] 关闭 Runtime 后编辑器不崩溃、不卡死，Dock 显示离线；重启后自动重连。
-- [ ] 合同测试在 CI 中对两侧运行并通过。
-- [ ] 日志与消息中不出现 token 与 API Key。
+- [x] 选中一条报错后问“为什么”，回答引用正确的文件、行号、节点（S-01）。
+- [x] 同一问题在云端模型与本地模型之间切换后都能完成。
+- [x] 关闭 Runtime 后编辑器不崩溃、不卡死，Dock 显示离线；重启后自动重连。
+- [x] 合同测试在 CI 中对两侧运行并通过。
+- [x] 日志与消息中不出现 token 与 API Key。
 
 ### M2 原生编辑：建议模式
 
 **目标：** AI 修改可审查，并可用编辑器原生 Undo 撤销。
-**工作项：** G2-1~4、I2-1~2、A2-1~2。
+**工作项：** G2-1~4、I2-1~3、A2-1~4（I2-3、A2-3、A2-4 与 G2-1 中的 `debug.*` 限制为 M1 遗留）。
 
 **退出标准：**
 - [ ] “修复这个报错”经建议模式完成：先看到 diff，应用后报错消失（S-02）。
@@ -349,7 +352,7 @@ flowchart LR
 | 里程碑 | 状态 | 开始日期 | 完成日期 | 证据 / 备注 |
 |---|---|---|---|---|
 | M0 技术验证与设计定稿 | 已完成 | 2026-11-11 | 2026-11-12 | [docs/m0/README.md](m0/README.md)；DESIGN v0.3；ADR-0001~0003；本地模型移至 M1 |
-| M1 行走骨架 | 进行中 | 2026-11-12 | | 见 [docs/m1/README.md](m1/README.md) |
+| M1 行走骨架 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m1/README.md](m1/README.md) 4.7（证据）与 5（遗留项转入 M2）；`scripts/ci.ps1 -Models` 全部通过 |
 | M2 原生编辑 | 未开始 | | | |
 | M3 协作式 Agent | 未开始 | | | |
 | M4 安全与事务底座 | 未开始 | | | |
@@ -370,3 +373,4 @@ flowchart LR
 | 2026-11-11 | v0.1.1 | 同步 DESIGN v0.2；M0 设计交付物改为 DESIGN v0.3 |
 | 2026-11-11 | v0.2.0 | 改为四轨道（G / I / A / P）组织：新增轨道协作规则、里程碑 × 轨道矩阵、分轨工作项表（含依赖与状态）；里程碑详情改为集成视角 |
 | 2026-11-12 | v0.2.1 | 登记 M0 完成；本地 Provider 实测移至 M1 |
+| 2026-11-12 | v0.2.2 | 登记 M1 完成（退出标准全部满足）；M1 遗留项转入 M2：LspClient（A2-3）、上下文选择 v1（A2-4）、`blob.get`（I2-3）、`debug.*` 只在测试构建可用（G2-1） |

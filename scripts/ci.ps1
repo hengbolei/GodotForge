@@ -1,0 +1,135 @@
+# Local CI (ROADMAP P1-1). The same script is meant to run on a hosted CI once there is a remote.
+#
+# Layers (DESIGN 12 / PERIPHERALS P2):
+#   fast    no model, no editor: Python unit + contract tests, Rust unit tests, GDScript static check,
+#           GDExtension build
+#   editor  pinned Godot 4.7.2, headless: round trip, lifecycle, editor behaviour, Dock; then the
+#           contract tests again, on the traffic those runs just recorded (both sides of the protocol)
+#   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1 and the
+#           execute eval on DeepSeek, live S-01 in the editor (DeepSeek, then local if configured)
+# After every layer: a secret scan of logs, recordings and reports for the real API keys.
+#
+# Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
+# Exit code 0 only if every step passed. Editor runs refresh committed test artifacts
+# (docs/m0, docs/m1 reports and tests/contract/recordings); review them before committing.
+param([ValidateSet("fast", "editor", "all")][string]$Layer = "all", [switch]$Models)
+$ErrorActionPreference = "Continue"
+$root = Split-Path -Parent $PSScriptRoot
+$py = Join-Path $root "runtime\.venv\Scripts\python.exe"
+$godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+$steps = New-Object System.Collections.ArrayList
+$started = Get-Date
+
+function Step([string]$name, [scriptblock]$body) {
+    Write-Host ""
+    Write-Host "=== $name" -ForegroundColor Cyan
+    $t0 = Get-Date
+    $out = & $body 2>&1
+    $code = $LASTEXITCODE
+    $ok = ($code -eq 0)
+    $out | Select-Object -Last 12 | ForEach-Object { Write-Host "    $_" }
+    $secs = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
+    [void]$steps.Add([pscustomobject]@{ step = $name; ok = $ok; seconds = $secs })
+    Write-Host ("--- {0} ({1}s)" -f $(if ($ok) { "PASS" } else { "FAIL (exit $code)" }), $secs) -ForegroundColor $(if ($ok) { "Green" } else { "Red" })
+}
+
+function SecretScan([string]$label) {
+    Step "secret scan ($label)" {
+        $keys = @()
+        foreach ($n in "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY") {
+            foreach ($scope in "Process", "User") {
+                $v = [Environment]::GetEnvironmentVariable($n, $scope)
+                if ($v -and $v.Length -ge 8 -and $v -notlike "sk-*placeholder*") { $keys += $v }
+            }
+        }
+        $paths = @(
+            (Join-Path $root "tests\contract\recordings"), (Join-Path $root "benchmarks\reports"),
+            (Join-Path $root "docs"), (Join-Path $env:LOCALAPPDATA "GodotForge\logs"),
+            (Join-Path $root "editor\.godot\godotforge_test")
+        ) | Where-Object { Test-Path $_ }
+        $files = Get-ChildItem $paths -Recurse -File -Include *.jsonl, *.json, *.log, *.md -ErrorAction SilentlyContinue
+        $hits = 0
+        foreach ($k in ($keys | Select-Object -Unique)) {
+            $hits += @($files | Select-String -SimpleMatch $k -List).Count
+        }
+        # the per-run session token never appears unredacted in recordings
+        $tokens = @(Get-ChildItem (Join-Path $root "tests\contract\recordings") -Filter *.jsonl |
+            Select-String -Pattern '"token": "(?!<redacted)' -List).Count
+        Write-Output ("checked {0} files against {1} key(s): {2} hit(s); unredacted tokens: {3}" -f $files.Count, ($keys | Select-Object -Unique).Count, $hits, $tokens)
+        if ($hits -eq 0 -and $tokens -eq 0) { $global:LASTEXITCODE = 0 } else { $global:LASTEXITCODE = 1 }
+    }
+}
+
+# ---- fast ---------------------------------------------------------------------------
+if ($Layer -in "fast", "all") {
+    Step "python: unit + contract tests" { & $py -m pytest (Join-Path $root "tests") -q -p no:cacheprovider }
+    Step "rust: EditorHost unit tests" { Push-Location (Join-Path $root "editor_host"); cargo test --release -q; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
+    Step "rust: build EditorHost and install into the dev project" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\build_editor_host.ps1") }
+    # --check-only parses each file with the project's class names; it does not load autoloads,
+    # which the plugin does not use. It catches the type-inference error that once stopped the
+    # whole plugin from loading (M1 step 7).
+    Step "gdscript: static check (godot --check-only)" {
+        $files = Get-ChildItem (Join-Path $root "editor\addons\godotforge") -Recurse -Filter *.gd
+        $bad = 0
+        foreach ($f in $files) {
+            $res = "res://" + $f.FullName.Substring((Join-Path $root "editor").Length + 1).Replace("\", "/")
+            $o = & $godot --headless --path (Join-Path $root "editor") --check-only --script $res 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { $bad++; Write-Output "FAIL $res"; ($o -split "`n" | Select-String "SCRIPT ERROR|Parse Error" | Select-Object -First 3) | ForEach-Object { Write-Output "  $_" } }
+        }
+        Write-Output ("{0} scripts checked, {1} with errors" -f $files.Count, $bad)
+        $global:LASTEXITCODE = [int]($bad -gt 0)
+    }
+    Step "eval fixture: opens in Godot without script errors" {
+        # Opened in the editor rather than --check-only: --check-only does not register the
+        # project's autoloads, so scripts using them (Game) would fail falsely.
+        $fix = Join-Path $root "benchmarks\fixtures\ask_basic"
+        $o = & $godot --headless --editor --quit --path $fix 2>&1 | Out-String
+        Get-ChildItem $fix -Recurse -Filter *.uid | Remove-Item
+        $errs = @($o -split "`n" | Select-String "SCRIPT ERROR|Parse Error|Compile Error")
+        $errs | Select-Object -First 5 | ForEach-Object { Write-Output "  $_" }
+        Write-Output "$($errs.Count) script errors"
+        $global:LASTEXITCODE = [int]($errs.Count -gt 0)
+    }
+    SecretScan "fast"
+}
+
+# ---- editor -------------------------------------------------------------------------
+if ($Layer -in "editor", "all") {
+    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock") {
+        Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
+    }
+    Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }
+    Step "editor: behaviour report has no failed check" {
+        $n = (Get-Content (Join-Path $root "docs\m0\behavior_report.json") -Raw | Select-String -AllMatches '": false').Matches.Count
+        Write-Output "$n failed checks"
+        $global:LASTEXITCODE = [int]($n -gt 0)
+    }
+    Step "contract: fresh recordings from both sides" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
+    SecretScan "editor"
+}
+
+# ---- models -------------------------------------------------------------------------
+if ($Models) {
+    if (-not $env:DEEPSEEK_API_KEY) { $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User") }
+    Step "models: ask eval v1 on DeepSeek" { & $py (Join-Path $root "benchmarks\evaluator\run_ask.py") --provider deepseek --record (Join-Path $root "tests\contract\recordings\ask_v1_deepseek.jsonl") }
+    Step "models: execute eval (M0 tasks) on DeepSeek" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m0_eval.ps1") -Repeat 1 }
+    $local = ($env:GODOTFORGE_LLAMA_SERVER -or [Environment]::GetEnvironmentVariable("GODOTFORGE_LLAMA_SERVER", "User"))
+    $providers = if ($local) { "deepseek,local" } else { "deepseek" }
+    Step "models: live S-01 in the editor ($providers)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_s01.ps1") -Providers $providers }
+    Step "contract: model traffic" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
+    SecretScan "models"
+}
+
+# ---- summary ------------------------------------------------------------------------
+$failed = @($steps | Where-Object { -not $_.ok })
+Write-Host ""
+Write-Host "=== summary ($([math]::Round(((Get-Date) - $started).TotalMinutes, 1)) min)"
+foreach ($s in $steps) { Write-Host ("[{0}] {1} ({2}s)" -f $(if ($s.ok) { "PASS" } else { "FAIL" }), $s.step, $s.seconds) }
+$ciDir = Join-Path $root ".ci"
+New-Item -ItemType Directory -Force $ciDir | Out-Null
+[pscustomobject]@{ layer = $Layer; models = [bool]$Models; ok = ($failed.Count -eq 0); steps = $steps; finished = (Get-Date).ToString("s") } |
+    ConvertTo-Json -Depth 4 | Set-Content (Join-Path $ciDir "last_run.json") -Encoding UTF8
+if ($failed.Count -eq 0) { Write-Host "CI: PASS" -ForegroundColor Green; exit 0 }
+Write-Host "CI: FAIL ($($failed.Count) step(s))" -ForegroundColor Red
+exit 1

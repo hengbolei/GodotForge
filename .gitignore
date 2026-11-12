@@ -27,3 +27,8 @@ editor/scripts/m0_buffer_test.gd.uid
 benchmarks/fixtures/**/*.uid
 # Eval run outputs other than the committed reports
 benchmarks/reports/*.tmp.json
+editor/scripts/m1_s01_probe.gd
+editor/scripts/m1_s01_probe.gd.uid
+
+# Local CI output
+.ci/

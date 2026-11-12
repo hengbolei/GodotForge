@@ -88,6 +88,8 @@ def test_project_switch_denies_all_cloud_providers(env, monkeypatch):
         r = await ed.start_task("问题")
         assert r["error"]["data"]["gf_code"] == "POLICY_REQUIRES_APPROVAL"
         assert replay.requests == []
+        local = await ed.request("egress.grant", {"provider_id": "fake", "origin": UI})
+        assert local["error"]["data"]["gf_code"] == "INVALID_ARGUMENT", "only cloud providers take a grant"
         bad = await policy(ed, granted=["nope"])
         assert bad["error"]["data"]["gf_code"] == "INVALID_ARGUMENT"
 

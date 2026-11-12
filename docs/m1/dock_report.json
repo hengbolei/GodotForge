@@ -36,7 +36,7 @@
       "ok": true
     },
     {
-      "detail": "sess-5f84aa0e",
+      "detail": "sess-9874b389",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -51,13 +51,23 @@
       "ok": true
     },
     {
-      "detail": "sess-5f84aa0e",
+      "detail": "sess-9874b389",
       "name": "follow-up used the same conversation",
       "ok": true
     },
     {
       "detail": 0,
       "name": "no text after cancel",
+      "ok": true
+    },
+    {
+      "detail": 1,
+      "name": "captured script error listed in the Dock picker",
+      "ok": true
+    },
+    {
+      "detail": "ce.（res://scripts/m1_s01_probe.gd:8，函数 hit_player）\nGodotForge：res://scripts/m1_s01_probe.gd:8 里 player 是 null：第 7 行找的是 \"Plyer\"，节点实际叫 Player。\ntokens 输入 0 / 输出 0\n",
+      "name": "asking about the picked error sends its message and location",
       "ok": true
     },
     {
@@ -107,6 +117,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T05:25:32",
+  "generated_at": "2026-11-12T05:46:59",
   "ok": true
 }

@@ -34,6 +34,7 @@ var _index_dirty := false
 var _index_due := 0.0
 var index_files := 0
 var _pending_text := ""       # question held back until the developer confirms egress
+var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
 
 
 func _enter_tree() -> void:
@@ -44,7 +45,8 @@ func _enter_tree() -> void:
 	EditorInterface.get_selection().selection_changed.connect(_mark_context_dirty)
 	EditorInterface.get_script_editor().editor_script_changed.connect(_mark_context_dirty)
 	scene_changed.connect(_mark_context_dirty)
-	if ClassDB.class_exists("GfIndexScanner"):
+	# GODOTFORGE_TEST_NO_EXTENSION=1 takes the same path as a GDExtension that failed to load.
+	if ClassDB.class_exists("GfIndexScanner") and OS.get_environment("GODOTFORGE_TEST_NO_EXTENSION") != "1":
 		scanner = ClassDB.instantiate("GfIndexScanner")
 		EditorInterface.get_resource_filesystem().filesystem_changed.connect(_mark_index_dirty)
 	else:
@@ -65,6 +67,7 @@ func _enter_tree() -> void:
 	dock.egress_allowed.connect(_on_egress_allowed)
 	dock.egress_declined.connect(_on_egress_declined)
 	dock.egress_deny_toggled.connect(_on_egress_deny_toggled)
+	dock.explain_error_requested.connect(_on_explain_error)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 
 	scene_changed.connect(executor.bump)
@@ -79,6 +82,8 @@ func _enter_tree() -> void:
 		_run_behavior.call_deferred()
 	if OS.get_environment("GODOTFORGE_TEST_DOCK") == "1":
 		_run_dock_tests.call_deferred()
+	if not OS.get_environment("GODOTFORGE_TEST_S01").is_empty():
+		_run_s01_live.call_deferred()
 	set_process(true)
 
 
@@ -192,6 +197,9 @@ func _mark_context_dirty(_a = null) -> void:
 func _push_context_if_due() -> void:
 	if errors != null and errors.version() != _errors_seen:
 		_errors_seen = errors.version()
+		_shown_errors = errors.recent(20)
+		_shown_errors.reverse()  # newest first
+		dock.set_errors(_shown_errors)
 		_mark_context_dirty()
 	if _context_dirty and ipc.is_open() and Time.get_ticks_msec() / 1000.0 >= _context_due:
 		_context_dirty = false
@@ -214,6 +222,8 @@ func _on_connected(info: Dictionary) -> void:
 	_show_status()
 	dock.set_connected(true)
 	_index_full_due = true
+	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
+		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
 	ipc.notify("context.update", executor.context())
 	refresh_providers(true)
 	ipc.request("policy.get", {}, func(msg: Dictionary) -> void:
@@ -225,6 +235,8 @@ func _on_connected(info: Dictionary) -> void:
 func _on_disconnected() -> void:
 	dock.set_status("Runtime: 已断开，重试中…")
 	dock.set_connected(false)
+	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
+		print("GodotForge test: dock offline send_enabled=%s" % dock.is_send_enabled())
 
 
 ## provider.list -> dock. On (re)connect, re-apply the developer's saved choice if it is available.
@@ -399,14 +411,38 @@ func _on_cancel() -> void:
 	)
 
 
+## S-01: the developer picked an error in the Dock and asked why. The error itself is in the
+## question; recent_errors in the context carries the full record and its script backtrace.
+func _on_explain_error(index: int) -> void:
+	if index < 0 or index >= _shown_errors.size():
+		return
+	var e: Dictionary = _shown_errors[index]
+	var where := "%s:%d" % [str(e.get("file", "")), int(e.get("line", 0))]
+	var fn := str(e.get("function", ""))
+	dock.submit("为什么会出现这条报错？\n%s（%s%s）" % [str(e.get("message", "")), where, "，函数 %s" % fn if not fn.is_empty() else ""])
+
+
 func _on_new_conversation() -> void:
 	session_id = ""
+
+func _run_s01_live() -> void:
+	var suite = load("res://addons/godotforge/m1/s01_live_test.gd").new(self)
+	var report: Dictionary = await suite.run(OS.get_environment("GODOTFORGE_TEST_S01").split(","))
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m1/s01_report.json").simplify_path()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	get_tree().quit(0 if report.get("ok", false) else 1)
+
 
 func _run_dock_tests() -> void:
 	var suite = load("res://addons/godotforge/m1/dock_tests.gd").new(self)
 	var report: Dictionary = await suite.run()
-	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m1/dock_report%s.json" % \
-		("" if DisplayServer.get_name() == "headless" else "_gui")).simplify_path()
+	var suffix := "_noext" if OS.get_environment("GODOTFORGE_TEST_NO_EXTENSION") == "1" else ""
+	if DisplayServer.get_name() != "headless":
+		suffix += "_gui"
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m1/dock_report%s.json" % suffix).simplify_path()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(report, "  "))

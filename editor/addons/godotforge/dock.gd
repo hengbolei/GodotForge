@@ -10,6 +10,7 @@ signal new_conversation_requested()
 signal egress_allowed()
 signal egress_declined()
 signal egress_deny_toggled(deny: bool)
+signal explain_error_requested(index: int)
 
 var _status: Label
 var _providers: OptionButton
@@ -22,6 +23,9 @@ var _deny_check: CheckBox
 var _egress_box: PanelContainer
 var _egress_label: Label
 var _setting_policy := false
+var _errors_row: HBoxContainer
+var _errors: OptionButton
+var _explain_btn: Button
 
 var _provider_ids: Array[String] = []
 var _connected := false
@@ -86,6 +90,23 @@ func _init() -> void:
 	_egress_box.add_child(ebox)
 	_egress_box.visible = false
 	add_child(_egress_box)
+
+	# S-01: pick a captured error and ask why
+	_errors_row = HBoxContainer.new()
+	_errors = OptionButton.new()
+	_errors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_errors.clip_text = true
+	_errors.tooltip_text = "最近捕获的报错与警告"
+	_errors_row.add_child(_errors)
+	_explain_btn = Button.new()
+	_explain_btn.text = "问为什么"
+	_explain_btn.tooltip_text = "解释选中的这条报错"
+	_explain_btn.pressed.connect(func():
+		if _errors.selected >= 0:
+			explain_error_requested.emit(_errors.selected))
+	_errors_row.add_child(_explain_btn)
+	_errors_row.visible = false
+	add_child(_errors_row)
 
 	_log = RichTextLabel.new()
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -205,6 +226,44 @@ func egress_denied() -> bool:
 	return _deny_check.button_pressed
 
 
+## Recent errors (newest first) for the S-01 picker.
+func set_errors(errors: Array) -> void:
+	var keep := _errors.selected
+	_errors.clear()
+	for e in errors:
+		var file := str(e.get("file", ""))
+		var where := "%s:%d" % [file.get_file(), int(e.get("line", 0))] if not file.is_empty() else ""
+		var kind := "警告" if str(e.get("kind", "")) == "warning" else "报错"
+		var label := "%s %s %s" % [kind, where, str(e.get("message", ""))]
+		_errors.add_item(label.left(120))
+		_errors.set_item_tooltip(_errors.item_count - 1, str(e.get("message", "")))
+	if keep >= 0 and keep < _errors.item_count:
+		_errors.select(keep)
+	_errors_row.visible = not errors.is_empty()
+	_refresh_controls()
+
+
+func error_count() -> int:
+	return _errors.item_count
+
+
+func select_error(index: int) -> void:
+	_errors.select(index)
+
+
+func press_explain() -> void:
+	if not _explain_btn.disabled:
+		_explain_btn.pressed.emit()
+
+
+func is_send_enabled() -> bool:
+	return not _send_btn.disabled
+
+
+func status_text() -> String:
+	return _status.text
+
+
 # ---- log --------------------------------------------------------------------------
 func append(bbcode: String) -> void:
 	end_answer()
@@ -282,5 +341,7 @@ func _refresh_controls() -> void:
 	_deny_check.disabled = not _connected or _running
 	_input.editable = _connected
 	_cancel_btn.disabled = not (_connected and _running)
-	_providers.disabled = not _connected or _running or _provider_ids.is_empty()
+	# the confirmation card is about the selected provider: no switching while it is shown
+	_providers.disabled = not _connected or _running or waiting or _provider_ids.is_empty()
 	_new_btn.disabled = _running
+	_explain_btn.disabled = not _connected or _running or waiting or _errors.item_count == 0

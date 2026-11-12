@@ -247,3 +247,29 @@ def test_empty_final_answer_is_a_failure_not_silence(env):
         assert any(e["type"] == "error" and e["message"] == "模型没有给出回答" for e in ed.events)
 
     run(env, script, body)
+
+def test_provider_list_reports_the_selection_at_reply_time(env):
+    # Regression (found by the live S-01 test): provider.list captured the selection when the
+    # request arrived; a provider.select handled while the list was built made the reply stale and
+    # the Dock snapped back to the old provider.
+    import time
+    from godotforge_runtime.providers import FakeProvider
+    from godotforge_runtime.providers import registry
+
+    class Slow(FakeProvider):
+        id = "slow"
+
+        def available(self):
+            time.sleep(0.4)
+            return True, ""
+
+    registry.install(Slow())
+
+    async def body(ed, fake):
+        pick = {"kind": "ui", "widget": "dock", "action": "pick"}
+        listing = asyncio.create_task(ed.request("provider.list", {}))
+        await asyncio.sleep(0.1)
+        assert "error" not in await ed.request("provider.select", {"provider_id": "deepseek", "origin": pick})
+        assert (await listing)["result"]["selected"] == "deepseek"
+
+    run(env, [], body)

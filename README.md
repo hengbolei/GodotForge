@@ -1,6 +1,6 @@
 # GodotForge AI Engine 设计交付包
 
-版本：DESIGN v0.3.0 · ROADMAP v0.2.1 · 日期：2026-11-12
+版本：DESIGN v0.3.0 · ROADMAP v0.2.2 · 日期：2026-11-12
 
 GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型无关（云端 API 与本地模型均可），在开发过程中随时提供帮助，并在关键点询问开发者，而不是自作主张生成整个游戏。
 
@@ -17,18 +17,20 @@ GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型�
 
 文档使用 UTF-8 编码；架构图使用 Mermaid，不支持 Mermaid 的编辑器中仍可读取图中的文字结构。
 
-## 当前进度：M0 已完成，下一步 M1
+## 当前进度：M1 已完成，下一步 M2
 
-已锁定 Godot 4.7.2，并确定 EditorHost 用 Rust（gdext）、Runtime 用 Python、通信用 loopback WebSocket（[docs/adr/](docs/adr/)）。编辑器与 Runtime 往返、DeepSeek 驱动编辑器（15/15）、编辑器 API 行为验证、协议 Schema 与合同测试（68/68）均已完成。结论汇总在 [DESIGN 第 2.3 节](docs/DESIGN.md#23-m0-实测结论)，复现步骤与数据见 [docs/m0/README.md](docs/m0/README.md)。
+M1“行走骨架：只读问答”已端到端跑通：在 Godot 编辑器的 Dock 中选中一条报错并问“为什么”，Agent 读取代码、报错与工程索引，引用正确的文件与行号作答；可在云端模型（DeepSeek；Anthropic 适配器已离线测试）与本地模型（llama.cpp + Qwen3.5-4B）之间切换；首次向云端发送工程内容前需要开发者确认。评测集 v1：DeepSeek 12/12，本地 4B 模型 14/24。验收证据见 [docs/m1/README.md](docs/m1/README.md)；M1 遗留项（LSP 客户端、上下文选择 v1、`blob.get`、`debug.*` 限制）已转入 M2，M0 结论见 [DESIGN 第 2.3 节](docs/DESIGN.md#23-m0-实测结论)。
 
 | 目录 | 内容 |
 |---|---|
-| `editor/` | 开发用 Godot 项目，含 `addons/godotforge` 插件（M0 原型） |
-| `editor_host/` | GDExtension EditorHost（Rust / gdext） |
-| `runtime/` | Agent Runtime（Python） |
+| `editor/` | 开发用 Godot 项目，含 `addons/godotforge` 插件（Dock、上下文采集、工具执行、Runtime 启动） |
+| `editor_host/` | GDExtension EditorHost（Rust / gdext）：工程索引扫描 |
+| `runtime/` | Agent Runtime（Python）：会话、Agent 循环、Provider 层、外发策略、工程索引 |
 | `engine/` | 锁定版本的 Godot 二进制（不入库，见 `toolchain.lock.json`） |
-| `schemas/v2/` | 协议 Schema 与注册表（单一来源） |
-| `tests/contract/` | 合同测试与录制流量 |
-| `scripts/` | M0 往返、评测、行为测试、EditorHost 构建脚本 |
+| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.3.0） |
+| `tests/` | 合同测试与录制流量、Runtime 测试、Mock Editor |
+| `benchmarks/` | 评测任务集、fixture 工程、评估器与报告 |
+| `models/manifests/` | 本地模型 manifest |
+| `scripts/` | 本地 CI（`ci.ps1`）、编辑器集成测试、评测与构建脚本 |
 
-M0 代码是验证用的原型，不包含 M3 的策略引擎、计划确认与 `ask_developer`；未包含模型权重。
+运行全部测试：`powershell -ExecutionPolicy Bypass -File scripts/ci.ps1`（加 `-Models` 运行真实模型评测，需要 Key 或本地模型）。尚未包含 M2 的建议模式、M3 的策略引擎与 `ask_developer`；不包含模型权重。

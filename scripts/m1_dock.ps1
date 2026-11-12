@@ -1,7 +1,7 @@
 # M1 Dock test (G1-4): the real editor's Dock against a Runtime driven by the Fake Provider.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m1_dock.ps1 [-Gui]
 #   -Gui  run the windowed editor (also saves docs/m1/dock_screenshot.png); default is headless.
-param([switch]$Gui)
+param([switch]$Gui, [switch]$NoExtension)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }
@@ -11,7 +11,9 @@ $m1 = Join-Path $root "docs\m1"
 $work = Join-Path $root "editor\.godot\godotforge_test"
 $instance = "docktest"
 $disc = Join-Path $env:LOCALAPPDATA "GodotForge\runtime\$instance.json"
-$report = Join-Path $m1 $(if ($Gui) { "dock_report_gui.json" } else { "dock_report.json" })
+$report = Join-Path $m1 ("dock_report" + $(if ($NoExtension) { "_noext" } else { "" }) + $(if ($Gui) { "_gui" } else { "" }) + ".json")
+# -NoExtension: the plugin behaves as if the EditorHost GDExtension had failed to load (G1-1)
+if ($NoExtension) { $env:GODOTFORGE_TEST_NO_EXTENSION = "1" } else { Remove-Item Env:GODOTFORGE_TEST_NO_EXTENSION -ErrorAction SilentlyContinue }
 
 New-Item -ItemType Directory -Force $m1, $work | Out-Null
 foreach ($f in @($report, $disc)) { if (Test-Path $f) { Remove-Item $f } }

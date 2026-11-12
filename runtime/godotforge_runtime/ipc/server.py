@@ -274,6 +274,9 @@ class Runtime:
             await conn.respond(rid, await self._cancel(conn, str(params.get("session_id", ""))))
         elif method == "provider.list":
             listing = await asyncio.to_thread(provider_registry.describe, conn.provider_id)
+            # A provider.select may have been handled while the list was being built (in a thread):
+            # report the selection as it is now, or the Dock would snap back to a stale choice.
+            listing["selected"] = conn.provider_id
             await conn.respond(rid, self._with_egress(conn, listing))
         elif method == "policy.get":
             await conn.respond(rid, {"egress": conn.store.egress()})
@@ -290,6 +293,9 @@ class Runtime:
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {pid!r}")
+                return
+            if not getattr(provider_registry.get(pid), "egress", False):
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"{pid} 不向外发送内容，无需确认")
                 return
             state = conn.store.egress()
             if state["mode"] == "deny":

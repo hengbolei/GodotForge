@@ -11,9 +11,13 @@ $results = [ordered]@{}
 Remove-Item Env:GODOTFORGE_INSTANCE -ErrorAction SilentlyContinue
 Remove-Item Env:GODOTFORGE_M0_AUTOQUIT -ErrorAction SilentlyContinue
 
-function Start-Editor([int]$quitAfter) {
+function Start-Editor([int]$quitAfter, [string]$stdout = "") {
     $env:GODOTFORGE_TEST_QUIT_AFTER_CONNECTS = "$quitAfter"
-    Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru
+    $a = @{ FilePath = $godot; ArgumentList = @("--headless", "--editor", "--path", "`"$(Join-Path $root 'editor')`""); PassThru = $true }
+    if ($stdout) { $a.RedirectStandardOutput = $stdout }
+    $p = Start-Process @a
+    $null = $p.Handle   # keep a handle so ExitCode is still readable after the process exits
+    $p
 }
 function Wait-LogLine([string]$log, [string]$pattern, [int]$seconds) {
     $deadline = (Get-Date).AddSeconds($seconds)
@@ -41,7 +45,9 @@ $results["A4 runtime process gone"] = -not (Get-Process -Id $rtPid -ErrorAction 
 $results["A5 discovery file removed"] = -not (Test-Path $disc)
 
 # ---- B ----------------------------------------------------------------------
-$ed = Start-Editor 2
+$edOut = Join-Path $env:TEMP "gf_lifecycle_b_stdout.log"
+Remove-Item $edOut -ErrorAction SilentlyContinue
+$ed = Start-Editor 2 $edOut
 $log = Join-Path $data "logs\runtime-ed-$($ed.Id).log"
 $disc = Join-Path $data "runtime\ed-$($ed.Id).json"
 $results["B1 first connection"] = Wait-LogLine $log "editor connected" 90
@@ -58,6 +64,9 @@ $connects = @(Select-String -Path $log -Pattern "editor connected").Count
 $results["B4 runtime log shows a connection after relaunch"] = ($connects -ge 2)
 Start-Sleep -Seconds 4
 $results["B5 relaunched runtime exited with the editor (discovery file removed)"] = -not (Test-Path $disc)
+# Dock state reported by the plugin (test hook): offline with sending disabled, then online again.
+$dockLines = @(Select-String -Path $edOut -Pattern "GodotForge test: dock (online|offline) send_enabled=(\w+)" | ForEach-Object { $_.Matches[0].Groups[1].Value + "/" + $_.Matches[0].Groups[2].Value })
+$results["B6 Dock showed offline with sending disabled, then online again ($($dockLines -join ' -> '))"] = (($dockLines -join ",") -eq "online/true,offline/false,online/true")
 
 $ok = $true
 foreach ($k in $results.Keys) { $mark = if ($results[$k]) { "PASS" } else { $ok = $false; "FAIL" }; Write-Host "[$mark] $k" }
