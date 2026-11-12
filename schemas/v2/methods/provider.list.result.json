@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.list.result.json",
+  "title": "provider.list result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["providers", "selected"],
+  "properties": {
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "model", "kind", "available", "egress"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_\\-]+$" },
+          "label": { "type": "string" },
+          "model": { "type": "string" },
+          "kind": { "enum": ["cloud", "local", "test"] },
+          "available": { "type": "boolean", "description": "Credentials / endpoint present. Never includes the credential itself." },
+          "unavailable_reason": { "type": "string" },
+          "egress": { "type": "boolean", "description": "true if using it sends project content off this machine" }
+        }
+      }
+    },
+    "selected": { "type": ["string", "null"] }
+  }
+}

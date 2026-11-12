@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/errors.read.result.json",
+  "title": "errors.read result",
+  "allOf": [ { "$ref": "../common.json#/$defs/ToolResultBase" } ],
+  "type": "object",
+  "required": ["errors"],
+  "properties": {
+    "errors": { "type": "array", "maxItems": 50, "items": { "$ref": "../common.json#/$defs/ErrorRecord" } }
+  },
+  "unevaluatedProperties": false
+}

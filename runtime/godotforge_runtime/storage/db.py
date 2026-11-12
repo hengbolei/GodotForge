@@ -1,0 +1,95 @@
+"""Per-project SQLite store: sessions, ordered events (for resume), conversation messages."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+
+_DDL = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    mode TEXT NOT NULL,
+    state TEXT NOT NULL,
+    provider TEXT,
+    title TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS events (
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    sequence INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, sequence)
+);
+CREATE TABLE IF NOT EXISTS messages (
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    idx INTEGER NOT NULL,
+    message TEXT NOT NULL,
+    PRIMARY KEY (session_id, idx)
+);
+"""
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class Store:
+    def __init__(self, path: Path):
+        self.path = path
+        self.conn = sqlite3.connect(path)
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.executescript(_DDL)
+        self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        self.conn.commit()
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # sessions
+    def create_session(self, session_id: str, mode: str, provider: str | None, title: str) -> None:
+        now = _now()
+        self.conn.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)",
+                          (session_id, mode, "ACTIVE", provider, title[:200], now, now))
+        self.conn.commit()
+
+    def set_state(self, session_id: str, state: str) -> None:
+        self.conn.execute("UPDATE sessions SET state=?, updated_at=? WHERE id=?", (state, _now(), session_id))
+        self.conn.commit()
+
+    def session(self, session_id: str) -> dict | None:
+        row = self.conn.execute("SELECT id, mode, state, provider, title FROM sessions WHERE id=?", (session_id,)).fetchone()
+        return dict(zip(("id", "mode", "state", "provider", "title"), row)) if row else None
+
+    # events
+    def append_event(self, session_id: str, type_: str, payload: dict) -> int:
+        cur = self.conn.execute("SELECT COALESCE(MAX(sequence), 0) + 1 FROM events WHERE session_id=?", (session_id,))
+        seq = cur.fetchone()[0]
+        self.conn.execute("INSERT INTO events VALUES (?,?,?,?,?)",
+                          (session_id, seq, type_, json.dumps(payload, ensure_ascii=False), _now()))
+        self.conn.commit()
+        return seq
+
+    def events_after(self, session_id: str, after: int) -> list[tuple[int, str, dict]]:
+        rows = self.conn.execute("SELECT sequence, type, payload FROM events WHERE session_id=? AND sequence>? ORDER BY sequence",
+                                 (session_id, after)).fetchall()
+        return [(s, t, json.loads(p)) for s, t, p in rows]
+
+    # conversation
+    def append_message(self, session_id: str, message: dict) -> None:
+        cur = self.conn.execute("SELECT COALESCE(MAX(idx), -1) + 1 FROM messages WHERE session_id=?", (session_id,))
+        self.conn.execute("INSERT INTO messages VALUES (?,?,?)",
+                          (session_id, cur.fetchone()[0], json.dumps(message, ensure_ascii=False)))
+        self.conn.commit()
+
+    def messages(self, session_id: str) -> list[dict]:
+        rows = self.conn.execute("SELECT message FROM messages WHERE session_id=? ORDER BY idx", (session_id,)).fetchall()
+        return [json.loads(r[0]) for r in rows]

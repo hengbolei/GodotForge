@@ -1,0 +1,58 @@
+"""Which providers exist, which one a connection uses, and the provider.list payload."""
+
+from __future__ import annotations
+
+import os
+
+from .fake import FakeProvider
+from .openai_compat import DEEPSEEK, LOCAL_LLAMA, OpenAICompatProvider
+
+_override: dict[str, object] = {}
+
+
+def install(provider) -> None:
+    """Register an extra provider instance (tests install a FakeProvider this way)."""
+    _override[provider.id] = provider
+
+
+def reset() -> None:
+    _override.clear()
+
+
+def all_providers() -> dict[str, object]:
+    providers: dict[str, object] = {
+        "deepseek": OpenAICompatProvider(DEEPSEEK),
+        "local": OpenAICompatProvider(LOCAL_LLAMA),
+    }
+    fake = FakeProvider.from_env()
+    if fake is not None:
+        providers["fake"] = fake
+    providers.update(_override)
+    return providers
+
+
+def get(provider_id: str):
+    return all_providers().get(provider_id)
+
+
+def default_id() -> str:
+    """GODOTFORGE_DEFAULT_PROVIDER, else the first available provider, else deepseek."""
+    env = os.environ.get("GODOTFORGE_DEFAULT_PROVIDER")
+    providers = all_providers()
+    if env and env in providers:
+        return env
+    for pid, p in providers.items():
+        if p.available()[0]:
+            return pid
+    return "deepseek"
+
+
+def describe(selected: str | None) -> dict:
+    out = []
+    for pid, p in all_providers().items():
+        ok, reason = p.available()
+        entry = {"id": pid, "label": p.label, "model": p.model, "kind": p.kind, "available": ok, "egress": p.egress}
+        if not ok:
+            entry["unavailable_reason"] = reason
+        out.append(entry)
+    return {"providers": out, "selected": selected}

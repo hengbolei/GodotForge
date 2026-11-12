@@ -15,6 +15,7 @@ $edState = Join-Path $root "editor\.godot\editor"
 if (Test-Path $edState) { Remove-Item (Join-Path $edState "editor_layout.cfg") -ErrorAction SilentlyContinue }
 
 $env:GODOTFORGE_M0_BEHAVIOR = "1"
+$env:GODOTFORGE_INSTANCE = "behavior"
 $env:GODOTFORGE_M0_PROBE_QUIT = "1"
 $args = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
 if (-not $Gui) { $args = @("--headless") + $args }

@@ -1,0 +1,317 @@
+"""Runtime server: loopback WebSocket, per-instance discovery, handshake, sessions, dispatch.
+
+Lifecycle (M1):
+- Launched by the editor plugin with --instance <id> --parent-pid <editor pid>, or started
+  by hand / by test scripts with just --instance.
+- Exits when the parent editor process dies, or when no editor has been connected for the
+  idle grace period (only when a parent pid was given).
+- Session events are persisted per project; a reconnecting editor resumes from its last sequence."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import secrets
+import socket
+import time
+import uuid
+from pathlib import Path
+
+from websockets.asyncio.server import serve
+from websockets.exceptions import ConnectionClosed
+
+from .. import PROTOCOL_VERSION, __version__, logs
+from ..config import project_dir
+from ..procutil import is_process_alive
+from ..providers import registry as provider_registry
+from ..storage import Store
+from . import discovery
+from .connection import EditorConnection, EditorLink
+
+IDLE_GRACE_SECONDS = 30.0
+STARTUP_GRACE_SECONDS = 60.0
+
+
+def _redact(obj):
+    """Recordings may be committed: strip the session token and local absolute paths."""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k == "token":
+                out[k] = "<redacted:token>"
+            elif k == "root" and isinstance(v, str):
+                out[k] = "<redacted:project-root>"
+            else:
+                out[k] = _redact(v)
+        return out
+    if isinstance(obj, list):
+        return [_redact(v) for v in obj]
+    return obj
+
+
+def make_recorder():
+    """If GODOTFORGE_RECORD is set, append every frame (redacted) to that JSONL file."""
+    path = os.environ.get("GODOTFORGE_RECORD")
+    if not path:
+        return None
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("", encoding="utf-8")
+
+    def record(direction: str, raw: str) -> None:
+        try:
+            msg = _redact(json.loads(raw))
+        except json.JSONDecodeError:
+            msg = {"unparseable": True}
+        with p.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"dir": direction, "msg": msg}, ensure_ascii=False) + "\n")
+
+    return record
+
+
+class Runtime:
+    def __init__(self, mode: str, instance: str, report_path: Path | None = None, repeat: int = 3,
+                 parent_pid: int | None = None):
+        self.mode = mode
+        self.instance = instance
+        self.report_path = report_path
+        self.repeat = repeat
+        self.parent_pid = parent_pid
+        self.token = secrets.token_urlsafe(32)
+        logs.register_secret(self.token)
+        self.log = logs.get()
+        self.done = asyncio.Event()
+        self.stop = asyncio.Event()
+        self.exit_code = 0
+        self.active_connections = 0
+        self.last_disconnect = time.monotonic()
+        self.ever_connected = False
+        self.stores: dict[str, Store] = {}
+        self.tasks: dict[str, asyncio.Task] = {}
+        self.links: dict[str, EditorLink] = {}
+
+    # ---- storage --------------------------------------------------------------
+    def store_for(self, project_root: str) -> Store:
+        if project_root not in self.stores:
+            self.stores[project_root] = Store(project_dir(project_root) / "state.sqlite")
+        return self.stores[project_root]
+
+    # ---- connection -----------------------------------------------------------
+    async def handler(self, ws) -> None:
+        conn = EditorConnection(ws, make_recorder())
+        try:
+            raw = await asyncio.wait_for(ws.recv(), 10)
+            conn.record_in(raw)
+            msg = json.loads(raw)
+            params = msg.get("params", {}) if isinstance(msg, dict) else {}
+            if msg.get("method") != "session.hello" or not secrets.compare_digest(str(params.get("token", "")), self.token):
+                await conn.respond_error(str(msg.get("id")), "AUTH_DENIED", "handshake rejected")
+                await ws.close()
+                self.log.warning("handshake rejected")
+                return
+            if str(params.get("protocol_version", "")).split(".")[0] != PROTOCOL_VERSION.split(".")[0]:
+                await conn.respond_error(str(msg.get("id")), "PROTOCOL_INCOMPATIBLE", "protocol major version mismatch")
+                await ws.close()
+                return
+            conn.hello = {k: v for k, v in params.items() if k != "token"}
+            store = self.store_for(conn.hello.get("project", {}).get("root", "."))
+            conn.store = store
+            conn.event_store = store.append_event
+            instance = str(conn.hello.get("editor_instance_id", "default"))
+            link = self.links.setdefault(instance, EditorLink())
+            conn.link = link
+            if link.conn is None:
+                conn.provider_id = provider_registry.default_id()
+
+            resume = params.get("resume") or {}
+            await conn.respond(str(msg["id"]), {
+                "protocol_version": PROTOCOL_VERSION,
+                "runtime_version": __version__,
+                "capabilities": ["sessions", "resume"],
+                "connection_id": f"conn-{uuid.uuid4().hex[:8]}",
+                "resumed": bool(resume.get("session_id")) and store.session(resume["session_id"]) is not None,
+            })
+            self.active_connections += 1
+            self.ever_connected = True
+            self.log.info("editor connected: godot=%s instance=%s", conn.hello.get("godot_version"),
+                          conn.hello.get("editor_instance_id"))
+            replayed = await link.attach(conn, resume.get("session_id"), int(resume.get("last_sequence") or 0))
+            if replayed:
+                self.log.info("resumed session %s: replayed %d events", resume.get("session_id"), replayed)
+
+            reader = asyncio.create_task(self._read_loop(conn))
+            if self.mode in ("demo", "eval"):
+                if self.mode == "demo":
+                    from ..m0.demo import run_demo
+                    report = await run_demo(conn)
+                else:
+                    from ..m0.evaluate import run_eval
+                    report = await run_eval(conn, self.repeat)
+                self.exit_code = 0 if report["ok"] else 1
+                if self.report_path:
+                    self.report_path.parent.mkdir(parents=True, exist_ok=True)
+                    self.report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+                await conn.notify("m0.done", {"ok": report["ok"]})
+                self.done.set()
+            await reader
+        except ConnectionClosed:
+            pass
+        finally:
+            conn.fail_pending()
+            if conn.hello:
+                self.active_connections -= 1
+                self.last_disconnect = time.monotonic()
+            self.log.info("editor disconnected")
+
+    async def _read_loop(self, conn: EditorConnection) -> None:
+        try:
+            async for raw in conn.ws:
+                conn.record_in(raw)
+                try:
+                    msg = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(msg, dict):
+                    continue
+                if "method" in msg:
+                    if "id" in msg:
+                        asyncio.create_task(self._dispatch_request(conn, msg))
+                    else:
+                        self._dispatch_notification(conn, msg)
+                elif "id" in msg:
+                    conn.on_response(msg)
+        except ConnectionClosed:
+            pass
+
+    def _dispatch_notification(self, conn: EditorConnection, msg: dict) -> None:
+        if msg["method"] == "session.bye":
+            reason = msg.get("params", {}).get("reason")
+            self.log.info("editor said bye (%s)", reason)
+            if self.parent_pid is not None and self.mode == "serve":
+                self.log.info("shutting down (managed runtime, editor left)")
+                self.stop.set()
+            return
+        if msg["method"] == "context.update":
+            conn.context = msg.get("params", {})
+            if "epoch" in conn.context:
+                conn.epoch = int(conn.context["epoch"])
+
+    CONTROL_PLANE = {"task.start", "task.cancel", "provider.select"}
+
+    async def _dispatch_request(self, conn: EditorConnection, msg: dict) -> None:
+        method, rid, params = msg["method"], str(msg["id"]), msg.get("params", {})
+        if method in self.CONTROL_PLANE and params.get("origin", {}).get("kind") != "ui":
+            await conn.respond_error(rid, "POLICY_DENIED", f"{method} must originate from the UI")
+            return
+        if method == "task.start":
+            mode = str(params.get("mode", "ask"))
+            if mode != "ask" and self.mode == "serve" and os.environ.get("GODOTFORGE_ALLOW_EDIT_MODES") != "1":
+                # M1 is read-only Q&A; suggest/execute need the M2/M3 review and policy machinery.
+                await conn.respond_error(rid, "POLICY_DENIED", f"mode {mode!r} is not available yet (M1 supports 'ask')")
+                return
+            session_id = params.get("session_id") or f"sess-{uuid.uuid4().hex[:8]}"
+            if session_id in self.tasks and not self.tasks[session_id].done():
+                await conn.respond_error(rid, "POLICY_DENIED", "this session is still running")
+                return
+            history = conn.store.messages(session_id) if conn.store.session(session_id) else []
+            if not history:
+                conn.store.create_session(session_id, mode, conn.provider_id, str(params.get("text", "")))
+            await conn.respond(rid, {"session_id": session_id})
+            ctx = params.get("context", {})
+            conn.context = ctx or conn.context
+            if "epoch" in ctx:
+                conn.epoch = int(ctx["epoch"])
+            # The session talks to the editor through its link, so it survives reconnects.
+            self.tasks[session_id] = asyncio.create_task(
+                self._run_session(conn.link, session_id, str(params.get("text", "")), mode, history))
+        elif method == "task.cancel":
+            await conn.respond(rid, await self._cancel(conn, str(params.get("session_id", ""))))
+        elif method == "provider.list":
+            await conn.respond(rid, provider_registry.describe(conn.provider_id))
+        elif method == "provider.select":
+            pid = str(params.get("provider_id", ""))
+            if provider_registry.get(pid) is None:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {pid!r}")
+                return
+            conn.provider_id = pid
+            self.log.info("provider selected: %s", pid)
+            await conn.respond(rid, {"selected": pid})
+        else:
+            await conn.respond_error(rid, "UNSUPPORTED_OPERATION", f"unknown method: {method}")
+
+    async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
+                           history: list[dict]) -> None:
+        from ..agent import run_task
+        await conn.event(session_id, "session_state", message="running")
+        try:
+            trace = await run_task(conn, session_id, text, mode=mode, history=history)
+        except asyncio.CancelledError:
+            conn.store.set_state(session_id, "CANCELLED")
+            return
+        for m in trace.get("new_messages", []):
+            conn.store.append_message(session_id, m)
+        state = "COMPLETED" if trace.get("stop") == "done" else "FAILED"
+        conn.store.set_state(session_id, state)
+        await conn.event(session_id, "session_state", message=state.lower())
+
+    async def _cancel(self, conn: EditorConnection, session_id: str) -> dict:
+        task = self.tasks.get(session_id)
+        if task is None:
+            s = conn.store.session(session_id)
+            return {"cancelled": False, "state": s["state"] if s and s["state"] in ("COMPLETED", "FAILED", "CANCELLED") else "UNKNOWN"}
+        if task.done():
+            return {"cancelled": False, "state": conn.store.session(session_id)["state"]}
+        task.cancel()
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=5)
+        except (asyncio.CancelledError, asyncio.TimeoutError):
+            pass
+        # Report cancelled only once the session has actually stopped (PROTOCOL 4.1).
+        return {"cancelled": task.done(), "state": "CANCELLED" if task.done() else "UNKNOWN"}
+
+    # ---- lifecycle -------------------------------------------------------------
+    async def watchdog(self) -> None:
+        """Exit when the parent editor dies or nobody has been connected for a while."""
+        if self.parent_pid is None:
+            return
+        while not self.stop.is_set():
+            await asyncio.sleep(2.0)
+            if not is_process_alive(self.parent_pid):
+                self.log.info("parent editor %s exited; shutting down", self.parent_pid)
+                self.stop.set()
+            elif self.active_connections == 0:
+                grace = IDLE_GRACE_SECONDS if self.ever_connected else STARTUP_GRACE_SECONDS
+                if time.monotonic() - self.last_disconnect > grace:
+                    self.log.info("no editor connected for %.0fs; shutting down", grace)
+                    self.stop.set()
+
+
+async def amain(mode: str, instance: str, report_path: Path | None, repeat: int = 3,
+                project: Path | None = None, parent_pid: int | None = None) -> int:
+    log = logs.setup(instance)
+    rt = Runtime(mode, instance, report_path, repeat, parent_pid)
+    if mode == "eval":
+        if project is None:
+            raise SystemExit("--project is required for eval mode")
+        from ..m0.evaluate import prepare_scenes
+        prepare_scenes(project, repeat)  # before the editor starts, so its first scan sees them
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    async with serve(rt.handler, sock=sock, max_size=8 * 1024 * 1024):
+        discovery.write(instance, port, rt.token)
+        log.info("listening on 127.0.0.1:%d (mode=%s, instance=%s, parent=%s)", port, mode, instance, parent_pid)
+        watchdog = asyncio.create_task(rt.watchdog())
+        try:
+            if mode in ("demo", "eval"):
+                await rt.done.wait()
+                await asyncio.sleep(0.5)  # let m0.done flush
+            else:
+                await rt.stop.wait()
+        finally:
+            watchdog.cancel()
+            discovery.remove_if_ours(instance)
+            for s in rt.stores.values():
+                s.close()
+    return rt.exit_code

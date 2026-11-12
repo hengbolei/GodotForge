@@ -110,9 +110,9 @@ flowchart LR
 | G0-1 | 锁定 Godot 补丁版本与二进制 Hash | `toolchain.lock.json` 条目 | — | 已完成 |
 | G0-2 | godot-cpp 与 gdext 各做最小 EditorPlugin 扩展并比较 | 选型 ADR | G0-1 | 已调整 |
 | G0-3 | 编辑器 API 逐项验证 | API 可用性矩阵（GODOT 第 5 节） | G0-1 | 已完成 |
-| G1-1 | 插件骨架：生命周期、成对注册清理、加载失败降级 | `addons/godotforge/` 骨架 | G0-2 | 未开始 |
-| G1-2 | IpcClient 与 RuntimeLauncher：发现、启动、握手、重连、事件去重 | EditorHost 通信模块 | I1-1 | 未开始 |
-| G1-3 | ContextCollector：场景树、选择、当前脚本 / 光标 / 选区、报错、`editor_epoch` | 感知模块 | G0-3 | 未开始 |
+| G1-1 | 插件骨架：生命周期、成对注册清理、加载失败降级 | `addons/godotforge/` 骨架 | G0-2 | 进行中 |
+| G1-2 | IpcClient 与 RuntimeLauncher：发现、启动、握手、重连、事件去重 | EditorHost 通信模块 | I1-1 | 已完成（M1 留在 GDScript，ADR-0004） |
+| G1-3 | ContextCollector：场景树、选择、当前脚本 / 光标 / 选区、报错、`editor_epoch` | 感知模块 | G0-3 | 已完成（GDScript） |
 | G1-4 | AgentDock：对话、流式输出、模型选择、取消、连接状态 | Dock UI | G1-2 | 未开始 |
 | G1-5 | IndexScanner：全量与增量扫描、Hash、依赖摘要 | 索引模块 | G1-2 | 未开始 |
 | G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压 | 工具执行模块 | I2-1 | 未开始 |
@@ -142,8 +142,8 @@ flowchart LR
 |---|---|---|---|---|
 | I0-1 | 协议草案：传输、握手、信封、`tool.invoke`、`task.event` | PROTOCOL 草案 + 传输 ADR | — | 已完成 |
 | I0-2 | 最小往返原型：上下文 → 模型工具调用 → 编辑器执行 → 结果 | 原型代码与演示 | I0-1、G0-2、A0-1 | 已完成 |
-| I1-1 | Schema v2.0：session / context / task / event / blob | `schemas/v2/` | I0-1 | 进行中（M0 子集已完成） |
-| I1-2 | Mock Runtime 与 Mock Editor | 两个 mock 对端 | I1-1 | 未开始 |
+| I1-1 | Schema v2.0：session / context / task / event / blob | `schemas/v2/` | I0-1 | 进行中（2.1.0：会话、上下文、取消、Provider；blob 未做） |
+| I1-2 | Mock Runtime 与 Mock Editor | 两个 mock 对端 | I1-1 | 已完成（Mock Runtime = Runtime + Fake Provider） |
 | I1-3 | 合同测试框架与黄金消息夹具；接入 CI | `tests/contract/` | I1-1、P1-1 | 进行中（框架与录制校验已完成，未接 CI） |
 | I2-1 | 编辑工具 Schema：node.* / script.* / signal / resource / input / project_setting | `schemas/v2/tools/` | I1-1 | 未开始 |
 | I2-2 | step.* 消息、Undo 组、diff 载荷格式、file_ops | Schema + 夹具 | I1-1 | 未开始 |
@@ -165,9 +165,9 @@ flowchart LR
 | A0-1 | Runtime 语言选型 | 选型 ADR（AGENT 第 11 节） | — | 已完成 |
 | A0-2 | Provider 冒烟：1 个云端 + 1 个本地，流式、工具调用、取消 | 冒烟报告 | A0-1、P0-1 | 已调整（仅云端，已通过） |
 | A0-3 | 模型能力摸底：最简 agent 循环在副本工程上跑标准场景 | 能力摸底报告 | A0-2、P0-2 | 已调整（仅 DeepSeek，15/15） |
-| A1-1 | Runtime 骨架：IpcServer、会话、SQLite、日志、发现文件 | Runtime 骨架 | I1-1 | 未开始 |
-| A1-2 | Provider 层 v1：Anthropic + OpenAI 兼容；能力档案；凭据库 | Provider 模块 | A0-2 | 未开始 |
-| A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 未开始 |
+| A1-1 | Runtime 骨架：IpcServer、会话、SQLite、日志、发现文件 | Runtime 骨架 | I1-1 | 已完成 |
+| A1-2 | Provider 层 v1：Anthropic + OpenAI 兼容；能力档案；凭据库 | Provider 模块 | A0-2 | 进行中（统一接口、注册表、OpenAI 兼容、Fake；Anthropic、能力档案、凭据库未做） |
+| A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 进行中（只读工具与问答模式已完成） |
 | A1-4 | 最低外发控制：项目开关 + 首次外发确认 | 外发 v0 | A1-2 | 未开始 |
 | A2-1 | ToolGateway：注册表（由 Schema 生成）、路由、幂等 | 工具网关 | I2-1 | 未开始 |
 | A2-2 | 建议模式：提案生成与提案 diff；FileOpsLedger | 建议模式 | A2-1 | 未开始 |
@@ -194,7 +194,7 @@ flowchart LR
 | P0-1 | 确认本地推理服务与模型文件，建立模型 manifest | `models/manifests/` | — | 已调整 |
 | P0-2 | 能力探测脚本 | `models/probe/` | — | 进行中 |
 | P1-1 | 仓库结构、CI 三层流水线、`toolchain.lock.json` | 基础设施 | — | 未开始 |
-| P1-2 | Fake Provider | 测试工具 | A1-2 | 未开始 |
+| P1-2 | Fake Provider | 测试工具 | A1-2 | 已完成 |
 | P1-3 | 评测任务集 v1（只读理解类 ≥ 10 个）与评估器 | `benchmarks/` | — | 未开始 |
 | P3-1 | 评测任务集 v2：执行类任务，标注应询问点，模拟开发者 | 评测集 v2 | P1-3 | 未开始 |
 | P4-1 | Godot 工具脚本（候选区场景操作） | `tools/godot_executor/` | G0-1 | 未开始 |
@@ -349,7 +349,7 @@ flowchart LR
 | 里程碑 | 状态 | 开始日期 | 完成日期 | 证据 / 备注 |
 |---|---|---|---|---|
 | M0 技术验证与设计定稿 | 已完成 | 2026-11-11 | 2026-11-12 | [docs/m0/README.md](m0/README.md)；DESIGN v0.3；ADR-0001~0003；本地模型移至 M1 |
-| M1 行走骨架 | 未开始 | | | |
+| M1 行走骨架 | 进行中 | 2026-11-12 | | 见 [docs/m1/README.md](m1/README.md) |
 | M2 原生编辑 | 未开始 | | | |
 | M3 协作式 Agent | 未开始 | | | |
 | M4 安全与事务底座 | 未开始 | | | |

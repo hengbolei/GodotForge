@@ -2,34 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://godotforge.invalid/schemas/v2/methods/context.update.params.json",
   "title": "context.update params",
-  "description": "Editor state pushed by EditorHost. In M0 it is the full snapshot; deltas come later.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "epoch",
-    "active_scene",
-    "selection",
-    "open_scenes"
-  ],
-  "properties": {
-    "epoch": {
-      "$ref": "../common.json#/$defs/Epoch"
-    },
-    "active_scene": {
-      "$ref": "../common.json#/$defs/OptionalResPath"
-    },
-    "selection": {
-      "type": "array",
-      "items": {
-        "$ref": "../common.json#/$defs/NodePath"
-      }
-    },
-    "open_scenes": {
-      "type": "array",
-      "items": {
-        "$ref": "../common.json#/$defs/OptionalResPath"
-      },
-      "description": "May contain '' (observed in the GUI editor after closing all scenes)."
-    }
-  }
+  "description": "Editor state pushed by the editor (full snapshot in M1; deltas later).",
+  "$ref": "../common.json#/$defs/EditorContext",
+  "unevaluatedProperties": false
 }

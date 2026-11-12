@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.read.args.json",
+  "title": "script.read arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["path"],
+  "properties": {
+    "path": {
+      "description": "res:// path of a text file: .gd, .gdshader, .tscn, .tres, .cfg, .json, .md, .txt",
+      "type": "string",
+      "pattern": "^res://(?!.*\\.\\.)[^\\\\]*\\.(gd|gdshader|tscn|tres|cfg|json|md|txt)$"
+    },
+    "from_line": { "type": "integer", "minimum": 1, "description": "1-based, inclusive" },
+    "to_line": { "type": "integer", "minimum": 1, "description": "1-based, inclusive" }
+  }
+}

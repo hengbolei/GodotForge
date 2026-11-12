@@ -1,19 +1,25 @@
 @tool
 extends RefCounted
-## M0 IPC client: connects to the Agent Runtime over loopback WebSocket.
-## Speaks the JSON-RPC envelope described in docs/design/PROTOCOL.md.
+## IPC client: connects to the Agent Runtime over loopback WebSocket.
+## Speaks the JSON-RPC envelope described in docs/design/PROTOCOL.md (schemas/v2).
+## Stays in GDScript during M1 (ADR-0004).
 
 signal connected(info: Dictionary)
 signal disconnected()
 signal request_received(id: String, method: String, params: Dictionary)
 signal notification_received(method: String, params: Dictionary)
 
-const PROTOCOL_VERSION := "2.0.0-m0"
+const PROTOCOL_VERSION := "2.1.0-m1"
 const BUFFER_SIZE := 4 * 1024 * 1024
 const RETRY_SECONDS := 3.0
 
 var editor_instance_id := ""
 var project_root := ""
+## true when the Runtime is started by someone else (GODOTFORGE_INSTANCE set), e.g. test scripts.
+var external := false
+## Resume point: the last session and event sequence this editor has seen.
+var resume_session_id = null
+var resume_sequence := 0
 
 var _ws: WebSocketPeer = null
 var _state := "idle" # idle | connecting | handshaking | open
@@ -24,13 +30,29 @@ var _token := ""
 
 
 func _init() -> void:
-	editor_instance_id = "ed-%d" % OS.get_process_id()
+	var env_instance := OS.get_environment("GODOTFORGE_INSTANCE")
+	external = not env_instance.is_empty()
+	editor_instance_id = env_instance if external else "ed-%d" % OS.get_process_id()
 	project_root = ProjectSettings.globalize_path("res://")
 
 
-static func discovery_path() -> String:
-	var base := OS.get_environment("LOCALAPPDATA")
-	return base.path_join("GodotForge").path_join("runtime").path_join("discovery.json")
+static func data_dir() -> String:
+	var override := OS.get_environment("GODOTFORGE_DATA_DIR")
+	if not override.is_empty():
+		return override
+	return OS.get_environment("LOCALAPPDATA").path_join("GodotForge")
+
+
+func discovery_path() -> String:
+	return data_dir().path_join("runtime").path_join("%s.json" % editor_instance_id)
+
+
+func read_discovery() -> Dictionary:
+	var path := discovery_path()
+	if not FileAccess.file_exists(path):
+		return {}
+	var info = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return info if typeof(info) == TYPE_DICTIONARY else {}
 
 
 func is_open() -> bool:
@@ -63,6 +85,13 @@ func poll() -> void:
 			_retry_at = now + RETRY_SECONDS
 			if was_open:
 				disconnected.emit()
+
+
+## Push queued outgoing frames before closing (used for session.bye on unload).
+func flush() -> void:
+	if _ws != null:
+		for i in 3:
+			_ws.poll()
 
 
 func close() -> void:
@@ -100,11 +129,8 @@ func respond_error(id: String, gf_code: String, message: String, retryable := fa
 
 func _try_connect() -> void:
 	_retry_at = Time.get_ticks_msec() / 1000.0 + RETRY_SECONDS
-	var path := discovery_path()
-	if not FileAccess.file_exists(path):
-		return
-	var info = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(info) != TYPE_DICTIONARY or not info.has("port") or not info.has("token"):
+	var info := read_discovery()
+	if not info.has("port") or not info.has("token"):
 		return
 	_token = str(info["token"])
 	var ws := WebSocketPeer.new()
@@ -125,7 +151,8 @@ func _send_hello() -> void:
 		"godot_version": Engine.get_version_info().get("string", ""),
 		"project": {"root": project_root, "project_id": ProjectSettings.get_setting("application/config/name", "")},
 		"capabilities": ["undo_redo"],
-		"resume": {"session_id": null, "last_sequence": null},
+		"resume": {"session_id": resume_session_id,
+			"last_sequence": resume_sequence if resume_session_id != null else null},
 	}, _on_hello)
 
 

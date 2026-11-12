@@ -6,31 +6,33 @@
       "step": "editor.context",
       "result": {
         "active_scene": "",
+        "current_script": null,
         "epoch": 0,
-        "exec_us": 11,
+        "exec_us": 41,
         "new_epoch": 0,
         "open_scenes": [
           ""
         ],
+        "recent_errors": [],
         "selection": []
       },
       "ok": true,
-      "roundtrip_ms": 2.21
+      "roundtrip_ms": 6.69
     },
     {
       "step": "debug.scene_open",
       "result": {
         "active_scene": "res://scenes/m0_roundtrip.tscn",
-        "exec_us": 4618,
+        "exec_us": 7344,
         "new_epoch": 2
       },
       "ok": true,
-      "roundtrip_ms": 11.32
+      "roundtrip_ms": 14.75
     },
     {
       "step": "scene.inspect",
       "result": {
-        "exec_us": 41,
+        "exec_us": 38,
         "new_epoch": 2,
         "nodes": [
           {
@@ -44,23 +46,23 @@
         "scene_path": "res://scenes/m0_roundtrip.tscn"
       },
       "ok": true,
-      "roundtrip_ms": 3.86
+      "roundtrip_ms": 2.93
     },
     {
       "step": "node.add Hurtbox",
       "result": {
-        "exec_us": 154,
+        "exec_us": 120,
         "new_epoch": 3,
         "node_path": "Hurtbox",
         "undo_label": "AI: 添加 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 6.13
+      "roundtrip_ms": 2.93
     },
     {
       "step": "node.set_property position=(16,0)",
       "result": {
-        "exec_us": 311,
+        "exec_us": 271,
         "new": {
           "type": "Vector2",
           "x": 16.0,
@@ -76,12 +78,12 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 6.67
+      "roundtrip_ms": 7.79
     },
     {
       "step": "node.inspect expect (16,0)",
       "result": {
-        "exec_us": 218,
+        "exec_us": 281,
         "new_epoch": 4,
         "node_path": "Hurtbox",
         "properties": {
@@ -94,23 +96,23 @@
         "type": "Area2D"
       },
       "ok": true,
-      "roundtrip_ms": 7.3
+      "roundtrip_ms": 6.36
     },
     {
       "step": "debug.undo (set_property)",
       "result": {
         "action": "AI: 移动 Hurtbox",
-        "exec_us": 43,
+        "exec_us": 59,
         "new_epoch": 5,
         "undone": true
       },
       "ok": true,
-      "roundtrip_ms": 6.08
+      "roundtrip_ms": 7.08
     },
     {
       "step": "node.inspect expect (0,0) after undo",
       "result": {
-        "exec_us": 201,
+        "exec_us": 422,
         "new_epoch": 5,
         "node_path": "Hurtbox",
         "properties": {
@@ -123,7 +125,7 @@
         "type": "Area2D"
       },
       "ok": true,
-      "roundtrip_ms": 6.97
+      "roundtrip_ms": 8.02
     },
     {
       "step": "stale base_epoch rejected",
@@ -133,7 +135,7 @@
         "message": "editor_epoch is 5, request was based on 4"
       },
       "ok": true,
-      "roundtrip_ms": 6.88
+      "roundtrip_ms": 6.06
     },
     {
       "step": "invalid type rejected",
@@ -143,7 +145,7 @@
         "message": "not an instantiable Node type: NotARealClass"
       },
       "ok": true,
-      "roundtrip_ms": 7.07
+      "roundtrip_ms": 7.13
     },
     {
       "step": "wrong value type rejected",
@@ -153,12 +155,12 @@
         "message": "type mismatch for position: expected Vector2"
       },
       "ok": true,
-      "roundtrip_ms": 7.17
+      "roundtrip_ms": 7.14
     },
     {
       "step": "node.set_property position=(12,4)",
       "result": {
-        "exec_us": 260,
+        "exec_us": 473,
         "new": {
           "type": "Vector2",
           "x": 12.0,
@@ -174,29 +176,190 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 7.06
+      "roundtrip_ms": 6.54
     },
     {
       "step": "debug.scene_save",
       "result": {
         "error": 0,
         "error_string": "OK",
-        "exec_us": 21125,
+        "exec_us": 26559,
         "new_epoch": 7
       },
       "ok": true,
-      "roundtrip_ms": 26.91
+      "roundtrip_ms": 32.02
+    },
+    {
+      "step": "editor.context has M1 fields",
+      "result": {
+        "active_scene": "res://scenes/m0_roundtrip.tscn",
+        "current_script": null,
+        "epoch": 7,
+        "exec_us": 34,
+        "new_epoch": 7,
+        "open_scenes": [
+          "res://scenes/m0_roundtrip.tscn"
+        ],
+        "recent_errors": [
+          {
+            "file": "res://addons/godotforge/tool_executor.gd",
+            "function": "_scene_save",
+            "kind": "error",
+            "line": 245,
+            "message": "Parameter \"t\" is null.",
+            "script_backtrace": [
+              {
+                "file": "res://addons/godotforge/tool_executor.gd",
+                "function": "_scene_save",
+                "line": 245
+              },
+              {
+                "file": "res://addons/godotforge/tool_executor.gd",
+                "function": "invoke",
+                "line": 48
+              },
+              {
+                "file": "res://addons/godotforge/plugin.gd",
+                "function": "_on_request",
+                "line": 155
+              },
+              {
+                "file": "res://addons/godotforge/ipc_client.gd",
+                "function": "_handle_text",
+                "line": 181
+              },
+              {
+                "file": "res://addons/godotforge/ipc_client.gd",
+                "function": "poll",
+                "line": 79
+              },
+              {
+                "file": "res://addons/godotforge/plugin.gd",
+                "function": "_process",
+                "line": 110
+              }
+            ]
+          }
+        ],
+        "selection": []
+      },
+      "ok": true,
+      "roundtrip_ms": 2.48
+    },
+    {
+      "step": "script.read plugin.cfg",
+      "result": {
+        "exec_us": 267,
+        "from_buffer": false,
+        "from_line": 1,
+        "line_count": 7,
+        "new_epoch": 7,
+        "path": "res://addons/godotforge/plugin.cfg",
+        "sha256": "e58bb54b6f46e93ff11e88eebc37d1c45f15b9e7d6501ca566f0e85cd4b6d516",
+        "text": "1\t[plugin]\n2\t\n3\tname=\"GodotForge\"\n4\tdescription=\"Collaborative AI assistant for the Godot editor (M0 prototype).\"\n5\tauthor=\"GodotForge\"\n6\tversion=\"0.0.1-m0\"\n7\tscript=\"plugin.gd\"",
+        "to_line": 7,
+        "truncated": false
+      },
+      "ok": true,
+      "roundtrip_ms": 7.3
+    },
+    {
+      "step": "script.read line range",
+      "result": {
+        "exec_us": 316,
+        "from_buffer": false,
+        "from_line": 3,
+        "line_count": 7,
+        "new_epoch": 7,
+        "path": "res://addons/godotforge/plugin.cfg",
+        "sha256": "e58bb54b6f46e93ff11e88eebc37d1c45f15b9e7d6501ca566f0e85cd4b6d516",
+        "text": "3\tname=\"GodotForge\"\n4\tdescription=\"Collaborative AI assistant for the Godot editor (M0 prototype).\"",
+        "to_line": 4,
+        "truncated": false
+      },
+      "ok": true,
+      "roundtrip_ms": 6.84
+    },
+    {
+      "step": "script.read outside project rejected by editor",
+      "expected_error": "PATH_OUTSIDE_PROJECT",
+      "error": {
+        "gf_code": "PATH_OUTSIDE_PROJECT",
+        "message": "path not allowed: res://../secret.gd"
+      },
+      "ok": true,
+      "roundtrip_ms": 6.73
+    },
+    {
+      "step": "script.read binary extension rejected by editor",
+      "expected_error": "INVALID_ARGUMENT",
+      "error": {
+        "gf_code": "INVALID_ARGUMENT",
+        "message": "not a readable text file: res://icon.png"
+      },
+      "ok": true,
+      "roundtrip_ms": 7.06
+    },
+    {
+      "step": "errors.read captures the engine error from the headless save",
+      "result": {
+        "errors": [
+          {
+            "file": "res://addons/godotforge/tool_executor.gd",
+            "function": "_scene_save",
+            "kind": "error",
+            "line": 245,
+            "message": "Parameter \"t\" is null.",
+            "script_backtrace": [
+              {
+                "file": "res://addons/godotforge/tool_executor.gd",
+                "function": "_scene_save",
+                "line": 245
+              },
+              {
+                "file": "res://addons/godotforge/tool_executor.gd",
+                "function": "invoke",
+                "line": 48
+              },
+              {
+                "file": "res://addons/godotforge/plugin.gd",
+                "function": "_on_request",
+                "line": 155
+              },
+              {
+                "file": "res://addons/godotforge/ipc_client.gd",
+                "function": "_handle_text",
+                "line": 181
+              },
+              {
+                "file": "res://addons/godotforge/ipc_client.gd",
+                "function": "poll",
+                "line": 79
+              },
+              {
+                "file": "res://addons/godotforge/plugin.gd",
+                "function": "_process",
+                "line": 110
+              }
+            ]
+          }
+        ],
+        "exec_us": 44,
+        "new_epoch": 7
+      },
+      "ok": true,
+      "roundtrip_ms": 7.8
     },
     {
       "step": "scene file contains Hurtbox at (12,4)",
       "ok": true,
-      "file_excerpt": "[gd_scene format=3 uid=\"uid://bq22byarsoast\"]\n\n[node name=\"Player\" type=\"CharacterBody2D\" unique_id=918703264]\n\n[node name=\"Hurtbox\" type=\"Area2D\" parent=\".\" unique_id=103377340]\nposition = Vector2(12, 4)\n"
+      "file_excerpt": "[gd_scene format=3 uid=\"uid://bq22byarsoast\"]\n\n[node name=\"Player\" type=\"CharacterBody2D\" unique_id=1984940845]\n\n[node name=\"Hurtbox\" type=\"Area2D\" parent=\".\" unique_id=933767266]\nposition = Vector2(12, 4)\n"
     }
   ],
   "latency_ms": {
-    "min": 2.21,
-    "max": 26.91,
-    "avg": 8.13
+    "min": 2.48,
+    "max": 32.02,
+    "avg": 8.09
   },
-  "generated_at": "2026-11-11T16:17:08Z"
+  "generated_at": "2026-11-11T16:54:00Z"
 }

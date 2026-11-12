@@ -1,0 +1,103 @@
+# M1 行走骨架：只读问答
+
+| 项目 | 内容 |
+|---|---|
+| 里程碑 | M1（[ROADMAP](../ROADMAP.md)） |
+| 状态 | 进行中 |
+| 开始日期 | 2026-11-12 |
+
+## 1. 目标与退出标准
+
+目标：端到端跑通问答模式，两侧都能对 mock 独立开发。退出标准（摘自 ROADMAP）：
+
+- [ ] 选中一条报错后问“为什么”，回答引用正确的文件、行号、节点（S-01）。
+- [ ] 同一问题在云端模型与本地模型之间切换后都能完成。
+- [ ] 关闭 Runtime 后编辑器不崩溃、不卡死，Dock 显示离线；重启后自动重连。
+- [ ] 合同测试在 CI 中对两侧运行并通过。
+- [ ] 日志与消息中不出现 token 与 API Key。
+
+## 2. 开始时的决定
+
+| 决定 | 内容 |
+|---|---|
+| 通信模块位置 | M1 保留在 GDScript（[ADR-0004](../adr/ADR-0004-ipc-stays-in-gdscript-m1.md)）；Rust EditorHost 只做工程扫描 |
+| 第二个云端 Provider | 实现 Anthropic 适配器，用离线夹具测试；有 Key 后再实测 |
+| 本地模型 | 由 Runtime 侧测试脚本启动本机 llama-server + Qwen3.5-4B（只监听 127.0.0.1，测完关闭） |
+| CI | 尚无远程仓库，先用本地脚本 `scripts/ci.ps1` 作为 CI；接入托管 CI 时复用同一脚本 |
+
+## 3. 工作计划（按执行顺序）
+
+| 顺序 | 工作项 | 内容 | 状态 |
+|---|---|---|---|
+| 1 | A1-1 | Runtime 骨架：按模块拆包；按编辑器实例区分发现文件；SQLite 会话与事件存储；日志脱敏 | 已完成 |
+| 2 | I1-1、I1-2、P1-2 | 协议扩展（task.cancel、provider.*、更完整的上下文、errors / script 工具）；Fake Provider；Mock Editor | 已完成 |
+| 3 | A1-2 | Provider 层 v1：OpenAI 兼容（DeepSeek、本地）、Anthropic 适配器、能力档案、系统凭据库 | 未开始 |
+| 4 | A1-3、G1-3 | 只读工具（`script.read`、`errors.read`、`editor.context` 扩展）、上下文选择、Runtime 侧 LSP 客户端 | 进行中（只读工具与编辑器上下文已完成；LSP 客户端、上下文选择未做） |
+| 5 | G1-1、G1-2、G1-4 | 插件：自动启动 Runtime、断线降级与重连、Dock 流式输出、模型选择、取消 | 进行中（自动启动、降级与重连已完成） |
+| 6 | G1-5 | Rust EditorHost：工程扫描与哈希 | 未开始 |
+| 7 | A1-4、P1-3、P0-1 | 最低外发控制；评测集 v1（只读理解类 ≥10）；本地模型实测与 manifest | 未开始 |
+| 8 | P1-1、I1-3 | 本地 CI 脚本；退出标准验收 | 未开始 |
+
+M0 移交事项一并处理：精简给模型看的工具清单（O-15）、`debug.*` 工具只在测试构建中可用。
+
+## 4. 记录
+
+### 4.1 Runtime 骨架与生命周期（2026-11-12）
+
+**Runtime（A1-1）**
+- 按模块拆包：`ipc/`（连接、服务、发现文件）、`agent/`、`providers/`、`storage/`、`m0/`（M0 测试工具），以及 `config.py`、`logs.py`、`procutil.py`。
+- 发现文件按编辑器实例区分：`<数据目录>/runtime/<instance>.json`，原子写入，退出时只删除属于自己的文件。
+- 每个项目一个 SQLite 库（`<数据目录>/projects/<项目键>/state.sqlite`）：会话、按会话递增的事件序号、对话消息。编辑器重连时带上最后看到的序号，Runtime 补发之后的事件，插件侧按序号去重。
+- 日志写入 `<数据目录>/logs/runtime-<instance>.log`，所有记录先脱敏：Runtime token、所有 `*_API_KEY` 环境变量的值、`sk-…` / `Bearer …` / `x-api-key` 模式。
+- 进程存活检测走 Win32 API。注意：Windows 上 `os.kill(pid, 0)` 会**终止**目标进程而不是探测它。
+
+**插件（G1-2）**
+- RuntimeLauncher：插件自动启动本编辑器的 Runtime（编辑器设置 `godotforge/runtime/python`、`godotforge/runtime/script`，默认指向仓库内的 venv 与 `runtime/run.py`），失败按 2s / 5s / 10s / 30s 退避重试，Dock 显示状态。
+- 设置 `GODOTFORGE_INSTANCE` 时视为外部管理的 Runtime（测试脚本使用），插件不启动。
+- 新增协议消息 `session.bye`：插件卸载时通知 Runtime，由插件启动的 Runtime 收到后自行退出并清理发现文件。Runtime 另有兜底：父编辑器进程退出或长时间无连接时自动退出。
+
+**测试**
+- `scripts/m1_lifecycle.ps1`：10 项全部通过。A 组：插件自动启动 Runtime → 编辑器退出 → Runtime 优雅退出、发现文件被清理。B 组：运行中强杀 Runtime → 编辑器不崩溃 → 自动重启 Runtime 并重连 → 编辑器退出后 Runtime 也退出。
+- `tests/runtime/test_foundation.py`：脱敏、存储、发现文件、实例 ID 校验、进程检测，17 项。
+- 全部测试 85 项通过；M0 往返回归通过。
+
+**过程中修正的问题：** 第一版在插件卸载时用 `OS.kill` 结束 Runtime，导致发现文件残留（生命周期测试 A5 失败）。改为 `session.bye` 优雅退出后通过。
+
+**尚未验证：** 断线重连后的事件补发（resume）两侧都已实现，但还没有端到端测试，放到 Mock Editor 完成后用确定性测试覆盖。（已在 4.2 覆盖）
+
+### 4.2 协议扩展、Fake Provider、Mock Editor（2026-11-12）
+
+**协议（I1-1，版本 2.1.0）** 只做兼容性新增：
+- 新方法：`task.cancel`、`provider.list`、`provider.select`（取消与选择属于控制面，必须来自 UI）；`task.start` 可带 `session_id` 继续追问。
+- 新工具：`script.read`（当前脚本读编辑器缓冲区，可能未保存；其他文件读磁盘；每行带行号；最多 400 行）、`errors.read`（最近的报错与警告，含 GDScript 调用栈）。
+- 编辑器上下文新增 `current_script`（路径、光标、选区、是否未保存）与 `recent_errors`，定义收进 `common.json` 的 `EditorContext`，`context.update` 与 `editor.context` 共用。
+- 注册表为每个工具标注可用模式：**问答模式只给模型看 5 个只读工具**；M1 的 Runtime 拒绝 suggest / execute 模式的任务。
+- 路径规则禁止 `..`（之前 `res://../x.gd` 能通过 Schema，是本轮发现的缺口）。
+
+**Runtime**
+- Provider 统一接口（`providers/base.py`）、Provider 注册表（DeepSeek、本地 OpenAI 兼容端点、测试用 Fake），`provider.list` 只报告是否可用，不包含任何凭据。
+- 给模型看的工具清单去掉只用于校验的约束（正则、长度等），完整校验仍在 Runtime 执行（O-15）。清单体积减少约 22%；但新增的两个工具与更丰富的上下文抵消了收益，评测的输入 token 与之前持平（5 次约 3.4 万）。
+- 取消：`task.cancel` 在会话真正停止后才返回 `cancelled: true`。
+- **EditorLink**：会话通过“编辑器实例”的稳定句柄与编辑器通信，而不是某个具体连接。编辑器断线重连后，进行中的会话自动接到新连接；补发错过的事件与发送新事件在同一把锁下进行，保证顺序。断线期间的工具调用返回 `EDITOR_DISCONNECTED`，不再挂起到超时。
+- 对话历史按会话保存，追问时带上历史。
+
+**Godot 侧（G1-3）**
+- `error_capture.gd`：通过 `OS.add_logger` 收集报错与警告（线程安全的环形缓冲，50 条），优先报告最内层的脚本帧。
+- 选中对象、当前脚本、场景变化与新报错触发 `context.update`（300ms 防抖）。
+- `script.read`、`errors.read` 在真实编辑器中验证：读取、行区间、越界路径与二进制文件被 GDScript 端拒绝、能捕获无头模式保存场景时的引擎错误。
+
+**测试工具（I1-2、P1-2）**
+- Fake Provider：按脚本回放模型的文本与工具调用，并记录模型看到的消息与工具。
+- Mock Editor（`tests/support/mock_editor.py`）：Python 实现的编辑器端，含内存中的场景、脚本、报错与 epoch，事件去重规则与插件一致。
+- Mock Runtime 不单独实现：真实 Runtime + Fake Provider 就是 Godot 侧所需的确定性对端。
+- 协议检查器移到 `tests/support/protocol_check.py`，确定性会话测试的全部流量也逐条按 Schema 校验。
+- 故意发送的非法请求以 `neg-` 前缀标记：检查器跳过其参数校验，但要求它们必须收到错误应答。
+
+**测试结果：** 全部 118 项通过。新增 9 项确定性会话测试：问答读取代码并引用行号、问答模式拦截修改工具（修改请求根本不会到达编辑器）、M1 拒绝修改模式、控制面必须来自 UI、取消、**会话进行中断线并重连后补发事件（恰好一次、无空缺、有序）**、断线期间工具调用干净失败、追问保留历史、Provider 列表不泄露 Key 且日志中也没有。回归：M0 往返 20/20、生命周期 10/10、编辑器行为 5/5、DeepSeek 评测 5/5。
+
+**过程中修正的问题：**
+1. 原设计中会话持有具体连接，编辑器重连后会话的后续事件会发往已断开的连接。引入 EditorLink 解决。
+2. Runtime 向已断开的编辑器发送通知会抛异常并让会话失败。现在通知尽力发送（事件已先持久化），请求则明确返回 `EDITOR_DISCONNECTED`。
+3. Schema 没有拦截 `..` 路径，已补上。
+
+**已知局限：** `script.read` 只有当前脚本读取编辑器缓冲区，后台标签页中打开的其他脚本仍从磁盘读取。文件名中含有 `..` 的合法文件（如 `a..b.gd`）也会被拒绝，属于有意的保守处理。

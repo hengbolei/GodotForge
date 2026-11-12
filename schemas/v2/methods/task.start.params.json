@@ -4,48 +4,12 @@
   "title": "task.start params (control plane)",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "text",
-    "mode",
-    "origin",
-    "context"
-  ],
+  "required": ["text", "mode", "origin", "context"],
   "properties": {
-    "text": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 20000
-    },
-    "mode": {
-      "enum": [
-        "ask",
-        "suggest",
-        "execute"
-      ]
-    },
-    "origin": {
-      "description": "Control-plane requests must come from a real UI action.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "kind",
-        "widget",
-        "action"
-      ],
-      "properties": {
-        "kind": {
-          "const": "ui"
-        },
-        "widget": {
-          "type": "string"
-        },
-        "action": {
-          "type": "string"
-        }
-      }
-    },
-    "context": {
-      "$ref": "context.update.params.json"
-    }
+    "text": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "mode": { "enum": ["ask", "suggest", "execute"], "description": "ask = read-only Q&A (M1); suggest / execute arrive in M2 / M3." },
+    "origin": { "$ref": "../common.json#/$defs/UiOrigin" },
+    "context": { "$ref": "context.update.params.json" },
+    "session_id": { "type": "string", "description": "Continue an existing conversation (follow-up question)." }
   }
 }

@@ -12,7 +12,7 @@
     "SchemaVersion": { "type": "string", "pattern": "^2\\.\\d+$" },
     "ProtocolVersion": { "type": "string", "pattern": "^2\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$" },
     "Epoch": { "type": "integer", "minimum": 0 },
-    "ResPath": { "type": "string", "pattern": "^res://[^\\\\]*$", "maxLength": 512 },
+    "ResPath": { "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*$", "maxLength": 512, "description": "res:// path; no backslashes, no .. segments" },
     "OptionalResPath": {
       "description": "A res:// path, or empty string meaning 'none / the current scene'.",
       "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "const": "" } ]
@@ -81,6 +81,75 @@
           "properties": { "type": { "type": "string" }, "repr": { "type": "string" } }
         }
       ]
+    },
+    "UiOrigin": {
+      "description": "Control-plane requests must come from a real UI action in the editor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "widget", "action"],
+      "properties": { "kind": { "const": "ui" }, "widget": { "type": "string" }, "action": { "type": "string" } }
+    },
+    "ScriptCursor": {
+      "description": "The script open in the script editor and where the developer is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "cursor_line", "cursor_column", "selection", "unsaved"],
+      "properties": {
+        "path": { "$ref": "#/$defs/ResPath" },
+        "cursor_line": { "type": "integer", "minimum": 1, "description": "1-based" },
+        "cursor_column": { "type": "integer", "minimum": 1, "description": "1-based" },
+        "selection": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["from_line", "to_line", "text"],
+              "properties": {
+                "from_line": { "type": "integer", "minimum": 1 },
+                "to_line": { "type": "integer", "minimum": 1 },
+                "text": { "type": "string", "maxLength": 4000 }
+              }
+            }
+          ]
+        },
+        "unsaved": { "type": "boolean" }
+      }
+    },
+    "ErrorRecord": {
+      "description": "An error or warning captured from the engine log (OS.add_logger).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "message", "file", "line", "function", "script_backtrace"],
+      "properties": {
+        "kind": { "enum": ["error", "warning", "script", "shader"] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "file": { "type": "string", "description": "Engine source file or res:// script path" },
+        "line": { "type": "integer", "minimum": 0 },
+        "function": { "type": "string" },
+        "script_backtrace": {
+          "type": "array", "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["file", "line", "function"],
+            "properties": { "file": { "type": "string" }, "line": { "type": "integer" }, "function": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "EditorContext": {
+      "description": "Editor state. Used by context.update and the editor.context tool. Open (no additionalProperties) so it can be combined; users close it with unevaluatedProperties.",
+      "type": "object",
+      "required": ["epoch", "active_scene", "selection", "open_scenes"],
+      "properties": {
+        "epoch": { "$ref": "#/$defs/Epoch" },
+        "active_scene": { "$ref": "#/$defs/OptionalResPath" },
+        "selection": { "type": "array", "items": { "$ref": "#/$defs/NodePath" } },
+        "open_scenes": {
+          "type": "array", "items": { "$ref": "#/$defs/OptionalResPath" },
+          "description": "May contain '' (observed in the GUI editor after closing all scenes)."
+        },
+        "current_script": { "anyOf": [ { "type": "null" }, { "$ref": "#/$defs/ScriptCursor" } ], "description": "Added in 2.1 (optional)." },
+        "recent_errors": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/ErrorRecord" }, "description": "Added in 2.1 (optional). Newest last." }
+      }
     },
     "ToolResultBase": {
       "description": "Fields every successful editor tool result carries.",

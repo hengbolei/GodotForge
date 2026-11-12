@@ -72,8 +72,10 @@ def tool_result_errors(tool: str, result) -> list[str]:
     return errors(spec["result"], result)
 
 
-def model_tools() -> dict[str, dict]:
-    return {n: s for n, s in registry()["tools"].items() if s.get("model_visible")}
+def model_tools(mode: str | None = None) -> dict[str, dict]:
+    """Model-visible tools, optionally only those available in a mode (ask / suggest / execute)."""
+    return {n: s for n, s in registry()["tools"].items()
+            if s.get("model_visible") and (mode is None or mode in s.get("modes", []))}
 
 
 # ---- inlining for model-facing function schemas --------------------------------
@@ -108,12 +110,29 @@ def inline(schema, base: str):
     return out
 
 
-def tool_manifest(fn_name) -> list[dict]:
-    """OpenAI-style function list for every model-visible tool in the registry."""
+# Constraints that only matter for validation. The Runtime still validates the full schema;
+# the model-facing copy drops them to keep prompts short (M0 finding / DESIGN O-15).
+_VALIDATION_ONLY = {"pattern", "minLength", "maxLength", "minItems", "maxItems", "additionalProperties",
+                    "unevaluatedProperties"}
+
+
+def compact(schema):
+    if isinstance(schema, list):
+        return [compact(s) for s in schema]
+    if not isinstance(schema, dict):
+        return schema
+    return {k: compact(v) for k, v in schema.items() if k not in _VALIDATION_ONLY}
+
+
+def tool_manifest(fn_name, mode: str = "execute", compact_schemas: bool = True) -> list[dict]:
+    """OpenAI-style function list for the model-visible tools of a mode."""
     _, docs, _ = _load()
     manifest = []
-    for name, spec in model_tools().items():
+    for name, spec in model_tools(mode).items():
         uri = BASE_URI + spec["args"]
+        params = inline(docs[uri], uri)
+        if compact_schemas:
+            params = compact(params)
         manifest.append({"type": "function", "function": {
-            "name": fn_name(name), "description": spec["description"], "parameters": inline(docs[uri], uri)}})
+            "name": fn_name(name), "description": spec["description"], "parameters": params}})
     return manifest

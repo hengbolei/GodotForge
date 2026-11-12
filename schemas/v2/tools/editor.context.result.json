@@ -3,37 +3,8 @@
   "$id": "https://godotforge.invalid/schemas/v2/tools/editor.context.result.json",
   "title": "editor.context result",
   "allOf": [
-    {
-      "$ref": "../common.json#/$defs/ToolResultBase"
-    }
+    { "$ref": "../common.json#/$defs/ToolResultBase" },
+    { "$ref": "../common.json#/$defs/EditorContext" }
   ],
-  "type": "object",
-  "required": [
-    "epoch",
-    "active_scene",
-    "selection",
-    "open_scenes"
-  ],
-  "properties": {
-    "epoch": {
-      "$ref": "../common.json#/$defs/Epoch"
-    },
-    "active_scene": {
-      "$ref": "../common.json#/$defs/OptionalResPath"
-    },
-    "selection": {
-      "type": "array",
-      "items": {
-        "$ref": "../common.json#/$defs/NodePath"
-      }
-    },
-    "open_scenes": {
-      "type": "array",
-      "items": {
-        "$ref": "../common.json#/$defs/OptionalResPath"
-      },
-      "description": "May contain '' (observed in the GUI editor after closing all scenes)."
-    }
-  },
   "unevaluatedProperties": false
 }

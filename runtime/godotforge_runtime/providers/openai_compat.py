@@ -1,16 +1,20 @@
-"""M0 Provider: OpenAI-compatible Chat Completions (DeepSeek and others).
+"""OpenAI-compatible Chat Completions adapter: DeepSeek, DashScope, local llama.cpp / Ollama.
 
-The API key is read from an environment variable and is never logged or
-written anywhere. Tool names are mapped dot <-> underscore because
-OpenAI-style function names do not allow dots."""
+API keys are read from environment variables (system credential store: see credentials.py)
+and are never logged or written anywhere. Tool names are mapped dot <-> double underscore
+because OpenAI-style function names do not allow dots."""
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field
+import socket
+from dataclasses import dataclass
+from urllib.parse import urlparse
 
 import httpx
+
+from .base import Reply, ToolCall
 
 
 def to_fn_name(tool: str) -> str:
@@ -23,46 +27,54 @@ def from_fn_name(fn: str) -> str:
 
 @dataclass
 class ProviderConfig:
-    name: str
-    base_url: str
+    id: str
+    label: str
+    base_url: str          # up to but excluding /chat/completions
     model: str
-    key_env: str
+    key_env: str | None    # None = no key (local server)
+    kind: str = "cloud"    # cloud | local
+
+    @property
+    def name(self) -> str:  # backwards compatibility with M0 reports
+        return self.id
 
 
 DEEPSEEK = ProviderConfig(
-    name="deepseek",
+    id="deepseek", label="DeepSeek",
     base_url=os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
     model=os.environ.get("DEEPSEEK_MODEL", "deepseek-chat"),
     key_env="DEEPSEEK_API_KEY",
 )
 
-
-@dataclass
-class ToolCall:
-    id: str
-    name: str
-    arguments: dict
-    raw_arguments: str = ""
-    parse_error: str | None = None
-
-
-@dataclass
-class Reply:
-    text: str
-    tool_calls: list[ToolCall] = field(default_factory=list)
-    raw_message: dict = field(default_factory=dict)
-    usage: dict = field(default_factory=dict)
+LOCAL_LLAMA = ProviderConfig(
+    id="local", label="本地模型（llama.cpp / OpenAI 兼容）",
+    base_url=os.environ.get("GODOTFORGE_LOCAL_BASE_URL", "http://127.0.0.1:8080/v1"),
+    model=os.environ.get("GODOTFORGE_LOCAL_MODEL", "local"),
+    key_env=None, kind="local",
+)
 
 
 class OpenAICompatProvider:
     def __init__(self, cfg: ProviderConfig):
         self.cfg = cfg
+        self.id, self.label, self.model, self.kind = cfg.id, cfg.label, cfg.model, cfg.kind
+        self.egress = cfg.kind == "cloud"
 
-    def available(self) -> bool:
-        return bool(os.environ.get(self.cfg.key_env))
+    def available(self) -> tuple[bool, str]:
+        if self.cfg.key_env:
+            return (True, "") if os.environ.get(self.cfg.key_env) else (False, f"未设置 {self.cfg.key_env}")
+        u = urlparse(self.cfg.base_url)
+        try:
+            with socket.create_connection((u.hostname, u.port or 80), timeout=0.3):
+                return True, ""
+        except OSError:
+            return False, f"无法连接 {u.hostname}:{u.port}"
 
     def _headers(self) -> dict:
-        return {"Authorization": f"Bearer {os.environ[self.cfg.key_env]}", "Content-Type": "application/json"}
+        h = {"Content-Type": "application/json"}
+        if self.cfg.key_env:
+            h["Authorization"] = f"Bearer {os.environ[self.cfg.key_env]}"
+        return h
 
     async def generate(self, messages: list[dict], tools: list[dict] | None = None, *, timeout: float = 120.0) -> Reply:
         body: dict = {"model": self.cfg.model, "messages": messages, "temperature": 0}
@@ -82,7 +94,8 @@ class OpenAICompatProvider:
             except json.JSONDecodeError as e:
                 args, err = {}, str(e)
             calls.append(ToolCall(tc["id"], from_fn_name(tc["function"]["name"]), args, raw, err))
-        return Reply(msg.get("content") or "", calls, msg, data.get("usage", {}))
+        raw_msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
+        return Reply(msg.get("content") or "", calls, raw_msg, data.get("usage", {}))
 
     async def stream_text(self, messages: list[dict], *, max_chunks: int | None = None, timeout: float = 120.0):
         """Yield text deltas. Stops early after max_chunks (used to test cancellation)."""

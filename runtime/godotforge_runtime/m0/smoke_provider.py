@@ -11,8 +11,8 @@ import json
 import time
 from pathlib import Path
 
-from .agent import tool_manifest
-from .providers import DEEPSEEK, OpenAICompatProvider
+from ..agent import tool_manifest
+from ..providers import DEEPSEEK, OpenAICompatProvider
 
 TOOL_PROMPT = [
     {"role": "system", "content": "你是 Godot 编辑器助手，只能通过工具操作场景。属性值必须是带类型的对象。"},
@@ -32,7 +32,7 @@ FAKE_EDITOR = {
 async def run() -> dict:
     p = OpenAICompatProvider(DEEPSEEK)
     report: dict = {"provider": DEEPSEEK.name, "model": DEEPSEEK.model, "base_url": DEEPSEEK.base_url, "checks": {}}
-    if not p.available():
+    if not p.available()[0]:
         report["skipped"] = f"{DEEPSEEK.key_env} not set"
         return report
 

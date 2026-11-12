@@ -69,12 +69,19 @@ def test_fixture_case(case):
 
 
 # ---- 3. implementations agree with the registry ------------------------------------
-def test_runtime_manifest_matches_registry():
-    manifest = tool_manifest()
+@pytest.mark.parametrize("mode", ["ask", "suggest", "execute"])
+def test_runtime_manifest_matches_registry(mode):
+    manifest = tool_manifest(mode)
     names = {from_fn_name(f["function"]["name"]) for f in manifest}
-    assert names == set(schemas.model_tools())
+    assert names == set(schemas.model_tools(mode))
     blob = json.dumps(manifest)
     assert "$ref" not in blob and "$defs" not in blob, "provider-facing schemas must be fully inlined"
+    assert '"pattern"' not in blob, "validation-only constraints are stripped from the model-facing copy"
+
+
+def test_ask_mode_exposes_only_read_tools():
+    for name, spec in schemas.model_tools("ask").items():
+        assert spec["risk_class"] == "read_project", name
 
 
 def test_gdscript_executor_handles_exactly_the_registry_tools():
@@ -85,50 +92,8 @@ def test_gdscript_executor_handles_exactly_the_registry_tools():
 
 
 # ---- 4. recorded traffic -----------------------------------------------------------
-DIRECTION = {"in": "editor_to_runtime", "out": "runtime_to_editor"}
-
-
-def check_recording(lines: list[dict]) -> list[str]:
-    reg = schemas.registry()
-    problems, pending = [], {}
-    for i, rec in enumerate(lines, 1):
-        msg, d = rec["msg"], rec["dir"]
-        where = f"#{i} ({d})"
-        if errs := schemas.errors("envelope.json", msg):
-            problems.append(f"{where} envelope: {errs}")
-            continue
-        if "method" in msg:
-            spec = reg["methods"].get(msg["method"])
-            if spec is None:
-                problems.append(f"{where} unknown method {msg['method']}")
-                continue
-            if spec["direction"] != DIRECTION[d]:
-                problems.append(f"{where} {msg['method']} sent in the wrong direction")
-            kind = "request" if "id" in msg else "notification"
-            if kind != spec["kind"]:
-                problems.append(f"{where} {msg['method']} should be a {spec['kind']}")
-            params = msg.get("params", {})
-            problems += [f"{where} {msg['method']} params: {e}" for e in schemas.errors(spec["params"], params)]
-            if msg["method"] == "tool.invoke":
-                problems += [f"{where} {params.get('tool')} args: {e}"
-                             for e in schemas.tool_args_errors(params.get("tool", ""), params.get("arguments"))]
-            if "id" in msg:
-                pending[msg["id"]] = (msg["method"], params, d)
-        else:
-            if msg["id"] not in pending:
-                problems.append(f"{where} response to unknown id {msg['id']}")
-                continue
-            method, params, req_dir = pending.pop(msg["id"])
-            if req_dir == d:
-                problems.append(f"{where} response travelled in the same direction as its request")
-            if "result" in msg:
-                spec = reg["methods"][method]
-                problems += [f"{where} {method} result: {e}" for e in schemas.errors(spec["result"], msg["result"])]
-                if method == "tool.invoke":
-                    problems += [f"{where} {params['tool']} result: {e}"
-                                 for e in schemas.tool_result_errors(params["tool"], msg["result"])]
-    problems += [f"request {k} ({v[0]}) never answered" for k, v in pending.items()]
-    return problems
+sys.path.insert(0, str(REPO / "tests"))
+from support.protocol_check import check_recording  # noqa: E402
 
 
 def _mutations():
@@ -157,7 +122,22 @@ def _mutations():
             "text": "x", "mode": "execute", "origin": {"kind": "model", "widget": "", "action": ""},
             "context": {"epoch": 0, "active_scene": "", "selection": [], "open_scenes": []}}}})
         return True
-    return [drop_node_name, numeric_id, wrong_direction, unanswered, model_bypasses_ui]
+    def negative_test_succeeds(lines):
+        neg = {l["msg"]["id"] for l in lines if str(l["msg"].get("params", {}).get("request_id", "")).startswith("neg-")}
+        for l in lines:
+            if l["msg"].get("id") in neg and "error" in l["msg"]:
+                del l["msg"]["error"]
+                l["msg"]["result"] = {"new_epoch": 1}
+                return True
+    def unmarked_invalid_args(lines):
+        # an invalid request that is NOT marked as a negative test must be reported
+        for l in lines:
+            p = l["msg"].get("params", {})
+            if str(p.get("request_id", "")).startswith("neg-") and schemas.tool_args_errors(p["tool"], p["arguments"]):
+                p["request_id"] = "req-" + p["request_id"][4:]
+                return True
+    return [drop_node_name, numeric_id, wrong_direction, unanswered, model_bypasses_ui,
+            negative_test_succeeds, unmarked_invalid_args]
 
 
 @pytest.mark.skipif(not RECORDINGS, reason="no recordings; run scripts/m0_roundtrip.ps1 first")

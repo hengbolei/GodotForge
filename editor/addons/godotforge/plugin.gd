@@ -10,15 +10,32 @@ const IpcClient := preload("res://addons/godotforge/ipc_client.gd")
 const ToolExecutor := preload("res://addons/godotforge/tool_executor.gd")
 const AgentDock := preload("res://addons/godotforge/dock.gd")
 const ApiProbe := preload("res://addons/godotforge/m0/api_probe.gd")
+const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
+const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
+const CONTEXT_DEBOUNCE := 0.3
 
 var ipc
 var executor
 var dock
+var launcher
+var errors
 var _autoquit := false
+var _next_ensure := 0.0
+var _context_dirty := false
+var _context_due := 0.0
+var _errors_seen := 0
 
 
 func _enter_tree() -> void:
 	executor = ToolExecutor.new(self)
+	errors = ErrorCapture.new()
+	OS.add_logger(errors)
+	executor.errors = errors
+	EditorInterface.get_selection().selection_changed.connect(_mark_context_dirty)
+	EditorInterface.get_script_editor().editor_script_changed.connect(_mark_context_dirty)
+	scene_changed.connect(_mark_context_dirty)
+	RuntimeLauncher.ensure_settings()
+	launcher = RuntimeLauncher.new()
 	ipc = IpcClient.new()
 	ipc.connected.connect(_on_connected)
 	ipc.disconnected.connect(_on_disconnected)
@@ -45,7 +62,23 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	set_process(false)
 	if ipc != null:
+		# Graceful: a Runtime we started shuts itself down (and removes its discovery file).
+		# If the editor is killed instead, the Runtime's parent-pid watchdog takes over.
+		if ipc.is_open():
+			ipc.notify("session.bye", {"reason": "plugin_exit"})
+			ipc.flush()
 		ipc.close()
+		if launcher != null:
+			launcher.forget()
+	if errors != null:
+		OS.remove_logger(errors)
+		errors = null
+	if EditorInterface.get_selection().selection_changed.is_connected(_mark_context_dirty):
+		EditorInterface.get_selection().selection_changed.disconnect(_mark_context_dirty)
+	if EditorInterface.get_script_editor().editor_script_changed.is_connected(_mark_context_dirty):
+		EditorInterface.get_script_editor().editor_script_changed.disconnect(_mark_context_dirty)
+	if scene_changed.is_connected(_mark_context_dirty):
+		scene_changed.disconnect(_mark_context_dirty)
 	if executor != null:
 		if scene_changed.is_connected(executor.bump):
 			scene_changed.disconnect(executor.bump)
@@ -58,14 +91,54 @@ func _exit_tree() -> void:
 	ipc = null
 	executor = null
 	dock = null
+	launcher = null
 
 
 func _process(_delta: float) -> void:
-	if ipc != null:
-		ipc.poll()
+	if ipc == null:
+		return
+	if not ipc.is_open() and not ipc.external:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now >= _next_ensure:
+			_next_ensure = now + 0.5
+			var st: String = launcher.ensure(ipc)
+			match st:
+				"launched", "starting":
+					dock.set_status("Runtime: 启动中…")
+				"missing", "failed":
+					dock.set_status("Runtime: 离线（%s）" % launcher.last_error)
+	ipc.poll()
+	_push_context_if_due()
+
+
+func _mark_context_dirty(_a = null) -> void:
+	if not _context_dirty:
+		_context_dirty = true
+		_context_due = Time.get_ticks_msec() / 1000.0 + CONTEXT_DEBOUNCE
+
+
+## Debounced context.update: selection / script / scene changes and new errors (ROADMAP G1-3).
+func _push_context_if_due() -> void:
+	if errors != null and errors.version() != _errors_seen:
+		_errors_seen = errors.version()
+		_mark_context_dirty()
+	if _context_dirty and ipc.is_open() and Time.get_ticks_msec() / 1000.0 >= _context_due:
+		_context_dirty = false
+		ipc.notify("context.update", executor.context())
+
+
+var _test_connects := 0
 
 
 func _on_connected(info: Dictionary) -> void:
+	launcher.on_connected()
+	# Test hook (scripts/m1_lifecycle.ps1): quit after the N-th successful connection.
+	var quit_after := OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS")
+	if not quit_after.is_empty():
+		_test_connects += 1
+		print("GodotForge test: connected #%d" % _test_connects)
+		if _test_connects >= int(quit_after):
+			get_tree().quit(0)
 	dock.set_status("Runtime: 已连接 (%s)" % str(info.get("runtime_version", "?")))
 	ipc.notify("context.update", executor.context())
 
@@ -92,6 +165,13 @@ func _on_request(id: String, method: String, params: Dictionary) -> void:
 func _on_notification(method: String, params: Dictionary) -> void:
 	match method:
 		"task.event":
+			if params.has("session_id") and params.has("sequence"):
+				var seq := int(params["sequence"])
+				if params["session_id"] == ipc.resume_session_id and seq <= ipc.resume_sequence:
+					return  # already shown (replayed after a reconnect)
+				if params["session_id"] != ipc.resume_session_id:
+					ipc.resume_session_id = params["session_id"]
+				ipc.resume_sequence = seq
 			var t := str(params.get("type", ""))
 			if t == "text_delta":
 				dock.append_delta(str(params.get("text", "")))
@@ -111,7 +191,7 @@ func _on_send(text: String) -> void:
 		return
 	ipc.request("task.start", {
 		"text": text,
-		"mode": "execute",
+		"mode": "ask",
 		"origin": {"kind": "ui", "widget": "dock", "action": "send"},
 		"context": executor.context(),
 	})

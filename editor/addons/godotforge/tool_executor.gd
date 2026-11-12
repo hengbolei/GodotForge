@@ -6,6 +6,10 @@ extends RefCounted
 
 var plugin: EditorPlugin
 var epoch := 0
+var errors = null  # error_capture.gd instance, set by the plugin
+
+const READ_EXTENSIONS := ["gd", "gdshader", "tscn", "tres", "cfg", "json", "md", "txt"]
+const MAX_READ_LINES := 400
 
 
 func _init(p: EditorPlugin) -> void:
@@ -30,6 +34,10 @@ func invoke(params: Dictionary) -> Dictionary:
 			r = _scene_inspect(args)
 		"node.inspect":
 			r = _node_inspect(args)
+		"script.read":
+			r = _script_read(args)
+		"errors.read":
+			r = _ok({"errors": errors.recent(clampi(int(args.get("limit", 20)), 1, 50)) if errors != null else []})
 		"node.add":
 			r = _node_add(args, label)
 		"node.set_property":
@@ -60,7 +68,73 @@ func context() -> Dictionary:
 		"active_scene": root.scene_file_path if root != null else "",
 		"selection": sel,
 		"open_scenes": Array(EditorInterface.get_open_scenes()),
+		"current_script": current_script(),
+		"recent_errors": errors.recent(5) if errors != null else [],
 	}
+
+
+## The script open in the script editor, with the developer's cursor and selection (1-based).
+func current_script():
+	var se := EditorInterface.get_script_editor()
+	if se == null:
+		return null
+	var scr := se.get_current_script()
+	var ed := se.get_current_editor()
+	if scr == null or ed == null or not scr.resource_path.begins_with("res://"):
+		return null
+	var ce := ed.get_base_editor() as CodeEdit
+	if ce == null:
+		return null
+	var selection = null
+	if ce.has_selection():
+		selection = {"from_line": ce.get_selection_from_line() + 1, "to_line": ce.get_selection_to_line() + 1,
+			"text": ce.get_selected_text().left(4000)}
+	return {
+		"path": scr.resource_path,
+		"cursor_line": ce.get_caret_line() + 1,
+		"cursor_column": ce.get_caret_column() + 1,
+		"selection": selection,
+		"unsaved": ce.get_version() != ce.get_saved_version(),
+	}
+
+
+func _current_buffer(path: String):
+	var se := EditorInterface.get_script_editor()
+	if se == null or se.get_current_script() == null or se.get_current_script().resource_path != path:
+		return null
+	var ce := se.get_current_editor().get_base_editor() as CodeEdit
+	return ce.text if ce != null else null
+
+
+# Reads the current script from the editor buffer (possibly unsaved); other files from disk.
+# Limitation (M1): other scripts open in background tabs are read from disk.
+func _script_read(args: Dictionary) -> Dictionary:
+	var path := str(args.get("path", ""))
+	if not path.begins_with("res://") or ".." in path or path.begins_with("res://.godot/"):
+		return _err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
+	if not path.get_extension().to_lower() in READ_EXTENSIONS:
+		return _err("INVALID_ARGUMENT", "not a readable text file: %s" % path)
+	var text = _current_buffer(path)
+	var from_buffer: bool = text != null
+	if not from_buffer:
+		if not FileAccess.file_exists(path):
+			return _err("INVALID_ARGUMENT", "file not found: %s" % path)
+		text = FileAccess.get_file_as_string(path)
+	var lines: PackedStringArray = text.split("\n")
+	if text.ends_with("\n"):
+		lines.resize(lines.size() - 1)
+	var count := lines.size()
+	var from_line := clampi(int(args.get("from_line", 1)), 1, max(count, 1))
+	var to_line := clampi(int(args.get("to_line", count)), from_line - 1, count)
+	var truncated := false
+	if to_line - from_line + 1 > MAX_READ_LINES:
+		to_line = from_line + MAX_READ_LINES - 1
+		truncated = true
+	var out := PackedStringArray()
+	for i in range(from_line - 1, to_line):
+		out.append("%d\t%s" % [i + 1, lines[i]])
+	return _ok({"path": path, "text": "\n".join(out), "sha256": text.sha256_text(), "line_count": count,
+		"from_line": from_line, "to_line": to_line, "from_buffer": from_buffer, "truncated": truncated})
 
 
 # --- tools ---------------------------------------------------------------

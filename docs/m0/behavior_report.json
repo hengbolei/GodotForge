@@ -4,8 +4,8 @@
     "registered_and_removed": true,
     "ui_click": "needs manual check in GUI editor"
   },
-  "generated_at": "2026-11-11T16:11:06",
-  "headless": false,
+  "generated_at": "2026-11-11T16:54:56",
+  "headless": true,
   "logger": {
     "error_captured": true,
     "error_sample": {

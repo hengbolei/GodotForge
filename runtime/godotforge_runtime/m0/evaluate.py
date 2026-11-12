@@ -8,9 +8,9 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from .agent import run_task
-from .connection import EditorConnection
-from .providers import DEEPSEEK
+from ..agent import run_task
+from ..ipc.connection import EditorConnection
+from ..providers import DEEPSEEK
 
 EVAL_DIR = "scenes/m0_eval"
 BASE_SCENE = '[gd_scene format=3]\n\n[node name="Player" type="CharacterBody2D"]\n'

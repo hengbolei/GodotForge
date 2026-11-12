@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from .connection import EditorConnection, ToolError
+from ..ipc.connection import EditorConnection, ToolError
 
 SCENE = "res://scenes/m0_roundtrip.tscn"
 
@@ -70,17 +70,35 @@ async def run_demo(conn: EditorConnection) -> dict:
     stale = (conn.epoch or 0) - 1
     await expect_error("stale base_epoch rejected", conn.invoke("node.set_property", {
         "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
-        "value": {"type": "Vector2", "x": 99, "y": 99}}, base_epoch=stale), "EDITOR_STATE_CHANGED")
+        "value": {"type": "Vector2", "x": 99, "y": 99}}, base_epoch=stale, negative_test=True), "EDITOR_STATE_CHANGED")
     await expect_error("invalid type rejected", conn.invoke("node.add", {
-        "scene_path": SCENE, "parent_path": ".", "type": "NotARealClass", "name": "X"}), "INVALID_ARGUMENT")
+        "scene_path": SCENE, "parent_path": ".", "type": "NotARealClass", "name": "X"}, negative_test=True), "INVALID_ARGUMENT")
     await expect_error("wrong value type rejected", conn.invoke("node.set_property", {
         "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
-        "value": {"type": "bool", "value": True}}), "INVALID_ARGUMENT")
+        "value": {"type": "bool", "value": True}}, negative_test=True), "INVALID_ARGUMENT")
 
     await step("node.set_property position=(12,4)", conn.invoke("node.set_property", {
         "scene_path": SCENE, "node_path": "Hurtbox", "property": "position",
         "value": {"type": "Vector2", "x": 12, "y": 4}}, undo_label="AI: 移动 Hurtbox"))
     await step("debug.scene_save", conn.invoke("debug.scene_save", {}), lambda r: r["error"] == 0)
+
+    # ---- M1 read-only tools, against the real editor --------------------------------
+    await step("editor.context has M1 fields", conn.invoke("editor.context", {}, base_epoch=None),
+               lambda r: "current_script" in r and isinstance(r.get("recent_errors"), list))
+    await step("script.read plugin.cfg", conn.invoke("script.read", {"path": "res://addons/godotforge/plugin.cfg"}, base_epoch=None),
+               lambda r: r["line_count"] > 0 and r["text"].startswith("1\t") and len(r["sha256"]) == 64 and not r["from_buffer"])
+    await step("script.read line range", conn.invoke("script.read", {"path": "res://addons/godotforge/plugin.cfg",
+                                                                     "from_line": 3, "to_line": 4}, base_epoch=None),
+               lambda r: r["from_line"] == 3 and r["to_line"] == 4 and r["text"].startswith("3\t"))
+    # Defence in depth: the GDScript side rejects these even though the Runtime's schema check would too.
+    await expect_error("script.read outside project rejected by editor",
+                       conn.invoke("script.read", {"path": "res://../secret.gd"}, base_epoch=None, negative_test=True), "PATH_OUTSIDE_PROJECT")
+    await expect_error("script.read binary extension rejected by editor",
+                       conn.invoke("script.read", {"path": "res://icon.png"}, base_epoch=None, negative_test=True), "INVALID_ARGUMENT")
+    # Saving a scene in headless mode always logs one renderer error (M0 finding) - a real error to capture.
+    await step("errors.read captures the engine error from the headless save",
+               conn.invoke("errors.read", {"limit": 10}, base_epoch=None),
+               lambda r: any("is null" in e["message"] for e in r["errors"]) and all("script_backtrace" in e for e in r["errors"]))
 
     # Verify persistence on disk (owner set correctly => node is serialized).
     root = Path(conn.hello.get("project", {}).get("root", "."))
