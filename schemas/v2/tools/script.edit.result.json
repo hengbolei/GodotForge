@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.edit.result.json",
+  "title": "script.edit result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "path",
+    "before_sha256",
+    "after_sha256",
+    "from_line",
+    "to_line",
+    "in_buffer",
+    "diff"
+  ],
+  "properties": {
+    "path": {
+      "$ref": "../common.json#/$defs/ScriptPath"
+    },
+    "before_sha256": {
+      "$ref": "../common.json#/$defs/Sha256"
+    },
+    "after_sha256": {
+      "$ref": "../common.json#/$defs/Sha256"
+    },
+    "from_line": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "to_line": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "in_buffer": {
+      "type": "boolean",
+      "description": "true: applied to the script editor's buffer (unsaved, undo with Ctrl+Z in the script editor)"
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "text"
+            }
+          }
+        }
+      ],
+      "description": "actual change, as applied"
+    }
+  },
+  "unevaluatedProperties": false
+}

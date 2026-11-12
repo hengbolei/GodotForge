@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/signal.connect.result.json",
+  "title": "signal.connect result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "undo_label",
+    "diff"
+  ],
+  "properties": {
+    "undo_label": {
+      "type": "string"
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "signal_connect"
+            }
+          }
+        }
+      ],
+      "description": "actual change, as applied"
+    }
+  },
+  "unevaluatedProperties": false
+}

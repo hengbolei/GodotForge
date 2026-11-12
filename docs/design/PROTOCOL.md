@@ -106,12 +106,12 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `task.cancel` | 请求 | 取消任务 | 是 |
 | `task.set_mode` | 请求 | 切换问答 / 建议 / 执行 | 是 |
 | `ask.answer` | 请求 | 回答 `ask_developer` | 是 |
-| `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤的操作 | 是 |
+| `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤（修改组）的操作；`step.apply` 可带 `exclude` 去掉部分项。M2 起实现除 `step.skip`（执行模式，M3）外的四个 | 是 |
 | `txn.preview` / `txn.approve` / `txn.commit` / `txn.restore` | 请求 | 批量事务控制 | 是 |
 | `policy.get` / `policy.update` | 请求 | 读取 / 修改自主度与外发策略 | 是（update） |
 | `egress.grant` / `exec.grant` | 请求 | 外发授权、执行授权 | 是 |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
-| `blob.get` | 请求 | 分块获取大载荷 | — |
+| `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
 
 ### 4.2 Agent → Godot
 
@@ -121,7 +121,10 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `tool.cancel` | 通知 | 取消尚未执行的工具请求 |
 | `task.event` | 通知 | 流式文本、步骤状态、工具调用摘要、预算变化 |
 | `ask.question` | 通知 | 显示问题卡片 |
-| `step.proposed` | 通知 | 新步骤及其 diff，等待开发者操作 |
+| `step.proposed` | 通知 | 修改组：逐项摘要与提案 diff，以及应用后涉及哪些撤销机制（场景 / 脚本 / 文件账本）；会话等待开发者操作 |
+| `step.state` | 通知 | 修改组状态变化（应用、拒绝、接手、撤销、冲突）与逐项结果、实际 diff、是否与提案不一致 |
+| `edit.apply` | 请求 | 应用一个修改组（Undo 组，见 5.4）：编辑器先校验全部操作，任一不合法则全部不执行；全部合法才执行 |
+| `edit.undo` | 请求 | 撤销已应用的修改组：每一部分只在“仍保持应用后的样子”时撤销，否则跳过并报告 |
 | `txn.state` | 通知 | 批量事务状态变化 |
 | `notify` | 通知 | 非打断式提示（等待决策、外发确认等） |
 | `blob.get` | 请求 | 获取编辑器侧的大载荷（如截图） |
@@ -188,6 +191,26 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 - EditorHost 执行前比较 `base_epoch`；不一致时返回 `EDITOR_STATE_CHANGED`，不执行。
 - 同一 `step_id` 的多个工具调用可以合并为一条 Undo 记录：Runtime 发送 `undo_group: {id, final: bool}`，EditorHost 在 `final: true` 时提交该 Undo 动作。
 - 文件级操作（新建 / 写入未打开的文件）在 `file_ops` 中回报路径与前后 Hash，供 Runtime 记录到文件操作账本。
+
+### 5.4 修改组：`edit.apply` / `edit.undo`（M2）
+
+建议模式中，模型的修改工具调用不直接执行，而是成为“修改组”中的提案项；开发者审查后，Runtime 用一次 `edit.apply` 把整组发给编辑器（上一节 `undo_group` 的设想由这个方法取代，使“全部或全不”可以由编辑器单方面保证）：
+
+```json
+{"jsonrpc": "2.0", "id": "r12", "method": "edit.apply", "params": {
+  "group_id": "grp-7", "step_id": "step-7", "undo_label": "AI: 修复角色不动", "base_epoch": 18,
+  "operations": [
+    {"request_id": "req-21", "tool": "script.edit", "arguments": {
+      "path": "res://scripts/player.gd", "old_text": "\tvelocity = Vector2.ZERO\n", "new_text": "",
+      "expected_sha256": "<提案时缓冲区的 Hash>"}},
+    {"request_id": "req-22", "tool": "node.set_property", "arguments": {
+      "node_path": "Sprite2D", "property": "position", "value": {"type": "Vector2", "x": 0, "y": -16}}}]}}
+```
+
+- 编辑器先校验全部操作（参数、路径、`expected_sha256`、`old_text` 是否恰好出现一次、节点与类型）；任一不合法则什么也不做，错误的 `data.details` 给出 `operation_index` 与 `request_id`。
+- 全部合法后执行：每个受影响的场景一条 `EditorUndoRedoManager` 动作（名称即 `undo_label`，场景编辑器中一次 Ctrl+Z 撤销）；每个脚本在缓冲区中一次复合编辑（脚本编辑器中一次 Ctrl+Z 撤销）；新建文件经 FileOps 写入并在 `file_ops` 中回报前后 Hash。
+- 结果按操作顺序给出每个工具的结果（含实际 diff，`diff.kind` 与工具对应），以及撤销所需的信息 `undo: {scene_actions, scripts, file_ops}`。Runtime 保存它，`edit.undo` 时原样发回；编辑器只撤销仍保持应用后状态的部分，其余跳过并说明原因，绝不覆盖开发者的修改。
+- `script.edit` 用“旧文本 → 新文本”（旧文本必须恰好出现一次）而不是行号：模型数行号容易出错，旧文本既定位又自带校验。`expected_sha256` 由 Runtime 填写，模型不需要提供。
 
 ### 5.3 超时与取消
 

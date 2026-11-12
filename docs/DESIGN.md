@@ -378,7 +378,7 @@ M0 已实现的工具：`editor.context`、`scene.inspect`、`node.inspect`、`n
 | `node.reparent` | 节点、新父节点 | scene_edit | Godot | 检查 owner 与实例边界 |
 | `node.remove` | 节点 | delete | Godot | 默认 never |
 | `signal.connect` | 源、信号、目标、方法 | scene_edit | Godot | 检查方法存在 |
-| `script.edit` | `path`、区间、`expected_hash`、新文本 | edit_current_script / edit_other_script | Godot | 已打开脚本改缓冲区 |
+| `script.edit` | `path`、`old_text`（须恰好出现一次）、`new_text`；`expected_sha256` 由 Runtime 填写 | edit_script（按是否当前脚本细分为 edit_current_script / edit_other_script） | Godot | 打开脚本并修改缓冲区（M2 起） |
 | `script.create` | `path`、基类、内容 | create_file | Godot | 记入文件操作账本 |
 | `script.attach` | 节点、脚本路径 | scene_edit | Godot | 检查基类兼容 |
 | `scene.create` | `path`、根节点类型 | create_file | Godot | 记入文件操作账本 |

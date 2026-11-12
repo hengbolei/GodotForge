@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/blob.get.params.json",
+  "title": "blob.get params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "blob_ref",
+    "offset",
+    "length"
+  ],
+  "properties": {
+    "blob_ref": {
+      "$ref": "../common.json#/$defs/BlobRef"
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "length": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576
+    }
+  },
+  "description": "Fetch part of a large payload (e.g. a diff over 64 KB) referenced by blob_ref."
+}

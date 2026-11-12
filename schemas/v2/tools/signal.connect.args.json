@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/signal.connect.args.json",
+  "title": "signal.connect arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_path",
+    "signal",
+    "target_path",
+    "method"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/OptionalResPath",
+      "description": "res:// path of the scene; omit or '' for the active scene."
+    },
+    "source_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "signal": {
+      "$ref": "../common.json#/$defs/PropertyName"
+    },
+    "target_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "method": {
+      "$ref": "../common.json#/$defs/PropertyName",
+      "description": "must already exist in the target's script"
+    }
+  }
+}

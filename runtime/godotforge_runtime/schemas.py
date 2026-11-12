@@ -75,7 +75,7 @@ def tool_result_errors(tool: str, result) -> list[str]:
 def model_tools(mode: str | None = None) -> dict[str, dict]:
     """Model-visible tools, optionally only those available in a mode (ask / suggest / execute)."""
     return {n: s for n, s in registry()["tools"].items()
-            if s.get("model_visible") and (mode is None or mode in s.get("modes", []))}
+            if s.get("model_visible") and s.get("available", True) and (mode is None or mode in s.get("modes", []))}
 
 
 # ---- inlining for model-facing function schemas --------------------------------

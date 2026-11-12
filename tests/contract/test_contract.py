@@ -88,7 +88,9 @@ def test_gdscript_executor_handles_exactly_the_registry_tools():
     src = (REPO / "editor/addons/godotforge/tool_executor.gd").read_text(encoding="utf-8")
     body = src[src.index("match tool:"):src.index("\t\t_:")]
     handled = set(re.findall(r'^\t\t"([a-z_.]+)":', body, flags=re.M))
-    editor_tools = {n for n, s in schemas.registry()["tools"].items() if s["executor"] == "editor"}
+    # tools whose schema is defined ahead of their editor implementation carry "available": false
+    editor_tools = {n for n, s in schemas.registry()["tools"].items()
+                    if s["executor"] == "editor" and s.get("available", True)}
     assert handled == editor_tools
 
 

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/step.proposed.params.json",
+  "title": "step.proposed params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "step_id",
+    "title",
+    "items",
+    "undo_scope"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "step_id": {
+      "$ref": "../common.json#/$defs/StepId"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "tool",
+          "summary",
+          "status"
+        ],
+        "properties": {
+          "item_id": {
+            "$ref": "../common.json#/$defs/ItemId"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "applied",
+              "excluded",
+              "failed",
+              "undone",
+              "skipped"
+            ]
+          },
+          "proposed": {
+            "$ref": "../common.json#/$defs/DiffItem",
+            "description": "diff computed by the Runtime before applying"
+          },
+          "actual": {
+            "$ref": "../common.json#/$defs/DiffItem",
+            "description": "diff reported by the editor after applying"
+          },
+          "mismatch": {
+            "type": "boolean",
+            "description": "true if the actual change differs from the proposal"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "undo_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene",
+        "script",
+        "files"
+      ],
+      "properties": {
+        "scene": {
+          "type": "boolean"
+        },
+        "script": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "boolean"
+        }
+      },
+      "description": "which undo mechanisms applying this group will involve (shown to the developer)"
+    }
+  },
+  "description": "A change group proposed in suggest mode; the session waits for the developer (step.apply / reject / takeover)."
+}

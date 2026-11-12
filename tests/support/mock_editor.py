@@ -43,7 +43,7 @@ class MockEditor:
         self.ws = await connect(f"ws://127.0.0.1:{info['port']}")
         self._reader = asyncio.create_task(self._read_loop())
         hello = await self.request("session.hello", {
-            "protocol_version": "2.3.0-m1", "token": info["token"], "editor_instance_id": self.instance,
+            "protocol_version": "2.4.0-m2", "token": info["token"], "editor_instance_id": self.instance,
             "godot_version": "mock", "project": {"root": self.project_root, "project_id": "mock"},
             "capabilities": [], "resume": {"session_id": self.resume_session,
                                            "last_sequence": self.resume_seq if self.resume_session else None}})

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/scene.create.args.json",
+  "title": "scene.create arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "root_type",
+    "root_name"
+  ],
+  "properties": {
+    "path": {
+      "type": "string",
+      "pattern": "^res://(?!.*\\.\\.)[^\\\\]*\\.tscn$",
+      "maxLength": 512,
+      "description": "res:// path of the new .tscn; must not exist yet"
+    },
+    "root_type": {
+      "$ref": "../common.json#/$defs/ClassName"
+    },
+    "root_name": {
+      "$ref": "../common.json#/$defs/NodeName"
+    }
+  }
+}

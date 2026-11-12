@@ -25,6 +25,7 @@ from .. import PROTOCOL_VERSION, __version__, logs, schemas
 from ..config import project_dir
 from ..procutil import is_process_alive
 from ..providers import registry as provider_registry
+from ..blobs import BlobStore
 from ..storage import Store
 from . import discovery
 from .connection import EditorConnection, EditorLink
@@ -91,6 +92,7 @@ class Runtime:
         self.tasks: dict[str, asyncio.Task] = {}
         self.links: dict[str, EditorLink] = {}
         self.selected_provider: dict[str, str] = {}   # editor instance -> provider id (survives reconnects)
+        self.blobs = BlobStore()
 
     # ---- storage --------------------------------------------------------------
     def store_for(self, project_root: str) -> Store:
@@ -278,6 +280,12 @@ class Runtime:
             # report the selection as it is now, or the Dock would snap back to a stale choice.
             listing["selected"] = conn.provider_id
             await conn.respond(rid, self._with_egress(conn, listing))
+        elif method == "blob.get":
+            chunk = self.blobs.chunk(str(params.get("blob_ref", "")), int(params.get("offset", 0)), int(params.get("length", 1)))
+            if chunk is None:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", "unknown or expired blob")
+            else:
+                await conn.respond(rid, chunk)
         elif method == "policy.get":
             await conn.respond(rid, {"egress": conn.store.egress()})
         elif method == "policy.update":

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/step.result.json",
+  "title": "step.apply / step.reject / step.takeover / step.undo result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step_id",
+    "state"
+  ],
+  "properties": {
+    "step_id": {
+      "$ref": "../common.json#/$defs/StepId"
+    },
+    "state": {
+      "enum": [
+        "PROPOSED",
+        "APPLIED",
+        "REJECTED",
+        "TAKEN_OVER",
+        "UNDONE",
+        "PARTIALLY_UNDONE",
+        "FAILED",
+        "CONFLICTED"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "tool",
+          "summary",
+          "status"
+        ],
+        "properties": {
+          "item_id": {
+            "$ref": "../common.json#/$defs/ItemId"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "applied",
+              "excluded",
+              "failed",
+              "undone",
+              "skipped"
+            ]
+          },
+          "proposed": {
+            "$ref": "../common.json#/$defs/DiffItem",
+            "description": "diff computed by the Runtime before applying"
+          },
+          "actual": {
+            "$ref": "../common.json#/$defs/DiffItem",
+            "description": "diff reported by the editor after applying"
+          },
+          "mismatch": {
+            "type": "boolean",
+            "description": "true if the actual change differs from the proposal"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  }
+}

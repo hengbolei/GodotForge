@@ -145,9 +145,9 @@ flowchart LR
 | I1-1 | Schema v2.0：session / context / task / event / blob | `schemas/v2/` | I0-1 | 已完成（2.3.0）；`blob.get` 转入 M2（I2-3） |
 | I1-2 | Mock Runtime 与 Mock Editor | 两个 mock 对端 | I1-1 | 已完成（Mock Runtime = Runtime + Fake Provider） |
 | I1-3 | 合同测试框架与黄金消息夹具；接入 CI | `tests/contract/` | I1-1、P1-1 | 已完成（本地 CI `scripts/ci.ps1`） |
-| I2-1 | 编辑工具 Schema：node.* / script.* / signal / resource / input / project_setting | `schemas/v2/tools/` | I1-1 | 未开始 |
-| I2-2 | step.* 消息、Undo 组、diff 载荷格式、file_ops | Schema + 夹具 | I1-1 | 未开始 |
-| I2-3 | `blob.get` 大载荷分块（M1 遗留） | 协议扩展 | I1-1 | 未开始 |
+| I2-1 | 编辑工具 Schema：node.* / script.* / signal / resource / input / project_setting | `schemas/v2/tools/` | I1-1 | 已完成核心集（input / project_setting 按 M2 决定后移） |
+| I2-2 | step.* 消息、Undo 组、diff 载荷格式、file_ops | Schema + 夹具 | I1-1 | 已完成（Undo 组改为 `edit.apply`，见 PROTOCOL 5.4） |
+| I2-3 | `blob.get` 大载荷分块（M1 遗留） | 协议扩展 | I1-1 | 已完成 |
 | I3-1 | ask.* / plan / task.set_mode / 会话恢复（resume） | Schema + 夹具 | I1-1 | 未开始 |
 | I3-2 | policy.* 消息 | Schema + 夹具 | I1-1 | 未开始 |
 | I4-1 | txn.* / egress.* / exec.*；控制面隔离规则与测试 | Schema + 隔离测试 | I1-1 | 未开始 |
@@ -353,7 +353,7 @@ flowchart LR
 |---|---|---|---|---|
 | M0 技术验证与设计定稿 | 已完成 | 2026-11-11 | 2026-11-12 | [docs/m0/README.md](m0/README.md)；DESIGN v0.3；ADR-0001~0003；本地模型移至 M1 |
 | M1 行走骨架 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m1/README.md](m1/README.md) 4.7（证据）与 5（遗留项转入 M2）；`scripts/ci.ps1 -Models` 全部通过 |
-| M2 原生编辑 | 未开始 | | | |
+| M2 原生编辑 | 进行中 | 2026-11-12 | | 见 [docs/m2/README.md](m2/README.md)；工具核心集、整组应用、Dock + 底部面板、执行层留在 GDScript（ADR-0005） |
 | M3 协作式 Agent | 未开始 | | | |
 | M4 安全与事务底座 | 未开始 | | | |
 | M5 验证闭环 | 未开始 | | | |

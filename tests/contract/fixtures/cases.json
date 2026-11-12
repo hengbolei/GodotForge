@@ -1,88 +1,1094 @@
 [
-  {"name": "request with string id", "schema": "envelope.json", "valid": true,
-   "instance": {"jsonrpc": "2.0", "id": "r1", "method": "tool.invoke", "params": {}}},
-  {"name": "notification", "schema": "envelope.json", "valid": true,
-   "instance": {"jsonrpc": "2.0", "method": "task.event", "params": {"session_id": "s", "sequence": 1, "type": "text_done"}}},
-  {"name": "result response", "schema": "envelope.json", "valid": true,
-   "instance": {"jsonrpc": "2.0", "id": "e1", "result": {}}},
-  {"name": "error response", "schema": "envelope.json", "valid": true,
-   "instance": {"jsonrpc": "2.0", "id": "r2", "error": {"code": -32000, "message": "stale", "data": {"gf_code": "EDITOR_STATE_CHANGED", "retryable": false}}}},
-  {"name": "numeric id is rejected", "schema": "envelope.json", "valid": false,
-   "instance": {"jsonrpc": "2.0", "id": 1, "method": "tool.invoke", "params": {}}},
-  {"name": "response with both result and error", "schema": "envelope.json", "valid": false,
-   "instance": {"jsonrpc": "2.0", "id": "r3", "result": {}, "error": {"code": 1, "message": "x", "data": {"gf_code": "ENGINE_ERROR", "retryable": false}}}},
-  {"name": "unknown error code", "schema": "envelope.json", "valid": false,
-   "instance": {"jsonrpc": "2.0", "id": "r4", "error": {"code": 1, "message": "x", "data": {"gf_code": "OOPS", "retryable": false}}}},
-  {"name": "missing jsonrpc", "schema": "envelope.json", "valid": false,
-   "instance": {"id": "r5", "method": "tool.invoke"}},
-
-  {"name": "task.start from UI", "schema": "methods/task.start.params.json", "valid": true,
-   "instance": {"text": "添加 Hurtbox", "mode": "execute", "origin": {"kind": "ui", "widget": "dock", "action": "send"},
-                "context": {"epoch": 3, "active_scene": "res://scenes/player.tscn", "selection": ["."], "open_scenes": ["res://scenes/player.tscn"]}}},
-  {"name": "task.start not from UI is rejected (control plane)", "schema": "methods/task.start.params.json", "valid": false,
-   "instance": {"text": "x", "mode": "execute", "origin": {"kind": "model", "widget": "", "action": ""},
-                "context": {"epoch": 0, "active_scene": "", "selection": [], "open_scenes": []}}},
-  {"name": "tool.invoke without request_id", "schema": "methods/tool.invoke.params.json", "valid": false,
-   "instance": {"schema_version": "2.0", "tool": "node.add", "arguments": {}}},
-  {"name": "session.hello with short token", "schema": "methods/session.hello.params.json", "valid": false,
-   "instance": {"protocol_version": "2.0.0-m0", "token": "abc", "editor_instance_id": "ed-1", "godot_version": "4.7.2",
-                "project": {"root": "x", "project_id": "p"}, "capabilities": [], "resume": {"session_id": null, "last_sequence": null}}},
-
-  {"name": "node.add valid", "tool_args": "node.add", "valid": true,
-   "instance": {"parent_path": ".", "type": "Area2D", "name": "Hurtbox"}},
-  {"name": "node.add unknown field", "tool_args": "node.add", "valid": false,
-   "instance": {"parent_path": ".", "type": "Area2D", "name": "Hurtbox", "script": "res://evil.gd"}},
-  {"name": "node.add name with slash", "tool_args": "node.add", "valid": false,
-   "instance": {"parent_path": ".", "type": "Area2D", "name": "a/b"}},
-  {"name": "node.add absolute parent path", "tool_args": "node.add", "valid": false,
-   "instance": {"parent_path": "/root/Player", "type": "Area2D", "name": "Hurtbox"}},
-  {"name": "node.add scene outside res://", "tool_args": "node.add", "valid": false,
-   "instance": {"scene_path": "C:/Windows/x.tscn", "parent_path": ".", "type": "Area2D", "name": "Hurtbox"}},
-  {"name": "set_property typed Vector2", "tool_args": "node.set_property", "valid": true,
-   "instance": {"node_path": "Hurtbox", "property": "position", "value": {"type": "Vector2", "x": 16, "y": 0}}},
-  {"name": "set_property Color without alpha", "tool_args": "node.set_property", "valid": true,
-   "instance": {"node_path": ".", "property": "modulate", "value": {"type": "Color", "r": 1, "g": 0, "b": 0}}},
-  {"name": "set_property untyped value", "tool_args": "node.set_property", "valid": false,
-   "instance": {"node_path": "Hurtbox", "property": "position", "value": {"x": 16, "y": 0}}},
-  {"name": "set_property unsupported type", "tool_args": "node.set_property", "valid": false,
-   "instance": {"node_path": ".", "property": "script", "value": {"type": "Object", "class": "GDScript", "path": "res://x.gd"}}},
-  {"name": "node.inspect needs properties", "tool_args": "node.inspect", "valid": false,
-   "instance": {"node_path": "."}},
-  {"name": "debug.scene_open requires res path", "tool_args": "debug.scene_open", "valid": false,
-   "instance": {"scene_path": ""}},
-  {"name": "script.read path traversal", "tool_args": "script.read", "valid": false,
-   "instance": {"path": "res://../outside.gd"}},
-  {"name": "script.read binary file", "tool_args": "script.read", "valid": false,
-   "instance": {"path": "res://icon.png"}},
-  {"name": "script.read line range", "tool_args": "script.read", "valid": true,
-   "instance": {"path": "res://player.gd", "from_line": 3, "to_line": 10}},
-  {"name": "node.add scene path traversal", "tool_args": "node.add", "valid": false,
-   "instance": {"scene_path": "res://../x.tscn", "parent_path": ".", "type": "Node", "name": "A"}},
-  {"name": "errors.read limit too large", "tool_args": "errors.read", "valid": false,
-   "instance": {"limit": 500}},
-  {"name": "context.update with current script and errors", "schema": "methods/context.update.params.json", "valid": true,
-   "instance": {"epoch": 2, "active_scene": "", "selection": [], "open_scenes": [],
-                "current_script": {"path": "res://player.gd", "cursor_line": 6, "cursor_column": 2, "selection": null, "unsaved": true},
-                "recent_errors": [{"kind": "script", "message": "Invalid call", "file": "res://player.gd", "line": 6,
-                                   "function": "_ready", "script_backtrace": [{"file": "res://player.gd", "line": 6, "function": "_ready"}]}]}},
-  {"name": "context.update with unknown field", "schema": "methods/context.update.params.json", "valid": false,
-   "instance": {"epoch": 2, "active_scene": "", "selection": [], "open_scenes": [], "surprise": 1}},
-  {"name": "task.cancel from UI", "schema": "methods/task.cancel.params.json", "valid": true,
-   "instance": {"session_id": "sess-1", "origin": {"kind": "ui", "widget": "dock", "action": "cancel"}}},
-  {"name": "provider.select not from UI", "schema": "methods/provider.select.params.json", "valid": false,
-   "instance": {"provider_id": "deepseek", "origin": {"kind": "model", "widget": "", "action": ""}}},
-
-  {"name": "scene.inspect result", "tool_result": "scene.inspect", "valid": true,
-   "instance": {"scene_path": "res://scenes/player.tscn", "new_epoch": 4, "exec_us": 120,
-                "nodes": [{"path": ".", "name": "Player", "type": "CharacterBody2D", "owner_ok": true, "script": ""}]}},
-  {"name": "scene.inspect result missing node name (the M0 6/15 bug)", "tool_result": "scene.inspect", "valid": false,
-   "instance": {"scene_path": "res://scenes/player.tscn", "new_epoch": 4,
-                "nodes": [{"path": ".", "type": "CharacterBody2D", "owner_ok": true, "script": ""}]}},
-  {"name": "tool result missing new_epoch", "tool_result": "node.add", "valid": false,
-   "instance": {"node_path": "Hurtbox", "undo_label": "AI: x"}},
-  {"name": "tool result with unexpected field", "tool_result": "node.add", "valid": false,
-   "instance": {"node_path": "Hurtbox", "undo_label": "AI: x", "new_epoch": 5, "surprise": 1}},
-  {"name": "node.inspect result with Object value", "tool_result": "node.inspect", "valid": true,
-   "instance": {"node_path": ".", "type": "Sprite2D", "new_epoch": 2,
-                "properties": {"texture": {"type": "Object", "class": "CompressedTexture2D", "path": "res://icon.svg"}, "visible": {"type": "bool", "value": true}}}}
+ {
+  "name": "request with string id",
+  "schema": "envelope.json",
+  "valid": true,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": "r1",
+   "method": "tool.invoke",
+   "params": {}
+  }
+ },
+ {
+  "name": "notification",
+  "schema": "envelope.json",
+  "valid": true,
+  "instance": {
+   "jsonrpc": "2.0",
+   "method": "task.event",
+   "params": {
+    "session_id": "s",
+    "sequence": 1,
+    "type": "text_done"
+   }
+  }
+ },
+ {
+  "name": "result response",
+  "schema": "envelope.json",
+  "valid": true,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": "e1",
+   "result": {}
+  }
+ },
+ {
+  "name": "error response",
+  "schema": "envelope.json",
+  "valid": true,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": "r2",
+   "error": {
+    "code": -32000,
+    "message": "stale",
+    "data": {
+     "gf_code": "EDITOR_STATE_CHANGED",
+     "retryable": false
+    }
+   }
+  }
+ },
+ {
+  "name": "numeric id is rejected",
+  "schema": "envelope.json",
+  "valid": false,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "method": "tool.invoke",
+   "params": {}
+  }
+ },
+ {
+  "name": "response with both result and error",
+  "schema": "envelope.json",
+  "valid": false,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": "r3",
+   "result": {},
+   "error": {
+    "code": 1,
+    "message": "x",
+    "data": {
+     "gf_code": "ENGINE_ERROR",
+     "retryable": false
+    }
+   }
+  }
+ },
+ {
+  "name": "unknown error code",
+  "schema": "envelope.json",
+  "valid": false,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": "r4",
+   "error": {
+    "code": 1,
+    "message": "x",
+    "data": {
+     "gf_code": "OOPS",
+     "retryable": false
+    }
+   }
+  }
+ },
+ {
+  "name": "missing jsonrpc",
+  "schema": "envelope.json",
+  "valid": false,
+  "instance": {
+   "id": "r5",
+   "method": "tool.invoke"
+  }
+ },
+ {
+  "name": "task.start from UI",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "添加 Hurtbox",
+   "mode": "execute",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "send"
+   },
+   "context": {
+    "epoch": 3,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "."
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   }
+  }
+ },
+ {
+  "name": "task.start not from UI is rejected (control plane)",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "x",
+   "mode": "execute",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "context": {
+    "epoch": 0,
+    "active_scene": "",
+    "selection": [],
+    "open_scenes": []
+   }
+  }
+ },
+ {
+  "name": "tool.invoke without request_id",
+  "schema": "methods/tool.invoke.params.json",
+  "valid": false,
+  "instance": {
+   "schema_version": "2.0",
+   "tool": "node.add",
+   "arguments": {}
+  }
+ },
+ {
+  "name": "session.hello with short token",
+  "schema": "methods/session.hello.params.json",
+  "valid": false,
+  "instance": {
+   "protocol_version": "2.0.0-m0",
+   "token": "abc",
+   "editor_instance_id": "ed-1",
+   "godot_version": "4.7.2",
+   "project": {
+    "root": "x",
+    "project_id": "p"
+   },
+   "capabilities": [],
+   "resume": {
+    "session_id": null,
+    "last_sequence": null
+   }
+  }
+ },
+ {
+  "name": "node.add valid",
+  "tool_args": "node.add",
+  "valid": true,
+  "instance": {
+   "parent_path": ".",
+   "type": "Area2D",
+   "name": "Hurtbox"
+  }
+ },
+ {
+  "name": "node.add unknown field",
+  "tool_args": "node.add",
+  "valid": false,
+  "instance": {
+   "parent_path": ".",
+   "type": "Area2D",
+   "name": "Hurtbox",
+   "script": "res://evil.gd"
+  }
+ },
+ {
+  "name": "node.add name with slash",
+  "tool_args": "node.add",
+  "valid": false,
+  "instance": {
+   "parent_path": ".",
+   "type": "Area2D",
+   "name": "a/b"
+  }
+ },
+ {
+  "name": "node.add absolute parent path",
+  "tool_args": "node.add",
+  "valid": false,
+  "instance": {
+   "parent_path": "/root/Player",
+   "type": "Area2D",
+   "name": "Hurtbox"
+  }
+ },
+ {
+  "name": "node.add scene outside res://",
+  "tool_args": "node.add",
+  "valid": false,
+  "instance": {
+   "scene_path": "C:/Windows/x.tscn",
+   "parent_path": ".",
+   "type": "Area2D",
+   "name": "Hurtbox"
+  }
+ },
+ {
+  "name": "set_property typed Vector2",
+  "tool_args": "node.set_property",
+  "valid": true,
+  "instance": {
+   "node_path": "Hurtbox",
+   "property": "position",
+   "value": {
+    "type": "Vector2",
+    "x": 16,
+    "y": 0
+   }
+  }
+ },
+ {
+  "name": "set_property Color without alpha",
+  "tool_args": "node.set_property",
+  "valid": true,
+  "instance": {
+   "node_path": ".",
+   "property": "modulate",
+   "value": {
+    "type": "Color",
+    "r": 1,
+    "g": 0,
+    "b": 0
+   }
+  }
+ },
+ {
+  "name": "set_property untyped value",
+  "tool_args": "node.set_property",
+  "valid": false,
+  "instance": {
+   "node_path": "Hurtbox",
+   "property": "position",
+   "value": {
+    "x": 16,
+    "y": 0
+   }
+  }
+ },
+ {
+  "name": "set_property unsupported type",
+  "tool_args": "node.set_property",
+  "valid": false,
+  "instance": {
+   "node_path": ".",
+   "property": "script",
+   "value": {
+    "type": "Object",
+    "class": "GDScript",
+    "path": "res://x.gd"
+   }
+  }
+ },
+ {
+  "name": "node.inspect needs properties",
+  "tool_args": "node.inspect",
+  "valid": false,
+  "instance": {
+   "node_path": "."
+  }
+ },
+ {
+  "name": "debug.scene_open requires res path",
+  "tool_args": "debug.scene_open",
+  "valid": false,
+  "instance": {
+   "scene_path": ""
+  }
+ },
+ {
+  "name": "script.read path traversal",
+  "tool_args": "script.read",
+  "valid": false,
+  "instance": {
+   "path": "res://../outside.gd"
+  }
+ },
+ {
+  "name": "script.read binary file",
+  "tool_args": "script.read",
+  "valid": false,
+  "instance": {
+   "path": "res://icon.png"
+  }
+ },
+ {
+  "name": "script.read line range",
+  "tool_args": "script.read",
+  "valid": true,
+  "instance": {
+   "path": "res://player.gd",
+   "from_line": 3,
+   "to_line": 10
+  }
+ },
+ {
+  "name": "node.add scene path traversal",
+  "tool_args": "node.add",
+  "valid": false,
+  "instance": {
+   "scene_path": "res://../x.tscn",
+   "parent_path": ".",
+   "type": "Node",
+   "name": "A"
+  }
+ },
+ {
+  "name": "errors.read limit too large",
+  "tool_args": "errors.read",
+  "valid": false,
+  "instance": {
+   "limit": 500
+  }
+ },
+ {
+  "name": "context.update with current script and errors",
+  "schema": "methods/context.update.params.json",
+  "valid": true,
+  "instance": {
+   "epoch": 2,
+   "active_scene": "",
+   "selection": [],
+   "open_scenes": [],
+   "current_script": {
+    "path": "res://player.gd",
+    "cursor_line": 6,
+    "cursor_column": 2,
+    "selection": null,
+    "unsaved": true
+   },
+   "recent_errors": [
+    {
+     "kind": "script",
+     "message": "Invalid call",
+     "file": "res://player.gd",
+     "line": 6,
+     "function": "_ready",
+     "script_backtrace": [
+      {
+       "file": "res://player.gd",
+       "line": 6,
+       "function": "_ready"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "context.update with unknown field",
+  "schema": "methods/context.update.params.json",
+  "valid": false,
+  "instance": {
+   "epoch": 2,
+   "active_scene": "",
+   "selection": [],
+   "open_scenes": [],
+   "surprise": 1
+  }
+ },
+ {
+  "name": "task.cancel from UI",
+  "schema": "methods/task.cancel.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "sess-1",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "cancel"
+   }
+  }
+ },
+ {
+  "name": "provider.select not from UI",
+  "schema": "methods/provider.select.params.json",
+  "valid": false,
+  "instance": {
+   "provider_id": "deepseek",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   }
+  }
+ },
+ {
+  "name": "scene.inspect result",
+  "tool_result": "scene.inspect",
+  "valid": true,
+  "instance": {
+   "scene_path": "res://scenes/player.tscn",
+   "new_epoch": 4,
+   "exec_us": 120,
+   "nodes": [
+    {
+     "path": ".",
+     "name": "Player",
+     "type": "CharacterBody2D",
+     "owner_ok": true,
+     "script": ""
+    }
+   ]
+  }
+ },
+ {
+  "name": "scene.inspect result missing node name (the M0 6/15 bug)",
+  "tool_result": "scene.inspect",
+  "valid": false,
+  "instance": {
+   "scene_path": "res://scenes/player.tscn",
+   "new_epoch": 4,
+   "nodes": [
+    {
+     "path": ".",
+     "type": "CharacterBody2D",
+     "owner_ok": true,
+     "script": ""
+    }
+   ]
+  }
+ },
+ {
+  "name": "tool result missing new_epoch",
+  "tool_result": "node.add",
+  "valid": false,
+  "instance": {
+   "node_path": "Hurtbox",
+   "undo_label": "AI: x"
+  }
+ },
+ {
+  "name": "tool result with unexpected field",
+  "tool_result": "node.add",
+  "valid": false,
+  "instance": {
+   "node_path": "Hurtbox",
+   "undo_label": "AI: x",
+   "new_epoch": 5,
+   "surprise": 1
+  }
+ },
+ {
+  "name": "node.inspect result with Object value",
+  "tool_result": "node.inspect",
+  "valid": true,
+  "instance": {
+   "node_path": ".",
+   "type": "Sprite2D",
+   "new_epoch": 2,
+   "properties": {
+    "texture": {
+     "type": "Object",
+     "class": "CompressedTexture2D",
+     "path": "res://icon.svg"
+    },
+    "visible": {
+     "type": "bool",
+     "value": true
+    }
+   }
+  }
+ },
+ {
+  "name": "M2: script.edit valid",
+  "tool_args": "script.edit",
+  "valid": true,
+  "instance": {
+   "path": "res://player.gd",
+   "old_text": "\tvelocity = Vector2.ZERO\n",
+   "new_text": ""
+  }
+ },
+ {
+  "name": "M2: script.edit empty old_text",
+  "tool_args": "script.edit",
+  "valid": false,
+  "instance": {
+   "path": "res://player.gd",
+   "old_text": "",
+   "new_text": "x"
+  }
+ },
+ {
+  "name": "M2: script.edit on a scene file",
+  "tool_args": "script.edit",
+  "valid": false,
+  "instance": {
+   "path": "res://player.tscn",
+   "old_text": "a",
+   "new_text": "b"
+  }
+ },
+ {
+  "name": "M2: script.edit path traversal",
+  "tool_args": "script.edit",
+  "valid": false,
+  "instance": {
+   "path": "res://../x.gd",
+   "old_text": "a",
+   "new_text": "b"
+  }
+ },
+ {
+  "name": "M2: script.edit bad expected hash",
+  "tool_args": "script.edit",
+  "valid": false,
+  "instance": {
+   "path": "res://p.gd",
+   "old_text": "a",
+   "new_text": "b",
+   "expected_sha256": "xyz"
+  }
+ },
+ {
+  "name": "M2: script.edit line-number style args rejected",
+  "tool_args": "script.edit",
+  "valid": false,
+  "instance": {
+   "path": "res://p.gd",
+   "from_line": 3,
+   "to_line": 4,
+   "new_text": "b"
+  }
+ },
+ {
+  "name": "M2: script.create valid",
+  "tool_args": "script.create",
+  "valid": true,
+  "instance": {
+   "path": "res://scripts/hurtbox.gd",
+   "content": "extends Area2D\n"
+  }
+ },
+ {
+  "name": "M2: script.create non-script extension",
+  "tool_args": "script.create",
+  "valid": false,
+  "instance": {
+   "path": "res://notes.txt",
+   "content": "x"
+  }
+ },
+ {
+  "name": "M2: scene.create valid",
+  "tool_args": "scene.create",
+  "valid": true,
+  "instance": {
+   "path": "res://scenes/bullet.tscn",
+   "root_type": "Area2D",
+   "root_name": "Bullet"
+  }
+ },
+ {
+  "name": "M2: scene.create wrong extension",
+  "tool_args": "scene.create",
+  "valid": false,
+  "instance": {
+   "path": "res://scenes/bullet.gd",
+   "root_type": "Area2D",
+   "root_name": "Bullet"
+  }
+ },
+ {
+  "name": "M2: node.reparent valid",
+  "tool_args": "node.reparent",
+  "valid": true,
+  "instance": {
+   "node_path": "Hurtbox",
+   "new_parent_path": "Body"
+  }
+ },
+ {
+  "name": "M2: node.reparent absolute path",
+  "tool_args": "node.reparent",
+  "valid": false,
+  "instance": {
+   "node_path": "/root/Player/Hurtbox",
+   "new_parent_path": "."
+  }
+ },
+ {
+  "name": "M2: signal.connect valid",
+  "tool_args": "signal.connect",
+  "valid": true,
+  "instance": {
+   "source_path": "Hurtbox",
+   "signal": "body_entered",
+   "target_path": ".",
+   "method": "_on_hurtbox_body_entered"
+  }
+ },
+ {
+  "name": "M2: signal.connect method with parentheses",
+  "tool_args": "signal.connect",
+  "valid": false,
+  "instance": {
+   "source_path": "Hurtbox",
+   "signal": "body_entered",
+   "target_path": ".",
+   "method": "hit()"
+  }
+ },
+ {
+  "name": "M2: script.attach valid",
+  "tool_args": "script.attach",
+  "valid": true,
+  "instance": {
+   "node_path": ".",
+   "script_path": "res://player.gd"
+  }
+ },
+ {
+  "name": "M2: script.attach non-script",
+  "tool_args": "script.attach",
+  "valid": false,
+  "instance": {
+   "node_path": ".",
+   "script_path": "res://icon.png"
+  }
+ },
+ {
+  "name": "M2: resource.assign valid",
+  "tool_args": "resource.assign",
+  "valid": true,
+  "instance": {
+   "node_path": "Sprite",
+   "property": "texture",
+   "resource_path": "res://icon.svg"
+  }
+ },
+ {
+  "name": "M2: resource.assign outside the project",
+  "tool_args": "resource.assign",
+  "valid": false,
+  "instance": {
+   "node_path": "Sprite",
+   "property": "texture",
+   "resource_path": "C:/x.png"
+  }
+ },
+ {
+  "name": "M2: script.edit result",
+  "tool_result": "script.edit",
+  "valid": true,
+  "instance": {
+   "path": "res://player.gd",
+   "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "from_line": 17,
+   "to_line": 17,
+   "in_buffer": true,
+   "diff": {
+    "kind": "text",
+    "path": "res://player.gd",
+    "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "added": 1,
+    "removed": 1,
+    "new_file": false,
+    "unified": "@@ -17 +17 @@\n-\tvelocity = Vector2.ZERO\n+\tpass\n"
+   },
+   "new_epoch": 3
+  }
+ },
+ {
+  "name": "M2: script.edit result without diff",
+  "tool_result": "script.edit",
+  "valid": false,
+  "instance": {
+   "path": "res://player.gd",
+   "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "from_line": 17,
+   "to_line": 17,
+   "in_buffer": true,
+   "new_epoch": 3
+  }
+ },
+ {
+  "name": "M2: script.create result without file_ops",
+  "tool_result": "script.create",
+  "valid": false,
+  "instance": {
+   "path": "res://h.gd",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "new_epoch": 1,
+   "diff": {
+    "kind": "text",
+    "path": "res://h.gd",
+    "before_sha256": null,
+    "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "added": 1,
+    "removed": 1,
+    "new_file": true,
+    "unified": "@@ -17 +17 @@\n-\tvelocity = Vector2.ZERO\n+\tpass\n"
+   }
+  }
+ },
+ {
+  "name": "M2: script.create result",
+  "tool_result": "script.create",
+  "valid": true,
+  "instance": {
+   "path": "res://h.gd",
+   "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "new_epoch": 1,
+   "file_ops": [
+    {
+     "op": "create",
+     "path": "res://h.gd",
+     "before_sha256": null,
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "diff": {
+    "kind": "text",
+    "path": "res://h.gd",
+    "before_sha256": null,
+    "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "added": 1,
+    "removed": 1,
+    "new_file": true,
+    "unified": "@@ -17 +17 @@\n-\tvelocity = Vector2.ZERO\n+\tpass\n"
+   }
+  }
+ },
+ {
+  "name": "M2: node.set_property result with optional diff (M0 shape still valid)",
+  "tool_result": "node.set_property",
+  "valid": true,
+  "instance": {
+   "node_path": "Sprite",
+   "old": null,
+   "new": {
+    "type": "Vector2",
+    "x": 0,
+    "y": -16
+   },
+   "undo_label": "AI: x",
+   "new_epoch": 2
+  }
+ },
+ {
+  "name": "M2: signal.connect result with a diff of another kind",
+  "tool_result": "signal.connect",
+  "valid": false,
+  "instance": {
+   "undo_label": "AI: x",
+   "new_epoch": 1,
+   "diff": {
+    "kind": "property",
+    "scene_path": "res://player.tscn",
+    "node_path": "Sprite",
+    "property": "position",
+    "old": null,
+    "new": {
+     "type": "Vector2",
+     "x": 0,
+     "y": -16
+    }
+   }
+  }
+ },
+ {
+  "name": "M2: diff: text diff missing after hash",
+  "schema": "methods/step.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s",
+   "step_id": "step-1",
+   "title": "t",
+   "undo_scope": {
+    "scene": false,
+    "script": true,
+    "files": false
+   },
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.edit",
+     "summary": "x",
+     "status": "proposed",
+     "proposed": {
+      "kind": "text",
+      "path": "res://player.gd",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "added": 1,
+      "removed": 1,
+      "new_file": false,
+      "unified": "@@ -17 +17 @@\n-\tvelocity = Vector2.ZERO\n+\tpass\n"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "M2: step.proposed with text and property diffs",
+  "schema": "methods/step.proposed.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s",
+   "step_id": "step-1",
+   "title": "修复角色不动",
+   "undo_scope": {
+    "scene": true,
+    "script": true,
+    "files": false
+   },
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.edit",
+     "summary": "删除第 17 行",
+     "status": "proposed",
+     "proposed": {
+      "kind": "text",
+      "path": "res://player.gd",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 1,
+      "removed": 1,
+      "new_file": false,
+      "unified": "@@ -17 +17 @@\n-\tvelocity = Vector2.ZERO\n+\tpass\n"
+     }
+    },
+    {
+     "item_id": "item-2",
+     "tool": "node.set_property",
+     "summary": "移动 Sprite",
+     "status": "proposed",
+     "proposed": {
+      "kind": "property",
+      "scene_path": "res://player.tscn",
+      "node_path": "Sprite",
+      "property": "position",
+      "old": null,
+      "new": {
+       "type": "Vector2",
+       "x": 0,
+       "y": -16
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "M2: step.proposed without items",
+  "schema": "methods/step.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s",
+   "step_id": "step-1",
+   "title": "t",
+   "undo_scope": {
+    "scene": false,
+    "script": false,
+    "files": false
+   },
+   "items": []
+  }
+ },
+ {
+  "name": "M2: edit.apply valid",
+  "schema": "methods/edit.apply.params.json",
+  "valid": true,
+  "instance": {
+   "group_id": "grp-1",
+   "step_id": "step-1",
+   "undo_label": "AI: 修复角色不动",
+   "operations": [
+    {
+     "request_id": "req-1",
+     "tool": "script.edit",
+     "arguments": {
+      "path": "res://player.gd",
+      "old_text": "a",
+      "new_text": "b",
+      "expected_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "M2: edit.apply label without AI prefix",
+  "schema": "methods/edit.apply.params.json",
+  "valid": false,
+  "instance": {
+   "group_id": "grp-1",
+   "step_id": "step-1",
+   "undo_label": "修复",
+   "operations": [
+    {
+     "request_id": "req-1",
+     "tool": "script.edit",
+     "arguments": {
+      "path": "res://player.gd",
+      "old_text": "a",
+      "new_text": "b",
+      "expected_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "M2: edit.apply without operations",
+  "schema": "methods/edit.apply.params.json",
+  "valid": false,
+  "instance": {
+   "group_id": "grp-1",
+   "step_id": "step-1",
+   "undo_label": "AI: x",
+   "operations": []
+  }
+ },
+ {
+  "name": "M2: edit.apply result",
+  "schema": "methods/edit.apply.result.json",
+  "valid": true,
+  "instance": {
+   "group_id": "grp-1",
+   "new_epoch": 4,
+   "results": [
+    {
+     "request_id": "req-1",
+     "tool": "script.edit",
+     "result": {}
+    }
+   ],
+   "undo": {
+    "scene_actions": [],
+    "scripts": [
+     {
+      "path": "res://player.gd",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    ],
+    "file_ops": []
+   }
+  }
+ },
+ {
+  "name": "M2: edit.undo result skipped part",
+  "schema": "methods/edit.undo.result.json",
+  "valid": true,
+  "instance": {
+   "group_id": "grp-1",
+   "new_epoch": 5,
+   "parts": [
+    {
+     "kind": "script",
+     "target": "res://player.gd",
+     "status": "skipped",
+     "reason": "已被开发者修改"
+    }
+   ]
+  }
+ },
+ {
+  "name": "M2: step.apply from the UI with exclusions",
+  "schema": "methods/step.apply.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s",
+   "step_id": "step-1",
+   "exclude": [
+    "item-2"
+   ],
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "apply"
+   }
+  }
+ },
+ {
+  "name": "M2: step.apply not from the UI",
+  "schema": "methods/step.apply.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s",
+   "step_id": "step-1",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   }
+  }
+ },
+ {
+  "name": "M2: step.apply bad item id",
+  "schema": "methods/step.apply.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s",
+   "step_id": "step-1",
+   "exclude": [
+    "2"
+   ],
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "apply"
+   }
+  }
+ },
+ {
+  "name": "M2: step.undo result partially undone",
+  "schema": "methods/step.result.json",
+  "valid": true,
+  "instance": {
+   "step_id": "step-1",
+   "state": "PARTIALLY_UNDONE",
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.edit",
+     "summary": "x",
+     "status": "skipped",
+     "message": "脚本已被修改"
+    }
+   ]
+  }
+ },
+ {
+  "name": "M2: step.result unknown state",
+  "schema": "methods/step.result.json",
+  "valid": false,
+  "instance": {
+   "step_id": "step-1",
+   "state": "DONE"
+  }
+ },
+ {
+  "name": "M2: blob.get valid",
+  "schema": "methods/blob.get.params.json",
+  "valid": true,
+  "instance": {
+   "blob_ref": "blob-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "offset": 0,
+   "length": 65536
+  }
+ },
+ {
+  "name": "M2: blob.get chunk too large",
+  "schema": "methods/blob.get.params.json",
+  "valid": false,
+  "instance": {
+   "blob_ref": "blob-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "offset": 0,
+   "length": 8388608
+  }
+ }
 ]

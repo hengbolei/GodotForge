@@ -26,6 +26,10 @@
     },
     "undo_label": {
       "type": "string"
+    },
+    "diff": {
+      "allOf": [ { "$ref": "../common.json#/$defs/DiffItem" }, { "properties": { "kind": { "const": "property" } } } ],
+      "description": "actual change (required for results of edit.apply from M2 step 3 on)"
     }
   },
   "unevaluatedProperties": false

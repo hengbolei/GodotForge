@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/resource.assign.args.json",
+  "title": "resource.assign arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_path",
+    "property",
+    "resource_path"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/OptionalResPath",
+      "description": "res:// path of the scene; omit or '' for the active scene."
+    },
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "property": {
+      "$ref": "../common.json#/$defs/PropertyName"
+    },
+    "resource_path": {
+      "$ref": "../common.json#/$defs/ResPath",
+      "description": "existing resource whose type fits the property, e.g. res://art/player.png"
+    }
+  }
+}

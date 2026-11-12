@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/blob.get.result.json",
+  "title": "blob.get result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "blob_ref",
+    "offset",
+    "data_base64",
+    "total_size",
+    "eof"
+  ],
+  "properties": {
+    "blob_ref": {
+      "$ref": "../common.json#/$defs/BlobRef"
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "data_base64": {
+      "type": "string",
+      "contentEncoding": "base64"
+    },
+    "total_size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "eof": {
+      "type": "boolean"
+    }
+  }
+}

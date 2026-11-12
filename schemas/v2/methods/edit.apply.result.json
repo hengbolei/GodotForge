@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/edit.apply.result.json",
+  "title": "edit.apply result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "group_id",
+    "results",
+    "undo",
+    "new_epoch"
+  ],
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "pattern": "^grp-[A-Za-z0-9_-]{1,40}$"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "tool",
+          "result"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "result": {
+            "type": "object",
+            "description": "validated against tools/<tool>.result.json"
+          }
+        }
+      }
+    },
+    "undo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_actions",
+        "scripts",
+        "file_ops"
+      ],
+      "properties": {
+        "scene_actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scene_path",
+              "undo_label"
+            ],
+            "properties": {
+              "scene_path": {
+                "$ref": "../common.json#/$defs/ResPath"
+              },
+              "undo_label": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "description": "one EditorUndoRedoManager action per scene touched (Ctrl+Z in the scene editor)"
+        },
+        "scripts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "after_sha256"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "../common.json#/$defs/ScriptPath"
+              },
+              "after_sha256": {
+                "$ref": "../common.json#/$defs/Sha256"
+              }
+            }
+          },
+          "description": "scripts edited in the script editor's buffer (Ctrl+Z in the script editor)"
+        },
+        "file_ops": {
+          "type": "array",
+          "items": {
+            "$ref": "../common.json#/$defs/FileOp"
+          },
+          "description": "files created or written outside the Undo history (file-operation ledger)"
+        }
+      }
+    },
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

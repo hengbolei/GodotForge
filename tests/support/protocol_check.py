@@ -39,6 +39,13 @@ def check_recording(lines: list[dict]) -> list[str]:
             if msg["method"] == "tool.invoke" and not negative:
                 problems += [f"{where} {params.get('tool')} args: {e}"
                              for e in schemas.tool_args_errors(params.get("tool", ""), params.get("arguments"))]
+            if msg["method"] == "edit.apply":
+                # every operation of a change group is checked like a tool.invoke ("neg-" marks negative tests)
+                for op in params.get("operations", []):
+                    if not str(op.get("request_id", "")).startswith("neg-"):
+                        problems += [f"{where} edit.apply {op.get('tool')} args: {e}"
+                                     for e in schemas.tool_args_errors(op.get("tool", ""), op.get("arguments"))]
+                negative = negative or any(str(op.get("request_id", "")).startswith("neg-") for op in params.get("operations", []))
             if "id" in msg:
                 pending[msg["id"]] = (msg["method"], params, d)
         else:
@@ -51,11 +58,23 @@ def check_recording(lines: list[dict]) -> list[str]:
             if method == "tool.invoke" and str(params.get("request_id", "")).startswith("neg-") and "error" not in msg:
                 problems.append(f"{where} negative test {params.get('tool')} was accepted by the editor")
                 continue
+            if method == "edit.apply" and any(str(op.get("request_id", "")).startswith("neg-")
+                                              for op in params.get("operations", [])) and "error" not in msg:
+                problems.append(f"{where} edit.apply with a negative-test operation was accepted (must be all-or-nothing)")
+                continue
             if "result" in msg:
                 spec = reg["methods"][method]
                 problems += [f"{where} {method} result: {e}" for e in schemas.errors(spec["result"], msg["result"])]
                 if method == "tool.invoke":
                     problems += [f"{where} {params['tool']} result: {e}"
                                  for e in schemas.tool_result_errors(params["tool"], msg["result"])]
+                if method == "edit.apply":
+                    sent = [op["request_id"] for op in params.get("operations", [])]
+                    got = [r.get("request_id") for r in msg["result"].get("results", [])]
+                    if got != sent:
+                        problems.append(f"{where} edit.apply results {got} do not match the operations {sent}")
+                    for r in msg["result"].get("results", []):
+                        problems += [f"{where} edit.apply {r.get('tool')} result: {e}"
+                                     for e in schemas.tool_result_errors(r.get("tool", ""), r.get("result"))]
     problems += [f"request {k} ({v[0]}) never answered" for k, v in pending.items()]
     return problems

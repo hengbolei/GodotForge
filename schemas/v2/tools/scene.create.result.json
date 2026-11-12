@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/scene.create.result.json",
+  "title": "scene.create result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "path",
+    "sha256",
+    "file_ops",
+    "diff"
+  ],
+  "properties": {
+    "path": {
+      "$ref": "../common.json#/$defs/ResPath"
+    },
+    "sha256": {
+      "$ref": "../common.json#/$defs/Sha256"
+    },
+    "file_ops": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "../common.json#/$defs/FileOp"
+      }
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "scene_create"
+            }
+          }
+        }
+      ],
+      "description": "actual change, as applied"
+    }
+  },
+  "unevaluatedProperties": false
+}
