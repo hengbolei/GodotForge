@@ -15,6 +15,7 @@ from .. import logs, schemas
 from ..ipc.connection import EditorConnection, ToolError
 from ..providers import registry as provider_registry
 from ..providers import to_fn_name
+from . import context as ctxsel
 from .gateway import ToolGateway
 from .suggest import ChangeGroupBuilder
 
@@ -30,11 +31,12 @@ MODE_PROMPTS = {
     "ask": ("当前是问答模式：只能读取，不能修改任何东西。"
             "回答时引用具体的文件路径与行号（如 res://player.gd:12）以及节点路径。"
             "需要看代码时用 script.read，需要看报错时用 errors.read；"
-            "找文件或查“谁引用了某个文件”时用 project.index。"),
+            "找文件或查“谁引用了某个文件”时用 project.index；检查脚本有没有语法或类型错误用 lsp.diagnostics。"),
     "suggest": ("当前是建议模式：可以调用修改工具提出修改，但修改不会立即生效——本轮提出的所有修改组成一个修改组，"
                 "由开发者审查后决定是否应用。提出修改前先读取最新内容（script.read / scene.inspect）。"
                 "script.edit 的 old_text 必须从 script.read 结果中逐字复制（去掉每行开头的行号和制表符），且在文件中只出现一次；"
                 "同一脚本的多处修改可以分多次提出，后一次基于前一次修改后的内容。"
+                "提出脚本修改后，用 lsp.diagnostics 检查修改后的脚本，确认没有引入新的错误。"
                 "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"
                 "提出全部修改后，用一两句话说明改了什么、为什么；引用文件路径与行号。不要声称已经修改完成。"),
     "execute": ("当前是执行模式。修改前先用 scene.inspect 了解场景结构。"
@@ -69,22 +71,36 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         trace["stop"] = "provider_unavailable"
         return trace
     trace["provider"] = provider.id
+    hints = {"context_budget": 32000, "max_tools_per_step": 8, "plan_granularity": "coarse"}
     if hasattr(provider, "profile"):
         prof = provider.profile()
-        trace["profile"] = {**prof.summary(), "strategy_hints": prof.strategy_hints()}
+        hints = prof.strategy_hints()
+        trace["profile"] = {**prof.summary(), "strategy_hints": hints}
     gateway = ToolGateway(conn, session_id, mode)
     builder = None
     if mode == "suggest":
         builder = gateway.proposals = ChangeGroupBuilder(conn, session_id)
-    user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(conn.context, ensure_ascii=False)}\n\n{text}"}
-    messages: list[dict] = [{"role": "system", "content": SYSTEM + MODE_PROMPTS.get(mode, "")}]
-    messages += list(history or [])
+    # A2-4: tools, editor context and history sized to the model profile
+    all_tools = tool_manifest(mode)
+    by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode)}
+    offered, omitted = ctxsel.select_tools([by_fn[t["function"]["name"]] for t in all_tools], mode, hints, text)
+    tools = [t for t in all_tools if by_fn[t["function"]["name"]] in offered]
+    system = SYSTEM + MODE_PROMPTS.get(mode, "") + (ctxsel.OMITTED_NOTE.format(names="、".join(omitted)) if omitted else "")
+    context = ctxsel.compact_context(conn.context, hints)
+    user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(context, ensure_ascii=False)}\n\n{text}"}
+    budget = int(hints.get("context_budget", 32000))
+    fixed = ctxsel.estimate_tokens(tools) + ctxsel.estimate_tokens(system) + ctxsel.estimate_tokens(user_msg["content"])
+    past, hstats = ctxsel.fit_history(list(history or []), max(1000, budget - fixed))
+    messages: list[dict] = [{"role": "system", "content": system}]
+    messages += past
     messages.append(user_msg)
     first_new = len(messages) - 1
-    tools = tool_manifest(mode)
+    trace["context"] = {"budget": budget, "tools_offered": len(offered), "tools_omitted": omitted,
+                        "tool_tokens": ctxsel.estimate_tokens(tools), **hstats, "stubbed_in_run": 0}
     streamer = TextStream(conn, session_id)
     try:
         for _ in range(MAX_TURNS):
+            trace["context"]["stubbed_in_run"] += ctxsel.compact_run(messages, first_new + 1, budget - trace["context"]["tool_tokens"])
             reply = await provider.generate(messages, tools, on_text=streamer if stream else None)
             trace["turns"] += 1
             trace["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0) or 0)

@@ -31,6 +31,7 @@ class MockEditor:
         self.notes: list[tuple[str, dict]] = []           # notifications other than task.event
         self.groups_received: list[dict] = []             # edit.apply / edit.undo params, in order
         self._applied: dict[str, dict] = {}               # group_id -> snapshots for edit.undo
+        self.lsp_port: int | None = None                  # reported in session.hello when set (tests/support/mock_lsp.py)
         self.resume_session = None
         self.resume_seq = 0
         self.ws = None
@@ -48,11 +49,14 @@ class MockEditor:
         info = json.loads(disc.read_text(encoding="utf-8"))
         self.ws = await connect(f"ws://127.0.0.1:{info['port']}")
         self._reader = asyncio.create_task(self._read_loop())
-        hello = await self.request("session.hello", {
-            "protocol_version": "2.4.0-m2", "token": info["token"], "editor_instance_id": self.instance,
+        params = {
+            "protocol_version": "2.5.0-m2", "token": info["token"], "editor_instance_id": self.instance,
             "godot_version": "mock", "project": {"root": self.project_root, "project_id": "mock"},
             "capabilities": [], "resume": {"session_id": self.resume_session,
-                                           "last_sequence": self.resume_seq if self.resume_session else None}})
+                                           "last_sequence": self.resume_seq if self.resume_session else None}}
+        if self.lsp_port:
+            params["language_server"] = {"port": self.lsp_port}
+        hello = await self.request("session.hello", params)
         await self.notify("context.update", self.context())
         return hello
 

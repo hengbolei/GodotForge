@@ -82,6 +82,7 @@
     "message": {
       "type": "string",
       "maxLength": 2000
-    }
+    },
+    "verification": { "$ref": "../common.json#/$defs/Verification" }
   }
 }

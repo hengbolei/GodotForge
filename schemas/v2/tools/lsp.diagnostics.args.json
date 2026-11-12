@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/lsp.diagnostics.args.json",
+  "title": "lsp.diagnostics arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["path"],
+  "properties": {
+    "path": {
+      "description": "res:// path of a GDScript file",
+      "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*\\.gd$", "maxLength": 512
+    }
+  }
+}

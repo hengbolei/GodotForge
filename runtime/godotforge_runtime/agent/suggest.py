@@ -22,6 +22,7 @@ import uuid
 from .. import schemas
 from ..blobs import BlobStore, inline_or_ref
 from ..ipc.connection import ToolError
+from . import verify
 
 EDIT_RISKS = {"edit_script", "create_file", "scene_edit"}
 SCENE_TOOLS = {"node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"}
@@ -65,6 +66,32 @@ def _unified(path: str, before: str, after: str) -> tuple[str, int, int]:
     return text, added, removed
 
 
+async def read_full(conn, path: str) -> str | None:
+    """Full text of a file as the editor sees it (open buffer or disk), or None if it does not exist.
+    script.read pages by lines and prefixes line numbers; the text is rebuilt and checked by hash."""
+    lines: list[str] = []
+    first = None
+    start = 1
+    while True:
+        try:
+            r = await conn.invoke("script.read", {"path": path, "from_line": start}, base_epoch=None)
+        except ToolError as e:
+            if e.gf_code == "INVALID_ARGUMENT" and "not found" in e.message:
+                return None
+            raise
+        first = first or r
+        if r["text"]:
+            lines += [l.split("\t", 1)[1] if "\t" in l else "" for l in r["text"].split("\n")]
+        if r["to_line"] >= r["line_count"]:
+            break
+        start = r["to_line"] + 1
+    body = "\n".join(lines)
+    for candidate in (body + "\n", body):   # script.read drops the final newline; the hash tells which
+        if sha(candidate) == first["sha256"]:
+            return candidate
+    raise ToolError("ENGINE_ERROR", f"无法还原 {path} 的全文（Hash 不一致）")
+
+
 # ---- building a change group ------------------------------------------------------------
 class ChangeGroupBuilder:
     def __init__(self, conn, session_id: str, blobs: BlobStore | None = None):
@@ -91,28 +118,13 @@ class ChangeGroupBuilder:
         """Full text of a file as the editor sees it (open buffer or disk), or None if it does not exist."""
         if path in self.virtual:
             return self.virtual[path]
-        lines: list[str] = []
-        first = None
-        start = 1
-        while True:
-            try:
-                r = await self.conn.invoke("script.read", {"path": path, "from_line": start}, base_epoch=None)
-            except ToolError as e:
-                if e.gf_code == "INVALID_ARGUMENT" and "not found" in e.message:
-                    return None
-                raise ProposalError(e.gf_code, e.message)
-            first = first or r
-            if r["text"]:
-                lines += [l.split("\t", 1)[1] if "\t" in l else "" for l in r["text"].split("\n")]
-            if r["to_line"] >= r["line_count"]:
-                break
-            start = r["to_line"] + 1
-        body = "\n".join(lines)
-        for candidate in (body + "\n", body):   # script.read drops the final newline; the hash tells which
-            if sha(candidate) == first["sha256"]:
-                self.virtual[path] = candidate
-                return candidate
-        raise ProposalError("ENGINE_ERROR", f"无法还原 {path} 的全文（Hash 不一致）")
+        try:
+            text = await read_full(self.conn, path)
+        except ToolError as e:
+            raise ProposalError(e.gf_code, e.message)
+        if text is not None:
+            self.virtual[path] = text
+        return text
 
     async def _scene(self, args: dict) -> str:
         active = (getattr(self.conn, "context", None) or {}).get("active_scene") or ""
@@ -315,6 +327,8 @@ class StepService:
         result = {"step_id": step["step_id"], "state": step["state"], "items": [public_item(i) for i in step["items"]]}
         if message:
             result["message"] = message
+        if step.get("verification") is not None:
+            result["verification"] = step["verification"]
         await self.conn.notify("step.state", {"session_id": step["session_id"], **result})
         return result
 
@@ -331,6 +345,10 @@ class StepService:
                   "undo_label": ("AI: " + step["title"])[:200],
                   "operations": [{"request_id": f"req-{step_id[5:]}-{i['item_id']}", "tool": i["tool"], "arguments": i["arguments"]}
                                  for i in chosen]}
+        scripts = [i["arguments"]["path"] for i in chosen if i["tool"] in ("script.edit", "script.create")
+                   and i["arguments"]["path"].endswith(".gd")]
+        before = await self._texts([p for p in dict.fromkeys(scripts)
+                                    if any(i["tool"] == "script.edit" and i["arguments"]["path"] == p for i in chosen)])
         msg = await self._request("edit.apply", params)
         if "error" in msg:
             err = msg["error"]
@@ -354,7 +372,27 @@ class StepService:
         mismatched = [i["item_id"] for i in chosen if i["mismatch"]]
         note = f"修改组「{step['title']}」已应用" + (f"（去掉了 {', '.join(excluded)}）" if excluded else "") + "。"
         message = f"实际修改与提案不一致：{', '.join(mismatched)}" if mismatched else ""
+        if scripts:
+            step["verification"] = await self._verify(before, list(dict.fromkeys(scripts)))
+            note += " " + verify.describe(step["verification"])
         return await self._finish(step, message, note + (" " + message if message else ""))
+
+    async def _texts(self, paths: list[str]) -> dict[str, str | None]:
+        out: dict[str, str | None] = {}
+        for p in paths:
+            try:
+                out[p] = await read_full(self.conn, p)
+            except ToolError:
+                out[p] = None
+        return out
+
+    async def _verify(self, before: dict[str, str | None], paths: list[str]) -> dict:
+        """A2-3: check every edited / created script with the editor's language server."""
+        try:
+            after = {p: t for p, t in (await self._texts(paths)).items() if t is not None}
+            return await verify.verify_scripts(self.conn, before, after)
+        except Exception as e:   # verification must never turn an applied change into a failure
+            return {"available": False, "message": f"验证出错：{type(e).__name__}: {e}"[:2000], "scripts": []}
 
     async def reject(self, session_id: str, step_id: str, reason: str = "") -> dict:
         step = self._load(session_id, step_id, "PROPOSED")

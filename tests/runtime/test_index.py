@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import sqlite3
 
@@ -151,7 +152,7 @@ def test_project_index_before_any_scan(env):
 
     conn = Conn()
     conn.store.index = ProjectIndex(_mem())
-    r = runtime_tools.run("project.index", conn, {})
+    r = asyncio.run(runtime_tools.run("project.index", conn, {}))
     assert r == {"new_epoch": 3, "indexed": False, "revision": None, "total": 0, "truncated": False, "files": []}
     assert not schemas.tool_result_errors("project.index", r)
 

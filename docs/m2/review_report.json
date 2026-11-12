@@ -26,7 +26,7 @@
       "ok": true
     },
     {
-      "detail": "item-1 · 修改 res://m2_review/probe.gd（+1 -1 行）\n--- res://m2_review/probe.gd\n+++ res://m2_review/probe.gd\n@@ -1,3 +1,3 @@\n extends Node\n \n-var hp := 3\n+var hp := 10\n",
+      "detail": "item-1 · 修改 res://m2_review/probe.gd（+1 -2 行）\n--- res://m2_review/probe.gd\n+++ res://m2_review/probe.gd\n@@ -1,4 +1,3 @@\n extends Node\n \n-var hp := 3\n-var broken: int = \"x\"\n+var hp := 10\n",
       "name": "查看: bottom panel shows the script diff",
       "ok": true
     },
@@ -60,6 +60,34 @@
       "ok": true
     },
     {
+      "detail": {
+        "available": true,
+        "scripts": [
+          {
+            "diagnostics": [],
+            "errors_after": 0.0,
+            "errors_before": 1.0,
+            "path": "res://m2_review/probe.gd",
+            "warnings_after": 0.0
+          },
+          {
+            "diagnostics": [],
+            "errors_after": 0.0,
+            "errors_before": null,
+            "path": "res://m2_review/helper.gd",
+            "warnings_after": 0.0
+          }
+        ]
+      },
+      "name": "verified by the language server: probe.gd error fixed, new helper.gd clean",
+      "ok": true
+    },
+    {
+      "detail": "验证：res://m2_review/probe.gd：应用前 1 个错误，应用后 0 个错误\nres://m2_review/helper.gd：新文件，应用后 0 个错误",
+      "name": "card shows the verification",
+      "ok": true
+    },
+    {
       "detail": null,
       "name": "撤销这组修改 pressed",
       "ok": true
@@ -71,6 +99,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T09:03:38",
+  "generated_at": "2026-11-12T12:22:13",
   "ok": true
 }

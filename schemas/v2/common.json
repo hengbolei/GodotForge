@@ -88,6 +88,43 @@
                           "root_type": { "$ref": "#/$defs/ClassName" }, "root_name": { "$ref": "#/$defs/NodeName" } } }
       ]
     },
+    "Diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "column", "severity", "message"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "severity": { "enum": ["error", "warning", "info", "hint"] },
+        "message": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "Verification": {
+      "description": "After applying a change group: GDScript diagnostics of every script it edited or created, from the editor's language server (A2-3). available=false means not verified - never 'no errors'.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "scripts"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "message": { "type": "string", "maxLength": 2000 },
+        "scripts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "errors_before", "errors_after", "warnings_after", "diagnostics"],
+            "properties": {
+              "path": { "$ref": "#/$defs/ScriptPath" },
+              "errors_before": { "type": ["integer", "null"], "minimum": 0, "description": "null for a new file" },
+              "errors_after": { "type": "integer", "minimum": 0 },
+              "warnings_after": { "type": "integer", "minimum": 0 },
+              "diagnostics": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Diagnostic" }, "description": "errors after applying (first 20)" }
+            }
+          }
+        }
+      }
+    },
     "UidRef": { "type": "string", "pattern": "^uid://[A-Za-z0-9_]+$", "maxLength": 64, "description": "Godot resource uid" },
     "DepRef": { "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "$ref": "#/$defs/UidRef" } ], "description": "a referenced resource: res:// path, or uid:// when only the uid is written" },
     "IndexRevision": { "type": "string", "pattern": "^rev-[0-9a-f]{16}$", "description": "SHA-256 over the sorted (path, sha256) pairs of the index, first 16 hex digits" },

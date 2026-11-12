@@ -9,7 +9,7 @@ signal disconnected()
 signal request_received(id: String, method: String, params: Dictionary)
 signal notification_received(method: String, params: Dictionary)
 
-const PROTOCOL_VERSION := "2.4.0-m2"
+const PROTOCOL_VERSION := "2.5.0-m2"
 const BUFFER_SIZE := 4 * 1024 * 1024
 const RETRY_SECONDS := 3.0
 
@@ -157,6 +157,7 @@ func _send_hello() -> void:
 		"editor_instance_id": editor_instance_id,
 		"godot_version": Engine.get_version_info().get("string", ""),
 		"project": {"root": project_root, "project_id": ProjectSettings.get_setting("application/config/name", "")},
+		"language_server": {"port": int(EditorInterface.get_editor_settings().get_setting("network/language_server/remote_port"))},
 		"capabilities": ["undo_redo"],
 		"resume": {"session_id": resume_session_id,
 			"last_sequence": resume_sequence if resume_session_id != null else null},

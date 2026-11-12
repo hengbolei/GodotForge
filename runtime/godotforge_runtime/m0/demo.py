@@ -155,9 +155,9 @@ async def run_demo(conn: EditorConnection) -> dict:
                   "entry": index.entry(SCENE) if index else None, "disk_sha256": disk_sha})
     ok_all = ok_all and ok
     if index is not None:
-        refs = runtime_tools.run("project.index", conn, {"references": "res://addons/godotforge/ipc_client.gd"})
-        cfg_refs = runtime_tools.run("project.index", conn, {"references": "res://addons/godotforge/plugin.cfg"})
-        gds = runtime_tools.run("project.index", conn, {"path_prefix": "res://addons/godotforge/", "extension": "gd", "limit": 3})
+        refs = await runtime_tools.run("project.index", conn, {"references": "res://addons/godotforge/ipc_client.gd"})
+        cfg_refs = await runtime_tools.run("project.index", conn, {"references": "res://addons/godotforge/plugin.cfg"})
+        gds = await runtime_tools.run("project.index", conn, {"path_prefix": "res://addons/godotforge/", "extension": "gd", "limit": 3})
         ok = (not schemas.tool_result_errors("project.index", refs)
               and [f["path"] for f in refs["files"]] == ["res://addons/godotforge/plugin.gd"]
               and "res://project.godot" in [f["path"] for f in cfg_refs["files"]]

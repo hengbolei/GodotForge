@@ -21,6 +21,7 @@ from godotforge_runtime.providers import registry as provider_registry  # noqa: 
 from godotforge_runtime.storage import Store  # noqa: E402
 from godotforge_runtime.config import project_dir  # noqa: E402
 from support.mock_editor import MockEditor  # noqa: E402
+from support.mock_lsp import MockLsp  # noqa: E402
 from support.protocol_check import check_recording  # noqa: E402
 
 PLAYER_GD = "extends CharacterBody2D\n\nvar speed := 200\n\nfunc _physics_process(delta):\n\tvelocity = Vector2.ZERO\n\tmove_and_slide()\n"
@@ -37,8 +38,9 @@ def env(tmp_path, monkeypatch):
     provider_registry.reset()
 
 
-def run(env: Path, script: list[dict], body):
-    """Start the Runtime in-process with a Fake Provider, run body(editor, fake), then check all traffic."""
+def run(env: Path, script: list[dict], body, lsp: bool = False):
+    """Start the Runtime in-process with a Fake Provider, run body(editor, fake), then check all traffic.
+    lsp: also start a mock GDScript language server (editor.lsp) and report its port in the handshake."""
     fake = FakeProvider(script)
     provider_registry.install(fake)
 
@@ -46,12 +48,17 @@ def run(env: Path, script: list[dict], body):
         rt = asyncio.create_task(amain("serve", "test", None))
         editor = MockEditor(env, "test")
         editor.scripts["res://player.gd"] = PLAYER_GD
+        editor.lsp = MockLsp() if lsp else None
+        if editor.lsp is not None:
+            editor.lsp_port = await editor.lsp.start()
         try:
             await editor.connect()
             await body(editor, fake)
         finally:
             if editor.ws is not None:
                 await editor.disconnect()
+            if editor.lsp is not None:
+                await editor.lsp.stop()
             rt.cancel()
             await asyncio.gather(rt, return_exceptions=True)
 
@@ -83,7 +90,9 @@ def test_ask_session_reads_code_and_answers(env):
         answer = "".join(e.get("text", "") for e in ed.events if e["type"] == "text_delta")
         assert "res://player.gd:6" in answer
         # the model saw only read tools, and the script text with line numbers
-        assert set(fake.calls[0]["tools"]) == {"editor__context", "scene__inspect", "node__inspect", "script__read", "errors__read", "project__index"}
+        # (the fake profile is a 32k-context "normal" model: editor.context is left out, the context is in the question)
+        assert set(fake.calls[0]["tools"]) == {"scene__inspect", "node__inspect", "script__read", "errors__read",
+                                               "project__index", "lsp__diagnostics"}
         tool_msgs = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"]
         assert "6\t\tvelocity = Vector2.ZERO" in json.loads(tool_msgs[1]["content"])["text"]
 

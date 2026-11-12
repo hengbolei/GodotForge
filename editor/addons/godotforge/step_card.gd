@@ -40,6 +40,10 @@ func update_step(result: Dictionary) -> void:
 		return
 	step["state"] = str(result.get("state", step.get("state", "")))
 	step["message"] = str(result.get("message", ""))
+	if result.has("verification"):
+		step["verification"] = result["verification"]
+	elif step["state"] != "APPLIED":
+		step.erase("verification")
 	for updated in result.get("items", []):
 		for i in step["items"].size():
 			if step["items"][i]["item_id"] == updated["item_id"]:
@@ -62,6 +66,34 @@ func item(item_id: String) -> Dictionary:
 		if it["item_id"] == item_id:
 			return it
 	return {}
+
+
+## A2-3: what the GDScript language server said about the scripts after applying ("" if not checked).
+func verification_text() -> String:
+	var v = step.get("verification")
+	if not (v is Dictionary):
+		return ""
+	if not v.get("available", false):
+		return "未能验证脚本：%s" % str(v.get("message", "语言服务不可用"))
+	var lines: PackedStringArray = []
+	for s in v.get("scripts", []):
+		var before := "新文件" if s.get("errors_before") == null else "应用前 %d 个错误" % int(s["errors_before"])
+		var line := "%s：%s，应用后 %d 个错误" % [str(s["path"]), before, int(s["errors_after"])]
+		var diags: Array = s.get("diagnostics", [])
+		if not diags.is_empty():
+			line += "（第 %d 行：%s）" % [int(diags[0]["line"]), str(diags[0]["message"])]
+		lines.append(line)
+	return ("验证：" + "\n".join(lines)) if not lines.is_empty() else ""
+
+
+func verification_ok() -> bool:
+	var v = step.get("verification")
+	if not (v is Dictionary) or not v.get("available", false):
+		return false
+	for s in v.get("scripts", []):
+		if int(s["errors_after"]) > 0:
+			return false
+	return true
 
 
 # ---- test helpers (the same paths a click takes) ------------------------------------------
@@ -132,6 +164,14 @@ func _render() -> void:
 		view.pressed.connect(func(): diff_requested.emit(captured))
 		row.add_child(view)
 		box.add_child(row)
+
+	var check := verification_text()
+	if not check.is_empty():
+		var v := Label.new()
+		v.text = check
+		v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6) if verification_ok() else Color(1.0, 0.65, 0.3))
+		box.add_child(v)
 
 	var lines: PackedStringArray = []
 	if not mismatched.is_empty():

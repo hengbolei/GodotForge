@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/lsp.diagnostics.result.json",
+  "title": "lsp.diagnostics result",
+  "allOf": [ { "$ref": "../common.json#/$defs/ToolResultBase" } ],
+  "type": "object",
+  "required": ["path", "available", "source"],
+  "properties": {
+    "path": { "$ref": "../common.json#/$defs/ScriptPath" },
+    "available": { "type": "boolean", "description": "false: the language server could not be reached; the script was NOT checked" },
+    "source": { "enum": ["editor", "proposal"], "description": "editor: the text the editor has now (open buffer or disk); proposal: the text after this turn's proposed edits (suggest mode)" },
+    "error_count": { "type": "integer", "minimum": 0 },
+    "warning_count": { "type": "integer", "minimum": 0 },
+    "diagnostics": { "type": "array", "maxItems": 50, "items": { "$ref": "../common.json#/$defs/Diagnostic" } },
+    "truncated": { "type": "boolean" },
+    "message": { "type": "string", "maxLength": 2000 }
+  },
+  "unevaluatedProperties": false
+}

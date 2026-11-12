@@ -1,6 +1,6 @@
 {
   "$comment": "GodotForge protocol registry: the single source for method and tool definitions. Runtime builds its tool manifest and validators from this file; contract tests check that both sides follow it.",
-  "protocol_version": "2.4.0-m2",
+  "protocol_version": "2.5.0-m2",
   "schema_version": "2.0",
   "methods": {
     "session.hello":   { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
@@ -69,6 +69,9 @@
     "project.index":     { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
                            "description": "查询工程文件索引：按目录、扩展名筛选，或查找引用了某个文件的场景 / 脚本 / 资源（例如哪些场景用了 player.gd）。",
                            "args": "tools/project.index.args.json", "result": "tools/project.index.result.json" },
+    "lsp.diagnostics":   { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
+                           "description": "用编辑器内置的 GDScript 语言服务检查脚本，返回报错与警告（行号、消息）。建议模式下检查的是加上本轮已提出修改之后的内容，可在提出修改后用它确认没有引入新错误。",
+                           "args": "tools/lsp.diagnostics.args.json", "result": "tools/lsp.diagnostics.result.json" },
     "node.add":          { "executor": "editor", "risk_class": "scene_edit", "model_visible": true, "modes": ["suggest", "execute"],
                            "description": "在场景中添加子节点（进入编辑器撤销历史）。",
                            "args": "tools/node.add.args.json", "result": "tools/node.add.result.json" },

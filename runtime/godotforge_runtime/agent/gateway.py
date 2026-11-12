@@ -99,7 +99,13 @@ class ToolGateway:
         if spec.get("executor") == "runtime":
             if store is not None:
                 store.begin_tool_request(rid, self.session_id, name, digest)
-            outcome = runtime_tools.run(name, self.conn, args)
+            try:
+                outcome = await runtime_tools.run(name, self.conn, args, self)
+            except ToolError as e:
+                outcome = {"error": e.gf_code, "message": e.message}
+                if store is not None:
+                    store.finish_tool_request(rid, "failed", outcome)
+                return outcome
             self._check_result(name, outcome)
             if store is not None:
                 store.finish_tool_request(rid, "done", outcome)

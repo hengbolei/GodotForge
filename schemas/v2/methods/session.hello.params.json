@@ -45,6 +45,15 @@
         }
       }
     },
+    "language_server": {
+      "description": "The editor's built-in GDScript language server (editor settings network/language_server/*). The Runtime only ever connects to it on 127.0.0.1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port"],
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
     "capabilities": {
       "type": "array",
       "items": {

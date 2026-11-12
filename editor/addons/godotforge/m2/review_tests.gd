@@ -6,7 +6,7 @@ extends RefCounted
 
 const DIR := "res://m2_review"
 const PROBE := "res://m2_review/probe.gd"
-const PROBE_TEXT := "extends Node\n\nvar hp := 3\n"
+const PROBE_TEXT := "extends Node\n\nvar hp := 3\nvar broken: int = \"x\"\n"   # a real type error, fixed by the proposal
 const HELPER := "res://m2_review/helper.gd"
 const SCENE := "res://m2_review/review.tscn"
 
@@ -92,6 +92,16 @@ func run() -> Dictionary:
 		_buffer().contains("var hp := 10") and FileAccess.file_exists(HELPER) and not root.has_node("Marker"))
 	_check("no item flagged as differing from its proposal",
 		card.step.get("items", []).all(func(it): return not it.get("mismatch", false)))
+	# A2-3: the Runtime asked this editor's GDScript language server about both scripts
+	var v: Dictionary = card.step.get("verification", {})
+	var by := {}
+	for s in v.get("scripts", []):
+		by[s["path"]] = s
+	_check("verified by the language server: probe.gd error fixed, new helper.gd clean",
+		v.get("available", false) and by.has(PROBE) and int(by[PROBE]["errors_before"]) == 1
+		and int(by[PROBE]["errors_after"]) == 0 and by.has(HELPER) and by[HELPER]["errors_before"] == null
+		and int(by[HELPER]["errors_after"]) == 0 and card.verification_ok(), v)
+	_check("card shows the verification", card.verification_text().contains("应用后 0 个错误"), card.verification_text())
 
 	if DisplayServer.get_name() != "headless":
 		# the dock shares a tab container with the Inspector: bring it to the front for the picture

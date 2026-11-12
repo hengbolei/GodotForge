@@ -1,9 +1,10 @@
 [
   {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://m2_review/probe.gd"}}]},
   {"tool_calls": [
-    {"name": "script.edit", "arguments": {"path": "res://m2_review/probe.gd", "old_text": "var hp := 3\n", "new_text": "var hp := 10\n"}},
+    {"name": "script.edit", "arguments": {"path": "res://m2_review/probe.gd", "old_text": "var hp := 3\nvar broken: int = \"x\"\n", "new_text": "var hp := 10\n"}},
     {"name": "script.create", "arguments": {"path": "res://m2_review/helper.gd", "content": "extends Node\n\n\nfunc help() -> void:\n\tpass\n"}},
     {"name": "node.add", "arguments": {"parent_path": ".", "type": "Node2D", "name": "Marker"}}
   ]},
+  {"tool_calls": [{"name": "lsp.diagnostics", "arguments": {"path": "res://m2_review/probe.gd"}}]},
   {"text": "已提出 3 处修改：把 res://m2_review/probe.gd:3 的 hp 改为 10，新建辅助脚本，并添加 Marker 节点。请审查。", "chunk": 8}
 ]
