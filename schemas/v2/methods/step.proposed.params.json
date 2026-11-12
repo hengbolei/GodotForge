@@ -95,7 +95,43 @@
         }
       },
       "description": "which undo mechanisms applying this group will involve (shown to the developer)"
+    },
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "plan_step": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based index of the plan step this group belongs to"
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "ask",
+            "auto"
+          ],
+          "description": "ask: waits for the developer; auto: applied at once (step.state APPLIED follows)"
+        },
+        "checkpoint": {
+          "enum": [
+            "CP-SCOPE",
+            "CP-IMPACT"
+          ],
+          "description": "why the developer is asked beyond the normal review"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "description": "execute mode: the PolicyEngine's decision for this group"
     }
   },
-  "description": "A change group proposed in suggest mode; the session waits for the developer (step.apply / reject / takeover)."
+  "description": "A change group for review: one answer in suggest mode, one plan step in execute mode. The session waits for step.apply / reject / skip / takeover unless policy.level is auto. Re-sent unchanged when the editor reconnects while it is still waiting."
 }

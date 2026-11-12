@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/ask.state.params.json",
+  "title": "ask.state params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "question_id",
+    "state"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "question_id": {
+      "$ref": "../common.json#/$defs/QuestionId"
+    },
+    "state": {
+      "enum": [
+        "ANSWERED",
+        "CANCELLED"
+      ],
+      "description": "the card can be closed"
+    }
+  }
+}

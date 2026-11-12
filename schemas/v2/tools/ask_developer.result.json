@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/ask_developer.result.json",
+  "title": "ask_developer result",
+  "description": "The developer's answer (the session waits; no timeout). At least one of option_id / text is set.",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "question_id",
+    "option_id",
+    "text"
+  ],
+  "properties": {
+    "question_id": {
+      "$ref": "../common.json#/$defs/QuestionId"
+    },
+    "option_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "free text ('' if none)"
+    }
+  },
+  "unevaluatedProperties": false
+}

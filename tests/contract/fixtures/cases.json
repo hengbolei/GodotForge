@@ -1090,5 +1090,1120 @@
    "offset": 0,
    "length": 8388608
   }
+ },
+ {
+  "name": "m3 plan.propose args",
+  "tool_args": "plan.propose",
+  "valid": true,
+  "instance": {
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "title": "加输入动作",
+     "files": [
+      "res://project.godot"
+     ]
+    },
+    {
+     "title": "实现冲刺",
+     "detail": "在 player.gd 里",
+     "files": [
+      "res://scripts/player.gd"
+     ]
+    }
+   ],
+   "acceptance": [
+    "按 Shift 时角色冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.propose without steps",
+  "tool_args": "plan.propose",
+  "valid": false,
+  "instance": {
+   "summary": "给玩家加冲刺",
+   "steps": [],
+   "acceptance": [
+    "按 Shift 时角色冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.propose without acceptance",
+  "tool_args": "plan.propose",
+  "valid": false,
+  "instance": {
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "title": "加输入动作",
+     "files": [
+      "res://project.godot"
+     ]
+    },
+    {
+     "title": "实现冲刺",
+     "detail": "在 player.gd 里",
+     "files": [
+      "res://scripts/player.gd"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.propose step file outside res://",
+  "tool_args": "plan.propose",
+  "valid": false,
+  "instance": {
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "title": "x",
+     "files": [
+      "C:/x.gd"
+     ]
+    }
+   ],
+   "acceptance": [
+    "按 Shift 时角色冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.propose 13 steps",
+  "tool_args": "plan.propose",
+  "valid": false,
+  "instance": {
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    },
+    {
+     "title": "s",
+     "files": []
+    }
+   ],
+   "acceptance": [
+    "按 Shift 时角色冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.propose result confirmed",
+  "tool_result": "plan.propose",
+  "valid": true,
+  "instance": {
+   "new_epoch": 3,
+   "plan_id": "plan-ab12",
+   "decision": "confirmed"
+  }
+ },
+ {
+  "name": "m3 plan.propose result revision",
+  "tool_result": "plan.propose",
+  "valid": true,
+  "instance": {
+   "new_epoch": 3,
+   "plan_id": "plan-ab12",
+   "decision": "revision_requested",
+   "feedback": "不要改 HUD"
+  }
+ },
+ {
+  "name": "m3 plan.propose result bad decision",
+  "tool_result": "plan.propose",
+  "valid": false,
+  "instance": {
+   "new_epoch": 3,
+   "plan_id": "plan-ab12",
+   "decision": "ok"
+  }
+ },
+ {
+  "name": "m3 ask_developer args",
+  "tool_args": "ask_developer",
+  "valid": true,
+  "instance": {
+   "question": "冲刺用什么触发？",
+   "options": [
+    {
+     "id": "shift",
+     "label": "按住 Shift",
+     "pros": "常见"
+    },
+    {
+     "id": "double_tap",
+     "label": "双击方向键",
+     "cons": "容易误触"
+    }
+   ],
+   "recommended": "shift",
+   "checkpoint": "CP-DECISION",
+   "context_refs": [
+    "res://scripts/player.gd"
+   ]
+  }
+ },
+ {
+  "name": "m3 ask_developer one option",
+  "tool_args": "ask_developer",
+  "valid": false,
+  "instance": {
+   "question": "冲刺用什么触发？",
+   "options": [
+    {
+     "id": "shift",
+     "label": "按住 Shift",
+     "pros": "常见"
+    }
+   ],
+   "recommended": "shift",
+   "checkpoint": "CP-DECISION",
+   "context_refs": [
+    "res://scripts/player.gd"
+   ]
+  }
+ },
+ {
+  "name": "m3 ask_developer five options",
+  "tool_args": "ask_developer",
+  "valid": false,
+  "instance": {
+   "question": "冲刺用什么触发？",
+   "options": [
+    {
+     "id": "o0",
+     "label": "x"
+    },
+    {
+     "id": "o1",
+     "label": "x"
+    },
+    {
+     "id": "o2",
+     "label": "x"
+    },
+    {
+     "id": "o3",
+     "label": "x"
+    },
+    {
+     "id": "o4",
+     "label": "x"
+    }
+   ],
+   "recommended": "shift",
+   "checkpoint": "CP-DECISION",
+   "context_refs": [
+    "res://scripts/player.gd"
+   ]
+  }
+ },
+ {
+  "name": "m3 ask_developer policy checkpoint not allowed",
+  "tool_args": "ask_developer",
+  "valid": false,
+  "instance": {
+   "question": "冲刺用什么触发？",
+   "options": [
+    {
+     "id": "shift",
+     "label": "按住 Shift",
+     "pros": "常见"
+    },
+    {
+     "id": "double_tap",
+     "label": "双击方向键",
+     "cons": "容易误触"
+    }
+   ],
+   "recommended": "shift",
+   "checkpoint": "CP-PLAN",
+   "context_refs": [
+    "res://scripts/player.gd"
+   ]
+  }
+ },
+ {
+  "name": "m3 ask_developer result option",
+  "tool_result": "ask_developer",
+  "valid": true,
+  "instance": {
+   "new_epoch": 1,
+   "question_id": "q-1a",
+   "option_id": "shift",
+   "text": ""
+  }
+ },
+ {
+  "name": "m3 ask_developer result free text",
+  "tool_result": "ask_developer",
+  "valid": true,
+  "instance": {
+   "new_epoch": 1,
+   "question_id": "q-1a",
+   "option_id": null,
+   "text": "用空格"
+  }
+ },
+ {
+  "name": "m3 ask_developer result without text field",
+  "tool_result": "ask_developer",
+  "valid": false,
+  "instance": {
+   "new_epoch": 1,
+   "question_id": "q-1a",
+   "option_id": "shift"
+  }
+ },
+ {
+  "name": "m3 input.configure args",
+  "tool_args": "input.configure",
+  "valid": true,
+  "instance": {
+   "action": "dash",
+   "events": [
+    {
+     "type": "key",
+     "key": "Shift"
+    },
+    {
+     "type": "mouse_button",
+     "button": "right"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m3 input.configure bad action name",
+  "tool_args": "input.configure",
+  "valid": false,
+  "instance": {
+   "action": "Dash Action",
+   "events": [
+    {
+     "type": "key",
+     "key": "Shift"
+    },
+    {
+     "type": "mouse_button",
+     "button": "right"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m3 input.configure no events",
+  "tool_args": "input.configure",
+  "valid": false,
+  "instance": {
+   "action": "dash",
+   "events": []
+  }
+ },
+ {
+  "name": "m3 input.configure unknown event type",
+  "tool_args": "input.configure",
+  "valid": false,
+  "instance": {
+   "action": "dash",
+   "events": [
+    {
+     "type": "touch",
+     "index": 0
+    }
+   ]
+  }
+ },
+ {
+  "name": "m3 input.configure result",
+  "tool_result": "input.configure",
+  "valid": true,
+  "instance": {
+   "new_epoch": 2,
+   "action": "dash",
+   "created": true,
+   "file_ops": [
+    {
+     "op": "write",
+     "path": "res://project.godot",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "diff": {
+    "kind": "input_action",
+    "action": "dash",
+    "events_before": [],
+    "events_after": [
+     "Shift",
+     "鼠标右键"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m3 input.configure result with wrong diff kind",
+  "tool_result": "input.configure",
+  "valid": false,
+  "instance": {
+   "new_epoch": 2,
+   "action": "dash",
+   "created": true,
+   "file_ops": [
+    {
+     "op": "write",
+     "path": "res://project.godot",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "diff": {
+    "kind": "project_setting",
+    "name": "x/y",
+    "old": null,
+    "new": {
+     "type": "int",
+     "value": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "m3 project_setting.set args",
+  "tool_args": "project_setting.set",
+  "valid": true,
+  "instance": {
+   "name": "display/window/size/viewport_width",
+   "value": {
+    "type": "int",
+    "value": 1280
+   }
+  }
+ },
+ {
+  "name": "m3 project_setting.set autoload refused",
+  "tool_args": "project_setting.set",
+  "valid": false,
+  "instance": {
+   "name": "autoload/game",
+   "value": {
+    "type": "int",
+    "value": 1280
+   }
+  }
+ },
+ {
+  "name": "m3 project_setting.set input refused",
+  "tool_args": "project_setting.set",
+  "valid": false,
+  "instance": {
+   "name": "input/dash",
+   "value": {
+    "type": "int",
+    "value": 1280
+   }
+  }
+ },
+ {
+  "name": "m3 project_setting.set untyped value",
+  "tool_args": "project_setting.set",
+  "valid": false,
+  "instance": {
+   "name": "display/window/size/viewport_width",
+   "value": 1280
+  }
+ },
+ {
+  "name": "m3 project_setting.set result",
+  "tool_result": "project_setting.set",
+  "valid": true,
+  "instance": {
+   "new_epoch": 2,
+   "name": "display/window/size/viewport_width",
+   "old": {
+    "type": "int",
+    "value": 1152
+   },
+   "new": {
+    "type": "int",
+    "value": 1280
+   },
+   "file_ops": [
+    {
+     "op": "write",
+     "path": "res://project.godot",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "diff": {
+    "kind": "project_setting",
+    "name": "display/window/size/viewport_width",
+    "old": {
+     "type": "int",
+     "value": 1152
+    },
+    "new": {
+     "type": "int",
+     "value": 1280
+    }
+   }
+  }
+ },
+ {
+  "name": "m3 plan.proposed",
+  "schema": "methods/plan.proposed.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "index": 1,
+     "title": "加输入动作",
+     "files": [
+      "res://project.godot"
+     ],
+     "status": "pending"
+    },
+    {
+     "index": 2,
+     "title": "实现冲刺",
+     "files": [
+      "res://scripts/player.gd"
+     ],
+     "status": "pending"
+    }
+   ],
+   "acceptance": [
+    "按 Shift 冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.proposed bad plan id",
+  "schema": "methods/plan.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "p1",
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "index": 1,
+     "title": "加输入动作",
+     "files": [
+      "res://project.godot"
+     ],
+     "status": "pending"
+    },
+    {
+     "index": 2,
+     "title": "实现冲刺",
+     "files": [
+      "res://scripts/player.gd"
+     ],
+     "status": "pending"
+    }
+   ],
+   "acceptance": [
+    "按 Shift 冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.proposed step without status",
+  "schema": "methods/plan.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "summary": "给玩家加冲刺",
+   "steps": [
+    {
+     "index": 1,
+     "title": "x",
+     "files": []
+    }
+   ],
+   "acceptance": [
+    "按 Shift 冲刺"
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.state",
+  "schema": "methods/plan.state.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "state": "CONFIRMED",
+   "steps": [
+    {
+     "index": 1,
+     "title": "加输入动作",
+     "files": [
+      "res://project.godot"
+     ],
+     "status": "running"
+    },
+    {
+     "index": 2,
+     "title": "实现冲刺",
+     "files": [
+      "res://scripts/player.gd"
+     ],
+     "status": "pending"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m3 plan.state unknown state",
+  "schema": "methods/plan.state.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "state": "DONE"
+  }
+ },
+ {
+  "name": "m3 plan.confirm",
+  "schema": "methods/plan.confirm.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m3 plan.confirm from the model",
+  "schema": "methods/plan.confirm.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   }
+  }
+ },
+ {
+  "name": "m3 plan.confirm without origin",
+  "schema": "methods/plan.confirm.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12"
+  }
+ },
+ {
+  "name": "m3 plan.revise",
+  "schema": "methods/plan.revise.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "feedback": "先不要改 HUD"
+  }
+ },
+ {
+  "name": "m3 plan.revise without feedback",
+  "schema": "methods/plan.revise.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m3 plan.reject",
+  "schema": "methods/plan.reject.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "plan_id": "plan-ab12",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "reason": "不做了"
+  }
+ },
+ {
+  "name": "m3 plan result",
+  "schema": "methods/plan.result.json",
+  "valid": true,
+  "instance": {
+   "plan_id": "plan-ab12",
+   "state": "CONFIRMED"
+  }
+ },
+ {
+  "name": "m3 ask.question",
+  "schema": "methods/ask.question.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "checkpoint": "CP-DECISION",
+   "question": "冲刺用什么触发？",
+   "options": [
+    {
+     "id": "shift",
+     "label": "按住 Shift",
+     "pros": "常见"
+    },
+    {
+     "id": "double_tap",
+     "label": "双击方向键",
+     "cons": "容易误触"
+    }
+   ],
+   "recommended": "shift",
+   "allow_free_text": true,
+   "context_refs": [
+    "res://scripts/player.gd"
+   ]
+  }
+ },
+ {
+  "name": "m3 ask.question without checkpoint",
+  "schema": "methods/ask.question.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "question": "冲刺用什么触发？",
+   "options": [
+    {
+     "id": "shift",
+     "label": "按住 Shift",
+     "pros": "常见"
+    },
+    {
+     "id": "double_tap",
+     "label": "双击方向键",
+     "cons": "容易误触"
+    }
+   ],
+   "recommended": "shift",
+   "allow_free_text": true,
+   "context_refs": [
+    "res://scripts/player.gd"
+   ]
+  }
+ },
+ {
+  "name": "m3 ask.answer option",
+  "schema": "methods/ask.answer.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "option_id": "shift"
+  }
+ },
+ {
+  "name": "m3 ask.answer free text",
+  "schema": "methods/ask.answer.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "text": "用空格"
+  }
+ },
+ {
+  "name": "m3 ask.answer empty",
+  "schema": "methods/ask.answer.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m3 ask.answer from the model",
+  "schema": "methods/ask.answer.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "option_id": "shift"
+  }
+ },
+ {
+  "name": "m3 ask.state",
+  "schema": "methods/ask.state.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "state": "CANCELLED"
+  }
+ },
+ {
+  "name": "m3 ask result",
+  "schema": "methods/ask.result.json",
+  "valid": true,
+  "instance": {
+   "question_id": "q-1a",
+   "state": "ANSWERED"
+  }
+ },
+ {
+  "name": "m3 step.skip",
+  "schema": "methods/step.skip.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "step_id": "step-1",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m3 step.skip without origin",
+  "schema": "methods/step.skip.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "step_id": "step-1"
+  }
+ },
+ {
+  "name": "m3 step.state skipped",
+  "schema": "methods/step.state.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "step_id": "step-1",
+   "state": "SKIPPED"
+  }
+ },
+ {
+  "name": "m3 step.proposed in a plan",
+  "schema": "methods/step.proposed.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "step_id": "step-1",
+   "title": "实现冲刺",
+   "undo_scope": {
+    "scene": false,
+    "script": true,
+    "files": false
+   },
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.edit",
+     "summary": "修改 res://scripts/player.gd",
+     "status": "proposed"
+    }
+   ],
+   "plan_id": "plan-ab12",
+   "plan_step": 2,
+   "policy": {
+    "level": "ask",
+    "checkpoint": "CP-SCOPE",
+    "reason": "res://scripts/hud.gd 不在计划内"
+   }
+  }
+ },
+ {
+  "name": "m3 step.proposed with unknown policy level",
+  "schema": "methods/step.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "step_id": "step-1",
+   "title": "实现冲刺",
+   "undo_scope": {
+    "scene": false,
+    "script": true,
+    "files": false
+   },
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.edit",
+     "summary": "修改 res://scripts/player.gd",
+     "status": "proposed"
+    }
+   ],
+   "plan_id": "plan-ab12",
+   "plan_step": 2,
+   "policy": {
+    "level": "never"
+   }
+  }
+ },
+ {
+  "name": "m3 step.proposed plan_step 0",
+  "schema": "methods/step.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "step_id": "step-1",
+   "title": "实现冲刺",
+   "undo_scope": {
+    "scene": false,
+    "script": true,
+    "files": false
+   },
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.edit",
+     "summary": "修改 res://scripts/player.gd",
+     "status": "proposed"
+    }
+   ],
+   "plan_id": "plan-ab12",
+   "plan_step": 0,
+   "policy": {
+    "level": "ask",
+    "checkpoint": "CP-SCOPE",
+    "reason": "res://scripts/hud.gd 不在计划内"
+   }
+  }
+ },
+ {
+  "name": "m3 policy result with autonomy",
+  "schema": "methods/policy.result.json",
+  "valid": true,
+  "instance": {
+   "egress": {
+    "mode": "confirm",
+    "granted": []
+   },
+   "autonomy": {
+    "project": {
+     "scene_edit": "auto"
+    },
+    "user": {},
+    "effective": {
+     "edit_current_script": "ask",
+     "edit_other_script": "ask",
+     "create_file": "ask",
+     "scene_edit": "auto",
+     "modify_project_godot": "ask",
+     "autoload_change": "ask",
+     "run_game": "ask",
+     "repair_after_failure": "ask",
+     "read_project": "auto",
+     "delete": "never"
+    },
+    "hard_rules": [
+     "CP-PLAN",
+     "CP-SCOPE",
+     "CP-EGRESS"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m3 policy result with incomplete effective levels",
+  "schema": "methods/policy.result.json",
+  "valid": false,
+  "instance": {
+   "egress": {
+    "mode": "confirm",
+    "granted": []
+   },
+   "autonomy": {
+    "project": {
+     "scene_edit": "auto"
+    },
+    "user": {},
+    "effective": {
+     "scene_edit": "auto"
+    },
+    "hard_rules": [
+     "CP-PLAN",
+     "CP-SCOPE",
+     "CP-EGRESS"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m3 policy.update autonomy",
+  "schema": "methods/policy.update.params.json",
+  "valid": true,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "autonomy": {
+    "scope": "project",
+    "levels": {
+     "scene_edit": "auto"
+    }
+   }
+  }
+ },
+ {
+  "name": "m3 policy.update unknown level",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "autonomy": {
+    "scope": "project",
+    "levels": {
+     "scene_edit": "always"
+    }
+   }
+  }
+ },
+ {
+  "name": "m3 policy.update unknown risk class",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "autonomy": {
+    "scope": "user",
+    "levels": {
+     "plan_confirmation": "auto"
+    }
+   }
+  }
+ },
+ {
+  "name": "m3 policy.update with nothing to change",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m3 policy.update autonomy from the model",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "autonomy": {
+    "scope": "project",
+    "levels": {
+     "scene_edit": "auto"
+    }
+   }
+  }
  }
 ]

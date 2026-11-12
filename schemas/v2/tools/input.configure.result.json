@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/input.configure.result.json",
+  "title": "input.configure result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "action",
+    "created",
+    "file_ops",
+    "diff"
+  ],
+  "properties": {
+    "action": {
+      "type": "string"
+    },
+    "created": {
+      "type": "boolean",
+      "description": "the action did not exist before"
+    },
+    "file_ops": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "../common.json#/$defs/FileOp"
+      },
+      "description": "project.godot is written at once (not in editor Undo)"
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "input_action"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "unevaluatedProperties": false
+}

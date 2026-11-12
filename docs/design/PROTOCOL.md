@@ -104,11 +104,11 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `index.update` | 通知 | IndexScanner 结果：每批最多 200 个文件（路径、大小、修改时间、SHA-256、uid、依赖摘要）；最后一批带删除列表、revision 与统计（M1 起） | — |
 | `task.start` | 请求 | 开发者发起任务：文本、模式、来源触点、附带上下文 | 是 |
 | `task.cancel` | 请求 | 取消任务 | 是 |
-| `task.set_mode` | 请求 | 切换问答 / 建议 / 执行 | 是 |
-| `ask.answer` | 请求 | 回答 `ask_developer` | 是 |
+| `plan.confirm` / `plan.revise` / `plan.reject` | 请求 | 开发者对计划的决定（CP-PLAN）：确认、要求调整（必须带 `feedback`）、拒绝（M3，见 5.5） | 是 |
+| `ask.answer` | 请求 | 回答问题卡片：选项、自由文本，或两者（至少一项）（M3，见 5.5） | 是 |
 | `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤（修改组）的操作；`step.apply` 可带 `exclude` 去掉部分项。M2 起实现除 `step.skip`（执行模式，M3）外的四个 | 是 |
 | `txn.preview` / `txn.approve` / `txn.commit` / `txn.restore` | 请求 | 批量事务控制 | 是 |
-| `policy.get` / `policy.update` | 请求 | 读取 / 修改自主度与外发策略 | 是（update） |
+| `policy.get` / `policy.update` | 请求 | 读取 / 修改外发策略与自主度。自主度按 `scope`（`project` = 项目内的 `godotforge.toml`，`user` = 开发者自己的设置）修改；结果给出两层配置、合并后的有效值与不可放宽的硬性关键点（M3） | 是（update） |
 | `egress.grant` / `exec.grant` | 请求 | 外发授权、执行授权 | 是 |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
 | `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
@@ -120,7 +120,8 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `tool.invoke` | 请求 | 执行编辑器工具（第 5 节），返回 `tool.result` |
 | `tool.cancel` | 通知 | 取消尚未执行的工具请求 |
 | `task.event` | 通知 | 流式文本、步骤状态、工具调用摘要、预算变化 |
-| `ask.question` | 通知 | 显示问题卡片 |
+| `ask.question` / `ask.state` | 通知 | 显示问题卡片；问题已回答或已取消（卡片可以关闭）（M3，见 5.5） |
+| `plan.proposed` / `plan.state` | 通知 | 计划等待确认；计划与各步骤的状态变化（M3，见 5.5） |
 | `step.proposed` | 通知 | 修改组：逐项摘要与提案 diff，以及应用后涉及哪些撤销机制（场景 / 脚本 / 文件账本）；会话等待开发者操作 |
 | `step.state` | 通知 | 修改组状态变化（应用、拒绝、接手、撤销、冲突）与逐项结果、实际 diff、是否与提案不一致 |
 | `edit.apply` | 请求 | 应用一个修改组（Undo 组，见 5.4）：编辑器先校验全部操作，任一不合法则全部不执行；全部合法才执行 |
@@ -211,6 +212,22 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 - 全部合法后执行：每个受影响的场景一条 `EditorUndoRedoManager` 动作（名称即 `undo_label`，场景编辑器中一次 Ctrl+Z 撤销）；每个脚本在缓冲区中一次复合编辑（脚本编辑器中一次 Ctrl+Z 撤销）；新建文件经 FileOps 写入并在 `file_ops` 中回报前后 Hash。
 - 结果按操作顺序给出每个工具的结果（含实际 diff，`diff.kind` 与工具对应），以及撤销所需的信息 `undo: {scene_actions, scripts, file_ops}`。Runtime 保存它，`edit.undo` 时原样发回；编辑器只撤销仍保持应用后状态的部分，其余跳过并说明原因，绝不覆盖开发者的修改。
 - `script.edit` 用“旧文本 → 新文本”（旧文本必须恰好出现一次）而不是行号：模型数行号容易出错，旧文本既定位又自带校验。`expected_sha256` 由 Runtime 填写，模型不需要提供。
+
+### 5.5 计划、提问与等待（M3）
+
+执行模式下，模型有两个由 Runtime 执行、不经过编辑器的工具；它们的结果就是开发者的决定：
+
+| 模型工具 | Runtime 发给编辑器 | 开发者的回应（控制面） | 工具结果 |
+|---|---|---|---|
+| `plan.propose`（摘要、步骤及每步涉及的文件、验收条件） | `plan.proposed` | `plan.confirm` / `plan.revise` / `plan.reject` | `decision`: `confirmed` / `revision_requested`（带开发者的原话）/ `rejected` |
+| `ask_developer`（问题、2–4 个选项及利弊、推荐项） | `ask.question` | `ask.answer` | `option_id` 与 / 或 `text` |
+
+- **等待不超时。** 会话处于 `WAITING_FOR_DEVELOPER`，`task.event` 的 `session_state` 为 `waiting`。等待中的计划、问题、步骤都已持久化；编辑器重连（握手带 `resume`）后，Runtime **原样重发**仍在等待的那条 `plan.proposed` / `ask.question` / `step.proposed`（同一个 id，编辑器按 id 去重）。
+- **开发者的决定不是模型工具。** 确认计划、回答问题、应用 / 跳过步骤、修改自主度都只有控制面方法，注册表里没有对应的工具；`ask_developer` 的 `checkpoint` 只能是 `CP-DECISION` / `CP-CLARIFY`，其余关键点由策略引擎判定。
+- **计划即范围。** 计划确认后，修改工具只能作用于各步骤 `files` 中列出的文件（输入映射与项目设置对应 `res://project.godot`）；范围之外的修改触发 CP-SCOPE，`step.proposed.policy.checkpoint` 标明原因。要求调整后重新提出的计划带 `revision_of`。
+- **执行模式的步骤。** `step.proposed` 增加 `plan_id`、`plan_step` 与 `policy`（`level`: `ask` 等待开发者；`auto` 直接应用，随后是 `step.state` `APPLIED`）。新增 `step.skip`：不应用这一步，继续下一步（状态 `SKIPPED`）；`step.reject` 则把“开发者拒绝”交给模型处理。
+- **`project.godot` 工具。** `input.configure`（输入动作）与 `project_setting.set`（项目设置，不含 `autoload/*` 与 `input/*`）由编辑器执行，立即写入 `project.godot`，不进入编辑器 Undo，按文件操作账本撤销；风险类别 `modify_project_godot`（CP-IMPACT，默认询问）。diff 类型为 `input_action` / `project_setting`。
+- 模式随 `task.start` 的 `mode` 传递（追问时可以换模式），不设单独的 `task.set_mode`。
 
 ### 5.3 超时与取消
 

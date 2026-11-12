@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.2.3 |
+| 文档版本 | v0.2.4 |
 | 编制日期 | 2026-11-11（Asia/Shanghai） |
 | 状态 | 待评审；规划文档，所有里程碑与工作项均未开始 |
 | 关联文档 | [DESIGN.md](DESIGN.md) · [GODOT.md](design/GODOT.md) · [AGENT.md](design/AGENT.md) · [PROTOCOL.md](design/PROTOCOL.md) · [PERIPHERALS.md](design/PERIPHERALS.md) |
@@ -354,7 +354,7 @@ flowchart LR
 | M0 技术验证与设计定稿 | 已完成 | 2026-11-11 | 2026-11-12 | [docs/m0/README.md](m0/README.md)；DESIGN v0.3；ADR-0001~0003；本地模型移至 M1 |
 | M1 行走骨架 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m1/README.md](m1/README.md) 4.7（证据）与 5（遗留项转入 M2）；`scripts/ci.ps1 -Models` 全部通过 |
 | M2 原生编辑 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m2/README.md](m2/README.md) 5.8（证据）与 6（遗留项）；S-02 真实编辑器实测（`scripts/m2_s02.ps1`，DeepSeek 与本地模型）；建议模式评测 suggest_v1：DeepSeek 24/24、本地 8/8；`scripts/ci.ps1 -Models` 全部通过 |
-| M3 协作式 Agent | 未开始 | | | |
+| M3 协作式 Agent | 进行中 | 2026-11-12 | | 见 [docs/m3/README.md](m3/README.md)；计划内修改默认每步确认、`project.godot` 工具放进 M3、评测 v2 用脚本化开发者 |
 | M4 安全与事务底座 | 未开始 | | | |
 | M5 验证闭环 | 未开始 | | | |
 | M6 运行时感知 | 未开始 | | | |
@@ -374,4 +374,5 @@ flowchart LR
 | 2026-11-11 | v0.2.0 | 改为四轨道（G / I / A / P）组织：新增轨道协作规则、里程碑 × 轨道矩阵、分轨工作项表（含依赖与状态）；里程碑详情改为集成视角 |
 | 2026-11-12 | v0.2.1 | 登记 M0 完成；本地 Provider 实测移至 M1 |
 | 2026-11-12 | v0.2.2 | 登记 M1 完成（退出标准全部满足）；M1 遗留项转入 M2：LspClient（A2-3）、上下文选择 v1（A2-4）、`blob.get`（I2-3）、`debug.*` 只在测试构建可用（G2-1） |
+| 2026-11-12 | v0.2.4 | M3 开始：计划内修改默认每步确认；`input.configure` / `project_setting.set` 放进 M3；评测 v2 用脚本化开发者（见 [docs/m3/README.md](m3/README.md)） |
 | 2026-11-12 | v0.2.3 | 登记 M2 完成（退出标准全部满足）；LSP 符号查询（A2-3 的后半）、`input.configure` / `project_setting.set`、执行模式按计划留给 M3 / M4 |

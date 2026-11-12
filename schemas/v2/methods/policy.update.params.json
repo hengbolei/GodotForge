@@ -4,18 +4,68 @@
   "title": "policy.update params (control plane)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["egress", "origin"],
+  "required": [
+    "origin"
+  ],
   "properties": {
     "egress": {
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "mode": { "$ref": "../common.json#/$defs/EgressMode" },
-        "granted": { "type": "array", "uniqueItems": true, "items": { "$ref": "../common.json#/$defs/ProviderId" },
-                     "description": "replaces the list of cloud providers already confirmed for this project (use to revoke)" }
+        "mode": {
+          "$ref": "../common.json#/$defs/EgressMode"
+        },
+        "granted": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../common.json#/$defs/ProviderId"
+          },
+          "description": "replaces the list of cloud providers already confirmed for this project (use to revoke)"
+        }
       }
     },
-    "origin": { "$ref": "../common.json#/$defs/UiOrigin" }
-  }
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "autonomy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "levels"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "project",
+            "user"
+          ],
+          "description": "project: godotforge.toml in the project; user: this developer's own settings"
+        },
+        "levels": {
+          "allOf": [
+            {
+              "$ref": "../common.json#/$defs/AutonomyLevels"
+            }
+          ],
+          "minProperties": 1,
+          "description": "replaces the given keys in that scope"
+        }
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "egress"
+      ]
+    },
+    {
+      "required": [
+        "autonomy"
+      ]
+    }
+  ]
 }

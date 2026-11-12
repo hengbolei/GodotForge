@@ -25,7 +25,8 @@
         "UNDONE",
         "PARTIALLY_UNDONE",
         "FAILED",
-        "CONFLICTED"
+        "CONFLICTED",
+        "SKIPPED"
       ]
     },
     "items": {
@@ -83,6 +84,8 @@
       "type": "string",
       "maxLength": 2000
     },
-    "verification": { "$ref": "../common.json#/$defs/Verification" }
+    "verification": {
+      "$ref": "../common.json#/$defs/Verification"
+    }
   }
 }

@@ -9,7 +9,7 @@ signal disconnected()
 signal request_received(id: String, method: String, params: Dictionary)
 signal notification_received(method: String, params: Dictionary)
 
-const PROTOCOL_VERSION := "2.5.0-m2"
+const PROTOCOL_VERSION := "2.6.0-m3"
 const BUFFER_SIZE := 4 * 1024 * 1024
 const RETRY_SECONDS := 3.0
 

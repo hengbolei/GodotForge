@@ -96,7 +96,9 @@ def test_gdscript_executor_handles_exactly_the_registry_tools():
 
 def test_runtime_tools_have_handlers():
     from godotforge_runtime.agent import runtime_tools
-    runtime = {n for n, s in schemas.registry()["tools"].items() if s["executor"] == "runtime"}
+    # tools whose schema is defined ahead of their implementation carry "available": false
+    runtime = {n for n, s in schemas.registry()["tools"].items()
+               if s["executor"] == "runtime" and s.get("available", True)}
     assert runtime == set(runtime_tools.HANDLERS)
 
 

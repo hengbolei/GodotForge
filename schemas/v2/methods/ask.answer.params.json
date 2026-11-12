@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/ask.answer.params.json",
+  "title": "ask.answer params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "question_id",
+    "origin"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "question_id": {
+      "$ref": "../common.json#/$defs/QuestionId"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "option_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,24}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "option_id"
+      ]
+    },
+    {
+      "required": [
+        "text"
+      ]
+    }
+  ],
+  "description": "The developer's own answer: an option, free text, or both. Never produced by the model."
+}

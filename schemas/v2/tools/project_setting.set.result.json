@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/project_setting.set.result.json",
+  "title": "project_setting.set result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "name",
+    "old",
+    "new",
+    "file_ops",
+    "diff"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "old": {
+      "$ref": "../common.json#/$defs/TypedValueOut"
+    },
+    "new": {
+      "$ref": "../common.json#/$defs/TypedValueOut"
+    },
+    "file_ops": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "../common.json#/$defs/FileOp"
+      }
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "project_setting"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/plan.proposed.params.json",
+  "title": "plan.proposed params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "plan_id",
+    "summary",
+    "steps",
+    "acceptance"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "$ref": "../common.json#/$defs/PlanStepState"
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 300
+      }
+    },
+    "revision_of": {
+      "$ref": "../common.json#/$defs/PlanId"
+    }
+  },
+  "description": "CP-PLAN: the session waits for plan.confirm / plan.revise / plan.reject. Re-sent unchanged when the editor reconnects while the plan is still waiting."
+}

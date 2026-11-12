@@ -85,7 +85,18 @@
         { "type": "object", "additionalProperties": false,
           "required": ["kind", "path", "root_type", "root_name"],
           "properties": { "kind": { "const": "scene_create" }, "path": { "$ref": "#/$defs/ResPath" },
-                          "root_type": { "$ref": "#/$defs/ClassName" }, "root_name": { "$ref": "#/$defs/NodeName" } } }
+                          "root_type": { "$ref": "#/$defs/ClassName" }, "root_name": { "$ref": "#/$defs/NodeName" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "name", "old", "new"],
+          "properties": { "kind": { "const": "project_setting" }, "name": { "type": "string", "maxLength": 200 },
+                          "old": { "description": "null when the setting was not set", "$ref": "#/$defs/TypedValueOut" },
+                          "new": { "$ref": "#/$defs/TypedValueOut" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "events_before", "events_after"],
+          "properties": { "kind": { "const": "input_action" }, "action": { "type": "string", "maxLength": 64 },
+                          "events_before": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 80 },
+                                             "description": "human-readable bindings before; empty for a new action" },
+                          "events_after": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 80 } } } }
       ]
     },
     "Diagnostic": {
@@ -124,6 +135,86 @@
           }
         }
       }
+    },
+    "PlanId": { "type": "string", "pattern": "^plan-[A-Za-z0-9_-]{1,40}$" },
+    "QuestionId": { "type": "string", "pattern": "^q-[A-Za-z0-9_-]{1,40}$" },
+    "Checkpoint": { "enum": ["CP-PLAN", "CP-DECISION", "CP-CLARIFY", "CP-SCOPE", "CP-IMPACT", "CP-EXEC", "CP-REPAIR", "CP-EGRESS"],
+                    "description": "DESIGN 4.2" },
+    "AutonomyLevel": { "enum": ["auto", "ask", "never"], "description": "auto: run; ask: show and wait for the developer; never: refuse" },
+    "AutonomyLevels": {
+      "description": "Autonomy level per kind of operation (DESIGN 4.4). Missing keys fall back to the next layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "read_project": { "$ref": "#/$defs/AutonomyLevel" },
+        "edit_current_script": { "$ref": "#/$defs/AutonomyLevel" },
+        "edit_other_script": { "$ref": "#/$defs/AutonomyLevel" },
+        "create_file": { "$ref": "#/$defs/AutonomyLevel" },
+        "scene_edit": { "$ref": "#/$defs/AutonomyLevel" },
+        "modify_project_godot": { "$ref": "#/$defs/AutonomyLevel" },
+        "autoload_change": { "$ref": "#/$defs/AutonomyLevel" },
+        "delete": { "$ref": "#/$defs/AutonomyLevel" },
+        "run_game": { "$ref": "#/$defs/AutonomyLevel" },
+        "repair_after_failure": { "$ref": "#/$defs/AutonomyLevel" }
+      }
+    },
+    "AutonomyPolicy": {
+      "description": "effective = built-in hard rules, then the stricter of project (godotforge.toml) and user level (never > ask > auto).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "user", "effective", "hard_rules"],
+      "properties": {
+        "project": { "$ref": "#/$defs/AutonomyLevels" },
+        "user": { "$ref": "#/$defs/AutonomyLevels" },
+        "effective": { "allOf": [ { "$ref": "#/$defs/AutonomyLevels" } ], "minProperties": 10, "description": "every key present" },
+        "hard_rules": { "type": "array", "items": { "$ref": "#/$defs/Checkpoint" }, "description": "checkpoints no configuration can relax" }
+      }
+    },
+    "PlanStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "files"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "files": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/ResPath" },
+                   "description": "scripts, scenes and other files this step creates or modifies (res://project.godot for input map / project settings). Anything else needs a new confirmation (CP-SCOPE)." }
+      }
+    },
+    "PlanStepState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "title", "files", "status"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "maxLength": 200 },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "files": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/ResPath" } },
+        "status": { "enum": ["pending", "running", "done", "skipped", "failed"] }
+      }
+    },
+    "AskOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "pros": { "type": "string", "maxLength": 500 },
+        "cons": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "InputEvent": {
+      "description": "One binding of an input action.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["type", "key"],
+          "properties": { "type": { "const": "key" },
+                          "key": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,24}$", "description": "Godot key name: A, Space, Left, Enter, Shift, F1, ..." } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "button"],
+          "properties": { "type": { "const": "mouse_button" }, "button": { "enum": ["left", "right", "middle"] } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "button"],
+          "properties": { "type": { "const": "joypad_button" }, "button": { "type": "integer", "minimum": 0, "maximum": 20 } } }
+      ]
     },
     "UidRef": { "type": "string", "pattern": "^uid://[A-Za-z0-9_]+$", "maxLength": 64, "description": "Godot resource uid" },
     "DepRef": { "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "$ref": "#/$defs/UidRef" } ], "description": "a referenced resource: res:// path, or uid:// when only the uid is written" },

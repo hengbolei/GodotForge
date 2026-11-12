@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/ask.question.params.json",
+  "title": "ask.question params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "question_id",
+    "checkpoint",
+    "question",
+    "options",
+    "allow_free_text"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "question_id": {
+      "$ref": "../common.json#/$defs/QuestionId"
+    },
+    "checkpoint": {
+      "$ref": "../common.json#/$defs/Checkpoint"
+    },
+    "question": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "options": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "$ref": "../common.json#/$defs/AskOption"
+      }
+    },
+    "recommended": {
+      "type": "string"
+    },
+    "allow_free_text": {
+      "type": "boolean"
+    },
+    "context_refs": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      }
+    }
+  },
+  "description": "A question for the developer (DESIGN 4.3). The session waits for ask.answer; no timeout. Re-sent unchanged when the editor reconnects while it is still waiting."
+}

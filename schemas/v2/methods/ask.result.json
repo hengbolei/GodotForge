@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/ask.result.json",
+  "title": "ask.answer result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question_id",
+    "state"
+  ],
+  "properties": {
+    "question_id": {
+      "$ref": "../common.json#/$defs/QuestionId"
+    },
+    "state": {
+      "enum": [
+        "ANSWERED"
+      ]
+    }
+  }
+}
