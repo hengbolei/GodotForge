@@ -82,6 +82,8 @@ func _enter_tree() -> void:
 		_run_behavior.call_deferred()
 	if OS.get_environment("GODOTFORGE_TEST_DOCK") == "1":
 		_run_dock_tests.call_deferred()
+	if OS.get_environment("GODOTFORGE_TEST_EDIT") == "1":
+		_run_edit_tests.call_deferred()
 	if not OS.get_environment("GODOTFORGE_TEST_S01").is_empty():
 		_run_s01_live.call_deferred()
 	set_process(true)
@@ -141,6 +143,7 @@ func _process(_delta: float) -> void:
 				"missing", "failed":
 					dock.set_status("Runtime: 离线（%s）" % launcher.last_error)
 	ipc.poll()
+	_drain_requests()
 	_push_context_if_due()
 	_index_step()
 
@@ -271,32 +274,78 @@ func _on_provider_selected(provider_id: String) -> void:
 	)
 
 
-## Idempotency (ROADMAP A2-1): the Runtime resends a request with the SAME request_id after a
-## reconnect. If this editor already handled it (only the reply was lost), the earlier outcome is
-## returned instead of executing a second time.
+## Requests from the Runtime (tool.invoke, edit.apply, edit.undo) are queued and handled on the main
+## thread from _process: at most FRAME_BUDGET_US of work per frame, at least one request (G2-1). A
+## request that has to wait (opening a script in the script editor) keeps the queue busy until done.
+## Over MAX_QUEUE waiting requests, new ones are refused with EDITOR_BUSY (back-pressure).
+##
+## Idempotency (A2-1): the Runtime resends a request with the SAME id after a reconnect. If this
+## editor already handled it (only the reply was lost), the earlier outcome is returned instead of
+## executing a second time. Keys: tool.invoke request_id, edit.apply / edit.undo group_id.
+const FRAME_BUDGET_US := 4000
+const MAX_QUEUE := 64
 const RECENT_REQUESTS := 64
-var _recent: Dictionary = {}          # request_id -> {"args": canonical JSON, "reply": executor result}
+var _queue: Array = []
+var _busy := false
+var _recent: Dictionary = {}          # key -> {"args": canonical JSON, "reply": executor result}
 var _recent_order: Array[String] = []
 
 
 func _on_request(id: String, method: String, params: Dictionary) -> void:
-	if method != "tool.invoke":
+	if not method in ["tool.invoke", "edit.apply", "edit.undo"]:
 		ipc.respond_error(id, "UNSUPPORTED_OPERATION", "unknown method: %s" % method)
 		return
-	var rid := str(params.get("request_id", ""))
-	var args_key := JSON.stringify(params.get("arguments", {}), "", true)
-	if _recent.has(rid):
-		if _recent[rid]["args"] != args_key:
-			ipc.respond_error(id, "INVALID_ARGUMENT", "request_id %s was already used with different arguments" % rid)
-		else:
-			_reply(id, _recent[rid]["reply"])
+	if _queue.size() >= MAX_QUEUE:
+		ipc.respond_error(id, "EDITOR_BUSY", "editor is busy (%d requests waiting)" % _queue.size(), true)
+		return
+	_queue.append({"id": id, "method": method, "params": params})
+
+
+func _drain_requests() -> void:
+	if _busy:
 		return
 	var t0 := Time.get_ticks_usec()
-	var r: Dictionary = executor.invoke(params)
-	if r.get("ok", false):
+	while not _queue.is_empty():
+		var req: Dictionary = _queue.pop_front()
+		_busy = true
+		await _handle_request(req["id"], req["method"], req["params"])
+		_busy = false
+		if Time.get_ticks_usec() - t0 >= FRAME_BUDGET_US:
+			break
+
+
+func _handle_request(id: String, method: String, params: Dictionary) -> void:
+	var key: String
+	var args_key: String
+	match method:
+		"tool.invoke":
+			key = "t:" + str(params.get("request_id", ""))
+			args_key = JSON.stringify(params.get("arguments", {}), "", true)
+		"edit.apply":
+			key = "a:" + str(params.get("group_id", ""))
+			args_key = JSON.stringify(params.get("operations", []), "", true)
+		_:
+			key = "u:" + str(params.get("group_id", ""))
+			args_key = JSON.stringify(params.get("undo", {}), "", true)
+	if _recent.has(key):
+		if _recent[key]["args"] != args_key:
+			ipc.respond_error(id, "INVALID_ARGUMENT", "%s was already used with different arguments" % key)
+		else:
+			_reply(id, _recent[key]["reply"])
+		return
+	var t0 := Time.get_ticks_usec()
+	var r: Dictionary
+	match method:
+		"tool.invoke":
+			r = await executor.invoke(params)
+		"edit.apply":
+			r = await executor.apply_group(params)
+		_:
+			r = executor.undo_group(params)
+	if r.get("ok", false) and method != "edit.undo":
 		r["result"]["exec_us"] = Time.get_ticks_usec() - t0
-	_recent[rid] = {"args": args_key, "reply": r}
-	_recent_order.append(rid)
+	_recent[key] = {"args": args_key, "reply": r}
+	_recent_order.append(key)
 	if _recent_order.size() > RECENT_REQUESTS:
 		_recent.erase(_recent_order.pop_front())
 	_reply(id, r)
@@ -306,8 +355,7 @@ func _reply(id: String, r: Dictionary) -> void:
 	if r.get("ok", false):
 		ipc.respond(id, r["result"])
 	else:
-		ipc.respond_error(id, str(r.get("gf_code", "ENGINE_ERROR")), str(r.get("message", "")))
-
+		ipc.respond_error(id, str(r.get("gf_code", "ENGINE_ERROR")), str(r.get("message", "")), false, r.get("details"))
 
 func _on_notification(method: String, params: Dictionary) -> void:
 	match method:
@@ -448,6 +496,18 @@ func _on_explain_error(index: int) -> void:
 
 func _on_new_conversation() -> void:
 	session_id = ""
+
+func _run_edit_tests() -> void:
+	var suite = load("res://addons/godotforge/m2/edit_tests.gd").new(self)
+	var report: Dictionary = await suite.run()
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m2/edit_report%s.json" % \
+		("" if DisplayServer.get_name() == "headless" else "_gui")).simplify_path()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	get_tree().quit(0 if report.get("ok", false) else 1)
+
 
 func _run_s01_live() -> void:
 	var suite = load("res://addons/godotforge/m1/s01_live_test.gd").new(self)

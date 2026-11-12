@@ -127,12 +127,11 @@ func respond(id: String, result: Dictionary) -> void:
 	_send({"jsonrpc": "2.0", "id": id, "result": result})
 
 
-func respond_error(id: String, gf_code: String, message: String, retryable := false) -> void:
-	_send({"jsonrpc": "2.0", "id": id, "error": {
-		"code": -32000,
-		"message": message,
-		"data": {"gf_code": gf_code, "retryable": retryable},
-	}})
+func respond_error(id: String, gf_code: String, message: String, retryable := false, details = null) -> void:
+	var data := {"gf_code": gf_code, "retryable": retryable}
+	if details != null:
+		data["details"] = details
+	_send({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": message, "data": data}})
 
 
 func _try_connect() -> void:

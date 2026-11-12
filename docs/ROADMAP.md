@@ -115,9 +115,9 @@ flowchart LR
 | G1-3 | ContextCollector：场景树、选择、当前脚本 / 光标 / 选区、报错、`editor_epoch` | 感知模块 | G0-3 | 已完成（GDScript） |
 | G1-4 | AgentDock：对话、流式输出、模型选择、取消、连接状态 | Dock UI | G1-2 | 已完成（真实编辑器自动化测试，无头与窗口模式） |
 | G1-5 | IndexScanner：全量与增量扫描、Hash、依赖摘要 | 索引模块 | G1-2 | 已完成（Rust；Agent 侧索引与 `project.index` 工具） |
-| G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压；`debug.*` 工具只在测试构建中可用（M1 遗留） | 工具执行模块 | I2-1 | 进行中（`debug.*` 门控与请求去重已完成） |
-| G2-2 | UndoIntegration：步骤 = 一条 `AI:` Undo 记录；Undo 组 | Undo 集成 | G2-1 | 未开始 |
-| G2-3 | ScriptBufferBridge 与 FileOps | 脚本与文件修改 | G2-1 | 未开始 |
+| G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压；`debug.*` 工具只在测试构建中可用（M1 遗留） | 工具执行模块 | I2-1 | 已完成 |
+| G2-2 | UndoIntegration：步骤 = 一条 `AI:` Undo 记录；Undo 组 | Undo 集成 | G2-1 | 已完成（真实 Ctrl+Z 一次撤销整组） |
+| G2-3 | ScriptBufferBridge 与 FileOps | 脚本与文件修改 | G2-1 | 已完成 |
 | G2-4 | DiffModel 与 StepPanel：提案 diff / 实际 diff、应用 / 拒绝 / 我自己改 | diff 审查 UI | I2-2 | 未开始 |
 | G3-1 | QuestionCard、计划确认视图、模式切换 | 交互卡片 | I3-1 | 未开始 |
 | G3-2 | 步骤操作（应用、拒绝、跳过、接手、撤销）与开发者修改检测 | 步骤控制 | G2-4 | 未开始 |

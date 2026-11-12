@@ -27,9 +27,12 @@ async def run_demo(conn: EditorConnection) -> dict:
         try:
             result = await coro
             rec["result"] = result
-            rec["ok"] = check(result) if check else True
+            rec["ok"] = bool(check(result)) if check else True
         except ToolError as e:
             rec["error"] = {"gf_code": e.gf_code, "message": e.message}
+            rec["ok"] = False
+        except Exception as e:   # a check that cannot even evaluate is a failed step, not a crash
+            rec["error"] = {"gf_code": "CHECK_FAILED", "message": f"{type(e).__name__}: {e}"}
             rec["ok"] = False
         rec["roundtrip_ms"] = round((time.perf_counter() - t0) * 1000, 2)
         ok_all = ok_all and rec["ok"]
@@ -100,6 +103,11 @@ async def run_demo(conn: EditorConnection) -> dict:
         "INVALID_ARGUMENT")
 
     await step("debug.scene_save", conn.invoke("debug.scene_save", {}), lambda r: r["error"] == 0)
+
+    # ---- M2 step 3: change groups in the real editor ------------------------------------
+    from . import demo_m2
+    demo_m2.prepare(Path(conn.hello.get("project", {}).get("root", ".")))
+    await demo_m2.run_checks(conn, SCENE, step, expect_error)
 
     # ---- M1 read-only tools, against the real editor --------------------------------
     await step("editor.context has M1 fields", conn.invoke("editor.context", {}, base_epoch=None),

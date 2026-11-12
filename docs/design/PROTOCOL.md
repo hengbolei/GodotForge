@@ -245,6 +245,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `EDITOR_STATE_CHANGED` | `editor_epoch` 或读集合已变化 | 否，需重新读取 |
 | `REVISION_CONFLICT` | 磁盘 revision 冲突 | 否，需重新规划 |
 | `UNSUPPORTED_OPERATION` | 不支持的操作或场景结构 | 否 |
+| `EDITOR_BUSY` | 编辑器请求队列已满（背压，M2 起） | 是，稍后重试 |
 | `POLICY_DENIED` | 策略拒绝 | 否 |
 | `POLICY_REQUIRES_APPROVAL` | 需要开发者确认 | 否 |
 | `DEVELOPER_DECLINED` | 开发者拒绝 | 否 |

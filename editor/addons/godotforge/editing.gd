@@ -1,0 +1,544 @@
+@tool
+extends RefCounted
+## Change groups (M2, GODOT.md 4.4-4.6, PROTOCOL 5.4): edit.apply / edit.undo and the edit tools.
+##
+## apply():
+##   1. validate every operation that can be checked without earlier ones (paths, types, hashes,
+##      old_text occurring exactly once, files to create not existing yet);
+##   2. perform the operations IN ORDER, each returning a rollback; an operation may depend on an
+##      earlier one (add a node, then set its property). If one fails, the earlier ones are rolled
+##      back in reverse and nothing remains;
+##   3. record: all scene changes become ONE EditorUndoRedoManager action, committed without
+##      re-executing (they are already applied) - one Ctrl+Z in the scene editor undoes the group.
+##      Script edits are one complex operation per script buffer (one Ctrl+Z in the script editor).
+##      New files are reported as file_ops for the Runtime's ledger.
+## Scene operations act on the scene open in the editor (M2 limitation): another scene_path is refused.
+
+var ex  # tool_executor.gd
+
+const SCENE_TOOLS := ["node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"]
+const FILE_TOOLS := ["script.create", "scene.create"]
+const ALL_TOOLS := SCENE_TOOLS + FILE_TOOLS + ["script.edit"]
+
+
+func _init(executor) -> void:
+	ex = executor
+
+
+# ---- groups ---------------------------------------------------------------------------
+## ops: [{request_id, tool, arguments}]. Returns {"ok": true, "result": edit.apply result} or an error
+## dictionary with "details" = {operation_index, request_id}.
+func apply(ops: Array, label: String) -> Dictionary:
+	var creating := {}
+	for i in ops.size():
+		var v := _validate(str(ops[i].get("tool", "")), ops[i].get("arguments", {}), creating)
+		if not v["ok"]:
+			return _fail(i, ops[i], v)
+	var done: Array = []
+	for i in ops.size():
+		var res: Dictionary = await _perform(str(ops[i]["tool"]), ops[i]["arguments"], label)
+		if not res["ok"]:
+			for j in range(done.size() - 1, -1, -1):
+				done[j]["rollback"].call()
+			return _fail(i, ops[i], res)
+		done.append(res)
+	var undo := {"scene_actions": [], "scripts": [], "file_ops": []}
+	var recorders := done.filter(func(d): return d.has("record"))
+	if not recorders.is_empty():
+		var root := EditorInterface.get_edited_scene_root()
+		var ur: EditorUndoRedoManager = ex.plugin.get_undo_redo()
+		ur.create_action(label, UndoRedo.MERGE_DISABLE, root)
+		for d in recorders:
+			d["record"].call(ur)
+		ur.commit_action(false)   # already applied: only record do / undo
+		undo["scene_actions"].append({"scene_path": root.scene_file_path, "undo_label": label})
+	for d in done:
+		if d.has("script"):
+			# several edits of one script in a group: keep the last state
+			undo["scripts"] = undo["scripts"].filter(func(s): return s["path"] != d["script"]["path"])
+			undo["scripts"].append(d["script"])
+		if d.has("file_op"):
+			undo["file_ops"].append(d["file_op"])
+	ex.bump()
+	var results: Array = []
+	for i in ops.size():
+		var r: Dictionary = done[i]["result"]
+		r["new_epoch"] = ex.epoch
+		results.append({"request_id": str(ops[i]["request_id"]), "tool": str(ops[i]["tool"]), "result": r})
+	return ex._ok({"results": results, "undo": undo})
+
+
+## Undo an applied group: each part only if it is still exactly as the group left it.
+func undo(info: Dictionary) -> Dictionary:
+	var parts: Array = []
+	for a in info.get("scene_actions", []):
+		parts.append(_undo_scene(str(a["scene_path"]), str(a["undo_label"])))
+	for s in info.get("scripts", []):
+		parts.append(_undo_script(str(s["path"]), str(s["after_sha256"])))
+	for f in info.get("file_ops", []):
+		parts.append(_undo_file(f))
+	ex.bump()
+	return ex._ok({"parts": parts})
+
+
+func _undo_scene(scene_path: String, label: String) -> Dictionary:
+	var part := {"kind": "scene", "target": scene_path, "status": "skipped"}
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null or root.scene_file_path != scene_path:
+		if not scene_path in Array(EditorInterface.get_open_scenes()):
+			part["reason"] = "场景已关闭，编辑器撤销历史已随之丢失"
+			return part
+		EditorInterface.open_scene_from_path(scene_path)
+		root = EditorInterface.get_edited_scene_root()
+	var ur: EditorUndoRedoManager = ex.plugin.get_undo_redo()
+	var history := ur.get_history_undo_redo(ur.get_object_history_id(root))
+	if history.get_current_action_name() != label:
+		part["reason"] = "该场景最近的一次修改不是这组修改（之后又有修改，或已经撤销）"
+		return part
+	history.undo()
+	part["status"] = "undone"
+	return part
+
+
+func _undo_script(path: String, after: String) -> Dictionary:
+	var part := {"kind": "script", "target": path, "status": "skipped"}
+	var ce := _open_code_edit(path)
+	if ce == null:
+		part["reason"] = "脚本已关闭，它的撤销记录已随之丢失"
+	elif ce.text.sha256_text() != after:
+		part["reason"] = "脚本在应用之后又被修改过，未覆盖"
+	else:
+		ce.undo()
+		part["status"] = "undone"
+	return part
+
+
+func _undo_file(op: Dictionary) -> Dictionary:
+	var path := str(op["path"])
+	var part := {"kind": "file", "target": path, "status": "skipped"}
+	if str(op.get("op", "")) != "create":
+		part["reason"] = "只撤销新建的文件"
+	elif not FileAccess.file_exists(path):
+		part["reason"] = "文件已不存在"
+	elif FileAccess.get_sha256(path) != str(op["after_sha256"]):
+		part["reason"] = "文件在新建之后又被修改过，未删除"
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		EditorInterface.get_resource_filesystem().update_file(path)
+		part["status"] = "undone"
+	return part
+
+
+# ---- 1. validation (no changes) -----------------------------------------------------------
+func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
+	if not tool in ALL_TOOLS:
+		return ex._err("UNSUPPORTED_OPERATION", "not an edit tool: %s" % tool)
+	if tool in SCENE_TOOLS:
+		var root := EditorInterface.get_edited_scene_root()
+		var sp := str(a.get("scene_path", ""))
+		if root == null:
+			return ex._err("INVALID_ARGUMENT", "没有打开的场景")
+		if not sp.is_empty() and sp != root.scene_file_path:
+			return ex._err("UNSUPPORTED_OPERATION", "%s 不是编辑器中当前的场景；请先切换到它" % sp)
+	match tool:
+		"script.edit":
+			var path := str(a.get("path", ""))
+			if not _res_ok(path) or not FileAccess.file_exists(path) and _open_code_edit(path) == null:
+				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s" % path)
+			var ce := _open_code_edit(path)
+			var text: String = ce.text if ce != null else FileAccess.get_file_as_string(path)
+			return _check_edit_text(text, a)
+		"script.create", "scene.create":
+			var path := str(a.get("path", ""))
+			if not _res_ok(path):
+				return ex._err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
+			if FileAccess.file_exists(path) or creating.has(path):
+				return ex._err("INVALID_ARGUMENT", "文件已存在：%s（新建工具不会覆盖文件）" % path)
+			creating[path] = true
+			if tool == "scene.create":
+				return _check_class(str(a.get("root_type", "")), "Node")
+		"node.add":
+			return _check_class(str(a.get("type", "")), "Node")
+		"node.set_property":
+			var d: Dictionary = ex._decode(a.get("value"))
+			if not d["ok"]:
+				return ex._err("INVALID_ARGUMENT", d["message"])
+		"script.attach":
+			var sp := str(a.get("script_path", ""))
+			if not _res_ok(sp) or not (FileAccess.file_exists(sp) or creating.has(sp)):
+				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s" % sp)
+		"resource.assign":
+			var rp := str(a.get("resource_path", ""))
+			if not _res_ok(rp) or not (ResourceLoader.exists(rp) or creating.has(rp)):
+				return ex._err("INVALID_ARGUMENT", "资源不存在：%s" % rp)
+	return {"ok": true}
+
+
+func _check_edit_text(text: String, a: Dictionary) -> Dictionary:
+	var expected := str(a.get("expected_sha256", ""))
+	if not expected.is_empty() and text.sha256_text() != expected:
+		return ex._err("EDITOR_STATE_CHANGED", "脚本在提出修改之后已经变化：%s" % str(a.get("path", "")))
+	var old_text := str(a.get("old_text", ""))
+	var n := text.count(old_text) if not old_text.is_empty() else 0
+	if n == 0:
+		return ex._err("INVALID_ARGUMENT", "old_text 在 %s 中找不到（需要逐字一致，且不含行号前缀）" % str(a.get("path", "")))
+	if n > 1:
+		return ex._err("INVALID_ARGUMENT", "old_text 在 %s 中出现了 %d 次，请包含更多上下文使其唯一" % [str(a.get("path", "")), n])
+	return {"ok": true}
+
+
+func _check_class(type: String, base: String) -> Dictionary:
+	if not ClassDB.class_exists(type) or not ClassDB.is_parent_class(type, base) or not ClassDB.can_instantiate(type):
+		return ex._err("INVALID_ARGUMENT", "not an instantiable %s type: %s" % [base, type])
+	return {"ok": true}
+
+
+static func _res_ok(path: String) -> bool:
+	return path.begins_with("res://") and not ".." in path and not path.begins_with("res://.godot/") and not "\\" in path
+
+
+# ---- 2. perform (each returns result + rollback; scene ops also a recorder) ---------------
+func _perform(tool: String, a: Dictionary, label: String) -> Dictionary:
+	match tool:
+		"script.edit":
+			return await _script_edit(a)
+		"script.create":
+			return _create_file(str(a["path"]), str(a["content"]))
+		"scene.create":
+			return _scene_create(a)
+	var root := EditorInterface.get_edited_scene_root()
+	match tool:
+		"node.add":
+			return _node_add(root, a, label)
+		"node.set_property":
+			return _set_property(root, a, label)
+		"node.reparent":
+			return _reparent(root, a, label)
+		"signal.connect":
+			return _signal_connect(root, a, label)
+		"script.attach":
+			return _script_attach(root, a, label)
+		"resource.assign":
+			return _resource_assign(root, a, label)
+	return ex._err("UNSUPPORTED_OPERATION", tool)
+
+
+static func _line_count(s: String) -> int:
+	if s.is_empty():
+		return 0
+	return s.count("\n") + (0 if s.ends_with("\n") else 1)
+
+
+func _script_edit(a: Dictionary) -> Dictionary:
+	var path := str(a["path"])
+	var ce := await _code_edit(path)
+	if ce == null:
+		return ex._err("ENGINE_ERROR", "无法在脚本编辑器中打开 %s" % path)
+	var text := ce.text
+	var check := _check_edit_text(text, a)
+	if not check["ok"]:
+		return check
+	var old_text := str(a["old_text"])
+	var new_text := str(a["new_text"])
+	var idx := text.find(old_text)
+	var l0 := text.substr(0, idx).count("\n")
+	var c0 := idx - (text.rfind("\n", idx - 1) + 1) if idx > 0 else 0
+	var end := idx + old_text.length()
+	var l1 := text.substr(0, end).count("\n")
+	var c1 := end - (text.rfind("\n", end - 1) + 1) if end > 0 else 0
+	var before := text.sha256_text()
+	ce.begin_complex_operation()
+	ce.remove_text(l0, c0, l1, c1)
+	if not new_text.is_empty():
+		ce.insert_text(new_text, l0, c0)
+	ce.end_complex_operation()
+	var after := ce.text.sha256_text()
+	var from_line := l0 + 1
+	var rollback := func():
+		if ce.text.sha256_text() == after:
+			ce.undo()
+	return {"ok": true,
+		"result": {"path": path, "before_sha256": before, "after_sha256": after, "from_line": from_line,
+			"to_line": from_line + _line_count(new_text) - 1, "in_buffer": true,
+			"diff": {"kind": "text", "path": path, "before_sha256": before, "after_sha256": after,
+				"added": _line_count(new_text), "removed": _line_count(old_text), "new_file": false}},
+		"script": {"path": path, "after_sha256": after},
+		"rollback": rollback}
+
+
+func _create_file(path: String, content: String) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var tmp := path + ".gf_tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return ex._err("ENGINE_ERROR", "cannot write %s: %s" % [path, error_string(FileAccess.get_open_error())])
+	f.store_string(content)
+	f.close()
+	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+	if err != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		return ex._err("ENGINE_ERROR", "cannot create %s: %s" % [path, error_string(err)])
+	return _created(path, {"kind": "text", "path": path, "before_sha256": null, "added": _line_count(content),
+		"removed": 0, "new_file": true}, "sha256")
+
+
+func _scene_create(a: Dictionary) -> Dictionary:
+	var path := str(a["path"])
+	var root_node: Node = ClassDB.instantiate(str(a["root_type"]))
+	root_node.name = str(a["root_name"])
+	var packed := PackedScene.new()
+	var err := packed.pack(root_node)
+	root_node.free()
+	if err == OK:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+		err = ResourceSaver.save(packed, path)
+	if err != OK:
+		return ex._err("ENGINE_ERROR", "cannot create %s: %s" % [path, error_string(err)])
+	return _created(path, {"kind": "scene_create", "path": path, "root_type": str(a["root_type"]),
+		"root_name": str(a["root_name"])}, "")
+
+
+func _created(path: String, diff: Dictionary, hash_field: String) -> Dictionary:
+	var sha := FileAccess.get_sha256(path)
+	EditorInterface.get_resource_filesystem().update_file(path)
+	if diff["kind"] == "text":
+		diff["after_sha256"] = sha
+	var op := {"op": "create", "path": path, "before_sha256": null, "after_sha256": sha}
+	var rollback := func():
+		if FileAccess.file_exists(path) and FileAccess.get_sha256(path) == sha:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+			EditorInterface.get_resource_filesystem().update_file(path)
+	return {"ok": true, "result": {"path": path, "sha256": sha, "file_ops": [op], "diff": diff},
+		"file_op": op, "rollback": rollback}
+
+
+func _node(root: Node, path: String) -> Node:
+	return root.get_node_or_null(NodePath(path)) if root != null else null
+
+
+func _node_add(root: Node, a: Dictionary, label: String) -> Dictionary:
+	var parent := _node(root, str(a.get("parent_path", ".")))
+	if parent == null:
+		return ex._err("INVALID_ARGUMENT", "父节点不存在：%s" % str(a.get("parent_path", "")))
+	var node_name := str(a["name"])
+	if node_name.validate_node_name() != node_name:
+		return ex._err("INVALID_ARGUMENT", "invalid node name: %s" % node_name)
+	if parent.has_node(NodePath(node_name)):
+		return ex._err("INVALID_ARGUMENT", "%s 下已有名为 %s 的子节点" % [str(root.get_path_to(parent)), node_name])
+	var n: Node = ClassDB.instantiate(str(a["type"]))
+	n.name = node_name
+	parent.add_child(n, true)
+	n.owner = root
+	var path := str(root.get_path_to(n))
+	var record := func(ur: EditorUndoRedoManager):
+		ur.add_do_method(parent, "add_child", n, true)
+		ur.add_do_property(n, "owner", root)
+		ur.add_do_reference(n)
+		ur.add_undo_method(parent, "remove_child", n)
+	var rollback := func():
+		parent.remove_child(n)
+		n.free()
+	return {"ok": true,
+		"result": {"node_path": path, "undo_label": label,
+			"diff": {"kind": "node_add", "scene_path": root.scene_file_path, "node_path": path, "type": n.get_class()}},
+		"record": record, "rollback": rollback}
+
+
+func _property_change(root: Node, node: Node, prop: String, old_value, new_value, label: String) -> Dictionary:
+	node.set(prop, new_value)
+	var path := str(root.get_path_to(node))
+	var record := func(ur: EditorUndoRedoManager):
+		ur.add_do_property(node, prop, new_value)
+		ur.add_undo_property(node, prop, old_value)
+	var rollback := func():
+		node.set(prop, old_value)
+	return {"ok": true,
+		"result": {"node_path": path, "undo_label": label,
+			"diff": {"kind": "property", "scene_path": root.scene_file_path, "node_path": path, "property": prop,
+				"old": ex._encode(old_value), "new": ex._encode(new_value)}},
+		"record": record, "rollback": rollback}
+
+
+func _set_property(root: Node, a: Dictionary, label: String) -> Dictionary:
+	var node := _node(root, str(a.get("node_path", ".")))
+	if node == null:
+		return ex._err("INVALID_ARGUMENT", "节点不存在：%s" % str(a.get("node_path", "")))
+	var prop := str(a["property"])
+	if not ex._has_property(node, prop):
+		return ex._err("INVALID_ARGUMENT", "%s 没有属性 %s" % [node.get_class(), prop])
+	var new_value = ex._decode(a.get("value"))["value"]
+	var old_value = node.get(prop)
+	if old_value != null and typeof(old_value) != typeof(new_value):
+		if not (typeof(old_value) == TYPE_FLOAT and typeof(new_value) == TYPE_INT):
+			return ex._err("INVALID_ARGUMENT", "%s 的类型应为 %s" % [prop, type_string(typeof(old_value))])
+		new_value = float(new_value)
+	var r := _property_change(root, node, prop, old_value, new_value, label)
+	r["result"]["old"] = r["result"]["diff"]["old"]
+	r["result"]["new"] = r["result"]["diff"]["new"]
+	return r
+
+
+func _reparent(root: Node, a: Dictionary, label: String) -> Dictionary:
+	var node := _node(root, str(a["node_path"]))
+	var new_parent := _node(root, str(a["new_parent_path"]))
+	if node == null or new_parent == null:
+		return ex._err("INVALID_ARGUMENT", "节点不存在")
+	if node == root:
+		return ex._err("INVALID_ARGUMENT", "不能移动场景根节点")
+	if node.owner != root or not (new_parent == root or new_parent.owner == root):
+		return ex._err("UNSUPPORTED_OPERATION", "节点属于实例化的子场景，请手动处理")
+	if new_parent == node or node.is_ancestor_of(new_parent) or new_parent == node.get_parent():
+		return ex._err("INVALID_ARGUMENT", "无效的新父节点")
+	if new_parent.has_node(NodePath(str(node.name))):
+		return ex._err("INVALID_ARGUMENT", "新父节点下已有同名节点 %s" % str(node.name))
+	var keep := bool(a.get("keep_global_transform", true))
+	var old_parent := node.get_parent()
+	var old_index := node.get_index()
+	var from_path := str(root.get_path_to(node))
+	move_node(node, new_parent, keep, root, -1)
+	var to_path := str(root.get_path_to(node))
+	var record := func(ur: EditorUndoRedoManager):
+		ur.add_do_method(self, "move_node", node, new_parent, keep, root, -1)
+		ur.add_undo_method(self, "move_node", node, old_parent, keep, root, old_index)
+	var rollback := func():
+		move_node(node, old_parent, keep, root, old_index)
+	return {"ok": true,
+		"result": {"old_path": from_path, "new_path": to_path, "undo_label": label,
+			"diff": {"kind": "node_move", "scene_path": root.scene_file_path, "from_path": from_path, "to_path": to_path}},
+		"record": record, "rollback": rollback}
+
+
+## Reparent keeping every node of the subtree owned by the scene root (reparenting clears owners).
+func move_node(node: Node, parent: Node, keep: bool, root: Node, index: int) -> void:
+	var owned: Array[Node] = []
+	_collect_owned(node, root, owned)
+	node.reparent(parent, keep)
+	for n in owned:
+		n.owner = root
+	if index >= 0:
+		parent.move_child(node, index)
+
+
+func _collect_owned(n: Node, root: Node, out: Array[Node]) -> void:
+	if n.owner == root:
+		out.append(n)
+	for c in n.get_children():
+		_collect_owned(c, root, out)
+
+
+func _signal_connect(root: Node, a: Dictionary, label: String) -> Dictionary:
+	var source := _node(root, str(a["source_path"]))
+	var target := _node(root, str(a["target_path"]))
+	if source == null or target == null:
+		return ex._err("INVALID_ARGUMENT", "节点不存在")
+	var sig := str(a["signal"])
+	var method := str(a["method"])
+	if not source.has_signal(sig):
+		return ex._err("INVALID_ARGUMENT", "%s 没有信号 %s" % [source.get_class(), sig])
+	var script := target.get_script() as Script
+	var has_method := ClassDB.class_has_method(target.get_class(), method)
+	if script != null:
+		for m in script.get_script_method_list():
+			has_method = has_method or str(m["name"]) == method
+	if not has_method:
+		return ex._err("INVALID_ARGUMENT", "目标节点的脚本中没有方法 %s（请先在脚本中添加）" % method)
+	var callable := Callable(target, method)
+	if source.is_connected(sig, callable):
+		return ex._err("INVALID_ARGUMENT", "信号已经连接")
+	source.connect(sig, callable, CONNECT_PERSIST)
+	var record := func(ur: EditorUndoRedoManager):
+		ur.add_do_method(source, "connect", sig, callable, CONNECT_PERSIST)
+		ur.add_undo_method(source, "disconnect", sig, callable)
+	var rollback := func():
+		source.disconnect(sig, callable)
+	return {"ok": true,
+		"result": {"undo_label": label,
+			"diff": {"kind": "signal_connect", "scene_path": root.scene_file_path, "source_path": str(root.get_path_to(source)),
+				"signal": sig, "target_path": str(root.get_path_to(target)), "method": method}},
+		"record": record, "rollback": rollback}
+
+
+func _script_attach(root: Node, a: Dictionary, label: String) -> Dictionary:
+	var node := _node(root, str(a["node_path"]))
+	if node == null:
+		return ex._err("INVALID_ARGUMENT", "节点不存在：%s" % str(a["node_path"]))
+	var sp := str(a["script_path"])
+	var script := ResourceLoader.load(sp, "", ResourceLoader.CACHE_MODE_REPLACE) as Script
+	if script == null:
+		return ex._err("INVALID_ARGUMENT", "无法加载脚本：%s" % sp)
+	var base := str(script.get_instance_base_type())
+	if not base.is_empty() and not node.is_class(base):
+		return ex._err("INVALID_ARGUMENT", "脚本的基类 %s 与节点类型 %s 不兼容" % [base, node.get_class()])
+	var old_script = node.get_script()
+	node.set_script(script)
+	var path := str(root.get_path_to(node))
+	var record := func(ur: EditorUndoRedoManager):
+		ur.add_do_property(node, "script", script)
+		ur.add_undo_property(node, "script", old_script)
+	var rollback := func():
+		node.set_script(old_script)
+	return {"ok": true,
+		"result": {"node_path": path, "undo_label": label,
+			"diff": {"kind": "script_attach", "scene_path": root.scene_file_path, "node_path": path,
+				"old_script": old_script.resource_path if old_script != null else "", "new_script": sp}},
+		"record": record, "rollback": rollback}
+
+
+func _resource_assign(root: Node, a: Dictionary, label: String) -> Dictionary:
+	var node := _node(root, str(a["node_path"]))
+	if node == null:
+		return ex._err("INVALID_ARGUMENT", "节点不存在：%s" % str(a["node_path"]))
+	var prop := str(a["property"])
+	var info := {}
+	for p in node.get_property_list():
+		if p["name"] == prop:
+			info = p
+	if info.is_empty() or int(info["type"]) != TYPE_OBJECT or int(info["hint"]) != PROPERTY_HINT_RESOURCE_TYPE:
+		return ex._err("INVALID_ARGUMENT", "%s 不是资源类型的属性" % prop)
+	var res := ResourceLoader.load(str(a["resource_path"]))
+	if res == null:
+		return ex._err("INVALID_ARGUMENT", "无法加载资源：%s" % str(a["resource_path"]))
+	var fits := false
+	for t in str(info["hint_string"]).split(","):
+		fits = fits or res.is_class(t.strip_edges())
+	if not fits:
+		return ex._err("INVALID_ARGUMENT", "资源类型 %s 不适合属性 %s（需要 %s）" % [res.get_class(), prop, str(info["hint_string"])])
+	return _property_change(root, node, prop, node.get(prop), res, label)
+
+
+# ---- script editor -------------------------------------------------------------------------
+## The CodeEdit of an already open script, without opening anything.
+func _open_code_edit(path: String) -> CodeEdit:
+	var se := EditorInterface.get_script_editor()
+	if se == null:
+		return null
+	var scripts := se.get_open_scripts()
+	var editors := se.get_open_script_editors()
+	for i in mini(scripts.size(), editors.size()):
+		if scripts[i] != null and scripts[i].resource_path == path:
+			return editors[i].get_base_editor() as CodeEdit
+	return null
+
+
+## Opens the script in the script editor if needed (the edit lands in its buffer and undo stack).
+func _code_edit(path: String) -> CodeEdit:
+	var ce := _open_code_edit(path)
+	if ce != null:
+		return ce
+	var script := ResourceLoader.load(path)
+	if script == null:
+		return null
+	EditorInterface.edit_script(script)
+	for i in 30:
+		await ex.plugin.get_tree().process_frame
+		ce = _open_code_edit(path)
+		if ce != null:
+			return ce
+	return null
+
+
+func _fail(index: int, op: Dictionary, err: Dictionary) -> Dictionary:
+	var e := err.duplicate()
+	e["message"] = "第 %d 项（%s）：%s" % [index + 1, str(op.get("tool", "")), str(err.get("message", ""))]
+	e["details"] = {"operation_index": index, "request_id": str(op.get("request_id", ""))}
+	return e

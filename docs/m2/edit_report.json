@@ -1,0 +1,53 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "test scene open",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "scene group applied",
+      "ok": true
+    },
+    {
+      "detail": "AI: 加 A 与 B",
+      "name": "one Undo entry named after the group",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "ONE real Ctrl+Z removes the whole group (A, A/B, the position)",
+      "ok": true
+    },
+    {
+      "detail": "(3.0, 4.0)",
+      "name": "Ctrl+Shift+Z redoes it: nodes, owners and value intact",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "script group applied to the buffer, disk untouched",
+      "ok": true
+    },
+    {
+      "detail": {
+        "focus": {
+          "has_focus": true,
+          "visible": true
+        },
+        "text": "extends Node\n\nvar hp := 3\n"
+      },
+      "name": "ONE real Ctrl+Z in the script editor restores the text",
+      "ok": true
+    },
+    {
+      "detail": "extends Node\n\nvar hp := 10\nvar mp := 5\n",
+      "name": "Ctrl+Shift+Z re-applies the edit",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-12T07:50:00",
+  "ok": true
+}

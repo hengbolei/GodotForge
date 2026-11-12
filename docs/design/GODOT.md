@@ -134,6 +134,8 @@ ToolExecutor 在执行前比较 `base_epoch`。AI 自己的操作也会使 epoch
  → 返回 tool.result
 ```
 
+M2 实现（`editing.gd`）：修改组先校验全部、再按顺序执行（每项带回滚，后面的项可以依赖前面的），最后把场景修改记录为一条 Undo 动作（`commit_action(false)`，只记录不重复执行）；请求在 `_process` 中按每帧约 4ms 的预算处理，排队超过 64 个返回 `EDITOR_BUSY`。
+
 新增节点 MUST 设置正确的 `owner`，否则保存时不会写入场景文件；对场景修改的步骤，在开发者保存后由 Runtime 发起一次重载校验（A-06）。
 
 继承场景、外部实例的覆盖属性、可编辑子节点等复杂结构，首版检测到后返回 `UNSUPPORTED_OPERATION`，由 agent 告知开发者手动处理，不静默展开或重写。

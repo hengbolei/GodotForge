@@ -24,14 +24,16 @@ EDIT_TOOLS = {"script.edit", "script.create", "scene.create", "node.reparent", "
 
 
 # ---- registry --------------------------------------------------------------------------
-def test_edit_tools_are_registered_but_not_offered_before_the_editor_implements_them():
+def test_edit_tools_are_offered_in_suggest_and_execute_only():
+    # step 1 registered them as "available": false; step 3 implemented them in the editor
     reg = schemas.registry()["tools"]
     for name in EDIT_TOOLS:
         spec = reg[name]
-        assert spec["available"] is False and spec["model_visible"] and spec["modes"] == ["suggest", "execute"]
+        assert spec.get("available", True) and spec["model_visible"] and spec["modes"] == ["suggest", "execute"]
         assert spec["risk_class"] in {"edit_script", "create_file", "scene_edit"}
-    offered = {f["function"]["name"].replace("__", ".") for f in tool_manifest("suggest")}
-    assert not offered & EDIT_TOOLS
+    for mode in ("suggest", "execute"):
+        offered = {f["function"]["name"].replace("__", ".") for f in tool_manifest(mode)}
+        assert EDIT_TOOLS <= offered
     assert not set(schemas.model_tools("ask")) & EDIT_TOOLS, "ask mode stays read-only"
 
 

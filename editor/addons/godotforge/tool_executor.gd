@@ -1,12 +1,15 @@
 @tool
 extends RefCounted
-## M0 ToolExecutor: executes editor tools on the main thread.
-## Scene edits go through EditorUndoRedoManager so Ctrl+Z works.
-## Tools prefixed "debug." exist only for M0 automated verification.
+## ToolExecutor: executes editor tools on the main thread (called from the plugin's request queue).
+## Edit tools go through editing.gd (change groups, one Undo action, actual diffs); a single
+## tool.invoke of an edit tool is a group of one. Tools prefixed "debug." are for test runs only.
+
+const Editing := preload("res://addons/godotforge/editing.gd")
 
 var plugin: EditorPlugin
 var epoch := 0
 var errors = null  # error_capture.gd instance, set by the plugin
+var editing
 
 const READ_EXTENSIONS := ["gd", "gdshader", "tscn", "tres", "cfg", "json", "md", "txt"]
 const MAX_READ_LINES := 400
@@ -14,6 +17,7 @@ const MAX_READ_LINES := 400
 
 func _init(p: EditorPlugin) -> void:
 	plugin = p
+	editing = Editing.new(self)
 
 
 func bump(_a = null) -> void:
@@ -22,6 +26,36 @@ func bump(_a = null) -> void:
 
 static func test_tools_enabled() -> bool:
 	return OS.get_environment("GODOTFORGE_TEST_TOOLS") == "1"
+
+
+## edit.apply: a reviewed change group, all or nothing.
+func apply_group(params: Dictionary) -> Dictionary:
+	if params.has("base_epoch") and params["base_epoch"] != null and int(params["base_epoch"]) != epoch:
+		return _err("EDITOR_STATE_CHANGED", "editor_epoch is %d, the group was based on %d" % [epoch, int(params["base_epoch"])])
+	var r: Dictionary = await editing.apply(params.get("operations", []), str(params.get("undo_label", "AI: 修改")))
+	if r.get("ok", false):
+		r["result"]["group_id"] = str(params.get("group_id", ""))
+		r["result"]["new_epoch"] = epoch
+	return r
+
+
+## edit.undo: undo what is still as the group left it.
+func undo_group(params: Dictionary) -> Dictionary:
+	var r: Dictionary = editing.undo(params.get("undo", {}))
+	r["result"]["group_id"] = str(params.get("group_id", ""))
+	r["result"]["new_epoch"] = epoch
+	return r
+
+
+## A single edit tool through tool.invoke: a change group of one operation.
+func _edit(params: Dictionary, label: String) -> Dictionary:
+	var op := {"request_id": str(params.get("request_id", "")), "tool": str(params.get("tool", "")),
+		"arguments": params.get("arguments", {})}
+	var r: Dictionary = await editing.apply([op], label)
+	if not r.get("ok", false):
+		r.erase("details")
+		return r
+	return _ok(r["result"]["results"][0]["result"])
 
 
 func invoke(params: Dictionary) -> Dictionary:
@@ -46,9 +80,23 @@ func invoke(params: Dictionary) -> Dictionary:
 		"errors.read":
 			r = _ok({"errors": errors.recent(clampi(int(args.get("limit", 20)), 1, 50)) if errors != null else []})
 		"node.add":
-			r = _node_add(args, label)
+			r = await _edit(params, label)
 		"node.set_property":
-			r = _node_set_property(args, label)
+			r = await _edit(params, label)
+		"node.reparent":
+			r = await _edit(params, label)
+		"signal.connect":
+			r = await _edit(params, label)
+		"script.attach":
+			r = await _edit(params, label)
+		"resource.assign":
+			r = await _edit(params, label)
+		"script.edit":
+			r = await _edit(params, label)
+		"script.create":
+			r = await _edit(params, label)
+		"scene.create":
+			r = await _edit(params, label)
 		"debug.scene_open":
 			r = _scene_open(args)
 		"debug.scene_save":
@@ -105,16 +153,14 @@ func current_script():
 	}
 
 
+## Text of a script open in the script editor (any tab), or null.
 func _current_buffer(path: String):
-	var se := EditorInterface.get_script_editor()
-	if se == null or se.get_current_script() == null or se.get_current_script().resource_path != path:
-		return null
-	var ce := se.get_current_editor().get_base_editor() as CodeEdit
+	var ce: CodeEdit = editing._open_code_edit(path)
 	return ce.text if ce != null else null
 
 
-# Reads the current script from the editor buffer (possibly unsaved); other files from disk.
-# Limitation (M1): other scripts open in background tabs are read from disk.
+# Reads a script open in the script editor from its buffer (possibly unsaved; M2: any tab, so an
+# AI edit that is not saved yet is what the model sees); other files from disk.
 func _script_read(args: Dictionary) -> Dictionary:
 	var path := str(args.get("path", ""))
 	if not path.begins_with("res://") or ".." in path or path.begins_with("res://.godot/"):
@@ -180,62 +226,6 @@ func _node_inspect(args: Dictionary) -> Dictionary:
 		if _has_property(node, str(p)):
 			props[str(p)] = _encode(node.get(str(p)))
 	return _ok({"node_path": str(root.get_path_to(node)), "type": node.get_class(), "properties": props})
-
-
-func _node_add(args: Dictionary, label: String) -> Dictionary:
-	var root := _root_for(str(args.get("scene_path", "")))
-	if root == null:
-		return _err("INVALID_ARGUMENT", "scene is not the active edited scene")
-	var parent := root.get_node_or_null(NodePath(str(args.get("parent_path", "."))))
-	if parent == null:
-		return _err("INVALID_ARGUMENT", "parent not found")
-	var type := str(args.get("type", ""))
-	if not ClassDB.class_exists(type) or not ClassDB.is_parent_class(type, "Node") or not ClassDB.can_instantiate(type):
-		return _err("INVALID_ARGUMENT", "not an instantiable Node type: %s" % type)
-	var node_name := str(args.get("name", ""))
-	if node_name.is_empty() or node_name.validate_node_name() != node_name:
-		return _err("INVALID_ARGUMENT", "invalid node name: %s" % node_name)
-	if parent.has_node(NodePath(node_name)):
-		return _err("INVALID_ARGUMENT", "a child named %s already exists" % node_name)
-	var n: Node = ClassDB.instantiate(type)
-	n.name = node_name
-	var ur := plugin.get_undo_redo()
-	ur.create_action(label, UndoRedo.MERGE_DISABLE, root)
-	ur.add_do_method(parent, "add_child", n, true)
-	ur.add_do_property(n, "owner", root)
-	ur.add_do_reference(n)
-	ur.add_undo_method(parent, "remove_child", n)
-	ur.commit_action()
-	bump()
-	return _ok({"node_path": str(root.get_path_to(n)), "undo_label": label})
-
-
-func _node_set_property(args: Dictionary, label: String) -> Dictionary:
-	var root := _root_for(str(args.get("scene_path", "")))
-	if root == null:
-		return _err("INVALID_ARGUMENT", "scene is not the active edited scene")
-	var node := root.get_node_or_null(NodePath(str(args.get("node_path", "."))))
-	if node == null:
-		return _err("INVALID_ARGUMENT", "node not found")
-	var prop := str(args.get("property", ""))
-	if not _has_property(node, prop):
-		return _err("INVALID_ARGUMENT", "property not found: %s" % prop)
-	var decoded := _decode(args.get("value"))
-	if not decoded["ok"]:
-		return _err("INVALID_ARGUMENT", decoded["message"])
-	var old_value = node.get(prop)
-	var new_value = decoded["value"]
-	if old_value != null and typeof(old_value) != typeof(new_value):
-		if not (typeof(old_value) == TYPE_FLOAT and typeof(new_value) == TYPE_INT):
-			return _err("INVALID_ARGUMENT", "type mismatch for %s: expected %s" % [prop, type_string(typeof(old_value))])
-		new_value = float(new_value)
-	var ur := plugin.get_undo_redo()
-	ur.create_action(label, UndoRedo.MERGE_DISABLE, root)
-	ur.add_do_property(node, prop, new_value)
-	ur.add_undo_property(node, prop, old_value)
-	ur.commit_action()
-	bump()
-	return _ok({"node_path": str(root.get_path_to(node)), "old": _encode(old_value), "new": _encode(new_value), "undo_label": label})
 
 
 func _scene_open(args: Dictionary) -> Dictionary:

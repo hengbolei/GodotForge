@@ -60,7 +60,7 @@ func run() -> Dictionary:
 	var original_policy = policy[0]
 	await _set_policy({"mode": "confirm", "granted": []})
 	_check("default provider selected in picker", dock.selected_provider() == "fake", dock.selected_provider())
-	var gated: Dictionary = plugin.executor.invoke({"tool": "debug.undo", "arguments": {}})
+	var gated: Dictionary = await plugin.executor.invoke({"tool": "debug.undo", "arguments": {}})
 	_check("debug.* tools refused outside test runs (G2-1)", not gated.get("ok", true) and gated.get("gf_code") == "UNSUPPORTED_OPERATION", gated.get("message"))
 	if OS.get_environment("GODOTFORGE_TEST_NO_EXTENSION") == "1":
 		# G1-1: without the EditorHost extension only the project index is lost

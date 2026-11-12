@@ -325,7 +325,7 @@ def test_models_cannot_reach_debug_or_unavailable_tools(tmp_path):
 
     async def go():
         gw = ToolGateway(Conn(), "s", "execute")
-        return [await gw.call(f"c{i}", name, {}) for i, name in enumerate(["debug.undo", "debug.scene_save", "script.create"])]
+        return [await gw.call(f"c{i}", name, {}) for i, name in enumerate(["debug.undo", "debug.scene_save", "made.up"])]
 
     for r in asyncio.run(go()):
         assert r["error"] == "INVALID_ARGUMENT" and "unknown tool" in r["message"]
