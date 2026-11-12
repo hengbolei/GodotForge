@@ -1,0 +1,84 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected; test scene open",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Dock mode picker set to 建议",
+      "ok": true
+    },
+    {
+      "detail": 3,
+      "name": "change-group card shows three proposed items",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing changed before review",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Dock is not busy while waiting for review",
+      "ok": true
+    },
+    {
+      "detail": "item-1 · 修改 res://m2_review/probe.gd（+1 -1 行）\n--- res://m2_review/probe.gd\n+++ res://m2_review/probe.gd\n@@ -1,3 +1,3 @@\n extends Node\n \n-var hp := 3\n+var hp := 10\n",
+      "name": "查看: bottom panel shows the script diff",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "查看: bottom panel shows the node change",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "应用 pressed",
+      "ok": true
+    },
+    {
+      "detail": [
+        "applied",
+        "applied",
+        "excluded"
+      ],
+      "name": "applied: two items applied, the unticked one excluded",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "script edit is in the buffer, new file exists, excluded node not added",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "no item flagged as differing from its proposal",
+      "ok": true
+    },
+    {
+      "detail": {
+        "parent": "@EditorDock@19864:<EditorDock#1512113772059>",
+        "rect": "[P: (436.0, 1143.0), S: (1213.0, 280.0)]"
+      },
+      "name": "bottom panel visible in the window",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "撤销这组修改 pressed",
+      "ok": true
+    },
+    {
+      "detail": "UNDONE",
+      "name": "undone: buffer restored, new file deleted",
+      "ok": true
+    }
+  ],
+  "display": "Windows",
+  "generated_at": "2026-11-12T09:02:19",
+  "ok": true
+}

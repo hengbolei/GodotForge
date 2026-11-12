@@ -118,7 +118,7 @@ flowchart LR
 | G2-1 | ToolExecutor：主线程队列、每帧预算、校验、背压；`debug.*` 工具只在测试构建中可用（M1 遗留） | 工具执行模块 | I2-1 | 已完成 |
 | G2-2 | UndoIntegration：步骤 = 一条 `AI:` Undo 记录；Undo 组 | Undo 集成 | G2-1 | 已完成（真实 Ctrl+Z 一次撤销整组） |
 | G2-3 | ScriptBufferBridge 与 FileOps | 脚本与文件修改 | G2-1 | 已完成 |
-| G2-4 | DiffModel 与 StepPanel：提案 diff / 实际 diff、应用 / 拒绝 / 我自己改 | diff 审查 UI | I2-2 | 未开始 |
+| G2-4 | DiffModel 与 StepPanel：提案 diff / 实际 diff、应用 / 拒绝 / 我自己改 | diff 审查 UI | I2-2 | 已完成（Dock 修改组卡片 + 底部 diff 面板） |
 | G3-1 | QuestionCard、计划确认视图、模式切换 | 交互卡片 | I3-1 | 未开始 |
 | G3-2 | 步骤操作（应用、拒绝、跳过、接手、撤销）与开发者修改检测 | 步骤控制 | G2-4 | 未开始 |
 | G3-3 | 自主度设置 UI（项目级 / 用户级） | 设置页 | I3-2 | 未开始 |

@@ -1,7 +1,11 @@
 @tool
 extends VBoxContainer
-## AgentDock (M1, ROADMAP G1-4): connection status, model picker, streamed answers, cancel.
+## AgentDock (M1 G1-4, M2 G2-4): connection status, mode and model pickers, streamed answers,
+## cancel, and the change-group card (step_card.gd) for suggest mode.
 ## The dock only renders and emits signals; plugin.gd talks to the Runtime.
+
+const StepCard := preload("res://addons/godotforge/step_card.gd")
+const MODES := ["ask", "suggest"]
 
 signal send_requested(text: String)
 signal cancel_requested()
@@ -26,6 +30,8 @@ var _setting_policy := false
 var _errors_row: HBoxContainer
 var _errors: OptionButton
 var _explain_btn: Button
+var _mode: OptionButton
+var card   # step_card.gd: the latest change group
 
 var _provider_ids: Array[String] = []
 var _connected := false
@@ -44,6 +50,13 @@ func _init() -> void:
 	add_child(_status)
 
 	var top := HBoxContainer.new()
+	_mode = OptionButton.new()
+	_mode.add_item("问答")
+	_mode.set_item_tooltip(0, "只读：解释、定位问题，不修改任何东西")
+	_mode.add_item("建议")
+	_mode.set_item_tooltip(1, "提出修改：先给你看 diff，由你决定是否应用")
+	_mode.tooltip_text = "模式"
+	top.add_child(_mode)
 	_providers = OptionButton.new()
 	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_providers.clip_text = true
@@ -108,6 +121,9 @@ func _init() -> void:
 	_errors_row.visible = false
 	add_child(_errors_row)
 
+	card = StepCard.new()
+	add_child(card)
+
 	_log = RichTextLabel.new()
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log.scroll_following = true
@@ -153,6 +169,17 @@ func set_running(running: bool) -> void:
 
 func is_running() -> bool:
 	return _running
+
+
+## "ask" or "suggest" (execute mode arrives in M3).
+func mode() -> String:
+	return MODES[clampi(_mode.selected, 0, MODES.size() - 1)]
+
+
+func set_mode(m: String) -> void:
+	var i := MODES.find(m)
+	if i >= 0:
+		_mode.select(i)
 
 
 ## providers: provider.list entries; selected: id or null.
@@ -344,4 +371,5 @@ func _refresh_controls() -> void:
 	# the confirmation card is about the selected provider: no switching while it is shown
 	_providers.disabled = not _connected or _running or waiting or _provider_ids.is_empty()
 	_new_btn.disabled = _running
+	_mode.disabled = _running
 	_explain_btn.disabled = not _connected or _running or waiting or _errors.item_count == 0

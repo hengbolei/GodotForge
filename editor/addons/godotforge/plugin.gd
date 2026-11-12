@@ -12,6 +12,7 @@ const AgentDock := preload("res://addons/godotforge/dock.gd")
 const ApiProbe := preload("res://addons/godotforge/m0/api_probe.gd")
 const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
+const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
 const INDEX_DEBOUNCE := 1.0
@@ -19,6 +20,7 @@ const INDEX_DEBOUNCE := 1.0
 var ipc
 var executor
 var dock
+var diff_panel   # bottom panel "AI 修改"
 var launcher
 var errors
 var _autoquit := false
@@ -68,7 +70,14 @@ func _enter_tree() -> void:
 	dock.egress_declined.connect(_on_egress_declined)
 	dock.egress_deny_toggled.connect(_on_egress_deny_toggled)
 	dock.explain_error_requested.connect(_on_explain_error)
+	dock.card.apply_requested.connect(func(step_id, exclude): _step_request("step.apply", step_id, {"exclude": exclude}))
+	dock.card.reject_requested.connect(func(step_id): _step_request("step.reject", step_id, {}))
+	dock.card.takeover_requested.connect(func(step_id): _step_request("step.takeover", step_id, {}))
+	dock.card.undo_requested.connect(func(step_id): _step_request("step.undo", step_id, {}))
+	dock.card.diff_requested.connect(_show_diff)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
+	diff_panel = DiffPanel.new()
+	add_control_to_bottom_panel(diff_panel, "AI 修改")
 
 	scene_changed.connect(executor.bump)
 	var ur := get_undo_redo()
@@ -84,6 +93,8 @@ func _enter_tree() -> void:
 		_run_dock_tests.call_deferred()
 	if OS.get_environment("GODOTFORGE_TEST_EDIT") == "1":
 		_run_edit_tests.call_deferred()
+	if OS.get_environment("GODOTFORGE_TEST_REVIEW") == "1":
+		_run_review_tests.call_deferred()
 	if not OS.get_environment("GODOTFORGE_TEST_S01").is_empty():
 		_run_s01_live.call_deferred()
 	set_process(true)
@@ -123,6 +134,10 @@ func _exit_tree() -> void:
 	if dock != null:
 		remove_control_from_docks(dock)
 		dock.queue_free()
+	if diff_panel != null:
+		remove_control_from_bottom_panel(diff_panel)
+		diff_panel.queue_free()
+		diff_panel = null
 	ipc = null
 	executor = null
 	dock = null
@@ -368,6 +383,11 @@ func _on_notification(method: String, params: Dictionary) -> void:
 					ipc.resume_session_id = params["session_id"]
 				ipc.resume_sequence = seq
 			_show_event(params)
+		"step.proposed":
+			dock.card.show_step(params)
+			dock.note("提出了 %d 处修改，请在上方的修改组中审查；点“查看”看完整的 diff" % params.get("items", []).size())
+		"step.state":
+			dock.card.update_step(params)
 		"m0.done":
 			dock.append("M0 演示结束：%s" % ("通过" if params.get("ok", false) else "失败"))
 			if _autoquit:
@@ -386,7 +406,11 @@ func _show_event(params: Dictionary) -> void:
 		"tool_started":
 			pass  # tool_finished carries the outcome
 		"tool_finished":
-			dock.note("· 查看 " + msg)
+			# edit tools never run directly: in suggest mode they are proposals for the change group
+			var tool_name := msg.get_slice(" ", 0)
+			var editing_tool := tool_name in ["script.edit", "script.create", "scene.create", "node.add", "node.set_property",
+				"node.reparent", "signal.connect", "script.attach", "resource.assign"]
+			dock.note(("· 提议 " if editing_tool else "· 查看 ") + msg)
 		"budget":
 			dock.note(msg)
 		"error":
@@ -401,7 +425,7 @@ func _show_event(params: Dictionary) -> void:
 				elif msg == "failed":
 					dock.note("未完成", "orange")
 				elif msg == "waiting":
-					dock.note("修改已提出，等待你审查（审查界面在第 5 步完成）")
+					pass   # the change-group card says it
 				if mine:
 					dock.set_running(false)
 		_:
@@ -414,7 +438,7 @@ func _on_send(text: String) -> void:
 		return
 	var params := {
 		"text": text,
-		"mode": "ask",
+		"mode": dock.mode(),
 		"origin": {"kind": "ui", "widget": "dock", "action": "send"},
 		"context": executor.context(),
 	}
@@ -496,8 +520,74 @@ func _on_explain_error(index: int) -> void:
 	dock.submit("为什么会出现这条报错？\n%s（%s%s）" % [str(e.get("message", "")), where, "，函数 %s" % fn if not fn.is_empty() else ""])
 
 
+## Change-group review from the Dock card (control plane: origin ui).
+func _step_request(method: String, step_id: String, extra: Dictionary) -> void:
+	if not ipc.is_open():
+		dock.note("Runtime 未连接，无法%s" % {"step.apply": "应用", "step.reject": "拒绝", "step.takeover": "接手",
+			"step.undo": "撤销"}[method], "orange")
+		dock.card.set_busy(false)
+		return
+	var params := {"session_id": str(dock.card.step.get("session_id", "")), "step_id": step_id,
+		"origin": {"kind": "ui", "widget": "step_card", "action": method.trim_prefix("step.")}}
+	params.merge(extra)
+	ipc.request(method, params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			var r: Dictionary = msg["result"]
+			dock.card.update_step(r)
+			var text := {"APPLIED": "已应用修改组", "REJECTED": "已拒绝修改组", "TAKEN_OVER": "好的，你来修改；之后可以继续问",
+				"UNDONE": "已撤销修改组", "PARTIALLY_UNDONE": "修改组部分撤销", "FAILED": "修改组没有应用",
+				"CONFLICTED": "内容已经变化，修改组没有应用，请重新提问生成修改"}.get(str(r.get("state", "")), str(r.get("state", "")))
+			var bad: bool = str(r.get("state", "")) in ["FAILED", "CONFLICTED", "PARTIALLY_UNDONE"]
+			dock.note(text + ("：" + str(r["message"]) if r.has("message") else ""), "orange" if bad else "gray")
+		else:
+			dock.card.set_busy(false)
+			dock.note("操作失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
+
+
+## Bottom panel: one item's diff. Large text diffs come by reference and are fetched in chunks.
+func _show_diff(item: Dictionary) -> void:
+	make_bottom_panel_item_visible(diff_panel)
+	var ref := str(item.get("proposed", {}).get("blob_ref", ""))
+	if ref.is_empty():
+		diff_panel.show_item(item)
+		return
+	var data := PackedByteArray()
+	var fetch := [Callable()]
+	fetch[0] = func(offset: int) -> void:
+		ipc.request("blob.get", {"blob_ref": ref, "offset": offset, "length": 262144}, func(msg: Dictionary) -> void:
+			if not msg.has("result"):
+				diff_panel.show_item(item, "（无法取回这段 diff：%s）" % str(msg.get("error", {}).get("message", "")))
+				return
+			data.append_array(Marshalls.base64_to_raw(str(msg["result"]["data_base64"])))
+			if msg["result"]["eof"]:
+				diff_panel.show_item(item, data.get_string_from_utf8())
+			else:
+				fetch[0].call(offset + 262144))
+	fetch[0].call(0)
+
+
 func _on_new_conversation() -> void:
 	session_id = ""
+
+## Send the editor context now instead of after the debounce (tests).
+func context_push_now() -> void:
+	if ipc != null and ipc.is_open():
+		_context_dirty = false
+		ipc.notify("context.update", executor.context())
+
+
+func _run_review_tests() -> void:
+	var suite = load("res://addons/godotforge/m2/review_tests.gd").new(self)
+	var report: Dictionary = await suite.run()
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m2/review_report%s.json" % \
+		("" if DisplayServer.get_name() == "headless" else "_gui")).simplify_path()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	get_tree().quit(0 if report.get("ok", false) else 1)
+
 
 func _run_edit_tests() -> void:
 	var suite = load("res://addons/godotforge/m2/edit_tests.gd").new(self)
