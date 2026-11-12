@@ -166,7 +166,7 @@ flowchart LR
 | A0-2 | Provider 冒烟：1 个云端 + 1 个本地，流式、工具调用、取消 | 冒烟报告 | A0-1、P0-1 | 已调整（仅云端，已通过） |
 | A0-3 | 模型能力摸底：最简 agent 循环在副本工程上跑标准场景 | 能力摸底报告 | A0-2、P0-2 | 已调整（仅 DeepSeek，15/15） |
 | A1-1 | Runtime 骨架：IpcServer、会话、SQLite、日志、发现文件 | Runtime 骨架 | I1-1 | 已完成 |
-| A1-2 | Provider 层 v1：Anthropic + OpenAI 兼容；能力档案；凭据库 | Provider 模块 | A0-2 | 进行中（统一接口、注册表、OpenAI 兼容、Fake；Anthropic、能力档案、凭据库未做） |
+| A1-2 | Provider 层 v1：Anthropic + OpenAI 兼容；能力档案；凭据库 | Provider 模块 | A0-2 | 已完成（Anthropic 适配器仅离线测试，有 Key 后实测） |
 | A1-3 | 只读工具、ContextStore、上下文选择 v1、LspClient | 问答模式 | A1-1 | 进行中（只读工具与问答模式已完成） |
 | A1-4 | 最低外发控制：项目开关 + 首次外发确认 | 外发 v0 | A1-2 | 未开始 |
 | A2-1 | ToolGateway：注册表（由 Schema 生成）、路由、幂等 | 工具网关 | I2-1 | 未开始 |

@@ -36,6 +36,13 @@ class FakeProvider:
     def available(self) -> tuple[bool, str]:
         return True, ""
 
+    def profile(self):
+        from . import profiles
+        return profiles.load(self.id, self.model)
+
+    def credential_source(self):
+        return None
+
     async def generate(self, messages, tools=None, *, timeout: float = 120.0) -> Reply:
         self.calls.append({"messages": json.loads(json.dumps(messages)), "tools": [t["function"]["name"] for t in tools or []]})
         turn = self.script.pop(0) if self.script else {"text": ""}

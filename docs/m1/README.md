@@ -31,7 +31,7 @@
 |---|---|---|---|
 | 1 | A1-1 | Runtime 骨架：按模块拆包；按编辑器实例区分发现文件；SQLite 会话与事件存储；日志脱敏 | 已完成 |
 | 2 | I1-1、I1-2、P1-2 | 协议扩展（task.cancel、provider.*、更完整的上下文、errors / script 工具）；Fake Provider；Mock Editor | 已完成 |
-| 3 | A1-2 | Provider 层 v1：OpenAI 兼容（DeepSeek、本地）、Anthropic 适配器、能力档案、系统凭据库 | 未开始 |
+| 3 | A1-2 | Provider 层 v1：OpenAI 兼容（DeepSeek、本地）、Anthropic 适配器、能力档案、系统凭据库 | 已完成（Anthropic 仅离线测试，有 Key 后实测） |
 | 4 | A1-3、G1-3 | 只读工具（`script.read`、`errors.read`、`editor.context` 扩展）、上下文选择、Runtime 侧 LSP 客户端 | 进行中（只读工具与编辑器上下文已完成；LSP 客户端、上下文选择未做） |
 | 5 | G1-1、G1-2、G1-4 | 插件：自动启动 Runtime、断线降级与重连、Dock 流式输出、模型选择、取消 | 进行中（自动启动、降级与重连已完成） |
 | 6 | G1-5 | Rust EditorHost：工程扫描与哈希 | 未开始 |
@@ -101,3 +101,31 @@ M0 移交事项一并处理：精简给模型看的工具清单（O-15）、`deb
 3. Schema 没有拦截 `..` 路径，已补上。
 
 **已知局限：** `script.read` 只有当前脚本读取编辑器缓冲区，后台标签页中打开的其他脚本仍从磁盘读取。文件名中含有 `..` 的合法文件（如 `a..b.gd`）也会被拒绝，属于有意的保守处理。
+
+### 4.3 Provider 层 v1（2026-11-12）
+
+**能力档案（`providers/profiles.py`）**
+- 字段按 DESIGN 7.4：工具调用方式、并行工具调用、上下文上限、输出上限、流式、取消、视觉、提示缓存、并发、价格、实测日期，以及适配器专用选项（如 Anthropic 的 `effort`）。
+- 三层叠加，后者按字段覆盖前者：厂商声明（内置）→ 探测脚本实测（`<数据目录>/profiles/measured/<provider>.json`，型号不符时不采用）→ 开发者覆盖（`<数据目录>/profiles/overrides.json`）。文件中的未知字段、类型错误、身份字段（provider / model）一律忽略并记日志；文件损坏不影响启动。
+- 由档案推导 `strategy_hints`（上下文预算、单步工具数、计划粒度）。M1 只记录到 trace 与 `provider.list`，AgentLoop 按提示调整行为放到 M2。
+- 内置值都是厂商声明，**没有实测**；本地模型的值在第 7 步实测后由 manifest 写入 measured 层。
+
+**凭据（`credentials.py`）**
+- 查找顺序：环境变量 → Windows 凭据管理器（通用凭据 `GodotForge:<名称>`，advapi32 `CredReadW`，无新依赖）。其他平台暂只支持环境变量。
+- Key 只在即将发请求时读取，读取时即登记到日志脱敏器；不写文件、日志、协议消息或 SQLite。`provider.list` 只报告来源（`env` / `credential_store`），不含值。
+- 录入：`runtime\.venv\Scripts\python.exe runtime\run.py --mode credentials --set ANTHROPIC_API_KEY`（不回显输入）；`--delete NAME` 删除；不带参数列出各 Key 的来源。
+
+**Anthropic 适配器（`providers/anthropic.py`）**
+- 使用官方 `anthropic` SDK（2.8，requirements 新增），不手写 HTTP；SDK 自带对 408 / 409 / 429 / 5xx 与连接错误的指数退避重试。
+- 循环内部仍用 OpenAI 消息格式，适配器双向转换：system → 顶层 `system`；`tool_calls` → `tool_use`；连续的工具结果合并为一条 user 消息中的多个 `tool_result`（失败结果标 `is_error`）。
+- 返回给循环的 assistant 消息附带响应原始内容块（`anthropic_content`），下一轮原样回传——思考块必须原样回传。其他适配器发送前剥离这个字段，因此**同一会话可以中途切换 Provider**（已测）。
+- 默认型号 `claude-opus-5-5`（环境变量 `ANTHROPIC_MODEL` 可改）；思考用模型默认的自适应；`effort` 取自档案（默认 `medium`）；自动提示缓存；非流式请求 `max_tokens` 上限 16000。
+- 默认开启服务端拒绝回退（`fallbacks: "default"`，beta `server-side-fallback-2026-07-01`）：模型拒绝时由服务端改用回退模型继续。可在 overrides 中设 `{"anthropic": {"options": {"refusal_fallback": false}}}` 关闭。整条链都拒绝时，循环停止并在 Dock 显示拒绝类别，不会静默。
+
+**OpenAI 兼容适配器的改动**：Key 改走凭据模块；发送前只保留 Chat Completions 认识的字段；请求带上档案中的 `max_tokens`；返回 `finish_reason`；可注入 transport 以便离线测试。
+
+**测试：** 新增 `tests/runtime/test_providers.py` 21 项，全部离线：档案分层与容错、凭据（环境变量优先、Windows 凭据库真实读写删除、读取后脱敏）、消息与工具双向转换、思考块原样回传、请求形状（头、beta、effort、缓存、回退）、429 / 529 重试后成功、400 不重试且错误中无 Key、缺 Key 时不发请求、OpenAI 兼容端剥离私有字段；端到端：Runtime + Mock Editor + Anthropic 适配器（SDK 对接 MockTransport 回放）完成一次问答；会话中途从 Fake 切到 Anthropic 后历史正确转换。全部 139 项通过；回归：M0 往返通过、生命周期 10/10、DeepSeek 评测 5/5（输入 token 约 3.4 万，与之前持平）。
+
+**过程中发现：** SDK 2.x 用 `Authorization: Bearer` 而不是 `x-api-key` 发送 Key，beta 请求也不再在 URL 上加 `?beta=true`。测试按实际行为修正；日志脱敏规则本来就覆盖 Bearer。
+
+**尚未验证：** Anthropic 没有真实调用过（无 Key）。有 Key 后需要实测：工具调用、思考块回传、提示缓存命中、拒绝回退，并把结果写入 measured 档案。

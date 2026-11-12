@@ -14,7 +14,17 @@ from urllib.parse import urlparse
 
 import httpx
 
+from .. import credentials
+from . import profiles
 from .base import Reply, ToolCall
+
+# Keys the Chat Completions API understands; anything else (e.g. another adapter's private
+# "anthropic_content") is stripped before a request leaves the machine.
+_MSG_KEYS = ("role", "content", "tool_calls", "tool_call_id", "name")
+
+
+def sanitize(messages: list[dict]) -> list[dict]:
+    return [{k: v for k, v in m.items() if k in _MSG_KEYS} for m in messages]
 
 
 def to_fn_name(tool: str) -> str:
@@ -55,14 +65,21 @@ LOCAL_LLAMA = ProviderConfig(
 
 
 class OpenAICompatProvider:
-    def __init__(self, cfg: ProviderConfig):
+    def __init__(self, cfg: ProviderConfig, *, transport=None):
         self.cfg = cfg
         self.id, self.label, self.model, self.kind = cfg.id, cfg.label, cfg.model, cfg.kind
         self.egress = cfg.kind == "cloud"
+        self._transport = transport   # tests inject httpx.MockTransport
+
+    def profile(self) -> profiles.ModelProfile:
+        return profiles.load(self.id, self.model)
+
+    def credential_source(self) -> str | None:
+        return credentials.source(self.cfg.key_env) if self.cfg.key_env else None
 
     def available(self) -> tuple[bool, str]:
         if self.cfg.key_env:
-            return (True, "") if os.environ.get(self.cfg.key_env) else (False, f"未设置 {self.cfg.key_env}")
+            return (True, "") if credentials.has(self.cfg.key_env) else (False, f"未设置 {self.cfg.key_env}（环境变量或系统凭据库）")
         u = urlparse(self.cfg.base_url)
         try:
             with socket.create_connection((u.hostname, u.port or 80), timeout=0.3):
@@ -73,15 +90,19 @@ class OpenAICompatProvider:
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json"}
         if self.cfg.key_env:
-            h["Authorization"] = f"Bearer {os.environ[self.cfg.key_env]}"
+            key = credentials.get(self.cfg.key_env)
+            if not key:
+                raise RuntimeError(f"未设置 {self.cfg.key_env}")
+            h["Authorization"] = f"Bearer {key}"
         return h
 
     async def generate(self, messages: list[dict], tools: list[dict] | None = None, *, timeout: float = 120.0) -> Reply:
-        body: dict = {"model": self.cfg.model, "messages": messages, "temperature": 0}
+        body: dict = {"model": self.cfg.model, "messages": sanitize(messages), "temperature": 0,
+                      "max_tokens": self.profile().max_output}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
             r = await client.post(f"{self.cfg.base_url}/chat/completions", headers=self._headers(), json=body)
             r.raise_for_status()
             data = r.json()
@@ -95,13 +116,14 @@ class OpenAICompatProvider:
                 args, err = {}, str(e)
             calls.append(ToolCall(tc["id"], from_fn_name(tc["function"]["name"]), args, raw, err))
         raw_msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
-        return Reply(msg.get("content") or "", calls, raw_msg, data.get("usage", {}))
+        return Reply(msg.get("content") or "", calls, raw_msg, data.get("usage", {}),
+                     data["choices"][0].get("finish_reason") or "")
 
     async def stream_text(self, messages: list[dict], *, max_chunks: int | None = None, timeout: float = 120.0):
         """Yield text deltas. Stops early after max_chunks (used to test cancellation)."""
-        body = {"model": self.cfg.model, "messages": messages, "temperature": 0, "stream": True}
+        body = {"model": self.cfg.model, "messages": sanitize(messages), "temperature": 0, "stream": True}
         n = 0
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
             async with client.stream("POST", f"{self.cfg.base_url}/chat/completions",
                                      headers=self._headers(), json=body) as r:
                 r.raise_for_status()

@@ -1,0 +1,16 @@
+{
+  "id": "msg_01ToolUseFixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "EqQBCkgIARABGAIiQFixtureSignatureOnlyForOfflineTests"},
+    {"type": "text", "text": "先看一下报错和脚本。"},
+    {"type": "tool_use", "id": "toolu_01ErrorsRead", "name": "errors__read", "input": {}},
+    {"type": "tool_use", "id": "toolu_02ScriptRead", "name": "script__read", "input": {"path": "res://player.gd"}}
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2100, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1800, "output_tokens": 90}
+}

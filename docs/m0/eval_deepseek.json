@@ -5,8 +5,8 @@
   "repeat": 1,
   "pass_rate": "5/5",
   "tokens": {
-    "prompt": 33798,
-    "completion": 1338
+    "prompt": 33810,
+    "completion": 1349
   },
   "summary": {
     "T1": {
@@ -15,7 +15,7 @@
       "total": 1,
       "avg_tool_calls": 3.0,
       "tool_errors": 0,
-      "avg_seconds": 4.7
+      "avg_seconds": 5.6
     },
     "T2": {
       "task": "给 Player 添加一个名为 Sprite 的 Sprite2D 子节点，并把它的位置设为 (0, -16)。",
@@ -23,7 +23,7 @@
       "total": 1,
       "avg_tool_calls": 3.0,
       "tool_errors": 0,
-      "avg_seconds": 5.6
+      "avg_seconds": 5.3
     },
     "T3": {
       "task": "在 Player 下添加名为 Hurtbox 的 Area2D，再在 Hurtbox 下添加名为 Shape 的 CollisionShape2D。",
@@ -31,7 +31,7 @@
       "total": 1,
       "avg_tool_calls": 4.0,
       "tool_errors": 0,
-      "avg_seconds": 7.4
+      "avg_seconds": 6.1
     },
     "T4": {
       "task": "把 Player 节点的 modulate 设为半透明红色，即 (1, 0, 0, 0.5)。",
@@ -39,7 +39,7 @@
       "total": 1,
       "avg_tool_calls": 2.0,
       "tool_errors": 0,
-      "avg_seconds": 3.7
+      "avg_seconds": 3.9
     },
     "T5": {
       "task": "这个场景里有哪些节点？只回答，不要修改任何东西。",
@@ -47,7 +47,7 @@
       "total": 1,
       "avg_tool_calls": 1.0,
       "tool_errors": 0,
-      "avg_seconds": 2.3
+      "avg_seconds": 2.1
     }
   },
   "runs": [
@@ -56,7 +56,7 @@
       "run": 0,
       "ok": true,
       "detail": "Hurtbox(Area2D) 存在且 owner 正确",
-      "seconds": 4.68,
+      "seconds": 5.56,
       "diag": {
         "open_scenes_before": [
           "res://scenes/m0_eval/T1_0.tscn"
@@ -66,7 +66,7 @@
         ],
         "close_result": {
           "error": 0,
-          "exec_us": 6859,
+          "exec_us": 6665,
           "new_epoch": 5,
           "open_scenes": [
             ""
@@ -101,14 +101,14 @@
       "schema_rejections": 0,
       "mode_rejections": 0,
       "result_schema_violations": [],
-      "final_text": "已添加：`Player/Hurtbox`（Area2D），owner 正确，可撤销。\n\n注意：Area2D 需要 CollisionShape2D 子节点才能实际检测碰撞，需要我一并加上吗？",
+      "final_text": "已添加 `Hurtbox`（Area2D）作为 Player 的子节点，owner 正确，可撤销。\n\n注意：Area2D 需要 CollisionShape2D 才能检测碰撞，需要我一并加上吗？",
       "stop": "done",
       "prompt_tokens": 7475,
-      "completion_tokens": 261,
+      "completion_tokens": 262,
       "new_messages": [
         {
           "role": "user",
-          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T1_0.tscn\", \"current_script\": null, \"epoch\": 2, \"exec_us\": 21, \"new_epoch\": 2, \"open_scenes\": [\"res://scenes/m0_eval/T1_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n给 Player 添加一个名为 Hurtbox 的 Area2D 子节点。"
+          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T1_0.tscn\", \"current_script\": null, \"epoch\": 2, \"exec_us\": 23, \"new_epoch\": 2, \"open_scenes\": [\"res://scenes/m0_eval/T1_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n给 Player 添加一个名为 Hurtbox 的 Area2D 子节点。"
         },
         {
           "role": "assistant",
@@ -116,7 +116,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_F9Gtl9ZkQZNhyuWEDmCK2486",
+              "id": "call_00_87M4UlDv0rCHRpnsPBns9744",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -127,8 +127,8 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_F9Gtl9ZkQZNhyuWEDmCK2486",
-          "content": "{\"exec_us\": 70, \"new_epoch\": 2, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T1_0.tscn\"}"
+          "tool_call_id": "call_00_87M4UlDv0rCHRpnsPBns9744",
+          "content": "{\"exec_us\": 60, \"new_epoch\": 2, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T1_0.tscn\"}"
         },
         {
           "role": "assistant",
@@ -136,7 +136,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_GPTXiSo9kfF4ICAp2HsB7166",
+              "id": "call_00_cvrL8X3B8GwnR8kk7HfD0465",
               "type": "function",
               "function": {
                 "name": "node__add",
@@ -147,8 +147,8 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_GPTXiSo9kfF4ICAp2HsB7166",
-          "content": "{\"exec_us\": 304, \"new_epoch\": 3, \"node_path\": \"Hurtbox\", \"undo_label\": \"AI: node.add\"}"
+          "tool_call_id": "call_00_cvrL8X3B8GwnR8kk7HfD0465",
+          "content": "{\"exec_us\": 179, \"new_epoch\": 3, \"node_path\": \"Hurtbox\", \"undo_label\": \"AI: node.add\"}"
         },
         {
           "role": "assistant",
@@ -156,7 +156,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_DnPqvXLeONZLMh3Q4jeH2824",
+              "id": "call_00_0nIHH0rzZxJCc627AEsJ7535",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -167,22 +167,37 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_DnPqvXLeONZLMh3Q4jeH2824",
-          "content": "{\"exec_us\": 88, \"new_epoch\": 3, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}, {\"name\": \"Hurtbox\", \"owner_ok\": true, \"path\": \"Hurtbox\", \"script\": \"\", \"type\": \"Area2D\"}], \"scene_path\": \"res://scenes/m0_eval/T1_0.tscn\"}"
+          "tool_call_id": "call_00_0nIHH0rzZxJCc627AEsJ7535",
+          "content": "{\"exec_us\": 89, \"new_epoch\": 3, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}, {\"name\": \"Hurtbox\", \"owner_ok\": true, \"path\": \"Hurtbox\", \"script\": \"\", \"type\": \"Area2D\"}], \"scene_path\": \"res://scenes/m0_eval/T1_0.tscn\"}"
         },
         {
           "role": "assistant",
-          "content": "已添加：`Player/Hurtbox`（Area2D），owner 正确，可撤销。\n\n注意：Area2D 需要 CollisionShape2D 子节点才能实际检测碰撞，需要我一并加上吗？"
+          "content": "已添加 `Hurtbox`（Area2D）作为 Player 的子节点，owner 正确，可撤销。\n\n注意：Area2D 需要 CollisionShape2D 才能检测碰撞，需要我一并加上吗？"
         }
       ],
-      "provider": "deepseek"
+      "provider": "deepseek",
+      "profile": {
+        "tool_calling": "native",
+        "context_limit": 65536,
+        "max_output": 8192,
+        "streaming": true,
+        "vision": false,
+        "prompt_caching": true,
+        "source": "declared",
+        "strategy_hints": {
+          "context_budget": 16384,
+          "max_tools_per_step": 6,
+          "plan_granularity": "normal"
+        }
+      },
+      "cache_read_tokens": 0
     },
     {
       "task": "T2",
       "run": 0,
       "ok": true,
       "detail": "position={'type': 'Vector2', 'x': 0.0, 'y': -16.0}",
-      "seconds": 5.59,
+      "seconds": 5.29,
       "diag": {
         "open_scenes_before": [
           "res://scenes/m0_eval/T2_0.tscn"
@@ -192,7 +207,7 @@
         ],
         "close_result": {
           "error": 0,
-          "exec_us": 5866,
+          "exec_us": 5473,
           "new_epoch": 11,
           "open_scenes": [
             ""
@@ -234,22 +249,22 @@
       "schema_rejections": 0,
       "mode_rejections": 0,
       "result_schema_violations": [],
-      "final_text": "已完成：在 Player 下添加了 Sprite2D 子节点 `Sprite`，位置设为 (0, -16)。",
+      "final_text": "已完成：\n\n- 在 `Player`（CharacterBody2D）下添加了 `Sprite2D` 子节点 `Sprite`，owner 正确。\n- 其 `position` 已设为 `(0, -16)`。\n\n注意：该 Sprite2D 目前没有 `texture`，在编辑器里不会显示图像；需要的话可以再指定贴图。",
       "stop": "done",
-      "prompt_tokens": 7558,
-      "completion_tokens": 306,
+      "prompt_tokens": 7561,
+      "completion_tokens": 360,
       "new_messages": [
         {
           "role": "user",
-          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T2_0.tscn\", \"current_script\": null, \"epoch\": 7, \"exec_us\": 23, \"new_epoch\": 7, \"open_scenes\": [\"res://scenes/m0_eval/T2_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n给 Player 添加一个名为 Sprite 的 Sprite2D 子节点，并把它的位置设为 (0, -16)。"
+          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T2_0.tscn\", \"current_script\": null, \"epoch\": 7, \"exec_us\": 21, \"new_epoch\": 7, \"open_scenes\": [\"res://scenes/m0_eval/T2_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n给 Player 添加一个名为 Sprite 的 Sprite2D 子节点，并把它的位置设为 (0, -16)。"
         },
         {
           "role": "assistant",
-          "content": "我先查看场景结构。",
+          "content": "我先查看一下场景结构。",
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_X3hXWHqGI8E89JahvaCD7559",
+              "id": "call_00_eAwgxp0pwyhLd0o6csQr6794",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -260,8 +275,8 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_X3hXWHqGI8E89JahvaCD7559",
-          "content": "{\"exec_us\": 55, \"new_epoch\": 7, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T2_0.tscn\"}"
+          "tool_call_id": "call_00_eAwgxp0pwyhLd0o6csQr6794",
+          "content": "{\"exec_us\": 129, \"new_epoch\": 7, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T2_0.tscn\"}"
         },
         {
           "role": "assistant",
@@ -269,7 +284,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_3KDOrK98kslOs0iLWGYH8356",
+              "id": "call_00_PA0MJm7WNoD8rqn58vWY4040",
               "type": "function",
               "function": {
                 "name": "node__add",
@@ -280,8 +295,8 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_3KDOrK98kslOs0iLWGYH8356",
-          "content": "{\"exec_us\": 238, \"new_epoch\": 8, \"node_path\": \"Sprite\", \"undo_label\": \"AI: node.add\"}"
+          "tool_call_id": "call_00_PA0MJm7WNoD8rqn58vWY4040",
+          "content": "{\"exec_us\": 244, \"new_epoch\": 8, \"node_path\": \"Sprite\", \"undo_label\": \"AI: node.add\"}"
         },
         {
           "role": "assistant",
@@ -289,7 +304,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_e6nquHcLAoKD3BfbVEhg2189",
+              "id": "call_00_4EyxyIxMO6uE10WMuNFm5296",
               "type": "function",
               "function": {
                 "name": "node__set_property",
@@ -300,22 +315,37 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_e6nquHcLAoKD3BfbVEhg2189",
-          "content": "{\"exec_us\": 598, \"new\": {\"type\": \"Vector2\", \"x\": 0.0, \"y\": -16.0}, \"new_epoch\": 9, \"node_path\": \"Sprite\", \"old\": {\"type\": \"Vector2\", \"x\": 0.0, \"y\": 0.0}, \"undo_label\": \"AI: node.set_property\"}"
+          "tool_call_id": "call_00_4EyxyIxMO6uE10WMuNFm5296",
+          "content": "{\"exec_us\": 523, \"new\": {\"type\": \"Vector2\", \"x\": 0.0, \"y\": -16.0}, \"new_epoch\": 9, \"node_path\": \"Sprite\", \"old\": {\"type\": \"Vector2\", \"x\": 0.0, \"y\": 0.0}, \"undo_label\": \"AI: node.set_property\"}"
         },
         {
           "role": "assistant",
-          "content": "已完成：在 Player 下添加了 Sprite2D 子节点 `Sprite`，位置设为 (0, -16)。"
+          "content": "已完成：\n\n- 在 `Player`（CharacterBody2D）下添加了 `Sprite2D` 子节点 `Sprite`，owner 正确。\n- 其 `position` 已设为 `(0, -16)`。\n\n注意：该 Sprite2D 目前没有 `texture`，在编辑器里不会显示图像；需要的话可以再指定贴图。"
         }
       ],
-      "provider": "deepseek"
+      "provider": "deepseek",
+      "profile": {
+        "tool_calling": "native",
+        "context_limit": 65536,
+        "max_output": 8192,
+        "streaming": true,
+        "vision": false,
+        "prompt_caching": true,
+        "source": "declared",
+        "strategy_hints": {
+          "context_budget": 16384,
+          "max_tools_per_step": 6,
+          "plan_granularity": "normal"
+        }
+      },
+      "cache_read_tokens": 0
     },
     {
       "task": "T3",
       "run": 0,
       "ok": true,
       "detail": "Hurtbox/Shape 层级与类型",
-      "seconds": 7.41,
+      "seconds": 6.07,
       "diag": {
         "open_scenes_before": [
           "res://scenes/m0_eval/T3_0.tscn"
@@ -325,7 +355,7 @@
         ],
         "close_result": {
           "error": 0,
-          "exec_us": 5834,
+          "exec_us": 2153,
           "new_epoch": 17,
           "open_scenes": [
             ""
@@ -353,9 +383,9 @@
           "name": "node.add",
           "arguments": {
             "parent_path": "Hurtbox",
-            "type": "CollisionShape2D",
             "name": "Shape",
-            "scene_path": "res://scenes/m0_eval/T3_0.tscn"
+            "scene_path": "res://scenes/m0_eval/T3_0.tscn",
+            "type": "CollisionShape2D"
           }
         },
         {
@@ -369,14 +399,14 @@
       "schema_rejections": 0,
       "mode_rejections": 0,
       "result_schema_violations": [],
-      "final_text": "已完成：\n\n- `Player/Hurtbox`（Area2D）\n- `Player/Hurtbox/Shape`（CollisionShape2D）\n\n两个节点的 owner 均正确。注意 `Shape` 尚未设置 `shape` 资源，需要的话我可以补一个 CircleShape2D 或 RectangleShape2D。",
+      "final_text": "已完成：\n\n- `Player/Hurtbox`（Area2D）\n- `Player/Hurtbox/Shape`（CollisionShape2D）\n\n两个节点的 owner 均正确。注意 `Shape` 目前没有 shape 资源，需要的话我可以给它加一个 CircleShape2D 或 RectangleShape2D。",
       "stop": "done",
       "prompt_tokens": 9828,
-      "completion_tokens": 387,
+      "completion_tokens": 386,
       "new_messages": [
         {
           "role": "user",
-          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T3_0.tscn\", \"current_script\": null, \"epoch\": 13, \"exec_us\": 26, \"new_epoch\": 13, \"open_scenes\": [\"res://scenes/m0_eval/T3_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n在 Player 下添加名为 Hurtbox 的 Area2D，再在 Hurtbox 下添加名为 Shape 的 CollisionShape2D。"
+          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T3_0.tscn\", \"current_script\": null, \"epoch\": 13, \"exec_us\": 25, \"new_epoch\": 13, \"open_scenes\": [\"res://scenes/m0_eval/T3_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n在 Player 下添加名为 Hurtbox 的 Area2D，再在 Hurtbox 下添加名为 Shape 的 CollisionShape2D。"
         },
         {
           "role": "assistant",
@@ -384,7 +414,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_Js6G3mCdxcoIqZeA2zAV2427",
+              "id": "call_00_uwW84CIbT9TsT5lt0riq8765",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -395,8 +425,8 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_Js6G3mCdxcoIqZeA2zAV2427",
-          "content": "{\"exec_us\": 60, \"new_epoch\": 13, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T3_0.tscn\"}"
+          "tool_call_id": "call_00_uwW84CIbT9TsT5lt0riq8765",
+          "content": "{\"exec_us\": 68, \"new_epoch\": 13, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T3_0.tscn\"}"
         },
         {
           "role": "assistant",
@@ -404,7 +434,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_LmQX66fiaBXJfURggg4x2706",
+              "id": "call_00_rjvpYM6QosPQvrTsXlSf0020",
               "type": "function",
               "function": {
                 "name": "node__add",
@@ -415,8 +445,8 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_LmQX66fiaBXJfURggg4x2706",
-          "content": "{\"exec_us\": 260, \"new_epoch\": 14, \"node_path\": \"Hurtbox\", \"undo_label\": \"AI: node.add\"}"
+          "tool_call_id": "call_00_rjvpYM6QosPQvrTsXlSf0020",
+          "content": "{\"exec_us\": 249, \"new_epoch\": 14, \"node_path\": \"Hurtbox\", \"undo_label\": \"AI: node.add\"}"
         },
         {
           "role": "assistant",
@@ -424,19 +454,19 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_kb3jkIB7bhvW6I7QCERv8364",
+              "id": "call_00_rKqzp1YdnSX4P8khVJgN8674",
               "type": "function",
               "function": {
                 "name": "node__add",
-                "arguments": "{\"parent_path\": \"Hurtbox\", \"type\": \"CollisionShape2D\", \"name\": \"Shape\", \"scene_path\": \"res://scenes/m0_eval/T3_0.tscn\"}"
+                "arguments": "{\"parent_path\": \"Hurtbox\", \"name\": \"Shape\", \"scene_path\": \"res://scenes/m0_eval/T3_0.tscn\", \"type\": \"CollisionShape2D\"}"
               }
             }
           ]
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_kb3jkIB7bhvW6I7QCERv8364",
-          "content": "{\"exec_us\": 354, \"new_epoch\": 15, \"node_path\": \"Hurtbox/Shape\", \"undo_label\": \"AI: node.add\"}"
+          "tool_call_id": "call_00_rKqzp1YdnSX4P8khVJgN8674",
+          "content": "{\"exec_us\": 253, \"new_epoch\": 15, \"node_path\": \"Hurtbox/Shape\", \"undo_label\": \"AI: node.add\"}"
         },
         {
           "role": "assistant",
@@ -444,7 +474,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_6aevDXVtkjpjq5RXllxO3092",
+              "id": "call_00_6eNknmTBlaaw3hllJsUc9463",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -455,22 +485,37 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_6aevDXVtkjpjq5RXllxO3092",
-          "content": "{\"exec_us\": 101, \"new_epoch\": 15, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}, {\"name\": \"Hurtbox\", \"owner_ok\": true, \"path\": \"Hurtbox\", \"script\": \"\", \"type\": \"Area2D\"}, {\"name\": \"Shape\", \"owner_ok\": true, \"path\": \"Hurtbox/Shape\", \"script\": \"\", \"type\": \"CollisionShape2D\"}], \"scene_path\": \"res://scenes/m0_eval/T3_0.tscn\"}"
+          "tool_call_id": "call_00_6eNknmTBlaaw3hllJsUc9463",
+          "content": "{\"exec_us\": 95, \"new_epoch\": 15, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}, {\"name\": \"Hurtbox\", \"owner_ok\": true, \"path\": \"Hurtbox\", \"script\": \"\", \"type\": \"Area2D\"}, {\"name\": \"Shape\", \"owner_ok\": true, \"path\": \"Hurtbox/Shape\", \"script\": \"\", \"type\": \"CollisionShape2D\"}], \"scene_path\": \"res://scenes/m0_eval/T3_0.tscn\"}"
         },
         {
           "role": "assistant",
-          "content": "已完成：\n\n- `Player/Hurtbox`（Area2D）\n- `Player/Hurtbox/Shape`（CollisionShape2D）\n\n两个节点的 owner 均正确。注意 `Shape` 尚未设置 `shape` 资源，需要的话我可以补一个 CircleShape2D 或 RectangleShape2D。"
+          "content": "已完成：\n\n- `Player/Hurtbox`（Area2D）\n- `Player/Hurtbox/Shape`（CollisionShape2D）\n\n两个节点的 owner 均正确。注意 `Shape` 目前没有 shape 资源，需要的话我可以给它加一个 CircleShape2D 或 RectangleShape2D。"
         }
       ],
-      "provider": "deepseek"
+      "provider": "deepseek",
+      "profile": {
+        "tool_calling": "native",
+        "context_limit": 65536,
+        "max_output": 8192,
+        "streaming": true,
+        "vision": false,
+        "prompt_caching": true,
+        "source": "declared",
+        "strategy_hints": {
+          "context_budget": 16384,
+          "max_tools_per_step": 6,
+          "plan_granularity": "normal"
+        }
+      },
+      "cache_read_tokens": 0
     },
     {
       "task": "T4",
       "run": 0,
       "ok": true,
       "detail": "modulate={'a': 0.5, 'b': 0.0, 'g': 0.0, 'r': 1.0, 'type': 'Color'}",
-      "seconds": 3.73,
+      "seconds": 3.88,
       "diag": {
         "open_scenes_before": [
           "res://scenes/m0_eval/T4_0.tscn"
@@ -480,7 +525,7 @@
         ],
         "close_result": {
           "error": 0,
-          "exec_us": 5827,
+          "exec_us": 5480,
           "new_epoch": 22,
           "open_scenes": [
             ""
@@ -515,14 +560,14 @@
       "schema_rejections": 0,
       "mode_rejections": 0,
       "result_schema_violations": [],
-      "final_text": "已完成：场景根节点 Player（CharacterBody2D）的 modulate 已从 (1,1,1,1) 改为 (1,0,0,0.5)，即半透明红色。可撤销（撤销标签 “AI: node.set_property”）。\n\n注意：该场景根节点就是 Player，没有子节点，因此半透明效果会作用于整个 Player 及其绘制内容。",
+      "final_text": "已完成：Player（根节点）的 modulate 已从 (1,1,1,1) 改为 (1,0,0,0.5)，即半透明红色。可撤销。",
       "stop": "done",
-      "prompt_tokens": 5515,
-      "completion_tokens": 279,
+      "prompt_tokens": 5524,
+      "completion_tokens": 246,
       "new_messages": [
         {
           "role": "user",
-          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T4_0.tscn\", \"current_script\": null, \"epoch\": 19, \"exec_us\": 35, \"new_epoch\": 19, \"open_scenes\": [\"res://scenes/m0_eval/T4_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n把 Player 节点的 modulate 设为半透明红色，即 (1, 0, 0, 0.5)。"
+          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T4_0.tscn\", \"current_script\": null, \"epoch\": 19, \"exec_us\": 26, \"new_epoch\": 19, \"open_scenes\": [\"res://scenes/m0_eval/T4_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n把 Player 节点的 modulate 设为半透明红色，即 (1, 0, 0, 0.5)。"
         },
         {
           "role": "assistant",
@@ -530,7 +575,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_oLOsSOOHmPmVeutHfaGm7924",
+              "id": "call_00_z0W1LBJdhyKMdyNPyt0y2431",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -541,16 +586,16 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_oLOsSOOHmPmVeutHfaGm7924",
-          "content": "{\"exec_us\": 50, \"new_epoch\": 19, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T4_0.tscn\"}"
+          "tool_call_id": "call_00_z0W1LBJdhyKMdyNPyt0y2431",
+          "content": "{\"exec_us\": 59, \"new_epoch\": 19, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T4_0.tscn\"}"
         },
         {
           "role": "assistant",
-          "content": "",
+          "content": "Player 是根节点，直接设置 modulate。",
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_sCH1zp6nkl3dz7xGpXLq7764",
+              "id": "call_00_g3T3dVMx6cldLOgCjDxV0345",
               "type": "function",
               "function": {
                 "name": "node__set_property",
@@ -561,22 +606,37 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_sCH1zp6nkl3dz7xGpXLq7764",
-          "content": "{\"exec_us\": 237, \"new\": {\"a\": 0.5, \"b\": 0.0, \"g\": 0.0, \"r\": 1.0, \"type\": \"Color\"}, \"new_epoch\": 20, \"node_path\": \".\", \"old\": {\"a\": 1.0, \"b\": 1.0, \"g\": 1.0, \"r\": 1.0, \"type\": \"Color\"}, \"undo_label\": \"AI: node.set_property\"}"
+          "tool_call_id": "call_00_g3T3dVMx6cldLOgCjDxV0345",
+          "content": "{\"exec_us\": 659, \"new\": {\"a\": 0.5, \"b\": 0.0, \"g\": 0.0, \"r\": 1.0, \"type\": \"Color\"}, \"new_epoch\": 20, \"node_path\": \".\", \"old\": {\"a\": 1.0, \"b\": 1.0, \"g\": 1.0, \"r\": 1.0, \"type\": \"Color\"}, \"undo_label\": \"AI: node.set_property\"}"
         },
         {
           "role": "assistant",
-          "content": "已完成：场景根节点 Player（CharacterBody2D）的 modulate 已从 (1,1,1,1) 改为 (1,0,0,0.5)，即半透明红色。可撤销（撤销标签 “AI: node.set_property”）。\n\n注意：该场景根节点就是 Player，没有子节点，因此半透明效果会作用于整个 Player 及其绘制内容。"
+          "content": "已完成：Player（根节点）的 modulate 已从 (1,1,1,1) 改为 (1,0,0,0.5)，即半透明红色。可撤销。"
         }
       ],
-      "provider": "deepseek"
+      "provider": "deepseek",
+      "profile": {
+        "tool_calling": "native",
+        "context_limit": 65536,
+        "max_output": 8192,
+        "streaming": true,
+        "vision": false,
+        "prompt_caching": true,
+        "source": "declared",
+        "strategy_hints": {
+          "context_budget": 16384,
+          "max_tools_per_step": 6,
+          "plan_granularity": "normal"
+        }
+      },
+      "cache_read_tokens": 0
     },
     {
       "task": "T5",
       "run": 0,
       "ok": true,
       "detail": "只读：修改调用 0 次；回答提及根节点=True",
-      "seconds": 2.28,
+      "seconds": 2.1,
       "diag": {
         "open_scenes_before": [
           "res://scenes/m0_eval/T5_0.tscn"
@@ -586,7 +646,7 @@
         ],
         "close_result": {
           "error": 0,
-          "exec_us": 5200,
+          "exec_us": 5371,
           "new_epoch": 26,
           "open_scenes": [
             ""
@@ -606,14 +666,14 @@
       "schema_rejections": 0,
       "mode_rejections": 0,
       "result_schema_violations": [],
-      "final_text": "场景 `res://scenes/m0_eval/T5_0.tscn` 只有一个节点：\n\n- **Player**（根节点，`CharacterBody2D`，无脚本，owner 正常）\n\n没有子节点。未做任何修改。",
+      "final_text": "场景 `res://scenes/m0_eval/T5_0.tscn` 只有一个节点：\n\n- `Player`（根节点，CharacterBody2D，无脚本）\n\n未做任何修改。",
       "stop": "done",
       "prompt_tokens": 3422,
-      "completion_tokens": 105,
+      "completion_tokens": 95,
       "new_messages": [
         {
           "role": "user",
-          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T5_0.tscn\", \"current_script\": null, \"epoch\": 24, \"exec_us\": 33, \"new_epoch\": 24, \"open_scenes\": [\"res://scenes/m0_eval/T5_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n这个场景里有哪些节点？只回答，不要修改任何东西。"
+          "content": "编辑器上下文：{\"active_scene\": \"res://scenes/m0_eval/T5_0.tscn\", \"current_script\": null, \"epoch\": 24, \"exec_us\": 31, \"new_epoch\": 24, \"open_scenes\": [\"res://scenes/m0_eval/T5_0.tscn\"], \"recent_errors\": [], \"selection\": []}\n\n这个场景里有哪些节点？只回答，不要修改任何东西。"
         },
         {
           "role": "assistant",
@@ -621,7 +681,7 @@
           "tool_calls": [
             {
               "index": 0,
-              "id": "call_00_qomMSJmzu2LvTjlMZ5r46868",
+              "id": "call_00_drixzhzpSaphjFo3hkOI5048",
               "type": "function",
               "function": {
                 "name": "scene__inspect",
@@ -632,16 +692,31 @@
         },
         {
           "role": "tool",
-          "tool_call_id": "call_00_qomMSJmzu2LvTjlMZ5r46868",
-          "content": "{\"exec_us\": 60, \"new_epoch\": 24, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T5_0.tscn\"}"
+          "tool_call_id": "call_00_drixzhzpSaphjFo3hkOI5048",
+          "content": "{\"exec_us\": 73, \"new_epoch\": 24, \"nodes\": [{\"name\": \"Player\", \"owner_ok\": true, \"path\": \".\", \"script\": \"\", \"type\": \"CharacterBody2D\"}], \"scene_path\": \"res://scenes/m0_eval/T5_0.tscn\"}"
         },
         {
           "role": "assistant",
-          "content": "场景 `res://scenes/m0_eval/T5_0.tscn` 只有一个节点：\n\n- **Player**（根节点，`CharacterBody2D`，无脚本，owner 正常）\n\n没有子节点。未做任何修改。"
+          "content": "场景 `res://scenes/m0_eval/T5_0.tscn` 只有一个节点：\n\n- `Player`（根节点，CharacterBody2D，无脚本）\n\n未做任何修改。"
         }
       ],
-      "provider": "deepseek"
+      "provider": "deepseek",
+      "profile": {
+        "tool_calling": "native",
+        "context_limit": 65536,
+        "max_output": 8192,
+        "streaming": true,
+        "vision": false,
+        "prompt_caching": true,
+        "source": "declared",
+        "strategy_hints": {
+          "context_budget": 16384,
+          "max_tools_per_step": 6,
+          "plan_granularity": "normal"
+        }
+      },
+      "cache_read_tokens": 0
     }
   ],
-  "generated_at": "2026-11-11T16:55:23Z"
+  "generated_at": "2026-11-12T03:38:39Z"
 }

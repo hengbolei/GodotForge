@@ -58,6 +58,9 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         trace["stop"] = "provider_unavailable"
         return trace
     trace["provider"] = provider.id
+    if hasattr(provider, "profile"):
+        prof = provider.profile()
+        trace["profile"] = {**prof.summary(), "strategy_hints": prof.strategy_hints()}
     visible = schemas.model_tools(mode)
     user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(conn.context, ensure_ascii=False)}\n\n{text}"}
     messages: list[dict] = [{"role": "system", "content": SYSTEM + MODE_PROMPTS.get(mode, "")}]
@@ -71,11 +74,15 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
             trace["turns"] += 1
             trace["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0) or 0)
             trace["completion_tokens"] += int(reply.usage.get("completion_tokens", 0) or 0)
+            trace["cache_read_tokens"] = trace.get("cache_read_tokens", 0) + int(reply.usage.get("cache_read_tokens", 0) or 0)
             if reply.text:
                 trace["final_text"] = reply.text
                 await conn.event(session_id, "text_delta", text=reply.text)
                 await conn.event(session_id, "text_done")
             messages.append(reply.raw_message)
+            if reply.stop_reason == "refusal":
+                trace["stop"] = "refusal"
+                return trace
             if not reply.tool_calls:
                 trace["stop"] = "done"
                 return trace

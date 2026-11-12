@@ -19,7 +19,22 @@
           "kind": { "enum": ["cloud", "local", "test"] },
           "available": { "type": "boolean", "description": "Credentials / endpoint present. Never includes the credential itself." },
           "unavailable_reason": { "type": "string" },
-          "egress": { "type": "boolean", "description": "true if using it sends project content off this machine" }
+          "egress": { "type": "boolean", "description": "true if using it sends project content off this machine" },
+          "credential_source": { "enum": ["env", "credential_store", null], "description": "Where the key comes from. Never the key itself." },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool_calling", "context_limit", "max_output", "streaming", "vision", "prompt_caching", "source"],
+            "properties": {
+              "tool_calling": { "enum": ["native", "json_constrained", "none"] },
+              "context_limit": { "type": "integer", "minimum": 1 },
+              "max_output": { "type": "integer", "minimum": 1 },
+              "streaming": { "type": "boolean" },
+              "vision": { "type": "boolean" },
+              "prompt_caching": { "type": "boolean" },
+              "source": { "enum": ["declared", "measured", "override"] }
+            }
+          }
         }
       }
     },

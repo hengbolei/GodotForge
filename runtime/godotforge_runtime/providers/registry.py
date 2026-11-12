@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 
+from .anthropic import ANTHROPIC, AnthropicProvider
 from .fake import FakeProvider
 from .openai_compat import DEEPSEEK, LOCAL_LLAMA, OpenAICompatProvider
 
@@ -22,6 +23,7 @@ def reset() -> None:
 def all_providers() -> dict[str, object]:
     providers: dict[str, object] = {
         "deepseek": OpenAICompatProvider(DEEPSEEK),
+        "anthropic": AnthropicProvider(ANTHROPIC),
         "local": OpenAICompatProvider(LOCAL_LLAMA),
     }
     fake = FakeProvider.from_env()
@@ -51,7 +53,10 @@ def describe(selected: str | None) -> dict:
     out = []
     for pid, p in all_providers().items():
         ok, reason = p.available()
-        entry = {"id": pid, "label": p.label, "model": p.model, "kind": p.kind, "available": ok, "egress": p.egress}
+        entry = {"id": pid, "label": p.label, "model": p.model, "kind": p.kind, "available": ok, "egress": p.egress,
+                 "credential_source": p.credential_source() if hasattr(p, "credential_source") else None}
+        if hasattr(p, "profile"):
+            entry["capabilities"] = p.profile().summary()
         if not ok:
             entry["unavailable_reason"] = reason
         out.append(entry)

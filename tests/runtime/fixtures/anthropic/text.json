@@ -1,0 +1,14 @@
+{
+  "id": "msg_02TextFixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "EqQBCkgIARABGAIiQSecondFixtureSignature"},
+    {"type": "text", "text": "res://player.gd:6 每帧把 velocity 设成 Vector2.ZERO，move_and_slide() 因此不会移动角色。"}
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2600, "cache_creation_input_tokens": 400, "cache_read_input_tokens": 1800, "output_tokens": 60}
+}

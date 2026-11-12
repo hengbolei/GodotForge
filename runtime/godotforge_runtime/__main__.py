@@ -8,9 +8,10 @@ from .ipc.server import amain
 
 def main() -> int:
     ap = argparse.ArgumentParser(prog="godotforge_runtime")
-    ap.add_argument("--mode", choices=["serve", "demo", "eval"], default="serve",
+    ap.add_argument("--mode", choices=["serve", "demo", "eval", "credentials"], default="serve",
                     help="serve: wait for tasks from the editor; demo: scripted M0 round trip (no model); "
-                         "eval: M0 capability evaluation with the real model")
+                         "eval: M0 capability evaluation with the real model; "
+                         "credentials: manage API keys in the OS credential store")
     ap.add_argument("--instance", default="default",
                     help="editor instance id; the discovery file is <data>/runtime/<instance>.json")
     ap.add_argument("--parent-pid", type=int, default=None,
@@ -18,7 +19,14 @@ def main() -> int:
     ap.add_argument("--report", type=Path, default=None, help="demo/eval: write the JSON report here")
     ap.add_argument("--repeat", type=int, default=3, help="eval: runs per task")
     ap.add_argument("--project", type=Path, default=None, help="eval: Godot project root (to create eval scenes)")
+    cred = ap.add_mutually_exclusive_group()
+    cred.add_argument("--set", metavar="NAME", help="credentials: prompt for NAME (no echo) and save it")
+    cred.add_argument("--delete", metavar="NAME", help="credentials: remove NAME from the credential store")
     args = ap.parse_args()
+    if args.mode == "credentials":
+        from . import credentials
+        action = "set" if args.set else "delete" if args.delete else "list"
+        return credentials.cli(action, args.set or args.delete)
     try:
         return asyncio.run(amain(args.mode, args.instance, args.report, args.repeat, args.project, args.parent_pid))
     except KeyboardInterrupt:

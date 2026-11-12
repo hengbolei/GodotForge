@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from .profiles import ModelProfile
 
 
 @dataclass
@@ -21,6 +24,7 @@ class Reply:
     tool_calls: list[ToolCall] = field(default_factory=list)
     raw_message: dict = field(default_factory=dict)   # assistant message to append to the conversation
     usage: dict = field(default_factory=dict)          # prompt_tokens / completion_tokens when known
+    stop_reason: str = ""                              # "", "end_turn", "tool_use", "max_tokens", "refusal", ...
 
 
 class Provider(Protocol):
@@ -33,6 +37,12 @@ class Provider(Protocol):
     def available(self) -> tuple[bool, str]:
         """(ok, reason). Must not reveal credentials."""
 
+    def profile(self) -> "ModelProfile":
+        """Capability profile (declared -> measured -> developer override)."""
+
     async def generate(self, messages: list[dict], tools: list[dict] | None = None, *,
                        timeout: float = 120.0) -> Reply:
-        """One model turn. Messages and tools use the OpenAI chat format; adapters translate."""
+        """One model turn. Messages and tools use the OpenAI chat format; adapters translate.
+
+        Adapters may add one private key to the assistant message they return (e.g. "anthropic_content",
+        the provider's verbatim blocks) and must strip keys they do not understand before sending."""

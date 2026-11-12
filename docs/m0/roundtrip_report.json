@@ -8,7 +8,7 @@
         "active_scene": "",
         "current_script": null,
         "epoch": 0,
-        "exec_us": 41,
+        "exec_us": 36,
         "new_epoch": 0,
         "open_scenes": [
           ""
@@ -17,22 +17,22 @@
         "selection": []
       },
       "ok": true,
-      "roundtrip_ms": 6.69
+      "roundtrip_ms": 6.01
     },
     {
       "step": "debug.scene_open",
       "result": {
         "active_scene": "res://scenes/m0_roundtrip.tscn",
-        "exec_us": 7344,
+        "exec_us": 4872,
         "new_epoch": 2
       },
       "ok": true,
-      "roundtrip_ms": 14.75
+      "roundtrip_ms": 11.49
     },
     {
       "step": "scene.inspect",
       "result": {
-        "exec_us": 38,
+        "exec_us": 57,
         "new_epoch": 2,
         "nodes": [
           {
@@ -46,23 +46,23 @@
         "scene_path": "res://scenes/m0_roundtrip.tscn"
       },
       "ok": true,
-      "roundtrip_ms": 2.93
+      "roundtrip_ms": 5.23
     },
     {
       "step": "node.add Hurtbox",
       "result": {
-        "exec_us": 120,
+        "exec_us": 221,
         "new_epoch": 3,
         "node_path": "Hurtbox",
         "undo_label": "AI: 添加 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 2.93
+      "roundtrip_ms": 4.65
     },
     {
       "step": "node.set_property position=(16,0)",
       "result": {
-        "exec_us": 271,
+        "exec_us": 465,
         "new": {
           "type": "Vector2",
           "x": 16.0,
@@ -78,12 +78,12 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 7.79
+      "roundtrip_ms": 7.07
     },
     {
       "step": "node.inspect expect (16,0)",
       "result": {
-        "exec_us": 281,
+        "exec_us": 404,
         "new_epoch": 4,
         "node_path": "Hurtbox",
         "properties": {
@@ -96,23 +96,23 @@
         "type": "Area2D"
       },
       "ok": true,
-      "roundtrip_ms": 6.36
+      "roundtrip_ms": 6.86
     },
     {
       "step": "debug.undo (set_property)",
       "result": {
         "action": "AI: 移动 Hurtbox",
-        "exec_us": 59,
+        "exec_us": 74,
         "new_epoch": 5,
         "undone": true
       },
       "ok": true,
-      "roundtrip_ms": 7.08
+      "roundtrip_ms": 5.77
     },
     {
       "step": "node.inspect expect (0,0) after undo",
       "result": {
-        "exec_us": 422,
+        "exec_us": 431,
         "new_epoch": 5,
         "node_path": "Hurtbox",
         "properties": {
@@ -125,7 +125,7 @@
         "type": "Area2D"
       },
       "ok": true,
-      "roundtrip_ms": 8.02
+      "roundtrip_ms": 7.01
     },
     {
       "step": "stale base_epoch rejected",
@@ -135,7 +135,7 @@
         "message": "editor_epoch is 5, request was based on 4"
       },
       "ok": true,
-      "roundtrip_ms": 6.06
+      "roundtrip_ms": 8.22
     },
     {
       "step": "invalid type rejected",
@@ -145,7 +145,7 @@
         "message": "not an instantiable Node type: NotARealClass"
       },
       "ok": true,
-      "roundtrip_ms": 7.13
+      "roundtrip_ms": 6.04
     },
     {
       "step": "wrong value type rejected",
@@ -155,12 +155,12 @@
         "message": "type mismatch for position: expected Vector2"
       },
       "ok": true,
-      "roundtrip_ms": 7.14
+      "roundtrip_ms": 6.84
     },
     {
       "step": "node.set_property position=(12,4)",
       "result": {
-        "exec_us": 473,
+        "exec_us": 498,
         "new": {
           "type": "Vector2",
           "x": 12.0,
@@ -176,18 +176,18 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 6.54
+      "roundtrip_ms": 7.97
     },
     {
       "step": "debug.scene_save",
       "result": {
         "error": 0,
         "error_string": "OK",
-        "exec_us": 26559,
+        "exec_us": 28521,
         "new_epoch": 7
       },
       "ok": true,
-      "roundtrip_ms": 32.02
+      "roundtrip_ms": 34.55
     },
     {
       "step": "editor.context has M1 fields",
@@ -195,7 +195,7 @@
         "active_scene": "res://scenes/m0_roundtrip.tscn",
         "current_script": null,
         "epoch": 7,
-        "exec_us": 34,
+        "exec_us": 44,
         "new_epoch": 7,
         "open_scenes": [
           "res://scenes/m0_roundtrip.tscn"
@@ -244,12 +244,12 @@
         "selection": []
       },
       "ok": true,
-      "roundtrip_ms": 2.48
+      "roundtrip_ms": 3.22
     },
     {
       "step": "script.read plugin.cfg",
       "result": {
-        "exec_us": 267,
+        "exec_us": 402,
         "from_buffer": false,
         "from_line": 1,
         "line_count": 7,
@@ -261,12 +261,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 7.3
+      "roundtrip_ms": 7.02
     },
     {
       "step": "script.read line range",
       "result": {
-        "exec_us": 316,
+        "exec_us": 298,
         "from_buffer": false,
         "from_line": 3,
         "line_count": 7,
@@ -278,7 +278,7 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 6.84
+      "roundtrip_ms": 6.95
     },
     {
       "step": "script.read outside project rejected by editor",
@@ -288,7 +288,7 @@
         "message": "path not allowed: res://../secret.gd"
       },
       "ok": true,
-      "roundtrip_ms": 6.73
+      "roundtrip_ms": 7.19
     },
     {
       "step": "script.read binary extension rejected by editor",
@@ -298,7 +298,7 @@
         "message": "not a readable text file: res://icon.png"
       },
       "ok": true,
-      "roundtrip_ms": 7.06
+      "roundtrip_ms": 7.5
     },
     {
       "step": "errors.read captures the engine error from the headless save",
@@ -344,22 +344,22 @@
             ]
           }
         ],
-        "exec_us": 44,
+        "exec_us": 49,
         "new_epoch": 7
       },
       "ok": true,
-      "roundtrip_ms": 7.8
+      "roundtrip_ms": 6.84
     },
     {
       "step": "scene file contains Hurtbox at (12,4)",
       "ok": true,
-      "file_excerpt": "[gd_scene format=3 uid=\"uid://bq22byarsoast\"]\n\n[node name=\"Player\" type=\"CharacterBody2D\" unique_id=1984940845]\n\n[node name=\"Hurtbox\" type=\"Area2D\" parent=\".\" unique_id=933767266]\nposition = Vector2(12, 4)\n"
+      "file_excerpt": "[gd_scene format=3 uid=\"uid://bq22byarsoast\"]\n\n[node name=\"Player\" type=\"CharacterBody2D\" unique_id=257993283]\n\n[node name=\"Hurtbox\" type=\"Area2D\" parent=\".\" unique_id=1327200124]\nposition = Vector2(12, 4)\n"
     }
   ],
   "latency_ms": {
-    "min": 2.48,
-    "max": 32.02,
-    "avg": 8.09
+    "min": 3.22,
+    "max": 34.55,
+    "avg": 8.23
   },
-  "generated_at": "2026-11-11T16:54:00Z"
+  "generated_at": "2026-11-12T03:37:46Z"
 }
