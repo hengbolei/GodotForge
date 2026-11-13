@@ -106,6 +106,11 @@ func _enter_tree() -> void:
 		_run_s01_live.call_deferred()
 	if not OS.get_environment("GODOTFORGE_TEST_S02").is_empty():
 		_run_s02_live.call_deferred()
+	if not OS.get_environment("GODOTFORGE_TEST_RESTART_PHASE").is_empty():
+		_run_suite.call_deferred("res://addons/godotforge/m3/restart_tests.gd",
+			"m3/restart_report_phase" + OS.get_environment("GODOTFORGE_TEST_RESTART_PHASE"))
+	if not OS.get_environment("GODOTFORGE_TEST_S03").is_empty():
+		_run_suite.call_deferred("res://addons/godotforge/m3/s03_live_test.gd", "m3/s03_report")
 	if OS.get_environment("GODOTFORGE_TEST_EXECUTE") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m3/execute_tests.gd", "m3/execute_report")
 	set_process(true)

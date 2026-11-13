@@ -203,12 +203,15 @@ class Collaboration:
             return None
         touched = {t for item in builder.items for t in item.get("targets", [])}
         open_ = [s for s in self.plan["steps"] if s["status"] in ("pending", "running")]
-        hit = next((s for s in open_ if touched & set(s["files"])), open_[0] if open_ else None)
+        # 1. an unfinished step that lists these files
+        hit = next((s for s in open_ if touched & set(s["files"])), None)
+        # 2. a step already done that lists them: the model goes on with it (a step done in two replies). Never
+        #    credit the next unfinished step with work on another step's files - that marked a plan complete
+        #    while its last step (player.gd) had never been touched (M3 S-03 live run)
         if hit is None:
-            # every step already has a group, and the model goes on with one of them (a step done in two
-            # replies): attach to the latest step that lists the file
             hit = next((s for s in reversed(self.plan["steps"]) if touched & set(s["files"])), None)
-        return hit
+        # 3. files of no step (asked as CP-SCOPE): the next unfinished step
+        return hit if hit is not None else (open_[0] if open_ else None)
 
     async def review(self, builder: ChangeGroupBuilder) -> dict[str, dict]:
         """One step: the change group goes to the developer (or is applied at once if every item is

@@ -1,6 +1,6 @@
 {
   "display": "headless",
-  "generated_at": "2026-11-12T13:55:29",
+  "generated_at": "2026-11-13T07:25:42",
   "ok": true,
   "runs": [
     {
@@ -25,8 +25,8 @@
       "ok": true,
       "provider": "deepseek",
       "rerun_result": 6,
-      "seconds": 6.473,
-      "seconds_to_proposal": 5.725,
+      "seconds": 12.274,
+      "seconds_to_proposal": 11.332,
       "undo_state": "UNDONE",
       "verification": {
         "available": true,
@@ -63,8 +63,8 @@
       "ok": true,
       "provider": "local",
       "rerun_result": 6,
-      "seconds": 19.527,
-      "seconds_to_proposal": 18.796,
+      "seconds": 92.785,
+      "seconds_to_proposal": 91.993,
       "undo_state": "UNDONE",
       "verification": {
         "available": true,

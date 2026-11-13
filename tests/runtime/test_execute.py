@@ -408,3 +408,29 @@ def test_an_empty_answer_with_steps_left_gets_a_reminder(env):
         assert "第 2 步没有执行" in fake.calls[3]["messages"][-1]["content"]
 
     run(env, script, body)
+
+
+def test_work_on_a_done_step_does_not_complete_the_next_one(env):
+    # seen with DeepSeek (S-03 live): step 2 (the scene) was done, the next reply changed the scene again, and that
+    # group was credited to step 3 (player.gd) - the plan "completed" without step 3 ever being done
+    steps = {"tool_calls": [{"name": "plan.propose", "arguments": {"summary": "x", "acceptance": ["a"], "steps": [
+        {"title": "场景加节点", "files": ["res://scenes/player.tscn"]}, {"title": "改脚本", "files": [P]}]}}]}
+    add = {"tool_calls": [{"name": "node.add", "arguments": {"parent_path": ".", "type": "Node2D", "name": "Marker"}}]}
+    prop = {"tool_calls": [{"name": "node.add", "arguments": {"parent_path": ".", "type": "Node2D", "name": "Marker2"}}]}
+    script = [steps, add, prop, {"text": "好了。"}, {"tool_calls": [edit()]}, {"text": "两步都完成了。"}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        seen = []
+        for _ in range(3):
+            s = await note(ed, "step.proposed", lambda s: s["step_id"] not in seen)
+            seen.append(s["step_id"])
+            assert s["plan_step"] == (1 if len(seen) < 3 else 2), (len(seen), s["plan_step"])
+            await ed.request("step.apply", {"session_id": sid, "step_id": s["step_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        assert "第 2 步没有执行" in fake.calls[4]["messages"][-1]["content"], "the model was reminded of the script step"
+        assert "var speed := 300" in ed.scripts[P]
+
+    run(env, script, body)

@@ -6,8 +6,8 @@
 #   editor  pinned Godot 4.7.2, headless: round trip, lifecycle, editor behaviour, Dock; then the
 #           contract tests again, on the traffic those runs just recorded (both sides of the protocol)
 #   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1, suggest
-#           eval set v1 and the execute eval on DeepSeek, live S-01 (ask) and S-02 (suggest) in the
-#           editor (DeepSeek, then local if configured)
+#           eval set v1, execute eval v2 and the M0 execute eval on DeepSeek, live S-01 (ask) and S-02
+#           (suggest) in the editor (DeepSeek, then local if configured), live S-03 / S-04 (execute, DeepSeek)
 # After every layer: a secret scan of logs, recordings and reports for the real API keys.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
@@ -97,7 +97,7 @@ if ($Layer -in "fast", "all") {
 
 # ---- editor -------------------------------------------------------------------------
 if ($Layer -in "editor", "all") {
-    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute") {
+    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart") {
         Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
     }
     Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }
@@ -121,6 +121,7 @@ if ($Models) {
     $providers = if ($local) { "deepseek,local" } else { "deepseek" }
     Step "models: live S-01 in the editor ($providers)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_s01.ps1") -Providers $providers }
     Step "models: live S-02 in the editor, suggest mode ($providers)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m2_s02.ps1") -Providers $providers }
+    Step "models: live S-03 / S-04 in the editor, execute mode (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m3_s03.ps1") -Provider deepseek }
     Step "contract: model traffic" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
     SecretScan "models"
 }

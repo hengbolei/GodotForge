@@ -22,16 +22,30 @@ class FakeProvider:
     kind = "test"
     egress = False
 
-    def __init__(self, script: list[dict] | None = None):
+    def __init__(self, script: list[dict] | None = None, by_history: bool = False):
         self.script = list(script or [])
+        self.full_script = list(self.script)
         self.calls: list[dict] = []
+        # by_history: the next turn is chosen by the number of model replies already in the conversation since
+        # the question, not by a counter in this process - so a Runtime that resumes a session from a
+        # checkpoint after a restart goes on with the right turn (scripts/m3_restart.ps1)
+        self.by_history = by_history
 
     @classmethod
     def from_env(cls) -> "FakeProvider | None":
         path = os.environ.get("GODOTFORGE_FAKE_SCRIPT")
         if not path:
             return None
-        return cls(json.loads(Path(path).read_text(encoding="utf-8")))
+        return cls(json.loads(Path(path).read_text(encoding="utf-8")),
+                   by_history=os.environ.get("GODOTFORGE_FAKE_BY_HISTORY") == "1")
+
+    def _next_turn(self, messages) -> dict:
+        if not self.by_history:
+            return self.script.pop(0) if self.script else {"text": ""}
+        start = max((i for i, m in enumerate(messages) if m.get("role") == "user"
+                     and not str(m.get("content", "")).startswith("[GodotForge]")), default=0)
+        n = sum(1 for m in messages[start:] if m.get("role") == "assistant")
+        return self.full_script[n] if n < len(self.full_script) else {"text": ""}
 
     def available(self) -> tuple[bool, str]:
         return True, ""
@@ -45,7 +59,7 @@ class FakeProvider:
 
     async def generate(self, messages, tools=None, *, timeout: float = 120.0, on_text=None) -> Reply:
         self.calls.append({"messages": json.loads(json.dumps(messages)), "tools": [t["function"]["name"] for t in tools or []]})
-        turn = self.script.pop(0) if self.script else {"text": ""}
+        turn = self._next_turn(messages)
         if turn.get("delay"):
             await asyncio.sleep(float(turn["delay"]))
         if turn.get("raise"):

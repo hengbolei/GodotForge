@@ -1,0 +1,57 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "phase 1: connected",
+      "ok": true
+    },
+    {
+      "detail": "q-7eb532ec97",
+      "name": "question card waiting",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Runtime gone (killed by the test script); the card stays",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "reconnected to the new Runtime",
+      "ok": true
+    },
+    {
+      "detail": 2,
+      "name": "the new Runtime re-sent the same question",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Dock: waiting, cancel available, sending not",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "回答 pressed",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "answered through the new Runtime",
+      "ok": true
+    },
+    {
+      "detail": "plan-526293e4df",
+      "name": "the run went on: plan card waiting",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing changed yet",
+      "ok": true
+    }
+  ],
+  "generated_at": "2026-11-13T07:13:26",
+  "ok": true,
+  "phase": "1"
+}

@@ -61,6 +61,21 @@ func run() -> Dictionary:
 	var ok: bool = await _wait(func(): return plugin.ipc.is_open() and dock.provider_count() > 0, 30.0)
 	_check("connected", ok)
 
+	# regression (M3 S-04 live run): a script changed on disk by another program while it was cached but not open
+	# must be opened with the disk text, never the stale cached copy
+	const EXT := "res://m3_execute/external.gd"
+	var w := FileAccess.open(EXT, FileAccess.WRITE)
+	w.store_string("extends Node\n\nvar a := 1\n")
+	w.close()
+	EditorInterface.get_resource_filesystem().update_file(EXT)
+	var cached: Script = load(EXT)
+	w = FileAccess.open(EXT, FileAccess.WRITE)
+	w.store_string("extends Node\n\nvar a := 1\n# changed outside the editor\n")
+	w.close()
+	var ce: CodeEdit = await plugin.executor.editing._code_edit(EXT)
+	_check("a script changed on disk outside the editor opens with the disk text, not the cached copy",
+		cached != null and ce != null and ce.text.contains("# changed outside the editor"), ce.text if ce != null else null)
+
 	# ---- autonomy panel (user scope; the project's godotforge.toml is not touched) ----------------
 	ok = await _wait(func(): return dock.autonomy.effective("scene_edit") == "ask", 10.0)
 	_check("autonomy panel loaded: scene edits ask by default; hard rules listed", ok

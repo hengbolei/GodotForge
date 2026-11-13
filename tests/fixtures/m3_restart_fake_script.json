@@ -1,0 +1,10 @@
+[
+  {"tool_calls": [{"name": "ask_developer", "arguments": {
+    "question": "生命值调到多少？", "checkpoint": "CP-DECISION", "recommended": "ten",
+    "options": [{"id": "ten", "label": "10"}, {"id": "five", "label": "5"}]}}]},
+  {"tool_calls": [{"name": "plan.propose", "arguments": {
+    "summary": "调高生命值", "acceptance": ["hp 为 10"],
+    "steps": [{"title": "调整生命值", "files": ["res://m3_restart/probe.gd"]}]}}]},
+  {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m3_restart/probe.gd", "old_text": "var hp := 3\n", "new_text": "var hp := 10\n"}}]},
+  {"text": "已把 res://m3_restart/probe.gd:3 的 hp 改为 10。"}
+]

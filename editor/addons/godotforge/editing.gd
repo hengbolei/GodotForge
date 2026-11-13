@@ -665,6 +665,14 @@ func _code_edit(path: String) -> CodeEdit:
 	var script := ResourceLoader.load(path)
 	if script == null:
 		return null
+	# The resource cache can hold an older text than the file (changed by another program - an external editor,
+	# git - while the script was not open; Godot only asks to reload when its window gets focus). Editing the
+	# cached copy would put the old text into the buffer and lose that change when it is saved (M3 S-04 live
+	# run). The file on disk is what the Runtime read and hashed: open that.
+	var disk := FileAccess.get_file_as_string(path)
+	if script is Script and FileAccess.file_exists(path) and (script as Script).source_code != disk:
+		(script as Script).source_code = disk
+		(script as Script).reload(true)
 	EditorInterface.edit_script(script)
 	for i in 30:
 		await ex.plugin.get_tree().process_frame

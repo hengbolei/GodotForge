@@ -1,0 +1,49 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "phase 2 (a new editor): connected",
+      "ok": true
+    },
+    {
+      "detail": "plan-526293e4df",
+      "name": "the same plan card came back",
+      "ok": true
+    },
+    {
+      "detail": "sess-68cb776c",
+      "name": "the Dock knows the session: waiting, cancel available",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "确认计划 pressed",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "step card for the plan",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "applied: the change is in the buffer",
+      "ok": true
+    },
+    {
+      "detail": [
+        "done"
+      ],
+      "name": "plan completed",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "task ended normally; the Dock is ready",
+      "ok": true
+    }
+  ],
+  "generated_at": "2026-11-13T07:13:33",
+  "ok": true,
+  "phase": "2"
+}

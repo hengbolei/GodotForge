@@ -6,6 +6,11 @@
       "ok": true
     },
     {
+      "detail": "extends Node\n\nvar a := 1\n# changed outside the editor\n",
+      "name": "a script changed on disk outside the editor opens with the disk text, not the cached copy",
+      "ok": true
+    },
+    {
       "detail": null,
       "name": "autonomy panel loaded: scene edits ask by default; hard rules listed",
       "ok": true
@@ -120,6 +125,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-13T06:44:29",
+  "generated_at": "2026-11-13T07:13:14",
   "ok": true
 }
