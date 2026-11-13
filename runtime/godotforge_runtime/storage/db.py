@@ -183,6 +183,10 @@ class Store:
         row = self.conn.execute("SELECT session_id, state, data FROM records WHERE kind=? AND id=?", (kind, id_)).fetchone()
         return None if row is None else {"session_id": row[0], "state": row[1], **json.loads(row[2])}
 
+    def records(self, kind: str, state: str) -> list[dict]:
+        rows = self.conn.execute("SELECT session_id, data FROM records WHERE kind=? AND state=? ORDER BY updated_at", (kind, state)).fetchall()
+        return [{"session_id": r[0], **json.loads(r[1])} for r in rows]
+
     # egress policy (A1-4): per project, never per connection
     def egress(self) -> dict:
         rows = dict(self.conn.execute("SELECT key, value FROM meta WHERE key IN ('egress_mode', 'egress_granted')").fetchall())

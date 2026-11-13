@@ -147,6 +147,8 @@ class Runtime:
             replayed = await link.attach(conn, resume.get("session_id"), int(resume.get("last_sequence") or 0))
             if replayed:
                 self.log.info("resumed session %s: replayed %d events", resume.get("session_id"), replayed)
+            # a restarted Runtime picks up the sessions that were waiting for the developer (A3-3)
+            self._resume_waiting(conn)
             # whatever a session is waiting for is shown again (same id: the editor de-duplicates)
             for pending in list(link.waits.values()):
                 await conn.notify(pending.method, pending.params)
@@ -248,6 +250,35 @@ class Runtime:
                     p["available"] = False
                     p["unavailable_reason"] = "本项目已禁止外发"
         return listing
+
+    def _resume_waiting(self, conn: EditorConnection) -> None:
+        """Sessions of this project that were waiting (plan, question, step) when the previous Runtime stopped:
+        register the wait again and continue the run from its checkpoint once the developer answers."""
+        from ..agent.collab import Pending
+        from ..agent.suggest import public_item, undo_scope
+        for cp in conn.store.records("run", "WAITING"):
+            sid = cp["session_id"]
+            if (sid in self.tasks and not self.tasks[sid].done()) or sid in conn.link.waits:
+                continue
+            kind, id_ = cp["pending"]["kind"], cp["pending"]["id"]
+            future = asyncio.get_running_loop().create_future()
+            if kind == "plan":
+                p = conn.store.record("plan", id_)
+                method, params = "plan.proposed", {"session_id": sid, "plan_id": id_, "summary": p["summary"], "steps": p["steps"],
+                                                   "acceptance": p["acceptance"], **({"revision_of": p["revision_of"]} if p.get("revision_of") else {})}
+            elif kind == "question":
+                q = conn.store.record("question", id_)
+                method, params = "ask.question", {k: v for k, v in q.items() if k not in ("state", "answer")}
+            else:
+                s = conn.store.step(id_)
+                method = "step.proposed"
+                params = {"session_id": sid, "step_id": id_, "title": s["title"], "items": [public_item(i) for i in s["items"]],
+                          "undo_scope": undo_scope(s["items"]), **{k: s[k] for k in ("plan_id", "plan_step", "policy") if k in s}}
+                if s["state"] != "PROPOSED":   # decided while no Runtime was waiting for it
+                    future.set_result({"step_id": id_, "state": s["state"], "items": params["items"]})
+            conn.link.waits[sid] = Pending(kind, id_, sid, method, params, future)
+            self.log.info("resuming session %s: waiting for %s %s", sid, kind, id_)
+            self.tasks[sid] = asyncio.create_task(self._run_session(conn.link, sid, cp["text"], cp["mode"], [], resume=cp))
 
     @staticmethod
     def _root(conn: EditorConnection) -> str | None:
@@ -410,13 +441,16 @@ class Runtime:
             await conn.respond_error(rid, "UNSUPPORTED_OPERATION", f"unknown method: {method}")
 
     async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
-                           history: list[dict]) -> None:
+                           history: list[dict], resume: dict | None = None) -> None:
         from ..agent import run_task
-        await conn.event(session_id, "session_state", message="running")
+        if resume is None:
+            await conn.event(session_id, "session_state", message="running")
         trace: dict = {}
         try:
-            await run_task(conn, session_id, text, mode=mode, history=history, trace=trace)
+            await run_task(conn, session_id, text, mode=mode, history=history, trace=trace, resume=resume)
         except asyncio.CancelledError:
+            if trace.get("stop") == "shutdown":
+                return   # the checkpoint keeps the session; the next Runtime resumes it
             # Keep the question and whatever answer was shown, so a follow-up has the context.
             for m in trace.get("new_messages", []):
                 conn.store.append_message(session_id, m)
@@ -440,6 +474,7 @@ class Runtime:
             return {"cancelled": False, "state": s["state"] if s and s["state"] in ("COMPLETED", "FAILED", "CANCELLED") else "UNKNOWN"}
         if task.done():
             return {"cancelled": False, "state": conn.store.session(session_id)["state"]}
+        conn.link.cancels.add(session_id)   # the developer's cancel, not a Runtime shutdown
         task.cancel()
         try:
             await asyncio.wait_for(asyncio.shield(task), timeout=5)

@@ -398,7 +398,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			_show_event(params)
 		"step.proposed":
 			if params.has("plan_id"):
-				_session_mode = "execute"
+				_adopt_waiting_session(params)
 			if dock.card.show_step(params):
 				if str(params.get("policy", {}).get("level", "")) == "auto":
 					dock.note("按自主度设置自动应用 %d 处修改（计划内）" % params.get("items", []).size())
@@ -407,7 +407,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 		"step.state":
 			dock.card.update_step(params)
 		"ask.question":
-			_session_mode = "execute"
+			_adopt_waiting_session(params)
 			if dock.question_card.state() != "WAITING" or dock.question_card.question_id() != str(params.get("question_id", "")):
 				dock.note("有一个问题需要你回答（见上方的问题卡片）")
 			dock.question_card.show_question(params)
@@ -415,7 +415,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			if str(params.get("question_id", "")) == dock.question_card.question_id():
 				dock.question_card.set_state(str(params.get("state", "")))
 		"plan.proposed":
-			_session_mode = "execute"
+			_adopt_waiting_session(params)
 			if dock.plan_card.state() != "PROPOSED" or dock.plan_card.plan_id() != str(params.get("plan_id", "")):
 				dock.note("计划已提出，请确认、要求调整或拒绝（见上方的计划）")
 			dock.plan_card.show_plan(params)
@@ -425,6 +425,17 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			dock.append("M0 演示结束：%s" % ("通过" if params.get("ok", false) else "失败"))
 			if _autoquit:
 				get_tree().quit(0 if params.get("ok", false) else 1)
+
+
+## An execute-mode card: the session is running and waits for the developer. After an editor restart the Dock
+## does not know the session yet - the card (re-sent by the Runtime) tells it, so cancel and follow-ups work.
+func _adopt_waiting_session(params: Dictionary) -> void:
+	_session_mode = "execute"
+	var sid := str(params.get("session_id", ""))
+	if session_id.is_empty() and not sid.is_empty():
+		session_id = sid
+	if sid == session_id and not dock.is_running():
+		dock.set_waiting(true)
 
 
 func _show_event(params: Dictionary) -> void:

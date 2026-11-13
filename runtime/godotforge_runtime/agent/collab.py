@@ -44,16 +44,49 @@ class Collaboration:
         self.seen: dict[str, str] = {}          # path -> sha256 of the text the model last read (or that we wrote)
         self.stats = {"plans": 0, "plan_revisions": 0, "questions": 0, "steps": 0, "steps_auto": 0,
                       "scope_asks": 0, "waits": 0, "developer_changes": 0}
+        self.checkpoint = None   # set by the loop: called before every wait, saves the run so a restarted Runtime can resume (A3-3)
+        self.current_call: str | None = None   # the model's tool call being handled (plan.propose / ask_developer wait inside it)
+        self.in_step: list = []                # (message index, item id, record) of the reply under review
+
+    # ---- recovery (A3-3) ------------------------------------------------------------------------
+    def snapshot(self) -> dict:
+        return {"plan": self.plan, "seen": self.seen, "stats": self.stats,
+                "plan_files": sorted(self.policy.plan_files) if self.policy.plan_files is not None else None}
+
+    def restore(self, data: dict) -> None:
+        self.plan = data.get("plan")
+        self.seen = dict(data.get("seen") or {})
+        self.stats.update(data.get("stats") or {})
+        if data.get("plan_files") is not None:
+            self.policy.confirm_plan(data["plan_files"])
+
+    async def resume(self, pending: Pending):
+        """A restarted Runtime: wait for what the session was waiting for (the server has re-registered it and
+        re-sent the card), then do what the original call would have done with the developer's decision.
+        Returns the tool result (plan / question) or item_id -> outcome (step)."""
+        decision = await self._wait(pending.kind, pending.id, pending.method, pending.params, pending=pending)
+        if pending.kind == "plan":
+            return await self._plan_decided(decision)
+        if pending.kind == "question":
+            return await self._answered(pending.id, pending.params, decision)
+        step = self.conn.store.step(pending.id)
+        plan_step = next((s for s in (self.plan or {}).get("steps", []) if s["index"] == step.get("plan_step")), None)
+        return await self._reviewed(step["items"], plan_step, decision)
 
     # ---- waiting -----------------------------------------------------------------------------
-    async def _wait(self, kind: str, id_: str, method: str, params: dict):
+    async def _wait(self, kind: str, id_: str, method: str, params: dict, pending: Pending | None = None):
         waits = self.conn.waits
-        pending = Pending(kind, id_, self.session_id, method, params, asyncio.get_running_loop().create_future())
-        waits[self.session_id] = pending
-        self.stats["waits"] += 1
-        self.conn.store.set_state(self.session_id, "WAITING_FOR_DEVELOPER")
-        await self.conn.notify(method, params)
-        await self.conn.event(self.session_id, "session_state", message="waiting")
+        if pending is None:
+            pending = Pending(kind, id_, self.session_id, method, params, asyncio.get_running_loop().create_future())
+            waits[self.session_id] = pending
+            self.stats["waits"] += 1
+            self.conn.store.set_state(self.session_id, "WAITING_FOR_DEVELOPER")
+            if self.checkpoint is not None:
+                self.checkpoint(kind, id_)
+            await self.conn.notify(method, params)
+            await self.conn.event(self.session_id, "session_state", message="waiting")
+        else:
+            waits[self.session_id] = pending   # resumed: registered and re-sent by the server already
         try:
             return await pending.future
         finally:
@@ -95,6 +128,9 @@ class Collaboration:
         self.stats["plans"] += 1
         self.conn.store.save_record("plan", self.plan["plan_id"], self.session_id, "PROPOSED", self.plan)
         decision = await self._wait("plan", self.plan["plan_id"], "plan.proposed", self._plan_public())
+        return await self._plan_decided(decision)
+
+    async def _plan_decided(self, decision: dict) -> dict:
         out = {**self._epoch(), "plan_id": self.plan["plan_id"], "decision": decision["decision"]}
         if decision["decision"] == "confirmed":
             self.policy.confirm_plan({f for s in self.plan["steps"] for f in s["files"]})
@@ -137,6 +173,9 @@ class Collaboration:
         self.stats["questions"] += 1
         self.conn.store.save_record("question", qid, self.session_id, "ASKED", params)
         answer = await self._wait("question", qid, "ask.question", params)
+        return await self._answered(qid, params, answer)
+
+    async def _answered(self, qid: str, params: dict, answer: dict) -> dict:
         self.conn.store.save_record("question", qid, self.session_id, "ANSWERED", {**params, "answer": answer})
         await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": qid, "state": "ANSWERED"})
         return {**self._epoch(), "question_id": qid, "option_id": answer.get("option_id"), "text": answer.get("text", "")}
@@ -176,11 +215,14 @@ class Collaboration:
         else:
             step, params = await builder.finalize(title, extra, in_run=True, notify=False)
             result = await self._wait("step", step["step_id"], "step.proposed", params)
+        return await self._reviewed(builder.items, plan_step, result)
+
+    async def _reviewed(self, items: list[dict], plan_step: dict | None, result: dict) -> dict[str, dict]:
         state = result["state"]
         if state == "APPLIED":
             # only files this step actually changed: refreshing others could hide the developer's edits
             applied = {i["item_id"] for i in result.get("items", []) if i.get("status") == "applied"}
-            await self.refresh({t for i in builder.items if i["item_id"] in applied for t in i.get("targets", [])})
+            await self.refresh({t for i in items if i["item_id"] in applied for t in i.get("targets", [])})
         if plan_step is not None:
             plan_step["status"] = {"APPLIED": "done", "SKIPPED": "skipped", "TAKEN_OVER": "skipped"}.get(state, "pending")
             await self._plan_state("CONFIRMED")

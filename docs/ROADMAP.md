@@ -148,8 +148,8 @@ flowchart LR
 | I2-1 | 编辑工具 Schema：node.* / script.* / signal / resource / input / project_setting | `schemas/v2/tools/` | I1-1 | 已完成核心集（input / project_setting 按 M2 决定后移） |
 | I2-2 | step.* 消息、Undo 组、diff 载荷格式、file_ops | Schema + 夹具 | I1-1 | 已完成（Undo 组改为 `edit.apply`，见 PROTOCOL 5.4） |
 | I2-3 | `blob.get` 大载荷分块（M1 遗留） | 协议扩展 | I1-1 | 已完成 |
-| I3-1 | ask.* / plan / task.set_mode / 会话恢复（resume） | Schema + 夹具 | I1-1 | 未开始 |
-| I3-2 | policy.* 消息 | Schema + 夹具 | I1-1 | 未开始 |
+| I3-1 | ask.* / plan / task.set_mode / 会话恢复（resume） | Schema + 夹具 | I1-1 | 已完成（plan / ask / step.skip；恢复靠重发等待中的卡片，不另设方法；不设 task.set_mode，模式随 task.start 传递） |
+| I3-2 | policy.* 消息 | Schema + 夹具 | I1-1 | 已完成（policy.get / policy.update 增加自主度） |
 | I4-1 | txn.* / egress.* / exec.*；控制面隔离规则与测试 | Schema + 隔离测试 | I1-1 | 未开始 |
 | I4-2 | 错误码全集与幂等规则定稿 | PROTOCOL 第 8 节定稿 | — | 未开始 |
 | I5-1 | validate.* / game.run / game.stop；验证报告格式 | Schema + 夹具 | I1-1 | 未开始 |
@@ -174,9 +174,9 @@ flowchart LR
 | A2-2 | 建议模式：提案生成与提案 diff；FileOpsLedger | 建议模式 | A2-1 | 已完成（Runtime 侧；审查界面见 G2-4） |
 | A2-3 | Runtime 侧 LspClient：诊断与符号，用于读取代码与验证修改（M1 遗留） | LSP 客户端 | A1-1 | 诊断已完成（`lsp.diagnostics` 工具、应用后验证）；符号查询未做，按需要在 M3 补 |
 | A2-4 | 上下文选择 v1：按能力档案的 `strategy_hints` 裁剪上下文与工具（M1 遗留） | 上下文选择 | A1-2 | 已完成 v1（工具按档案与问题选择、编辑器上下文精简、历史与本轮按预算压缩） |
-| A3-1 | AgentLoop v1：执行模式、计划、步骤状态机、按模式的工具清单 | Agent 循环 | A2-1 | 未开始 |
-| A3-2 | PolicyEngine v1：判定流水线、关键点、自主度、配置合并；表驱动测试 | 策略引擎 | A3-1 | 未开始 |
-| A3-3 | 会话持久化与恢复；项目记忆 `GODOTFORGE.md`；PromptBuilder | 会话模块 | A3-1 | 未开始 |
+| A3-1 | AgentLoop v1：执行模式、计划、步骤状态机、按模式的工具清单 | Agent 循环 | A2-1 | 已完成（执行模式、计划与步骤、提问等待、按步骤的修改组、计划范围） |
+| A3-2 | PolicyEngine v1：判定流水线、关键点、自主度、配置合并；表驱动测试 | 策略引擎 | A3-1 | 已完成（判定流水线、硬性规则、配置合并；1,080 组合的表驱动测试） |
+| A3-3 | 会话持久化与恢复；项目记忆 `GODOTFORGE.md`；PromptBuilder | 会话模块 | A3-1 | 已完成（等待中的会话在 Runtime / 编辑器重启后继续；GODOTFORGE.md 进入系统提示） |
 | A4-1 | TransactionService：候选区（git worktree / 复制）、快照、journal、原子替换、恢复 | 事务服务 | P4-1 | 未开始 |
 | A4-2 | 权限与路径策略；攻击夹具 | 安全模块 | A3-2 | 未开始 |
 | A4-3 | 外发策略完整版（deny / redact / allow）、BudgetMeter、审计 | 隐私与审计 | A1-4 | 未开始 |

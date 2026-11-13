@@ -127,12 +127,13 @@ class EditorLink:
     editor's current connection. The lock makes "replay missed events, then go live"
     atomic with respect to new events, so the editor never sees them out of order."""
 
-    _own = ("conn", "lock", "ready", "waits")
+    _own = ("conn", "lock", "ready", "waits", "cancels")
 
     def __init__(self):
         object.__setattr__(self, "conn", None)
         object.__setattr__(self, "lock", asyncio.Lock())
         object.__setattr__(self, "ready", asyncio.Event())   # set while an editor is connected
+        object.__setattr__(self, "cancels", set())             # sessions the developer cancelled (not a shutdown)
         object.__setattr__(self, "waits", {})                # session id -> agent.collab.Pending (what it waits for)
 
     def detach(self, conn: "EditorConnection") -> None:

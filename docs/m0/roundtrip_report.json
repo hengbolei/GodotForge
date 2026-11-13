@@ -8,7 +8,7 @@
         "active_scene": "",
         "current_script": null,
         "epoch": 0,
-        "exec_us": 32,
+        "exec_us": 31,
         "new_epoch": 0,
         "open_scenes": [
           ""
@@ -17,22 +17,22 @@
         "selection": []
       },
       "ok": true,
-      "roundtrip_ms": 3.24
+      "roundtrip_ms": 4.22
     },
     {
       "step": "debug.scene_open",
       "result": {
         "active_scene": "res://scenes/m0_roundtrip.tscn",
-        "exec_us": 4683,
+        "exec_us": 4371,
         "new_epoch": 2
       },
       "ok": true,
-      "roundtrip_ms": 11.06
+      "roundtrip_ms": 10.18
     },
     {
       "step": "scene.inspect",
       "result": {
-        "exec_us": 41,
+        "exec_us": 50,
         "new_epoch": 2,
         "nodes": [
           {
@@ -46,7 +46,7 @@
         "scene_path": "res://scenes/m0_roundtrip.tscn"
       },
       "ok": true,
-      "roundtrip_ms": 4.05
+      "roundtrip_ms": 4.59
     },
     {
       "step": "node.add Hurtbox",
@@ -57,13 +57,13 @@
           "scene_path": "res://scenes/m0_roundtrip.tscn",
           "type": "Area2D"
         },
-        "exec_us": 228,
+        "exec_us": 225,
         "new_epoch": 3,
         "node_path": "Hurtbox",
         "undo_label": "AI: 添加 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 5.48
+      "roundtrip_ms": 4.79
     },
     {
       "step": "node.set_property position=(16,0)",
@@ -84,7 +84,7 @@
           "property": "position",
           "scene_path": "res://scenes/m0_roundtrip.tscn"
         },
-        "exec_us": 282,
+        "exec_us": 312,
         "new": {
           "type": "Vector2",
           "x": 16.0,
@@ -100,12 +100,12 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 6.31
+      "roundtrip_ms": 8.4
     },
     {
       "step": "node.inspect expect (16,0)",
       "result": {
-        "exec_us": 185,
+        "exec_us": 236,
         "new_epoch": 4,
         "node_path": "Hurtbox",
         "properties": {
@@ -118,23 +118,23 @@
         "type": "Area2D"
       },
       "ok": true,
-      "roundtrip_ms": 9.45
+      "roundtrip_ms": 6.69
     },
     {
       "step": "debug.undo (set_property)",
       "result": {
         "action": "AI: 移动 Hurtbox",
-        "exec_us": 54,
+        "exec_us": 39,
         "new_epoch": 5,
         "undone": true
       },
       "ok": true,
-      "roundtrip_ms": 4.01
+      "roundtrip_ms": 5.51
     },
     {
       "step": "node.inspect expect (0,0) after undo",
       "result": {
-        "exec_us": 201,
+        "exec_us": 214,
         "new_epoch": 5,
         "node_path": "Hurtbox",
         "properties": {
@@ -147,7 +147,7 @@
         "type": "Area2D"
       },
       "ok": true,
-      "roundtrip_ms": 8.02
+      "roundtrip_ms": 6.85
     },
     {
       "step": "stale base_epoch rejected",
@@ -157,7 +157,7 @@
         "message": "editor_epoch is 5, request was based on 4"
       },
       "ok": true,
-      "roundtrip_ms": 5.53
+      "roundtrip_ms": 7.94
     },
     {
       "step": "invalid type rejected",
@@ -167,7 +167,7 @@
         "message": "第 1 项（node.add）：not an instantiable Node type: NotARealClass"
       },
       "ok": true,
-      "roundtrip_ms": 6.66
+      "roundtrip_ms": 7.45
     },
     {
       "step": "wrong value type rejected",
@@ -177,7 +177,7 @@
         "message": "第 1 项（node.set_property）：position 的类型应为 Vector2"
       },
       "ok": true,
-      "roundtrip_ms": 7.17
+      "roundtrip_ms": 6.13
     },
     {
       "step": "node.set_property position=(12,4)",
@@ -198,7 +198,7 @@
           "property": "position",
           "scene_path": "res://scenes/m0_roundtrip.tscn"
         },
-        "exec_us": 302,
+        "exec_us": 475,
         "new": {
           "type": "Vector2",
           "x": 12.0,
@@ -214,7 +214,7 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 7.28
+      "roundtrip_ms": 7.44
     },
     {
       "step": "set_property with a fixed request_id",
@@ -235,7 +235,7 @@
           "property": "position",
           "scene_path": "res://scenes/m0_roundtrip.tscn"
         },
-        "exec_us": 279,
+        "exec_us": 478,
         "new": {
           "type": "Vector2",
           "x": 12.0,
@@ -251,7 +251,7 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 7.36
+      "roundtrip_ms": 7.24
     },
     {
       "step": "same request_id again: earlier outcome, not applied twice",
@@ -272,7 +272,7 @@
           "property": "position",
           "scene_path": "res://scenes/m0_roundtrip.tscn"
         },
-        "exec_us": 279,
+        "exec_us": 478,
         "new": {
           "type": "Vector2",
           "x": 12.0,
@@ -288,7 +288,7 @@
         "undo_label": "AI: 移动 Hurtbox"
       },
       "ok": true,
-      "roundtrip_ms": 5.5
+      "roundtrip_ms": 5.75
     },
     {
       "step": "editor epoch did not move on the resend",
@@ -296,7 +296,7 @@
         "active_scene": "res://scenes/m0_roundtrip.tscn",
         "current_script": null,
         "epoch": 7,
-        "exec_us": 34,
+        "exec_us": 43,
         "new_epoch": 7,
         "open_scenes": [
           "res://scenes/m0_roundtrip.tscn"
@@ -305,7 +305,7 @@
         "selection": []
       },
       "ok": true,
-      "roundtrip_ms": 7.95
+      "roundtrip_ms": 7.6
     },
     {
       "step": "same request_id with different arguments rejected",
@@ -315,23 +315,23 @@
         "message": "t:req-m2-dedupe-1 was already used with different arguments"
       },
       "ok": true,
-      "roundtrip_ms": 6.87
+      "roundtrip_ms": 5.2
     },
     {
       "step": "debug.scene_save",
       "result": {
         "error": 0,
         "error_string": "OK",
-        "exec_us": 64803,
+        "exec_us": 19979,
         "new_epoch": 8
       },
       "ok": true,
-      "roundtrip_ms": 71.92
+      "roundtrip_ms": 27.77
     },
     {
       "step": "edit.apply: every edit tool in one group",
       "result": {
-        "exec_us": 44842,
+        "exec_us": 44208,
         "group_id": "grp-m2-1",
         "new_epoch": 9,
         "results": [
@@ -542,7 +542,7 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 46.6
+      "roundtrip_ms": 54.47
     },
     {
       "step": "group 1 landed in the scene",
@@ -577,12 +577,12 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 1.1
+      "roundtrip_ms": 5.63
     },
     {
       "step": "script edit is in the editor buffer (unsaved), disk untouched",
       "result": {
-        "exec_us": 63,
+        "exec_us": 65,
         "from_buffer": true,
         "from_line": 1,
         "line_count": 7,
@@ -594,12 +594,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 5.07
+      "roundtrip_ms": 8.02
     },
     {
       "step": "script.read serves res://project.godot (input map, autoloads)",
       "result": {
-        "exec_us": 300,
+        "exec_us": 302,
         "from_buffer": false,
         "from_line": 1,
         "line_count": 18,
@@ -611,12 +611,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 7.16
+      "roundtrip_ms": 6.48
     },
     {
       "step": "edit.apply: input action + project setting, saved to project.godot",
       "result": {
-        "exec_us": 7573,
+        "exec_us": 7411,
         "group_id": "grp-m2-pg",
         "new_epoch": 10,
         "results": [
@@ -702,7 +702,7 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 15.66
+      "roundtrip_ms": 14.5
     },
     {
       "step": "edit.apply: an unknown key name is refused before project.godot changes",
@@ -712,13 +712,13 @@
         "message": "第 1 项（input.configure）：无法识别的按键或按钮：{\"key\":\"NoSuchKey\",\"type\":\"key\"} {'operation_index': 0, 'request_id': 'req-m2-12'}"
       },
       "ok": true,
-      "roundtrip_ms": 4.85
+      "roundtrip_ms": 5.14
     },
     {
       "step": "project.godot untouched by the refused group",
       "result": "; Engine configuration file.\n; It's best edited using the editor UI and not directly,\n; since the parameters that go here are not all obvious.\n;\n; Format:\n;   [section] ; section goes between []\n;   param=value ; assign values to parameters\n\nconfig_version=5\n\n[application]\n\nconfig/name=\"GodotForge Dev\"\nconfig/features=PackedStringArray(\"4.7\")\n\n[display]\n\nwindow/size/viewport_width=1280\n\n[editor_plugins]\n\nenabled=PackedStringArray(\"res://addons/godotforge/plugin.cfg\")\n\n[input]\n\ngf_test_dash={\n\"deadzone\": 0.5,\n\"events\": [Object(InputEventKey,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":16,\"window_id\":0,\"alt_pressed\":false,\"shift_pressed\":false,\"ctrl_pressed\":false,\"meta_pressed\":false,\"pressed\":false,\"keycode\":0,\"physical_keycode\":4194325,\"key_label\":0,\"unicode\":0,\"location\":0,\"echo\":false,\"script\":null)\n, Object(InputEventMouseButton,\"resource_local_to_scene\":false,\"resource_name\":\"\",\"device\":32,\"window_id\":0,\"alt_pressed\":false,\"shift_pressed\":false,\"ctrl_pressed\":false,\"meta_pressed\":false,\"button_mask\":0,\"position\":Vector2(0, 0),\"global_position\":Vector2(0, 0),\"factor\":1.0,\"button_index\":2,\"canceled\":false,\"pressed\":false,\"double_click\":false,\"script\":null)\n]\n}\n",
       "ok": true,
-      "roundtrip_ms": 0.18
+      "roundtrip_ms": 0.29
     },
     {
       "step": "edit.undo: both settings restored (the action is gone, the width is back)",
@@ -734,41 +734,41 @@
         ]
       },
       "ok": true,
-      "roundtrip_ms": 9.24
+      "roundtrip_ms": 10.12
     },
     {
       "step": "save the scene",
       "result": {
         "error": 0,
         "error_string": "OK",
-        "exec_us": 31238,
+        "exec_us": 32206,
         "new_epoch": 12
       },
       "ok": true,
-      "roundtrip_ms": 34.98
+      "roundtrip_ms": 35.22
     },
     {
       "step": "close the scene",
       "result": {
         "error": 0,
-        "exec_us": 4195,
+        "exec_us": 4065,
         "new_epoch": 14,
         "open_scenes": [
           ""
         ]
       },
       "ok": true,
-      "roundtrip_ms": 8.16
+      "roundtrip_ms": 7.9
     },
     {
       "step": "reopen the scene",
       "result": {
         "active_scene": "res://scenes/m0_roundtrip.tscn",
-        "exec_us": 3400,
+        "exec_us": 3345,
         "new_epoch": 16
       },
       "ok": true,
-      "roundtrip_ms": 6.0
+      "roundtrip_ms": 5.61
     },
     {
       "step": "after reopening: nodes, owners, script, shape and signal are intact",
@@ -803,12 +803,12 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 1.93
+      "roundtrip_ms": 4.13
     },
     {
       "step": "shape resource still assigned after reopening",
       "result": {
-        "exec_us": 195,
+        "exec_us": 193,
         "new_epoch": 16,
         "node_path": "Hurtbox/Hurtbox2/Shape",
         "properties": {
@@ -821,7 +821,7 @@
         "type": "CollisionShape2D"
       },
       "ok": true,
-      "roundtrip_ms": 1.52
+      "roundtrip_ms": 6.58
     },
     {
       "step": "edit.apply: a later operation fails -> earlier ones rolled back",
@@ -831,7 +831,7 @@
         "message": "第 3 项（node.set_property）：节点不存在：Missing {'operation_index': 2, 'request_id': 'neg-m2-15'}"
       },
       "ok": true,
-      "roundtrip_ms": 19.4
+      "roundtrip_ms": 20.26
     },
     {
       "step": "nothing of the failed group remains",
@@ -866,7 +866,7 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 3.65
+      "roundtrip_ms": 3.36
     },
     {
       "step": "edit.apply: a stale script hash is refused before anything changes",
@@ -876,7 +876,7 @@
         "message": "第 2 项（script.edit）：脚本在提出修改之后已经变化：res://m2_test/probe.gd {'operation_index': 1, 'request_id': 'neg-m2-17'}"
       },
       "ok": true,
-      "roundtrip_ms": 7.62
+      "roundtrip_ms": 7.54
     },
     {
       "step": "still nothing changed",
@@ -911,12 +911,12 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 5.71
+      "roundtrip_ms": 6.42
     },
     {
       "step": "edit.apply: second edit of a script builds on the first; edit of a script created in the group",
       "result": {
-        "exec_us": 38740,
+        "exec_us": 44578,
         "group_id": "grp-m2-7",
         "new_epoch": 17,
         "results": [
@@ -1036,12 +1036,12 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 46.2
+      "roundtrip_ms": 51.03
     },
     {
       "step": "both edits landed in the buffer",
       "result": {
-        "exec_us": 46,
+        "exec_us": 45,
         "from_buffer": true,
         "from_line": 1,
         "line_count": 7,
@@ -1053,12 +1053,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 0.99
+      "roundtrip_ms": 1.05
     },
     {
       "step": "the created script was edited in its buffer",
       "result": {
-        "exec_us": 38,
+        "exec_us": 43,
         "from_buffer": true,
         "from_line": 1,
         "line_count": 3,
@@ -1070,12 +1070,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 4.59
+      "roundtrip_ms": 5.13
     },
     {
       "step": "edit.apply: group to undo",
       "result": {
-        "exec_us": 7694,
+        "exec_us": 11478,
         "group_id": "grp-m2-4",
         "new_epoch": 19,
         "results": [
@@ -1167,7 +1167,7 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 14.73
+      "roundtrip_ms": 17.4
     },
     {
       "step": "edit.undo: every part undone",
@@ -1193,7 +1193,7 @@
         ]
       },
       "ok": true,
-      "roundtrip_ms": 7.55
+      "roundtrip_ms": 7.76
     },
     {
       "step": "after undo: node gone, buffer restored, file deleted",
@@ -1228,7 +1228,7 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 3.69
+      "roundtrip_ms": 4.13
     },
     {
       "step": "buffer back to the text before the group",
@@ -1245,12 +1245,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 2.1
+      "roundtrip_ms": 7.95
     },
     {
       "step": "edit.apply: group whose script is changed afterwards",
       "result": {
-        "exec_us": 583,
+        "exec_us": 436,
         "group_id": "grp-m2-5",
         "new_epoch": 21,
         "results": [
@@ -1309,12 +1309,12 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 7.71
+      "roundtrip_ms": 7.5
     },
     {
       "step": "a later change to the same script (stands in for the developer)",
       "result": {
-        "exec_us": 295,
+        "exec_us": 464,
         "group_id": "grp-m2-6",
         "new_epoch": 22,
         "results": [
@@ -1353,7 +1353,7 @@
         }
       },
       "ok": true,
-      "roundtrip_ms": 7.52
+      "roundtrip_ms": 8.58
     },
     {
       "step": "edit.undo: scene part undone, changed script skipped (never overwritten)",
@@ -1375,12 +1375,12 @@
         ]
       },
       "ok": true,
-      "roundtrip_ms": 6.72
+      "roundtrip_ms": 5.32
     },
     {
       "step": "the later change is still there",
       "result": {
-        "exec_us": 53,
+        "exec_us": 66,
         "from_buffer": true,
         "from_line": 1,
         "line_count": 7,
@@ -1392,7 +1392,7 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 7.49
+      "roundtrip_ms": 7.13
     },
     {
       "step": "the same edit.undo resent: the earlier reply, nothing undone twice",
@@ -1414,7 +1414,7 @@
         ]
       },
       "ok": true,
-      "roundtrip_ms": 6.78
+      "roundtrip_ms": 7.37
     },
     {
       "step": "editor.context has M1 fields",
@@ -1428,7 +1428,7 @@
           "unsaved": true
         },
         "epoch": 23,
-        "exec_us": 55,
+        "exec_us": 61,
         "new_epoch": 23,
         "open_scenes": [
           "res://scenes/m0_roundtrip.tscn"
@@ -1506,12 +1506,12 @@
         "selection": []
       },
       "ok": true,
-      "roundtrip_ms": 5.96
+      "roundtrip_ms": 7.14
     },
     {
       "step": "script.read plugin.cfg",
       "result": {
-        "exec_us": 349,
+        "exec_us": 433,
         "from_buffer": false,
         "from_line": 1,
         "line_count": 7,
@@ -1523,12 +1523,12 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 7.33
+      "roundtrip_ms": 6.26
     },
     {
       "step": "script.read line range",
       "result": {
-        "exec_us": 404,
+        "exec_us": 607,
         "from_buffer": false,
         "from_line": 3,
         "line_count": 7,
@@ -1540,7 +1540,7 @@
         "truncated": false
       },
       "ok": true,
-      "roundtrip_ms": 7.76
+      "roundtrip_ms": 7.98
     },
     {
       "step": "script.read outside project rejected by editor",
@@ -1550,7 +1550,7 @@
         "message": "path not allowed: res://../secret.gd"
       },
       "ok": true,
-      "roundtrip_ms": 5.77
+      "roundtrip_ms": 5.86
     },
     {
       "step": "script.read binary extension rejected by editor",
@@ -1560,7 +1560,7 @@
         "message": "not a readable text file: res://icon.png"
       },
       "ok": true,
-      "roundtrip_ms": 6.73
+      "roundtrip_ms": 6.22
     },
     {
       "step": "errors.read captures the engine error from the headless save",
@@ -1635,19 +1635,19 @@
             ]
           }
         ],
-        "exec_us": 36,
+        "exec_us": 37,
         "new_epoch": 23
       },
       "ok": true,
-      "roundtrip_ms": 6.84
+      "roundtrip_ms": 7.49
     },
     {
       "step": "index: full scan received from the editor",
       "ok": true,
       "files": 51,
       "scanner_stats": {
-        "bytes": 50054195,
-        "elapsed_ms": 43.1394,
+        "bytes": 50054705,
+        "elapsed_ms": 45.1504,
         "files": 51,
         "hashed": 51,
         "reused": 0,
@@ -1661,8 +1661,8 @@
       "ok": true,
       "entry": {
         "path": "res://scenes/m0_roundtrip.tscn",
-        "size": 743,
-        "sha256": "35a654daadf04294e5a77bd4041389719e629efdece57be27b2f4850206ba728",
+        "size": 742,
+        "sha256": "b9826fa5c34ad99c9c1fc84262b0261b34f5781bc3d6374a00a94a03ad9260ed",
         "uid": "uid://bq22byarsoast",
         "deps": [
           "res://m2_test/box.tres",
@@ -1670,7 +1670,7 @@
         ],
         "generation": "incremental"
       },
-      "disk_sha256": "35a654daadf04294e5a77bd4041389719e629efdece57be27b2f4850206ba728"
+      "disk_sha256": "b9826fa5c34ad99c9c1fc84262b0261b34f5781bc3d6374a00a94a03ad9260ed"
     },
     {
       "step": "index: project.index finds references and filters",
@@ -1678,7 +1678,7 @@
       "references_ipc_client": [
         {
           "path": "res://addons/godotforge/plugin.gd",
-          "size": 32381,
+          "size": 32891,
           "deps": [
             "res://addons/godotforge/diff_panel.gd",
             "res://addons/godotforge/dock.gd",
@@ -1701,18 +1701,18 @@
         "res://project.godot"
       ],
       "gd_total": 23,
-      "revision": "rev-1826f71f3fe0f848"
+      "revision": "rev-651596031a594c53"
     },
     {
       "step": "scene file contains Hurtbox at (12,4)",
       "ok": true,
-      "file_excerpt": "218865719]\nposition = Vector2(-7, 2)\nscript = ExtResource(\"1_n4hk2\")\n\n[node name=\"Shape\" type=\"CollisionShape2D\" parent=\"Hurtbox/Hurtbox2\" unique_id=1688846413]\nshape = ExtResource(\"2_icvwi\")\n\n[connection signal=\"body_entered\" from=\"Hurtbox/Hurtbox2\" to=\"Hurtbox/Hurtbox2\" method=\"_on_body_entered\"]\n"
+      "file_excerpt": "2003853159]\nposition = Vector2(-7, 2)\nscript = ExtResource(\"1_n4hk2\")\n\n[node name=\"Shape\" type=\"CollisionShape2D\" parent=\"Hurtbox/Hurtbox2\" unique_id=344276300]\nshape = ExtResource(\"2_icvwi\")\n\n[connection signal=\"body_entered\" from=\"Hurtbox/Hurtbox2\" to=\"Hurtbox/Hurtbox2\" method=\"_on_body_entered\"]\n"
     }
   ],
   "latency_ms": {
-    "min": 0.18,
-    "max": 71.92,
-    "avg": 9.87
+    "min": 0.29,
+    "max": 54.47,
+    "avg": 9.74
   },
-  "generated_at": "2026-11-13T05:16:28Z"
+  "generated_at": "2026-11-13T05:38:39Z"
 }

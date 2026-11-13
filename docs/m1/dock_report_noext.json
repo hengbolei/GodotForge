@@ -26,12 +26,12 @@
       "ok": true
     },
     {
-      "detail": 4,
+      "detail": 3,
       "name": "streamed answer completed",
       "ok": true
     },
     {
-      "detail": 4,
+      "detail": 3,
       "name": "answer arrived in several deltas",
       "ok": true
     },
@@ -46,7 +46,7 @@
       "ok": true
     },
     {
-      "detail": "sess-aa4ec8cf",
+      "detail": "sess-37cd72aa",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -61,7 +61,7 @@
       "ok": true
     },
     {
-      "detail": "sess-aa4ec8cf",
+      "detail": "sess-37cd72aa",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -127,6 +127,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-13T05:17:44",
+  "generated_at": "2026-11-13T05:39:43",
   "ok": true
 }
