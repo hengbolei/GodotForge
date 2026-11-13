@@ -24,24 +24,21 @@ AUTONOMY_KEYS = {"read_project", "edit_current_script", "edit_other_script", "cr
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.6.0-m3"
+    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.7.0-m3"
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 
-def test_new_tools_are_registered_but_not_offered_until_implemented():
+def test_new_tools_are_offered_in_their_modes():
     reg = schemas.registry()["tools"]
-    implemented = {"plan.propose", "ask_developer"}          # M3 step 3; the project.godot tools come in step 5
     for name, risk in NEW_TOOLS.items():
-        assert reg[name]["risk_class"] == risk and reg[name]["model_visible"]
-        if name in implemented:
-            assert reg[name].get("available", True), name
-        else:
-            assert reg[name].get("available") is False, f"{name}: flip to available in the step that implements it"
+        assert reg[name]["risk_class"] == risk and reg[name]["model_visible"] and reg[name].get("available", True), name
     assert reg["plan.propose"]["modes"] == reg["ask_developer"]["modes"] == ["execute"], "planning and asking belong to execute mode"
     assert reg["plan.propose"]["executor"] == reg["ask_developer"]["executor"] == "runtime", "never sent to the editor"
+    project = {"input.configure", "project_setting.set"}
     for mode in ("ask", "suggest", "execute"):
         offered = {f["function"]["name"].replace("__", ".") for f in tool_manifest(mode)}
-        assert offered & set(NEW_TOOLS) == (implemented if mode == "execute" else set())
+        want = {"ask": set(), "suggest": project, "execute": set(NEW_TOOLS)}[mode]
+        assert offered & set(NEW_TOOLS) == want, mode
 
 
 def test_developer_decisions_are_control_plane_and_never_model_tools():
@@ -160,19 +157,54 @@ def test_runtime_requires_ui_origin_for_the_new_decisions(env):  # noqa: F811
     asyncio.run(main())
 
 
-def test_model_cannot_reach_unimplemented_tools(env):  # noqa: F811
+def test_project_godot_changes_are_proposed_never_executed_in_suggest_mode(env):  # noqa: F811
+    # regression (M3 step 5): the modify_project_godot risk class was missing from the edit tools, and the
+    # gateway let an "ask" through when no plan rule applied - input.configure ran without review
     script = [{"tool_calls": [{"name": "plan.propose", "arguments": {"summary": "x", "steps": [{"title": "s", "files": []}], "acceptance": ["a"]}},
-                              {"name": "input.configure", "arguments": {"action": "dash", "events": [{"type": "key", "key": "Shift"}]}}]},
+                              {"name": "input.configure", "arguments": {"action": "dash", "events": [{"type": "key", "key": "Shift"}]}},
+                              {"name": "project_setting.set", "arguments": {"name": "display/window/size/viewport_width",
+                                                                           "value": {"type": "int", "value": 1280}}}]},
               {"text": "好的"}]
 
     async def body(ed, fake):
         import json
+        before = ed.scripts["res://project.godot"]
         r = await ed.start_task("加冲刺", mode="suggest")
         sid = r["result"]["session_id"]
         await ed.wait_event(lambda e: e["session_id"] == sid and e["type"] == "session_state" and e.get("message") in ("completed", "waiting", "failed"))
         results = [json.loads(m["content"]) for m in fake.calls[1]["messages"] if m["role"] == "tool"]
-        # plan.propose exists since step 3 but only in execute mode; input.configure is not implemented yet
-        assert [r["error"] for r in results] == ["POLICY_DENIED", "INVALID_ARGUMENT"], results
-        assert ed.tool_calls == [] and ed.groups_received == [], "nothing reached the editor"
+        assert results[0]["error"] == "POLICY_DENIED", "plan.propose is for execute mode"
+        assert results[1].get("proposed") and results[2].get("proposed"), results
+        assert [t for t, _ in ed.tool_calls] == ["script.read"], "the proposal only read project.godot"
+        assert ed.groups_received == [] and ed.scripts["res://project.godot"] == before, "nothing ran"
+        [group] = [p for m, p in ed.notes if m == "step.proposed"]
+        kinds = [i["proposed"]["kind"] for i in group["items"]]
+        assert kinds == ["input_action", "project_setting"] and group["undo_scope"]["files"] is True
+        assert group["items"][1]["proposed"]["old"] == {"type": "Variant", "repr": "1152"}, "the current value, read from project.godot"
+
+        r = await ed.request("step.apply", {"session_id": sid, "step_id": group["step_id"], "origin": UI})
+        assert r["result"]["state"] == "APPLIED" and not any(i.get("mismatch") for i in r["result"]["items"]), r
+        assert "dash=" in ed.scripts["res://project.godot"] and "viewport_width=1280" in ed.scripts["res://project.godot"]
+        r = await ed.request("step.undo", {"session_id": sid, "step_id": group["step_id"], "origin": UI})
+        assert r["result"]["state"] == "UNDONE" and ed.scripts["res://project.godot"] == before
+
+    run(env, script, body)
+
+
+def test_project_godot_undo_does_not_overwrite_later_changes(env):  # noqa: F811
+    script = [{"tool_calls": [{"name": "project_setting.set", "arguments": {"name": "display/window/size/viewport_width",
+                                                                           "value": {"type": "int", "value": 1280}}}]},
+              {"text": "好的"}]
+
+    async def body(ed, fake):
+        r = await ed.start_task("改窗口宽度", mode="suggest")
+        sid = r["result"]["session_id"]
+        await ed.wait_event(lambda e: e["session_id"] == sid and e["type"] == "session_state" and e.get("message") == "waiting")
+        [group] = [p for m, p in ed.notes if m == "step.proposed"]
+        await ed.request("step.apply", {"session_id": sid, "step_id": group["step_id"], "origin": UI})
+        ed.scripts["res://project.godot"] += "\n[rendering]\nmine=1\n"   # the developer changes project.godot afterwards
+        r = await ed.request("step.undo", {"session_id": sid, "step_id": group["step_id"], "origin": UI})
+        assert r["result"]["state"] == "PARTIALLY_UNDONE" and "mine=1" in ed.scripts["res://project.godot"]
+        assert "project.godot" in r["result"]["message"]
 
     run(env, script, body)

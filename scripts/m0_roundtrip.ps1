@@ -24,6 +24,10 @@ if (Test-Path $edState) {
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $root "editor\scenes\m0_roundtrip.tscn"), "[gd_scene format=3]`n`n[node name=`"Player`" type=`"CharacterBody2D`"]`n", $utf8)
 
+# The M3 project.godot checks write the real project.godot: keep its exact bytes and put them back afterwards.
+$projectGodot = Join-Path $root "editor\project.godot"
+$projectGodotBytes = [System.IO.File]::ReadAllBytes($projectGodot)
+
 $env:GODOTFORGE_RECORD = Join-Path $root "tests\contract\recordings\m0_roundtrip.jsonl"
 $rt = Start-Process -FilePath $py -ArgumentList "-m","godotforge_runtime","--mode","demo","--instance",$instance,"--report","`"$report`"" `
     -WorkingDirectory (Join-Path $root "runtime") -NoNewWindow -PassThru `
@@ -42,6 +46,7 @@ $ed = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--pa
     -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $m0 "editor_stdout.log") -RedirectStandardError (Join-Path $m0 "editor_stderr.log")
 if (-not $ed.WaitForExit(120000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }
 if (-not $rt.WaitForExit(15000)) { $rt.Kill(); Write-Host "runtime TIMEOUT" }
+[System.IO.File]::WriteAllBytes($projectGodot, $projectGodotBytes)
 
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $m0 "runtime_stderr.log"); exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json

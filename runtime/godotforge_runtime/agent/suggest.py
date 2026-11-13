@@ -25,8 +25,38 @@ from ..ipc.connection import ToolError
 from ..policy.engine import targets
 from . import verify
 
-EDIT_RISKS = {"edit_script", "create_file", "scene_edit"}
+EDIT_RISKS = {"edit_script", "create_file", "scene_edit", "modify_project_godot", "autoload_change", "delete"}
 SCENE_TOOLS = {"node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"}
+PROJECT_TOOLS = {"input.configure", "project_setting.set"}   # M3: written to project.godot at once
+PROJECT_GODOT = "res://project.godot"
+MOUSE_TEXT = {"left": "鼠标左键", "right": "鼠标右键", "middle": "鼠标中键"}
+
+
+def event_text(e: dict) -> str:
+    if e.get("type") == "key":
+        return str(e.get("key", ""))
+    if e.get("type") == "mouse_button":
+        return MOUSE_TEXT.get(e.get("button"), str(e.get("button")))
+    return f"手柄按钮 {e.get('button')}"
+
+
+def setting_text(project_godot: str, name: str) -> str | None:
+    """The raw value of a setting in project.godot text (multi-line values included), or None."""
+    section, _, key = name.partition("/")
+    lines = project_godot.split("\n")
+    inside = False
+    for i, line in enumerate(lines):
+        s = line.strip()
+        if s.startswith("["):
+            inside = s == f"[{section}]"
+            continue
+        if inside and s.startswith(key + "="):
+            value, j = s[len(key) + 1:], i
+            while value.count("{") > value.count("}") and j + 1 < len(lines):
+                j += 1
+                value += "\n" + lines[j]
+            return value
+    return None
 RECONNECT_WAIT = 30.0
 
 
@@ -253,6 +283,22 @@ class ChangeGroupBuilder:
                 "proposed": {"kind": "property", "scene_path": scene, "node_path": a["node_path"], "property": a["property"],
                              "old": old, "new": {"type": "Object", "class": "Resource", "path": a["resource_path"]}}}
 
+    # -- project.godot (M3) ---------------------------------------------------------------------
+    async def _input_configure(self, a: dict) -> dict:
+        current = setting_text(await self._read(PROJECT_GODOT) or "", "input/" + a["action"])
+        new = [event_text(e) for e in a["events"]]
+        before = [] if current is None else [f"（已有 {max(1, current.count('Object('))} 个绑定）"]
+        after = (before if a.get("mode") == "add" else []) + new
+        verb = "新建" if current is None else ("追加" if a.get("mode") == "add" else "修改")
+        return {"arguments": a, "summary": f"{verb}输入动作 {a['action']}：{'、'.join(new)}（project.godot）",
+                "proposed": {"kind": "input_action", "action": a["action"], "events_before": before, "events_after": after}}
+
+    async def _project_setting_set(self, a: dict) -> dict:
+        raw = setting_text(await self._read(PROJECT_GODOT) or "", a["name"])
+        old = None if raw is None else {"type": "Variant", "repr": raw[:2000]}
+        return {"arguments": a, "summary": f"项目设置 {a['name']} = {_fmt(a['value'])}（project.godot）",
+                "proposed": {"kind": "project_setting", "name": a["name"], "old": old, "new": a["value"]}}
+
     # -- the group ---------------------------------------------------------------------------
     async def finalize(self, title: str, extra: dict | None = None, *, in_run: bool = False, notify: bool = True):
         """Store the change group and tell the editor; None if nothing was proposed.
@@ -280,7 +326,7 @@ def public_item(item: dict) -> dict:
 def undo_scope(items: list[dict]) -> dict:
     tools = {i["tool"] for i in items}
     return {"scene": bool(tools & SCENE_TOOLS), "script": "script.edit" in tools,
-            "files": bool(tools & {"script.create", "scene.create"})}
+            "files": bool(tools & ({"script.create", "scene.create"} | PROJECT_TOOLS))}
 
 
 # ---- the developer's decision -------------------------------------------------------------
@@ -296,6 +342,15 @@ def _same(proposed: dict | None, actual: dict | None) -> bool:
         if isinstance(pn, dict) and pn.get("type") == "Object":
             return proposed["node_path"] == actual["node_path"] and isinstance(an, dict) and an.get("path") == pn.get("path")
         return proposed["node_path"] == actual["node_path"] and proposed["property"] == actual["property"] and pn == an
+    if kind == "input_action":
+        new = [e.casefold() for e in proposed["events_after"] if not e.startswith("（")]
+        got = [e.casefold() for e in actual.get("events_after", [])]
+        return proposed["action"] == actual.get("action") and got[len(got) - len(new):] == new
+    if kind == "project_setting":
+        pn, an = proposed["new"], actual.get("new")
+        same = pn == an or (isinstance(pn, dict) and isinstance(an, dict) and pn.get("type") in ("int", "float")
+                            and an.get("type") in ("int", "float") and float(pn["value"]) == float(an["value"]))
+        return proposed["name"] == actual.get("name") and same
     keys = {"node_add": ("node_path", "type"), "node_move": ("from_path", "to_path"), "script_attach": ("node_path", "new_script"),
             "signal_connect": ("source_path", "signal", "target_path", "method"), "scene_create": ("path", "root_type")}[kind]
     return all(proposed.get(k) == actual.get(k) for k in keys)
@@ -432,6 +487,8 @@ class StepService:
                 continue
             if item["tool"] in SCENE_TOOLS:
                 part = next((p for p in parts if p["kind"] == "scene"), None)
+            elif item["tool"] in PROJECT_TOOLS:
+                part = next((p for p in parts if p["kind"] == "project_setting"), None)
             else:
                 part = next((p for p in parts if p["kind"] in ("script", "file") and p["target"] == item["arguments"]["path"]), None)
             if part is None:

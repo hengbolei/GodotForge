@@ -69,6 +69,38 @@
             "$ref": "../common.json#/$defs/FileOp"
           },
           "description": "files created or written outside the Undo history (file-operation ledger)"
+        },
+        "project_settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "before",
+              "after_sha256"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "setting path; input/<action> for an input action"
+              },
+              "before": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20000,
+                "description": "the value before the group, in Godot's text form (var_to_str); null = it was not set"
+              },
+              "after_sha256": {
+                "$ref": "../common.json#/$defs/Sha256",
+                "description": "project.godot right after the group"
+              }
+            }
+          },
+          "description": "project.godot settings changed by the group (input.configure, project_setting.set; M3). Saved at once, not in the editor's Undo history: undone by edit.undo only while project.godot still has after_sha256."
         }
       }
     }

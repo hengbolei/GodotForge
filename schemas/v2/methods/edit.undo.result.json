@@ -29,7 +29,8 @@
             "enum": [
               "scene",
               "script",
-              "file"
+              "file",
+              "project_setting"
             ]
           },
           "target": {

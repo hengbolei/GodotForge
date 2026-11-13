@@ -1,11 +1,14 @@
 @tool
 extends VBoxContainer
-## AgentDock (M1 G1-4, M2 G2-4): connection status, mode and model pickers, streamed answers,
-## cancel, and the change-group card (step_card.gd) for suggest mode.
+## AgentDock (M1 G1-4, M2 G2-4, M3 G3-1 / G3-3): connection status, mode and model pickers, streamed
+## answers, cancel, the question / plan / change-group cards, and the autonomy settings.
 ## The dock only renders and emits signals; plugin.gd talks to the Runtime.
 
 const StepCard := preload("res://addons/godotforge/step_card.gd")
-const MODES := ["ask", "suggest"]
+const QuestionCard := preload("res://addons/godotforge/question_card.gd")
+const PlanCard := preload("res://addons/godotforge/plan_card.gd")
+const AutonomyPanel := preload("res://addons/godotforge/autonomy_panel.gd")
+const MODES := ["ask", "suggest", "execute"]
 
 signal send_requested(text: String)
 signal cancel_requested()
@@ -32,6 +35,11 @@ var _errors: OptionButton
 var _explain_btn: Button
 var _mode: OptionButton
 var card   # step_card.gd: the latest change group
+var question_card   # question_card.gd (M3)
+var plan_card       # plan_card.gd (M3)
+var autonomy        # autonomy_panel.gd (M3)
+var _autonomy_btn: Button
+var _waiting := false   # execute mode: the running session waits for the developer (a card above)
 
 var _provider_ids: Array[String] = []
 var _connected := false
@@ -55,6 +63,8 @@ func _init() -> void:
 	_mode.set_item_tooltip(0, "只读：解释、定位问题，不修改任何东西")
 	_mode.add_item("建议")
 	_mode.set_item_tooltip(1, "提出修改：先给你看 diff，由你决定是否应用")
+	_mode.add_item("执行")
+	_mode.set_item_tooltip(2, "实现一个功能：先问清楚、提出计划由你确认，再一步一步修改，每一步都先给你看")
 	_mode.tooltip_text = "模式"
 	_mode.item_selected.connect(func(_i): _update_explain_label())
 	top.add_child(_mode)
@@ -69,7 +79,17 @@ func _init() -> void:
 	_new_btn.tooltip_text = "开始新的对话（之前的对话不再作为上下文）"
 	_new_btn.pressed.connect(_on_new_conversation)
 	top.add_child(_new_btn)
+	_autonomy_btn = Button.new()
+	_autonomy_btn.text = "⚙"
+	_autonomy_btn.toggle_mode = true
+	_autonomy_btn.tooltip_text = "自主度设置：每类操作自动 / 询问 / 禁止"
+	_autonomy_btn.toggled.connect(func(on: bool): autonomy.visible = on)
+	top.add_child(_autonomy_btn)
 	add_child(top)
+
+	autonomy = AutonomyPanel.new()
+	autonomy.visible = false
+	add_child(autonomy)
 
 	_deny_check = CheckBox.new()
 	_deny_check.text = "禁止向云端模型发送本项目内容"
@@ -122,6 +142,10 @@ func _init() -> void:
 	_errors_row.visible = false
 	add_child(_errors_row)
 
+	question_card = QuestionCard.new()
+	add_child(question_card)
+	plan_card = PlanCard.new()
+	add_child(plan_card)
 	card = StepCard.new()
 	add_child(card)
 
@@ -172,7 +196,22 @@ func is_running() -> bool:
 	return _running
 
 
-## "ask" or "suggest" (execute mode arrives in M3).
+## Execute mode: the session is still running but waits for the developer (question, plan or step card).
+## Cancel stays available; a new question cannot be sent until the task ends.
+func set_waiting(waiting: bool) -> void:
+	_waiting = waiting
+	_refresh_controls()
+
+
+func is_waiting() -> bool:
+	return _waiting
+
+
+func toggle_autonomy(on: bool) -> void:
+	_autonomy_btn.button_pressed = on
+
+
+## "ask", "suggest" or "execute".
 func mode() -> String:
 	return MODES[clampi(_mode.selected, 0, MODES.size() - 1)]
 
@@ -184,11 +223,11 @@ func set_mode(m: String) -> void:
 		_update_explain_label()
 
 
-## The error button follows the mode: ask -> "问为什么", suggest -> "修复这条报错".
+## The error button follows the mode: ask -> "问为什么", suggest / execute -> "修复这条报错".
 func _update_explain_label() -> void:
 	if _explain_btn == null:
 		return
-	var fix := mode() == "suggest"
+	var fix := mode() != "ask"
 	_explain_btn.text = "修复这条报错" if fix else "问为什么"
 	_explain_btn.tooltip_text = "让 AI 提出修复（先给你看 diff，由你决定是否应用）" if fix else "解释选中的这条报错"
 
@@ -379,12 +418,12 @@ func _on_new_conversation() -> void:
 
 func _refresh_controls() -> void:
 	var waiting := _egress_box.visible
-	_send_btn.disabled = not _connected or _running or waiting
+	_send_btn.disabled = not _connected or _running or _waiting or waiting
 	_deny_check.disabled = not _connected or _running
 	_input.editable = _connected
-	_cancel_btn.disabled = not (_connected and _running)
+	_cancel_btn.disabled = not (_connected and (_running or _waiting))
 	# the confirmation card is about the selected provider: no switching while it is shown
 	_providers.disabled = not _connected or _running or waiting or _provider_ids.is_empty()
-	_new_btn.disabled = _running
-	_mode.disabled = _running
+	_new_btn.disabled = _running or _waiting
+	_mode.disabled = _running or _waiting
 	_explain_btn.disabled = not _connected or _running or waiting or _errors.item_count == 0

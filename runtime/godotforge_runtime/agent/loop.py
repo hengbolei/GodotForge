@@ -97,6 +97,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         hints = prof.strategy_hints()
         trace["profile"] = {**prof.summary(), "strategy_hints": hints}
     gateway = ToolGateway(conn, session_id, mode)
+    gateway.ask_runs_directly = mode == "execute" and legacy_execute
     builder = None     # suggest mode: the turn's proposals, reviewed after the turn
     collab = None      # execute mode: plan, questions and step reviews, waited for inside the run
     if mode == "suggest":
@@ -132,6 +133,19 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     try:
         for _ in range(max_turns):
             trace["context"]["stubbed_in_run"] += ctxsel.compact_run(messages, first_new + 1, budget - trace["context"]["tool_tokens"])
+            if collab is not None and messages[-1].get("role") == "tool":
+                changed = await collab.changed_by_developer()
+                if changed:
+                    # told within the latest tool result: no extra user turn in the middle of the run
+                    last = messages[-1]
+                    try:
+                        body = json.loads(last["content"])
+                    except (TypeError, ValueError):
+                        body = {"result": last["content"]}
+                    body["developer_changed_files"] = changed
+                    body["note_from_runtime"] = ("开发者在你上次读取之后修改了这些文件。继续之前用 script.read 重新读取；"
+                                                 "如果这影响已确认的计划，用 plan.propose 重新提出计划。不要覆盖开发者的修改。")
+                    messages[-1] = {**last, "content": json.dumps(body, ensure_ascii=False)}
             reply = await provider.generate(messages, tools, on_text=streamer if stream else None)
             trace["turns"] += 1
             trace["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0) or 0)
@@ -180,6 +194,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 await conn.event(session_id, "tool_finished",
                                  message=f"{call.name} {'ok' if 'error' not in content else content['error']}")
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(content, ensure_ascii=False)})
+                if collab is not None and call.name == "script.read" and "sha256" in content:
+                    collab.saw(content["path"], content["sha256"])
                 if collab is not None and content.get("proposed") and "item_id" in content:
                     in_step.append((len(messages) - 1, content["item_id"], rec))
             if collab is not None and gateway.proposals.items:

@@ -1,0 +1,125 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "autonomy panel loaded: scene edits ask by default; hard rules listed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "scene_edit": "auto"
+      },
+      "name": "autonomy: my level set to 自动 takes effect",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "autonomy: back to 询问",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "mode picker offers 执行; error button reads 修复这条报错",
+      "ok": true
+    },
+    {
+      "detail": "❓ 需要你做一个决定\n生命值上调到多少？\n    优点：更耐打；缺点：可能太简单\n    优点：保持挑战\n● 10（推荐）\n○ 5\n回答",
+      "name": "question card: question, options with pros, recommended marked",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "while waiting: cancel available, sending not",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "回答 pressed",
+      "ok": true
+    },
+    {
+      "detail": "✔ 生命值上调到多少？ → 10；先用 10 试试",
+      "name": "question answered; the card collapses to the question and the answer",
+      "ok": true
+    },
+    {
+      "detail": "📋 计划（待确认）\n调整生命值与速度\n○ 1. 调整生命值\n    文件：res://m3_execute/probe.gd\n○ 2. 调整速度\n    文件：res://m3_execute/probe.gd\n验收：\n  · hp 为 10\n  · speed 为 2\n确认后只会修改上面列出的文件；每一步的修改仍会先给你看。",
+      "name": "plan card: summary, steps with files, acceptance",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing changed before the plan is confirmed",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "要求调整 sent with feedback",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "revised plan shown (marked as the revised version)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "确认计划 pressed",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "step 1 card: plan step shown, 跳过 offered, nothing changed yet",
+      "ok": true
+    },
+    {
+      "detail": [
+        "running",
+        "pending"
+      ],
+      "name": "plan card shows step 1 running",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "step 1 applied: the edit is in the buffer",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "step 2 card shown",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "step 2 skipped: not applied",
+      "ok": true
+    },
+    {
+      "detail": [
+        "done",
+        "skipped"
+      ],
+      "name": "plan completed: step 1 done, step 2 skipped; compact (no file lists)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "task ended: the Dock is ready for the next question",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the model's summary is in the log",
+      "ok": true
+    }
+  ],
+  "display": "Windows",
+  "generated_at": "2026-11-13T04:58:47",
+  "ok": true
+}

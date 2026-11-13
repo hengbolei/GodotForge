@@ -87,6 +87,13 @@ func _render(d: Dictionary, unified) -> String:
 		"script_attach":
 			return "挂载脚本 %s：%s → %s" % [_esc(str(d["node_path"])), _esc(str(d.get("old_script", "")) if str(d.get("old_script", "")) != "" else "（无）"),
 				_esc(str(d["new_script"]))]
+		"input_action":
+			var before: Array = d.get("events_before", [])
+			return "输入动作 %s：%s → [color=#7fd17f]%s[/color]（project.godot）" % [_esc(str(d["action"])),
+				_esc("、".join(before)) if not before.is_empty() else "（新动作）", _esc("、".join(d.get("events_after", [])))]
+		"project_setting":
+			return "项目设置 %s：[color=#e07a7a]%s[/color] → [color=#7fd17f]%s[/color]（project.godot）" % [_esc(str(d["name"])),
+				_esc(_value(d.get("old"))) if d.get("old") != null else "（默认值）", _esc(_value(d.get("new")))]
 		"scene_create":
 			return "[color=#7fd17f]+ 新场景[/color] %s（根节点 %s：%s）" % [_esc(str(d["path"])), _esc(str(d["root_name"])), _esc(str(d["root_type"]))]
 	return _esc(JSON.stringify(d))

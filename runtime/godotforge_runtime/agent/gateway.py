@@ -68,6 +68,9 @@ class ToolGateway:
         # it stays off only for the M0 evaluation's legacy execute path (run_task(legacy_execute=True))
         self.policy = policy or PolicyEngine(mode, policy_config.effective_levels(root), enforce_plan=False)
         self.last_decision = None
+        # True only for the M0 evaluation's legacy execute path (run_task(legacy_execute=True)): its tools run
+        # directly. Everywhere else an "ask" goes to the developer or is refused.
+        self.ask_runs_directly = False
         self.collab = None      # execute mode: agent.collab.Collaboration (plan.propose / ask_developer wait there)
 
     # ---- 1. check ---------------------------------------------------------------------
@@ -104,7 +107,7 @@ class ToolGateway:
             if "error" not in out:
                 self.proposals.decisions.append(self.last_decision)   # what the group's review is based on
             return out
-        if self.last_decision.outcome == "ask" and self.policy.enforce_plan:
+        if self.last_decision.outcome == "ask" and not self.ask_runs_directly:
             # An "ask" may only proceed through a review the developer answers (a change group). With no
             # such path for this call, it is refused - never executed on the model's say-so.
             self.stats.policy_denials.append({"tool": name, "code": "POLICY_REQUIRES_APPROVAL", "stage": "ask",

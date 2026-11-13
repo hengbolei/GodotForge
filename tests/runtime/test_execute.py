@@ -280,3 +280,40 @@ def test_plan_and_question_are_execute_mode_only(env):
         assert not [m for m, _ in ed.notes if m in ("plan.proposed", "ask.question")]
 
     run(env, script, body)
+
+
+def test_developer_change_between_steps_is_noticed_and_not_overwritten(env):
+    """S-04: after step 1 the model asks a question; while the card waits, the developer edits player.gd by
+    hand. Before the next model call the Runtime sees it and tells the model (and the Dock); the step-1
+    change made by the Runtime itself is not reported. A proposal built on the stale text fails instead of
+    overwriting the developer's edit; after re-reading, the model goes on."""
+    two_steps = {"tool_calls": [{"name": "plan.propose", "arguments": {
+        "summary": "两处", "acceptance": ["a"], "steps": [{"title": "改速度", "files": [P]}, {"title": "删掉清零", "files": [P]}]}}]}
+    stale = edit("var speed := 300\n\nfunc", "var speed := 400\n\nfunc")      # the text as it was before the developer's edit
+    script = [READ, two_steps, {"tool_calls": [edit()]}, QUESTION, {"tool_calls": [stale]}, READ,
+              {"tool_calls": [edit("\tvelocity = Vector2.ZERO\n", "")]}, {"text": "完成。"}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        s1 = await note(ed, "step.proposed")
+        await ed.request("step.apply", {"session_id": sid, "step_id": s1["step_id"], "origin": UI})
+        q = await note(ed, "ask.question")
+        assert "developer_changed_files" not in json.loads(fake.calls[3]["messages"][-1]["content"]), \
+            "the Runtime's own change (step 1) is not the developer's"
+        ed.scripts[P] = ed.scripts[P].replace("var speed := 300\n", "var speed := 300  # 开发者：别再改了\n")
+        await ed.request("ask.answer", {"session_id": sid, "question_id": q["question_id"], "origin": UI, "option_id": "fast"})
+        s2 = await note(ed, "step.proposed", lambda s: s["step_id"] != s1["step_id"])
+        await ed.request("step.apply", {"session_id": sid, "step_id": s2["step_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        told = json.loads(fake.calls[4]["messages"][-1]["content"])
+        assert told["option_id"] == "fast" and told["developer_changed_files"] == [P] and "重新读取" in told["note_from_runtime"]
+        stale_result = json.loads(fake.calls[5]["messages"][-1]["content"])
+        assert stale_result["error"] == "INVALID_ARGUMENT", "a proposal on the stale text fails"
+        assert "# 开发者：别再改了" in ed.scripts[P] and "var speed := 400" not in ed.scripts[P], "the developer's edit stays"
+        assert "velocity = Vector2.ZERO" not in ed.scripts[P], "and the model went on with step 2"
+        notes = [e["message"] for e in ed.events if e["session_id"] == sid and e["type"] == "step_state"]
+        assert len(notes) == 1 and "检测到你修改了 res://player.gd" in notes[0]
+
+    run(env, script, body)

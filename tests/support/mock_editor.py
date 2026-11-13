@@ -13,12 +13,16 @@ from pathlib import Path
 
 from websockets.asyncio.client import connect
 
+from godotforge_runtime.agent.suggest import PROJECT_GODOT, event_text, setting_text
+
+MOCK_PROJECT_GODOT = 'config_version=5\n\n[application]\n\nconfig/name="Mock"\n\n[display]\n\nwindow/size/viewport_width=1152\n'
+
 
 class MockEditor:
     def __init__(self, data_dir: Path, instance: str, project_root: str = "C:/mock/project"):
         self.data_dir, self.instance, self.project_root = data_dir, instance, project_root
         self.nodes = {".": {"name": "Player", "type": "CharacterBody2D", "props": {"position": {"type": "Vector2", "x": 0, "y": 0}}}}
-        self.scripts: dict[str, str] = {}
+        self.scripts: dict[str, str] = {PROJECT_GODOT: MOCK_PROJECT_GODOT}
         self.errors: list[dict] = []
         self.current_script = None
         self.epoch = 0
@@ -50,7 +54,7 @@ class MockEditor:
         self.ws = await connect(f"ws://127.0.0.1:{info['port']}")
         self._reader = asyncio.create_task(self._read_loop())
         params = {
-            "protocol_version": "2.6.0-m3", "token": info["token"], "editor_instance_id": self.instance,
+            "protocol_version": "2.7.0-m3", "token": info["token"], "editor_instance_id": self.instance,
             "godot_version": "mock", "project": {"root": self.project_root, "project_id": "mock"},
             "capabilities": [], "resume": {"session_id": self.resume_session,
                                            "last_sequence": self.resume_seq if self.resume_session else None}}
@@ -191,6 +195,8 @@ class MockEditor:
                            "diff": {"kind": "text", "path": a["path"], "before_sha256": None, "after_sha256": sha(a["content"]),
                                     "added": a["content"].count("\n"), "removed": 0, "new_file": True}}
                     undo["file_ops"].append(fop)
+                elif t in ("input.configure", "project_setting.set"):
+                    res = self._project_setting(t, a, undo)
                 elif t in ("node.add", "node.set_property"):
                     res = self.execute(t, a)
                     res["diff"] = ({"kind": "node_add", "scene_path": "res://scenes/player.tscn", "node_path": res["node_path"], "type": a["type"]}
@@ -205,6 +211,8 @@ class MockEditor:
                 return {"error": {"code": -32000, "message": message, "data": {
                     "gf_code": code, "retryable": False, "details": {"operation_index": i, "request_id": op["request_id"]}}}}
             results.append({"request_id": op["request_id"], "tool": t, "result": res})
+        for s in undo.get("project_settings", []):
+            s["after_sha256"] = sha(self.scripts[PROJECT_GODOT])
         if any(op["tool"].startswith("node.") for op in p["operations"]):
             undo["scene_actions"].append({"scene_path": "res://scenes/player.tscn", "undo_label": p["undo_label"]})
         self.epoch += 1
@@ -238,8 +246,50 @@ class MockEditor:
                 del self.scripts[f["path"]]
             parts.append({"kind": "file", "target": f["path"], "status": "undone" if ok else "skipped",
                           **({} if ok else {"reason": "file changed since"})})
+        settings = p["undo"].get("project_settings", [])
+        if settings:
+            ok = sha(self.scripts.get(PROJECT_GODOT, "")) == settings[0]["after_sha256"]
+            if ok:
+                self.scripts[PROJECT_GODOT] = snap["scripts_before"][PROJECT_GODOT]
+            parts.append({"kind": "project_setting", "target": PROJECT_GODOT, "status": "undone" if ok else "skipped",
+                          **({} if ok else {"reason": "project.godot 在应用之后又被修改过"})})
         self.epoch += 1
         return {"result": {"group_id": p["group_id"], "parts": parts, "new_epoch": self.epoch}}
+
+    def _project_setting(self, t: str, a: dict, undo: dict) -> dict:
+        """input.configure / project_setting.set against a plain-text project.godot (like editing.gd)."""
+        text = self.scripts.get(PROJECT_GODOT, "")
+        before = hashlib.sha256(text.encode()).hexdigest()
+        if t == "input.configure":
+            name = "input/" + a["action"]
+            events = [event_text(e) for e in a["events"]]
+            value = json.dumps({"deadzone": 0.5, "events": events}, ensure_ascii=False)
+        else:
+            name = a["name"]
+            if name.startswith(("autoload/", "input/")):
+                raise ValueError("UNSUPPORTED_OPERATION", name)
+            value = json.dumps(a["value"].get("value"), ensure_ascii=False)
+        old = setting_text(text, name)
+        section, _, key = name.partition("/")
+        lines = text.split("\n")
+        if old is not None:
+            lines = [f"{key}={value}" if l.strip().startswith(key + "=") else l for l in lines]
+        elif f"[{section}]" in lines:
+            lines.insert(lines.index(f"[{section}]") + 1, f"{key}={value}")
+        else:
+            lines += ["", f"[{section}]", f"{key}={value}"]
+        self.scripts[PROJECT_GODOT] = after = "\n".join(lines)
+        undo.setdefault("project_settings", [])
+        if not any(s["name"] == name for s in undo["project_settings"]):
+            undo["project_settings"].append({"name": name, "before": old, "after_sha256": "0" * 64})
+        fop = {"op": "write", "path": PROJECT_GODOT, "before_sha256": before, "after_sha256": hashlib.sha256(after.encode()).hexdigest()}
+        if t == "input.configure":
+            return {"action": a["action"], "created": old is None, "file_ops": [fop],
+                    "diff": {"kind": "input_action", "action": a["action"], "events_before": [] if old is None else ["(old)"],
+                             "events_after": events}}
+        old_v = None if old is None else {"type": "Variant", "repr": old}
+        return {"name": name, "old": old_v, "new": a["value"], "file_ops": [fop],
+                "diff": {"kind": "project_setting", "name": name, "old": old_v, "new": a["value"]}}
 
     async def _error(self, rid, code, message):
         await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {

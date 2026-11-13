@@ -1,0 +1,18 @@
+[
+  {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://m3_execute/probe.gd"}}]},
+  {"tool_calls": [{"name": "ask_developer", "arguments": {
+    "question": "生命值上调到多少？", "checkpoint": "CP-DECISION", "recommended": "ten",
+    "options": [{"id": "ten", "label": "10", "pros": "更耐打", "cons": "可能太简单"},
+                {"id": "five", "label": "5", "pros": "保持挑战"}]}}]},
+  {"tool_calls": [{"name": "plan.propose", "arguments": {
+    "summary": "调整生命值与速度", "acceptance": ["hp 为 10", "speed 为 2"],
+    "steps": [{"title": "调整生命值", "files": ["res://m3_execute/probe.gd"]},
+              {"title": "调整速度", "files": ["res://m3_execute/probe.gd"]}]}}]},
+  {"tool_calls": [{"name": "plan.propose", "arguments": {
+    "summary": "调整生命值与速度（速度单独一步，可跳过）", "acceptance": ["hp 为 10", "speed 为 2"],
+    "steps": [{"title": "调整生命值", "detail": "hp 3 → 10", "files": ["res://m3_execute/probe.gd"]},
+              {"title": "调整速度", "detail": "speed 1 → 2", "files": ["res://m3_execute/probe.gd"]}]}}]},
+  {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m3_execute/probe.gd", "old_text": "var hp := 3\n", "new_text": "var hp := 10\n"}}]},
+  {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m3_execute/probe.gd", "old_text": "var speed := 1\n", "new_text": "var speed := 2\n"}}]},
+  {"text": "第 1 步已应用（res://m3_execute/probe.gd:3 hp 改为 10）；第 2 步被跳过，速度保持不变。", "chunk": 8}
+]

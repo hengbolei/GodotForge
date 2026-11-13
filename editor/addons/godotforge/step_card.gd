@@ -9,11 +9,12 @@ signal apply_requested(step_id: String, exclude: Array)
 signal reject_requested(step_id: String)
 signal takeover_requested(step_id: String)
 signal undo_requested(step_id: String)
+signal skip_requested(step_id: String)
 signal diff_requested(item: Dictionary)
 
 const STATE_TEXT := {"PROPOSED": "待审查", "APPLIED": "已应用", "REJECTED": "已拒绝", "TAKEN_OVER": "你自己修改",
 	"UNDONE": "已撤销", "PARTIALLY_UNDONE": "部分撤销", "FAILED": "应用失败，项目没有变化",
-	"CONFLICTED": "内容已变化，未应用"}
+	"CONFLICTED": "内容已变化，未应用", "SKIPPED": "已跳过"}
 const STATUS_TEXT := {"proposed": "", "applied": "已应用", "excluded": "已去掉", "failed": "失败",
 	"undone": "已撤销", "skipped": "未撤销"}
 
@@ -27,12 +28,16 @@ func _init() -> void:
 	visible = false
 
 
-func show_step(params: Dictionary) -> void:
+## Returns false when this is the same group re-sent after a reconnect (nothing changes then).
+func show_step(params: Dictionary) -> bool:
+	if str(params.get("step_id", "")) == str(step.get("step_id", "")) and state() == "PROPOSED":
+		return false
 	step = params.duplicate(true)
 	step["state"] = "PROPOSED"
 	_busy = false
 	visible = true
 	_render()
+	return true
 
 
 func update_step(result: Dictionary) -> void:
@@ -66,6 +71,21 @@ func item(item_id: String) -> Dictionary:
 		if it["item_id"] == item_id:
 			return it
 	return {}
+
+
+## Execute mode: why the developer is asked beyond the usual review, or that it was applied automatically.
+func policy_text() -> String:
+	var p: Dictionary = step.get("policy", {})
+	if p.is_empty():
+		return ""
+	match str(p.get("checkpoint", "")):
+		"CP-SCOPE":
+			return "⚠ 超出已确认的计划：%s" % str(p.get("reason", ""))
+		"CP-IMPACT":
+			return "⚠ 高影响操作（修改 project.godot 等），需要你确认"
+	if str(p.get("level", "")) == "auto":
+		return "按你的自主度设置自动应用（在计划内）；可以撤销"
+	return ""
 
 
 ## A2-3: what the GDScript language server said about the scripts after applying ("" if not checked).
@@ -128,10 +148,20 @@ func _render() -> void:
 	add_child(box)
 
 	var title := Label.new()
-	title.text = "AI 修改组：%s（%s）" % [str(step.get("title", "")), STATE_TEXT.get(state(), state())]
+	var where := (" · 计划第 %d 步" % int(step["plan_step"])) if step.has("plan_step") else ""
+	title.text = "AI 修改组%s：%s（%s）" % [where, str(step.get("title", "")), STATE_TEXT.get(state(), state())]
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
 	box.add_child(title)
+
+	var why := policy_text()
+	if not why.is_empty():
+		var w := Label.new()
+		w.text = why
+		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var cp := str(step.get("policy", {}).get("checkpoint", ""))
+		w.add_theme_color_override("font_color", Color(1.0, 0.65, 0.3) if cp != "" else Color(0.7, 0.7, 0.7))
+		box.add_child(w)
 
 	var mismatched: Array = []
 	for it in step.get("items", []):
@@ -186,7 +216,7 @@ func _render() -> void:
 		if scope.get("script", false):
 			how.append("脚本修改可在脚本编辑器中按 Ctrl+Z 撤销（修改留在编辑器里，未保存）")
 		if scope.get("files", false):
-			how.append("新建的文件只能用“撤销这组修改”删除")
+			how.append("新建的文件与 project.godot 的修改只能用“撤销这组修改”恢复")
 		if not how.is_empty():
 			lines.append(("应用后：" if state() == "PROPOSED" else "") + "；".join(how) + "。")
 	if not lines.is_empty():
@@ -208,6 +238,10 @@ func _render() -> void:
 		_add_button(buttons, "reject", "拒绝", func():
 			set_busy(true)
 			reject_requested.emit(step["step_id"]))
+		if step.has("plan_id"):   # execute mode: go on with the next step without this one
+			_add_button(buttons, "skip", "跳过", func():
+				set_busy(true)
+				skip_requested.emit(step["step_id"]))
 		_add_button(buttons, "takeover", "我自己改", func():
 			set_busy(true)
 			takeover_requested.emit(step["step_id"]))

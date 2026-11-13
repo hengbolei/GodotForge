@@ -226,7 +226,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 - **开发者的决定不是模型工具。** 确认计划、回答问题、应用 / 跳过步骤、修改自主度都只有控制面方法，注册表里没有对应的工具；`ask_developer` 的 `checkpoint` 只能是 `CP-DECISION` / `CP-CLARIFY`，其余关键点由策略引擎判定。
 - **计划即范围。** 计划确认后，修改工具只能作用于各步骤 `files` 中列出的文件（输入映射与项目设置对应 `res://project.godot`）；范围之外的修改触发 CP-SCOPE，`step.proposed.policy.checkpoint` 标明原因。要求调整后重新提出的计划带 `revision_of`。
 - **执行模式的步骤。** `step.proposed` 增加 `plan_id`、`plan_step` 与 `policy`（`level`: `ask` 等待开发者；`auto` 直接应用，随后是 `step.state` `APPLIED`）。新增 `step.skip`：不应用这一步，继续下一步（状态 `SKIPPED`）；`step.reject` 则把“开发者拒绝”交给模型处理。
-- **`project.godot` 工具。** `input.configure`（输入动作）与 `project_setting.set`（项目设置，不含 `autoload/*` 与 `input/*`）由编辑器执行，立即写入 `project.godot`，不进入编辑器 Undo，按文件操作账本撤销；风险类别 `modify_project_godot`（CP-IMPACT，默认询问）。diff 类型为 `input_action` / `project_setting`。
+- **`project.godot` 工具。** `input.configure`（输入动作）与 `project_setting.set`（项目设置，不含 `autoload/*` 与 `input/*`）由编辑器执行，立即写入 `project.godot`，不进入编辑器 Undo。修改组的撤销信息带 `project_settings`（每项设置在这组修改之前的值，Godot 文本格式；协议 2.7.0）：`edit.undo` 只在 `project.godot` 仍是这组修改之后的样子时恢复它们，否则跳过并说明（撤销结果的 `kind` 为 `project_setting`）；风险类别 `modify_project_godot`（CP-IMPACT，默认询问）。diff 类型为 `input_action` / `project_setting`。
 - 模式随 `task.start` 的 `mode` 传递（追问时可以换模式），不设单独的 `task.set_mode`。
 
 ### 5.3 超时与取消

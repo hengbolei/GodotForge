@@ -18,7 +18,11 @@ var ex  # tool_executor.gd
 
 const SCENE_TOOLS := ["node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"]
 const FILE_TOOLS := ["script.create", "scene.create"]
-const ALL_TOOLS := SCENE_TOOLS + FILE_TOOLS + ["script.edit"]
+const PROJECT_TOOLS := ["input.configure", "project_setting.set"]   # M3: saved to project.godot at once
+const ALL_TOOLS := SCENE_TOOLS + FILE_TOOLS + PROJECT_TOOLS + ["script.edit"]
+const PROJECT_GODOT := "res://project.godot"
+const MOUSE := {"left": MOUSE_BUTTON_LEFT, "right": MOUSE_BUTTON_RIGHT, "middle": MOUSE_BUTTON_MIDDLE}
+const MOUSE_TEXT := {MOUSE_BUTTON_LEFT: "鼠标左键", MOUSE_BUTTON_RIGHT: "鼠标右键", MOUSE_BUTTON_MIDDLE: "鼠标中键"}
 
 
 func _init(executor) -> void:
@@ -43,6 +47,13 @@ func apply(ops: Array, label: String) -> Dictionary:
 			return _fail(i, ops[i], res)
 		done.append(res)
 	var undo := {"scene_actions": [], "scripts": [], "file_ops": []}
+	var settings: Array = []   # project.godot: the value each setting had BEFORE the group (first change wins)
+	for d in done:
+		if d.has("setting") and not settings.any(func(s): return s["name"] == d["setting"]["name"]):
+			settings.append(d["setting"])
+	if not settings.is_empty():
+		var after := FileAccess.get_sha256(PROJECT_GODOT)
+		undo["project_settings"] = settings.map(func(s): return {"name": s["name"], "before": s["before"], "after_sha256": after})
 	var recorders := done.filter(func(d): return d.has("record"))
 	if not recorders.is_empty():
 		var root := EditorInterface.get_edited_scene_root()
@@ -77,6 +88,8 @@ func undo(info: Dictionary) -> Dictionary:
 		parts.append(_undo_script(str(s["path"]), str(s["after_sha256"])))
 	for f in info.get("file_ops", []):
 		parts.append(_undo_file(f))
+	if not info.get("project_settings", []).is_empty():
+		parts.append(_undo_settings(info["project_settings"]))
 	ex.bump()
 	return ex._ok({"parts": parts})
 
@@ -129,6 +142,19 @@ func _undo_file(op: Dictionary) -> Dictionary:
 	return part
 
 
+## project.godot settings back to their values before the group - only if the file is unchanged since.
+func _undo_settings(settings: Array) -> Dictionary:
+	var part := {"kind": "project_setting", "target": PROJECT_GODOT, "status": "skipped"}
+	if FileAccess.get_sha256(PROJECT_GODOT) != str(settings[0]["after_sha256"]):
+		part["reason"] = "project.godot 在应用之后又被修改过，未覆盖"
+		return part
+	for s in settings:
+		ProjectSettings.set_setting(str(s["name"]), null if s["before"] == null else str_to_var(str(s["before"])))
+	ProjectSettings.save()
+	part["status"] = "undone"
+	return part
+
+
 # ---- 1. validation (no changes) -----------------------------------------------------------
 func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 	if not tool in ALL_TOOLS:
@@ -178,6 +204,23 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 			var rp := str(a.get("resource_path", ""))
 			if not _res_ok(rp) or not (ResourceLoader.exists(rp) or creating.has(rp)):
 				return ex._err("INVALID_ARGUMENT", "资源不存在：%s" % rp)
+		"input.configure":
+			for e in a.get("events", []):
+				if _input_event(e) == null:
+					return ex._err("INVALID_ARGUMENT", "无法识别的按键或按钮：%s" % JSON.stringify(e))
+		"project_setting.set":
+			var name := str(a.get("name", ""))
+			if name.begins_with("autoload/") or name.begins_with("input/") or name.begins_with("editor_plugins/"):
+				return ex._err("UNSUPPORTED_OPERATION", "%s 不能用 project_setting.set 修改" % name)
+			if not ProjectSettings.has_setting(name):
+				return ex._err("INVALID_ARGUMENT", "没有这项项目设置：%s" % name)
+			var d: Dictionary = ex._decode(a.get("value"))
+			if not d["ok"]:
+				return ex._err("INVALID_ARGUMENT", d["message"])
+			var cur = ProjectSettings.get_setting(name)
+			var numeric := [TYPE_INT, TYPE_FLOAT]
+			if cur != null and typeof(cur) != typeof(d["value"]) and not (typeof(cur) in numeric and typeof(d["value"]) in numeric):
+				return ex._err("INVALID_ARGUMENT", "%s 的类型是 %s，给的是 %s" % [name, type_string(typeof(cur)), type_string(typeof(d["value"]))])
 	return {"ok": true}
 
 
@@ -213,6 +256,10 @@ func _perform(tool: String, a: Dictionary, label: String) -> Dictionary:
 			return _create_file(str(a["path"]), str(a["content"]))
 		"scene.create":
 			return _scene_create(a)
+		"input.configure":
+			return _input_configure(a)
+		"project_setting.set":
+			return _project_setting_set(a)
 	var root := EditorInterface.get_edited_scene_root()
 	match tool:
 		"node.add":
@@ -228,6 +275,89 @@ func _perform(tool: String, a: Dictionary, label: String) -> Dictionary:
 		"resource.assign":
 			return _resource_assign(root, a, label)
 	return ex._err("UNSUPPORTED_OPERATION", tool)
+
+
+# ---- project.godot (M3) ------------------------------------------------------------------
+func _input_event(e):
+	if typeof(e) != TYPE_DICTIONARY:
+		return null
+	match str(e.get("type", "")):
+		"key":
+			var code := OS.find_keycode_from_string(str(e.get("key", "")))
+			if code == KEY_NONE:
+				return null
+			var k := InputEventKey.new()
+			k.physical_keycode = code
+			return k
+		"mouse_button":
+			if not MOUSE.has(str(e.get("button", ""))):
+				return null
+			var m := InputEventMouseButton.new()
+			m.button_index = MOUSE[str(e["button"])]
+			return m
+		"joypad_button":
+			var j := InputEventJoypadButton.new()
+			j.button_index = int(e.get("button", 0))
+			return j
+	return null
+
+
+static func _describe_event(ev) -> String:
+	if ev is InputEventKey:
+		var code: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+		return OS.get_keycode_string(code)
+	if ev is InputEventMouseButton:
+		return MOUSE_TEXT.get(ev.button_index, "鼠标按钮 %d" % ev.button_index)
+	if ev is InputEventJoypadButton:
+		return "手柄按钮 %d" % ev.button_index
+	return ev.get_class() if ev != null else "?"
+
+
+## Writes project.godot; the rollback (a later operation of the group failed) restores and saves again.
+func _save_setting(name: String, value) -> Dictionary:
+	var had := ProjectSettings.has_setting(name)
+	var old = ProjectSettings.get_setting(name) if had else null
+	var before_sha := FileAccess.get_sha256(PROJECT_GODOT)
+	ProjectSettings.set_setting(name, value)
+	if ProjectSettings.save() != OK:
+		ProjectSettings.set_setting(name, old)
+		return ex._err("ENGINE_ERROR", "无法保存 project.godot")
+	return {"ok": true, "old": old, "had": had, "before_sha": before_sha, "after_sha": FileAccess.get_sha256(PROJECT_GODOT),
+		"setting": {"name": name, "before": var_to_str(old) if had else null},
+		"rollback": func():
+			ProjectSettings.set_setting(name, old if had else null)
+			ProjectSettings.save()}
+
+
+func _input_configure(a: Dictionary) -> Dictionary:
+	var action := str(a["action"])
+	var name := "input/" + action
+	var current = ProjectSettings.get_setting(name) if ProjectSettings.has_setting(name) else null
+	var before_events: Array = current.get("events", []) if current is Dictionary else []
+	var events: Array = [] if str(a.get("mode", "replace")) == "replace" else before_events.duplicate()
+	for e in a["events"]:
+		events.append(_input_event(e))
+	var deadzone: float = float(a.get("deadzone", current.get("deadzone", 0.5) if current is Dictionary else 0.5))
+	var s := _save_setting(name, {"deadzone": deadzone, "events": events})
+	if not s["ok"]:
+		return s
+	var op := {"op": "write", "path": PROJECT_GODOT, "before_sha256": s["before_sha"], "after_sha256": s["after_sha"]}
+	return {"ok": true, "setting": s["setting"], "rollback": s["rollback"],
+		"result": {"action": action, "created": current == null, "file_ops": [op],
+			"diff": {"kind": "input_action", "action": action, "events_before": before_events.map(_describe_event),
+				"events_after": events.map(_describe_event)}}}
+
+
+func _project_setting_set(a: Dictionary) -> Dictionary:
+	var name := str(a["name"])
+	var value = ex._decode(a["value"])["value"]
+	var s := _save_setting(name, value)
+	if not s["ok"]:
+		return s
+	var op := {"op": "write", "path": PROJECT_GODOT, "before_sha256": s["before_sha"], "after_sha256": s["after_sha"]}
+	return {"ok": true, "setting": s["setting"], "rollback": s["rollback"],
+		"result": {"name": name, "old": ex._encode(s["old"]), "new": ex._encode(value), "file_ops": [op],
+			"diff": {"kind": "project_setting", "name": name, "old": ex._encode(s["old"]), "new": ex._encode(value)}}}
 
 
 static func _line_count(s: String) -> int:

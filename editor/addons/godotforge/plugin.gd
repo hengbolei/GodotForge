@@ -36,6 +36,7 @@ var _index_dirty := false
 var _index_due := 0.0
 var index_files := 0
 var _pending_text := ""       # question held back until the developer confirms egress
+var _session_mode := ""       # mode of the current task: in execute mode "waiting" happens inside the running task
 var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
 
 
@@ -74,6 +75,12 @@ func _enter_tree() -> void:
 	dock.card.reject_requested.connect(func(step_id): _step_request("step.reject", step_id, {}))
 	dock.card.takeover_requested.connect(func(step_id): _step_request("step.takeover", step_id, {}))
 	dock.card.undo_requested.connect(func(step_id): _step_request("step.undo", step_id, {}))
+	dock.card.skip_requested.connect(func(step_id): _step_request("step.skip", step_id, {}))
+	dock.question_card.answered.connect(_on_answer)
+	dock.plan_card.confirm_requested.connect(func(plan_id): _plan_request("plan.confirm", plan_id, {}))
+	dock.plan_card.revise_requested.connect(func(plan_id, feedback): _plan_request("plan.revise", plan_id, {"feedback": feedback}))
+	dock.plan_card.reject_requested.connect(func(plan_id): _plan_request("plan.reject", plan_id, {}))
+	dock.autonomy.level_changed.connect(_on_autonomy_changed)
 	dock.card.diff_requested.connect(_show_diff)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	diff_panel = DiffPanel.new()
@@ -99,6 +106,8 @@ func _enter_tree() -> void:
 		_run_s01_live.call_deferred()
 	if not OS.get_environment("GODOTFORGE_TEST_S02").is_empty():
 		_run_s02_live.call_deferred()
+	if OS.get_environment("GODOTFORGE_TEST_EXECUTE") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m3/execute_tests.gd", "m3/execute_report")
 	set_process(true)
 
 
@@ -249,6 +258,8 @@ func _on_connected(info: Dictionary) -> void:
 	ipc.request("policy.get", {}, func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			dock.set_egress_policy(str(msg["result"]["egress"]["mode"]))
+			if msg["result"].has("autonomy"):
+				dock.autonomy.set_policy(msg["result"]["autonomy"])
 	)
 
 
@@ -386,10 +397,30 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				ipc.resume_sequence = seq
 			_show_event(params)
 		"step.proposed":
-			dock.card.show_step(params)
-			dock.note("提出了 %d 处修改，请在上方的修改组中审查；点“查看”看完整的 diff" % params.get("items", []).size())
+			if params.has("plan_id"):
+				_session_mode = "execute"
+			if dock.card.show_step(params):
+				if str(params.get("policy", {}).get("level", "")) == "auto":
+					dock.note("按自主度设置自动应用 %d 处修改（计划内）" % params.get("items", []).size())
+				else:
+					dock.note("提出了 %d 处修改，请在上方的修改组中审查；点“查看”看完整的 diff" % params.get("items", []).size())
 		"step.state":
 			dock.card.update_step(params)
+		"ask.question":
+			_session_mode = "execute"
+			if dock.question_card.state() != "WAITING" or dock.question_card.question_id() != str(params.get("question_id", "")):
+				dock.note("有一个问题需要你回答（见上方的问题卡片）")
+			dock.question_card.show_question(params)
+		"ask.state":
+			if str(params.get("question_id", "")) == dock.question_card.question_id():
+				dock.question_card.set_state(str(params.get("state", "")))
+		"plan.proposed":
+			_session_mode = "execute"
+			if dock.plan_card.state() != "PROPOSED" or dock.plan_card.plan_id() != str(params.get("plan_id", "")):
+				dock.note("计划已提出，请确认、要求调整或拒绝（见上方的计划）")
+			dock.plan_card.show_plan(params)
+		"plan.state":
+			dock.plan_card.update_plan(params)
 		"m0.done":
 			dock.append("M0 演示结束：%s" % ("通过" if params.get("ok", false) else "失败"))
 			if _autoquit:
@@ -412,7 +443,11 @@ func _show_event(params: Dictionary) -> void:
 			var tool_name := msg.get_slice(" ", 0)
 			var editing_tool := tool_name in ["script.edit", "script.create", "scene.create", "node.add", "node.set_property",
 				"node.reparent", "signal.connect", "script.attach", "resource.assign"]
-			dock.note(("· 提议 " if editing_tool else "· 查看 ") + msg)
+			var verb := "· 提议 " if editing_tool else ("· 提问 " if tool_name == "ask_developer" else
+				("· 计划 " if tool_name == "plan.propose" else "· 查看 "))
+			dock.note(verb + msg)
+		"step_state":
+			dock.note(msg, "orange")   # e.g. the developer changed a file between steps (S-04)
 		"budget":
 			dock.note(msg)
 		"error":
@@ -420,6 +455,7 @@ func _show_event(params: Dictionary) -> void:
 		"session_state":
 			if msg == "running":
 				if mine:
+					dock.set_waiting(false)
 					dock.set_running(true)
 			elif msg in ["completed", "failed", "cancelled", "waiting"]:
 				if msg == "cancelled":
@@ -427,9 +463,11 @@ func _show_event(params: Dictionary) -> void:
 				elif msg == "failed":
 					dock.note("未完成", "orange")
 				elif msg == "waiting":
-					pass   # the change-group card says it
+					pass   # the card above says what it waits for
 				if mine:
 					dock.set_running(false)
+					# execute mode waits INSIDE the running task: cancel stays, sending waits for the end
+					dock.set_waiting(msg == "waiting" and _session_mode == "execute")
 		_:
 			dock.note("[%s] %s" % [t, msg])
 
@@ -446,6 +484,7 @@ func _on_send(text: String) -> void:
 	}
 	if not session_id.is_empty():
 		params["session_id"] = session_id  # follow-up in the same conversation
+	_session_mode = dock.mode()
 	dock.set_running(true)
 	ipc.request("task.start", params, func(msg: Dictionary) -> void:
 		if msg.has("result"):
@@ -527,7 +566,7 @@ func _on_explain_error(index: int) -> void:
 func _step_request(method: String, step_id: String, extra: Dictionary) -> void:
 	if not ipc.is_open():
 		dock.note("Runtime 未连接，无法%s" % {"step.apply": "应用", "step.reject": "拒绝", "step.takeover": "接手",
-			"step.undo": "撤销"}[method], "orange")
+			"step.undo": "撤销", "step.skip": "跳过"}[method], "orange")
 		dock.card.set_busy(false)
 		return
 	var params := {"session_id": str(dock.card.step.get("session_id", "")), "step_id": step_id,
@@ -539,7 +578,7 @@ func _step_request(method: String, step_id: String, extra: Dictionary) -> void:
 			dock.card.update_step(r)
 			var text := {"APPLIED": "已应用修改组", "REJECTED": "已拒绝修改组", "TAKEN_OVER": "好的，你来修改；之后可以继续问",
 				"UNDONE": "已撤销修改组", "PARTIALLY_UNDONE": "修改组部分撤销", "FAILED": "修改组没有应用",
-				"CONFLICTED": "内容已经变化，修改组没有应用，请重新提问生成修改"}.get(str(r.get("state", "")), str(r.get("state", "")))
+				"CONFLICTED": "内容已经变化，修改组没有应用，请重新提问生成修改", "SKIPPED": "已跳过这一步"}.get(str(r.get("state", "")), str(r.get("state", "")))
 			var bad: bool = str(r.get("state", "")) in ["FAILED", "CONFLICTED", "PARTIALLY_UNDONE"]
 			dock.note(text + ("：" + str(r["message"]) if r.has("message") else ""), "orange" if bad else "gray")
 		else:
@@ -572,6 +611,56 @@ func _show_diff(item: Dictionary) -> void:
 
 func _on_new_conversation() -> void:
 	session_id = ""
+
+
+## Question card (ask.answer, control plane): the developer's own answer.
+func _on_answer(question_id: String, option_id, text: String) -> void:
+	var q: Dictionary = dock.question_card.question
+	var params := {"session_id": str(q.get("session_id", "")), "question_id": question_id,
+		"origin": {"kind": "ui", "widget": "question_card", "action": "answer"}}
+	if option_id != null:
+		params["option_id"] = str(option_id)
+	if not text.is_empty():
+		params["text"] = text
+	ipc.request("ask.answer", params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.question_card.set_state("ANSWERED")
+		else:
+			dock.question_card.set_state("WAITING")
+			dock.note("回答没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
+
+
+## Plan card (plan.confirm / plan.revise / plan.reject, control plane).
+func _plan_request(method: String, plan_id: String, extra: Dictionary) -> void:
+	var params := {"session_id": str(dock.plan_card.plan.get("session_id", "")), "plan_id": plan_id,
+		"origin": {"kind": "ui", "widget": "plan_card", "action": method.trim_prefix("plan.")}}
+	params.merge(extra)
+	ipc.request(method, params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			var state := str(msg["result"].get("state", ""))
+			dock.plan_card.update_plan({"plan_id": plan_id, "state": state})
+			dock.note({"CONFIRMED": "计划已确认，开始执行", "REVISION_REQUESTED": "已把调整意见交给 AI",
+				"REJECTED": "已拒绝计划"}.get(state, state))
+		else:
+			dock.plan_card.set_busy(false)
+			dock.note("操作失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
+
+
+## Autonomy settings (policy.update, control plane).
+func _on_autonomy_changed(scope: String, key: String, level: String) -> void:
+	ipc.request("policy.update", {"autonomy": {"scope": scope, "levels": {key: level}},
+		"origin": {"kind": "ui", "widget": "autonomy", "action": "set_level"}}, func(msg: Dictionary) -> void:
+		if msg.has("result") and msg["result"].has("autonomy"):
+			dock.autonomy.set_policy(msg["result"]["autonomy"])
+			dock.note("自主度已更新（%s）" % ("项目" if scope == "project" else "我的"))
+		else:
+			dock.note("自主度没有更新：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			ipc.request("policy.get", {}, func(m: Dictionary) -> void:
+				if m.has("result"):
+					dock.autonomy.set_policy(m["result"]["autonomy"]))
+	)
 
 ## Send the editor context now instead of after the debounce (tests).
 func context_push_now() -> void:
@@ -608,6 +697,23 @@ func _run_s01_live() -> void:
 	var suite = load("res://addons/godotforge/m1/s01_live_test.gd").new(self)
 	var report: Dictionary = await suite.run(OS.get_environment("GODOTFORGE_TEST_S01").split(","))
 	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m1/s01_report.json").simplify_path()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	get_tree().quit(0 if report.get("ok", false) else 1)
+
+
+## Runs a test suite (run() -> report) and writes docs/<report>[_gui].json; a suite that does not load quits at once.
+func _run_suite(path: String, report_name: String) -> void:
+	var cls = load(path)
+	if cls == null or not cls.can_instantiate():
+		get_tree().quit(2)
+		return
+	var report: Dictionary = await cls.new(self).run()
+	var out := ProjectSettings.globalize_path("res://").path_join("../docs/%s%s.json" % [report_name,
+		"" if DisplayServer.get_name() == "headless" else "_gui"]).simplify_path()
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(report, "  "))

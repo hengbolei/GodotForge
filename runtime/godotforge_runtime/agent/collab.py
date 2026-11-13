@@ -17,6 +17,7 @@ import asyncio
 import uuid
 from dataclasses import dataclass, field
 
+from ..ipc.connection import ToolError
 from ..policy import PolicyEngine
 from . import verify
 from .suggest import ChangeGroupBuilder, StepService
@@ -40,8 +41,9 @@ class Collaboration:
         self.session_id = session_id
         self.policy = policy
         self.plan: dict | None = None          # the latest plan (any state)
+        self.seen: dict[str, str] = {}          # path -> sha256 of the text the model last read (or that we wrote)
         self.stats = {"plans": 0, "plan_revisions": 0, "questions": 0, "steps": 0, "steps_auto": 0,
-                      "scope_asks": 0, "waits": 0}
+                      "scope_asks": 0, "waits": 0, "developer_changes": 0}
 
     # ---- waiting -----------------------------------------------------------------------------
     async def _wait(self, kind: str, id_: str, method: str, params: dict):
@@ -175,6 +177,10 @@ class Collaboration:
             step, params = await builder.finalize(title, extra, in_run=True, notify=False)
             result = await self._wait("step", step["step_id"], "step.proposed", params)
         state = result["state"]
+        if state == "APPLIED":
+            # only files this step actually changed: refreshing others could hide the developer's edits
+            applied = {i["item_id"] for i in result.get("items", []) if i.get("status") == "applied"}
+            await self.refresh({t for i in builder.items if i["item_id"] in applied for t in i.get("targets", [])})
         if plan_step is not None:
             plan_step["status"] = {"APPLIED": "done", "SKIPPED": "skipped", "TAKEN_OVER": "skipped"}.get(state, "pending")
             await self._plan_state("CONFIRMED")
@@ -205,6 +211,48 @@ class Collaboration:
         code = "EDITOR_STATE_CHANGED" if state == "CONFLICTED" else "ENGINE_ERROR"
         return {**base, "error": code, "message": (result.get("message") or item.get("message") or "修改没有应用") +
                 "。项目没有变化；重新读取后再提出。"}
+
+    # ---- the developer's own changes between steps (S-04, DESIGN 4.5) -----------------------------
+    MAX_TRACKED = 30
+
+    def saw(self, path: str, sha256: str) -> None:
+        """The model read this text (script.read)."""
+        if path in self.seen or len(self.seen) < self.MAX_TRACKED:
+            self.seen[path] = sha256
+
+    async def _sha(self, path: str) -> str | None:
+        try:
+            r = await self.conn.invoke("script.read", {"path": path, "from_line": 1, "to_line": 1}, base_epoch=None)
+            return r["sha256"]
+        except ToolError as e:
+            if e.gf_code == "INVALID_ARGUMENT" and "not found" in e.message:
+                return None
+            raise
+
+    async def refresh(self, paths) -> None:
+        """After a step was applied: our own change is not the developer's."""
+        for p in paths:
+            if p in self.seen:
+                self.seen[p] = await self._sha(p) or ""
+
+    async def changed_by_developer(self) -> list[str]:
+        """Files read in this run that changed since: compared before every model call. The model is told
+        to re-read them (and re-plan if needed); proposals are always built from the current text and
+        script edits carry the hash they were based on, so nothing the developer wrote is overwritten."""
+        changed = []
+        for path, known in list(self.seen.items()):
+            now = await self._sha(path)
+            if now != known:
+                changed.append(path if now is not None else f"{path}（已删除）")
+                if now is None:
+                    del self.seen[path]
+                else:
+                    self.seen[path] = now
+        if changed:
+            self.stats["developer_changes"] += 1
+            await self.conn.event(self.session_id, "step_state",
+                                  message="检测到你修改了 " + "、".join(changed) + "，已告诉 AI 重新读取，必要时重新规划")
+        return changed
 
     # ---- cancellation ------------------------------------------------------------------------------
     async def cancel(self) -> None:

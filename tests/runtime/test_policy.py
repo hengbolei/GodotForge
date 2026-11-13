@@ -276,3 +276,28 @@ def test_never_is_enforced_in_a_session_and_policy_update_is_control_plane(env, 
         assert ed.scripts["res://player.gd"] == PLAYER_GD, "still nothing changed: suggest mode asks"
 
     run(env, script, body, project_root=str(root).replace("\\", "/"))
+
+
+def test_no_change_tool_runs_without_review_in_any_mode(all_tools, env):  # noqa: F811
+    """Regression (M3 step 5): a change tool whose risk class was not in the review path ran directly in
+    suggest mode. Without a proposal path, every 'ask' must be refused - for every change tool, in every
+    mode, whatever the levels say (short of an outright allow)."""
+    import asyncio
+
+    async def main():
+        for tool, spec in all_tools.items():
+            if spec["risk_class"] not in CHANGE:
+                continue
+            for mode in ("suggest", "execute"):
+                if mode not in spec["modes"]:
+                    continue
+                conn = _Conn()
+                conn.invoked = []
+                engine = PolicyEngine(mode, {**DEFAULTS, "read_project": "auto"})
+                engine.active_scene = SCENE
+                engine.confirm_plan([TARGET.get(tool, SCENE)])
+                gw = ToolGateway(conn, "s1", mode, policy=engine)   # no proposals builder: nothing to review with
+                out = await gw.call("1:c1", tool, ARGS[tool])
+                assert conn.invoked == [] and out["error"] == "POLICY_REQUIRES_APPROVAL", (tool, mode, out)
+
+    asyncio.run(main())

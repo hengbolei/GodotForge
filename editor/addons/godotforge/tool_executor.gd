@@ -97,6 +97,10 @@ func invoke(params: Dictionary) -> Dictionary:
 			r = await _edit(params, label)
 		"scene.create":
 			r = await _edit(params, label)
+		"input.configure":
+			r = await _edit(params, label)
+		"project_setting.set":
+			r = await _edit(params, label)
 		"debug.scene_open":
 			r = _scene_open(args)
 		"debug.scene_save":

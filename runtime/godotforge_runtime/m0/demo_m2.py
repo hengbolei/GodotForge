@@ -93,6 +93,33 @@ async def run_checks(conn, scene: str, step, expect_error) -> None:
     await step("script.read serves res://project.godot (input map, autoloads)", read("res://project.godot"),
                lambda r: "[application]" in r["text"] and r["line_count"] > 3)
 
+    # ---- M3: project.godot tools (scripts/m0_roundtrip.ps1 restores project.godot byte for byte) --------
+    pg = root / "project.godot"
+    pg_before = pg.read_text(encoding="utf-8")
+    pg_ops = [op("input.configure", {"action": "gf_test_dash", "events": [{"type": "key", "key": "Shift"},
+                                                                            {"type": "mouse_button", "button": "right"}]}),
+              op("project_setting.set", {"name": "display/window/size/viewport_width", "value": {"type": "int", "value": 1280}})]
+    pg_r = (await step("edit.apply: input action + project setting, saved to project.godot", apply("grp-m2-pg", "AI: M3 project.godot", pg_ops),
+                       lambda r: [x["result"]["diff"]["kind"] for x in r["results"]] == ["input_action", "project_setting"]
+                       and r["results"][0]["result"]["diff"]["events_after"] == ["Shift", "鼠标右键"]
+                       and r["results"][0]["result"]["created"] is True
+                       and r["results"][1]["result"]["new"] == {"type": "int", "value": 1280}
+                       and [s["name"] for s in r["undo"]["project_settings"]] == ["input/gf_test_dash", "display/window/size/viewport_width"]
+                       and "gf_test_dash" in pg.read_text(encoding="utf-8") and "viewport_width=1280" in pg.read_text(encoding="utf-8")))
+    pg_undo = (pg_r.get("result") or {}).get("undo", {"scene_actions": [], "scripts": [], "file_ops": []})
+    await expect_error("edit.apply: an unknown key name is refused before project.godot changes",
+                       apply("grp-m2-pg-bad", "AI: bad", [op("input.configure", {"action": "gf_test_bad",
+                                                                                 "events": [{"type": "key", "key": "NoSuchKey"}]})]),
+                       "INVALID_ARGUMENT")
+
+    async def pg_text():
+        return pg.read_text(encoding="utf-8")
+    await step("project.godot untouched by the refused group", pg_text(), lambda t: "gf_test_bad" not in t)
+    await step("edit.undo: both settings restored (the action is gone, the width is back)", undo("grp-m2-pg", pg_undo),
+               lambda r: [p["status"] for p in r["parts"]] == ["undone"] and "gf_test_dash" not in pg.read_text(encoding="utf-8")
+               and "viewport_width=1280" not in pg.read_text(encoding="utf-8"))
+    pg.write_text(pg_before, encoding="utf-8")
+
     # ---- exit criterion 4: save, close, reopen ---------------------------------------
     await step("save the scene", conn.invoke("debug.scene_save", {}), lambda r: r["error"] == 0)
     await step("close the scene", conn.invoke("debug.scene_close", {}), lambda r: r["error"] == 0)
