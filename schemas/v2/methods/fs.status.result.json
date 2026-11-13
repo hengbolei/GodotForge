@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/fs.status.result.json",
+  "title": "fs.status result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "files"
+  ],
+  "properties": {
+    "files": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "open",
+          "unsaved"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common.json#/$defs/ResPath"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "unsaved": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    }
+  }
+}

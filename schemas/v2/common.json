@@ -14,14 +14,16 @@
     "Epoch": { "type": "integer", "minimum": 0 },
     "ResPath": { "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*$", "maxLength": 512, "description": "res:// path; no backslashes, no .. segments" },
     "ProviderId": { "type": "string", "pattern": "^[a-z0-9_\\-]+$", "maxLength": 64 },
-    "EgressMode": { "enum": ["confirm", "deny"], "description": "confirm: each cloud provider needs a one-time confirmation per project; deny: no project content leaves this machine" },
+    "EgressMode": { "enum": ["confirm", "redact", "deny"], "description": "confirm: content is sent as it is, each cloud provider needs a one-time confirmation per project (DESIGN 11.3 allow); redact: the same, but secrets, e-mail addresses, local paths and the project's own patterns are replaced before anything is sent; deny: no project content leaves this machine" },
     "EgressPolicy": {
       "type": "object",
       "additionalProperties": false,
       "required": ["mode", "granted"],
       "properties": {
         "mode": { "$ref": "#/$defs/EgressMode" },
-        "granted": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/ProviderId" } }
+        "granted": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/ProviderId" } },
+        "redact_rules": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 64 },
+                          "description": "names of the redaction rules in force (built-in and from godotforge.toml); read-only" }
       }
     },
     "ScriptPath": { "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*\\.(gd|gdshader)$", "maxLength": 512, "description": "res:// path of a GDScript or shader file" },
@@ -216,6 +218,57 @@
           "properties": { "type": { "const": "joypad_button" }, "button": { "type": "integer", "minimum": 0, "maximum": 20 } } }
       ]
     },
+    "TxnId": { "type": "string", "pattern": "^txn-[A-Za-z0-9_-]{1,40}$" },
+    "TxnState": { "enum": ["PREPARED", "STAGED", "PREVIEWED", "APPROVED", "SNAPSHOTTED", "APPLYING", "VERIFYING", "COMMITTED", "DISCARDED", "CANCELLED", "ROLLING_BACK", "ROLLED_BACK", "RECOVERY_REQUIRED", "CONFLICTED"],
+                  "description": "DESIGN 9.3. Before commit: PREPARED / STAGED / PREVIEWED / APPROVED; commit: SNAPSHOTTED -> APPLYING -> VERIFYING -> COMMITTED; not applied: DISCARDED / CANCELLED; failed while applying: ROLLING_BACK -> ROLLED_BACK; cannot be restored safely: RECOVERY_REQUIRED; the project changed under it: CONFLICTED" },
+    "TxnFile": {
+      "description": "One file of a batch transaction, as staged in the candidate workspace.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "op", "before_sha256", "after_sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/ResPath" },
+        "op": { "enum": ["create", "modify"], "description": "the first version neither deletes files nor directories" },
+        "before_sha256": { "anyOf": [ { "$ref": "#/$defs/Sha256" }, { "type": "null" } ], "description": "null: the file does not exist in the project" },
+        "after_sha256": { "$ref": "#/$defs/Sha256" },
+        "size": { "type": "integer", "minimum": 0 },
+        "diff": { "$ref": "#/$defs/DiffItem", "description": "text diff of the staged file (scenes too: .tscn is text)" },
+        "status": { "enum": ["staged", "applied", "restored", "kept", "failed"], "description": "set from APPLYING on" },
+        "message": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "Money": {
+      "type": "object", "additionalProperties": false, "required": ["amount", "currency"],
+      "properties": { "amount": { "type": "number", "minimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" } }
+    },
+    "BudgetLimits": {
+      "description": "Spending limits for this project. Priced providers count money (cache hits at their reduced price); providers without a price count tokens. null: no limit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "task": { "anyOf": [ { "$ref": "#/$defs/Money" }, { "type": "null" } ] },
+        "day": { "anyOf": [ { "$ref": "#/$defs/Money" }, { "type": "null" } ] },
+        "task_tokens": { "type": ["integer", "null"], "minimum": 1, "description": "for providers without a price" }
+      }
+    },
+    "BudgetState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limits", "today"],
+      "properties": {
+        "limits": { "$ref": "#/$defs/BudgetLimits" },
+        "today": {
+          "type": "object", "additionalProperties": false, "required": ["date", "tokens"],
+          "properties": { "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                          "spent": { "anyOf": [ { "$ref": "#/$defs/Money" }, { "type": "null" } ] },
+                          "tokens": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "Redaction": {
+      "type": "object", "additionalProperties": false, "required": ["rule", "count"],
+      "properties": { "rule": { "type": "string", "maxLength": 64 }, "count": { "type": "integer", "minimum": 1 } }
+    },
     "UidRef": { "type": "string", "pattern": "^uid://[A-Za-z0-9_]+$", "maxLength": 64, "description": "Godot resource uid" },
     "DepRef": { "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "$ref": "#/$defs/UidRef" } ], "description": "a referenced resource: res:// path, or uid:// when only the uid is written" },
     "IndexRevision": { "type": "string", "pattern": "^rev-[0-9a-f]{16}$", "description": "SHA-256 over the sorted (path, sha256) pairs of the index, first 16 hex digits" },
@@ -251,7 +304,7 @@
         "DIRTY_RESOURCE", "EDITOR_STATE_CHANGED", "REVISION_CONFLICT", "UNSUPPORTED_OPERATION",
         "POLICY_DENIED", "POLICY_REQUIRES_APPROVAL", "DEVELOPER_DECLINED", "EGRESS_DENIED",
         "EDITOR_DISCONNECTED", "TIMEOUT", "ENGINE_ERROR", "PROVIDER_ERROR", "MODEL_UNAVAILABLE",
-        "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED", "EDITOR_BUSY"
+        "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED", "EDITOR_BUSY", "IO_ERROR"
       ]
     },
     "TypedValueIn": {

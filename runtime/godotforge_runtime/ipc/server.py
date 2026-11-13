@@ -330,6 +330,10 @@ class Runtime:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", "unknown or expired blob")
             else:
                 await conn.respond(rid, chunk)
+        elif method == "policy.update" and (params.get("egress", {}).get("mode") == "redact" or "budget" in params):
+            # defined in protocol 2.8 (M4 step 1), implemented in M4 step 7: never accept a setting that would
+            # silently do nothing (a project set to "redact" must not send unredacted content)
+            await conn.respond_error(rid, "UNSUPPORTED_OPERATION", "脱敏外发与费用预算尚未实现（M4 第 7 步）")
         elif method == "policy.get":
             await conn.respond(rid, {"egress": conn.store.egress(), "autonomy": policy_config.describe(self._root(conn))})
         elif method == "policy.update" and "autonomy" in params and "egress" not in params:

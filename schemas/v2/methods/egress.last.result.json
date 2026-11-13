@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/egress.last.result.json",
+  "title": "egress.last result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "available"
+  ],
+  "properties": {
+    "available": {
+      "type": "boolean",
+      "description": "false: nothing has been sent to a cloud provider in this Runtime yet"
+    },
+    "provider": {
+      "$ref": "../common.json#/$defs/ProviderId"
+    },
+    "model": {
+      "type": "string"
+    },
+    "sent_at": {
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "../common.json#/$defs/EgressMode"
+    },
+    "redactions": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "../common.json#/$defs/Redaction"
+      }
+    },
+    "messages": {
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "text"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "system",
+              "user",
+              "assistant",
+              "tool"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "how many tool definitions were sent"
+    }
+  }
+}

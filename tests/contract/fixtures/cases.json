@@ -2205,5 +2205,736 @@
     }
    }
   }
+ },
+ {
+  "name": "m4 txn.proposed",
+  "schema": "methods/txn.proposed.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "title": "Game Over 界面",
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "op": "modify",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 812,
+     "diff": {
+      "kind": "text",
+      "path": "res://scenes/hud.tscn",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 6,
+      "removed": 0,
+      "new_file": false
+     }
+    },
+    {
+     "path": "res://scripts/game_over.gd",
+     "op": "create",
+     "before_sha256": null,
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "plan_id": "plan-1",
+   "plan_step": 2
+  }
+ },
+ {
+  "name": "m4 txn.proposed no files",
+  "schema": "methods/txn.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "title": "Game Over 界面",
+   "files": [],
+   "plan_id": "plan-1",
+   "plan_step": 2
+  }
+ },
+ {
+  "name": "m4 txn.proposed bad id",
+  "schema": "methods/txn.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "t1",
+   "title": "Game Over 界面",
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "op": "modify",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 812,
+     "diff": {
+      "kind": "text",
+      "path": "res://scenes/hud.tscn",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 6,
+      "removed": 0,
+      "new_file": false
+     }
+    },
+    {
+     "path": "res://scripts/game_over.gd",
+     "op": "create",
+     "before_sha256": null,
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "plan_id": "plan-1",
+   "plan_step": 2
+  }
+ },
+ {
+  "name": "m4 txn.proposed delete op",
+  "schema": "methods/txn.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "title": "Game Over 界面",
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "op": "delete",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 812,
+     "diff": {
+      "kind": "text",
+      "path": "res://scenes/hud.tscn",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 6,
+      "removed": 0,
+      "new_file": false
+     }
+    }
+   ],
+   "plan_id": "plan-1",
+   "plan_step": 2
+  }
+ },
+ {
+  "name": "m4 txn.proposed modify without before hash type",
+  "schema": "methods/txn.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "title": "Game Over 界面",
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "op": "modify",
+     "before_sha256": "x",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 812,
+     "diff": {
+      "kind": "text",
+      "path": "res://scenes/hud.tscn",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 6,
+      "removed": 0,
+      "new_file": false
+     }
+    }
+   ],
+   "plan_id": "plan-1",
+   "plan_step": 2
+  }
+ },
+ {
+  "name": "m4 txn.proposed path outside",
+  "schema": "methods/txn.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "title": "Game Over 界面",
+   "files": [
+    {
+     "path": "C:/x.gd",
+     "op": "create",
+     "before_sha256": null,
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "plan_id": "plan-1",
+   "plan_step": 2
+  }
+ },
+ {
+  "name": "m4 txn.state committed",
+  "schema": "methods/txn.state.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "state": "COMMITTED",
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "op": "modify",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 812,
+     "diff": {
+      "kind": "text",
+      "path": "res://scenes/hud.tscn",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 6,
+      "removed": 0,
+      "new_file": false
+     },
+     "status": "applied"
+    },
+    {
+     "path": "res://scripts/game_over.gd",
+     "op": "create",
+     "before_sha256": null,
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "status": "applied"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m4 txn.state recovery",
+  "schema": "methods/txn.state.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "state": "RECOVERY_REQUIRED",
+   "recovery": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "reason": "开发者在提交后又修改了它",
+     "kept_copy": "txn/txn-1a/hud.tscn"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m4 txn.state unknown state",
+  "schema": "methods/txn.state.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "state": "DONE"
+  }
+ },
+ {
+  "name": "m4 txn.state unknown file status",
+  "schema": "methods/txn.state.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "state": "APPLYING",
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "op": "modify",
+     "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 812,
+     "diff": {
+      "kind": "text",
+      "path": "res://scenes/hud.tscn",
+      "before_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "after_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "added": 6,
+      "removed": 0,
+      "new_file": false
+     },
+     "status": "half"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m4 txn.approve",
+  "schema": "methods/txn.approve.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ },
+ {
+  "name": "m4 txn.approve without the candidate hash",
+  "schema": "methods/txn.approve.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m4 txn.approve from the model",
+  "schema": "methods/txn.approve.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ },
+ {
+  "name": "m4 txn.discard",
+  "schema": "methods/txn.discard.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "reason": "不要了"
+  }
+ },
+ {
+  "name": "m4 txn.restore",
+  "schema": "methods/txn.restore.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "action": "restore"
+  }
+ },
+ {
+  "name": "m4 txn.restore without action",
+  "schema": "methods/txn.restore.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m4 txn.restore from the model",
+  "schema": "methods/txn.restore.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "txn_id": "txn-1a",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "action": "keep_current"
+  }
+ },
+ {
+  "name": "m4 txn result",
+  "schema": "methods/txn.result.json",
+  "valid": true,
+  "instance": {
+   "txn_id": "txn-1a",
+   "state": "APPROVED"
+  }
+ },
+ {
+  "name": "m4 fs.status",
+  "schema": "methods/fs.status.params.json",
+  "valid": true,
+  "instance": {
+   "paths": [
+    "res://scenes/hud.tscn"
+   ]
+  }
+ },
+ {
+  "name": "m4 fs.status empty",
+  "schema": "methods/fs.status.params.json",
+  "valid": false,
+  "instance": {
+   "paths": []
+  }
+ },
+ {
+  "name": "m4 fs.status result",
+  "schema": "methods/fs.status.result.json",
+  "valid": true,
+  "instance": {
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "open": true,
+     "unsaved": true
+    }
+   ]
+  }
+ },
+ {
+  "name": "m4 fs.status result without unsaved",
+  "schema": "methods/fs.status.result.json",
+  "valid": false,
+  "instance": {
+   "files": [
+    {
+     "path": "res://scenes/hud.tscn",
+     "open": true
+    }
+   ]
+  }
+ },
+ {
+  "name": "m4 fs.refresh",
+  "schema": "methods/fs.refresh.params.json",
+  "valid": true,
+  "instance": {
+   "paths": [
+    "res://scenes/hud.tscn"
+   ],
+   "reload_scenes": true
+  }
+ },
+ {
+  "name": "m4 fs.refresh result",
+  "schema": "methods/fs.refresh.result.json",
+  "valid": true,
+  "instance": {
+   "refreshed": 1,
+   "reloaded_scenes": [
+    "res://scenes/hud.tscn"
+   ],
+   "skipped": [
+    {
+     "path": "res://scenes/main.tscn",
+     "reason": "有未保存的修改，没有重载"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m4 egress.last",
+  "schema": "methods/egress.last.params.json",
+  "valid": true,
+  "instance": {}
+ },
+ {
+  "name": "m4 egress.last result",
+  "schema": "methods/egress.last.result.json",
+  "valid": true,
+  "instance": {
+   "available": true,
+   "provider": "deepseek",
+   "model": "deepseek-chat",
+   "sent_at": "2026-11-13T10:00:00Z",
+   "mode": "redact",
+   "redactions": [
+    {
+     "rule": "api_key",
+     "count": 1
+    }
+   ],
+   "messages": [
+    {
+     "role": "user",
+     "text": "key=[已脱敏:api_key]"
+    }
+   ],
+   "tools": 18
+  }
+ },
+ {
+  "name": "m4 egress.last nothing sent",
+  "schema": "methods/egress.last.result.json",
+  "valid": true,
+  "instance": {
+   "available": false
+  }
+ },
+ {
+  "name": "m4 egress.last zero count",
+  "schema": "methods/egress.last.result.json",
+  "valid": false,
+  "instance": {
+   "available": true,
+   "provider": "deepseek",
+   "model": "deepseek-chat",
+   "sent_at": "2026-11-13T10:00:00Z",
+   "mode": "redact",
+   "redactions": [
+    {
+     "rule": "api_key",
+     "count": 0
+    }
+   ],
+   "messages": [
+    {
+     "role": "user",
+     "text": "key=[已脱敏:api_key]"
+    }
+   ],
+   "tools": 18
+  }
+ },
+ {
+  "name": "m4 policy result with redact and budget",
+  "schema": "methods/policy.result.json",
+  "valid": true,
+  "instance": {
+   "egress": {
+    "mode": "redact",
+    "granted": [
+     "deepseek"
+    ],
+    "redact_rules": [
+     "api_key",
+     "email",
+     "local_path"
+    ]
+   },
+   "budget": {
+    "limits": {
+     "task": {
+      "amount": 0.5,
+      "currency": "USD"
+     },
+     "day": {
+      "amount": 5,
+      "currency": "USD"
+     },
+     "task_tokens": 200000
+    },
+    "today": {
+     "date": "2026-11-13",
+     "spent": {
+      "amount": 0.12,
+      "currency": "USD"
+     },
+     "tokens": 820000
+    }
+   }
+  }
+ },
+ {
+  "name": "m4 policy result bad currency",
+  "schema": "methods/policy.result.json",
+  "valid": false,
+  "instance": {
+   "egress": {
+    "mode": "redact",
+    "granted": [
+     "deepseek"
+    ],
+    "redact_rules": [
+     "api_key",
+     "email",
+     "local_path"
+    ]
+   },
+   "budget": {
+    "limits": {
+     "task": {
+      "amount": 1,
+      "currency": "usd"
+     }
+    },
+    "today": {
+     "date": "2026-11-13",
+     "spent": {
+      "amount": 0.12,
+      "currency": "USD"
+     },
+     "tokens": 820000
+    }
+   }
+  }
+ },
+ {
+  "name": "m4 policy result unknown egress mode",
+  "schema": "methods/policy.result.json",
+  "valid": false,
+  "instance": {
+   "egress": {
+    "mode": "allow",
+    "granted": []
+   },
+   "budget": {
+    "limits": {
+     "task": {
+      "amount": 0.5,
+      "currency": "USD"
+     },
+     "day": {
+      "amount": 5,
+      "currency": "USD"
+     },
+     "task_tokens": 200000
+    },
+    "today": {
+     "date": "2026-11-13",
+     "spent": {
+      "amount": 0.12,
+      "currency": "USD"
+     },
+     "tokens": 820000
+    }
+   }
+  }
+ },
+ {
+  "name": "m4 policy.update redact",
+  "schema": "methods/policy.update.params.json",
+  "valid": true,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "egress": {
+    "mode": "redact"
+   }
+  }
+ },
+ {
+  "name": "m4 policy.update budget",
+  "schema": "methods/policy.update.params.json",
+  "valid": true,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "budget": {
+    "day": {
+     "amount": 3,
+     "currency": "USD"
+    },
+    "task": null
+   }
+  }
+ },
+ {
+  "name": "m4 policy.update empty budget",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "budget": {}
+  }
+ },
+ {
+  "name": "m4 policy.update negative budget",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "budget": {
+    "day": {
+     "amount": -1,
+     "currency": "USD"
+    }
+   }
+  }
+ },
+ {
+  "name": "m4 policy.update budget from the model",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "budget": {
+    "day": {
+     "amount": 100,
+     "currency": "USD"
+    }
+   }
+  }
+ },
+ {
+  "name": "m4 task.event budget with cost",
+  "schema": "methods/task.event.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "sequence": 9,
+   "type": "budget",
+   "message": "…",
+   "cost": {
+    "tokens_in": 12000,
+    "tokens_out": 800,
+    "cached_in": 9000,
+    "amount": {
+     "amount": 0.004,
+     "currency": "USD"
+    }
+   }
+  }
+ },
+ {
+  "name": "m4 error code IO_ERROR",
+  "schema": "envelope.json",
+  "valid": true,
+  "instance": {
+   "jsonrpc": "2.0",
+   "id": "r1",
+   "error": {
+    "code": -32000,
+    "message": "磁盘已满",
+    "data": {
+     "gf_code": "IO_ERROR",
+     "retryable": false
+    }
+   }
+  }
  }
 ]

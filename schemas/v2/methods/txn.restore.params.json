@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/txn.restore.params.json",
+  "title": "txn.restore params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "txn_id",
+    "origin",
+    "action"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "txn_id": {
+      "$ref": "../common.json#/$defs/TxnId"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "action": {
+      "enum": [
+        "restore",
+        "keep_current"
+      ],
+      "description": "restore: put back the version from before the transaction where it is safe; keep_current: accept the files as they are now"
+    }
+  }
+}

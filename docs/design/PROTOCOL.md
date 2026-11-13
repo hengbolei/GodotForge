@@ -107,9 +107,10 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `plan.confirm` / `plan.revise` / `plan.reject` | 请求 | 开发者对计划的决定（CP-PLAN）：确认、要求调整（必须带 `feedback`）、拒绝（M3，见 5.5） | 是 |
 | `ask.answer` | 请求 | 回答问题卡片：选项、自由文本，或两者（至少一项）（M3，见 5.5） | 是 |
 | `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤（修改组）的操作；`step.apply` 可带 `exclude` 去掉部分项。M2 起实现除 `step.skip`（执行模式，M3）外的四个 | 是 |
-| `txn.preview` / `txn.approve` / `txn.commit` / `txn.restore` | 请求 | 批量事务控制 | 是 |
+| `txn.approve` / `txn.discard` / `txn.restore` | 请求 | 开发者对批量事务的决定：批准（绑定预览时的候选 Hash）、丢弃、恢复中断的事务（M4，见 5.6） | 是 |
 | `policy.get` / `policy.update` | 请求 | 读取 / 修改外发策略与自主度。自主度按 `scope`（`project` = 项目内的 `godotforge.toml`，`user` = 开发者自己的设置）修改；结果给出两层配置、合并后的有效值与不可放宽的硬性关键点（M3） | 是（update） |
-| `egress.grant` / `exec.grant` | 请求 | 外发授权、执行授权 | 是 |
+| `egress.grant` | 请求 | 外发授权（CP-EGRESS，每个云端模型首次）。执行授权 `exec.grant` 随运行验证在 M5 定义 | 是 |
+| `egress.last` | 请求 | 查看最近一次实际发往云端模型的内容（脱敏后）与脱敏统计（M4） | — |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
 | `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
 
@@ -126,7 +127,8 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `step.state` | 通知 | 修改组状态变化（应用、拒绝、接手、撤销、冲突）与逐项结果、实际 diff、是否与提案不一致 |
 | `edit.apply` | 请求 | 应用一个修改组（Undo 组，见 5.4）：编辑器先校验全部操作，任一不合法则全部不执行；全部合法才执行 |
 | `edit.undo` | 请求 | 撤销已应用的修改组：每一部分只在“仍保持应用后的样子”时撤销，否则跳过并报告 |
-| `txn.state` | 通知 | 批量事务状态变化 |
+| `txn.proposed` / `txn.state` | 通知 | 批量事务已在候选区准备好、等待批准；事务状态变化与逐文件结果、需要人工恢复的文件（M4，见 5.6） |
+| `fs.status` / `fs.refresh` | 请求 | 提交前查询受影响文件是否打开、是否有未保存的修改；提交或恢复后让编辑器重新导入文件、重载没有修改的场景（M4，见 5.6） |
 | `notify` | 通知 | 非打断式提示（等待决策、外发确认等） |
 | `blob.get` | 请求 | 获取编辑器侧的大载荷（如截图） |
 
@@ -229,6 +231,23 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 - **`project.godot` 工具。** `input.configure`（输入动作）与 `project_setting.set`（项目设置，不含 `autoload/*` 与 `input/*`）由编辑器执行，立即写入 `project.godot`，不进入编辑器 Undo。修改组的撤销信息带 `project_settings`（每项设置在这组修改之前的值，Godot 文本格式；协议 2.7.0）：`edit.undo` 只在 `project.godot` 仍是这组修改之后的样子时恢复它们，否则跳过并说明（撤销结果的 `kind` 为 `project_setting`）；风险类别 `modify_project_godot`（CP-IMPACT，默认询问）。diff 类型为 `input_action` / `project_setting`。
 - 模式随 `task.start` 的 `mode` 传递（追问时可以换模式），不设单独的 `task.set_mode`。
 
+### 5.6 批量事务（轨道 B，M4）
+
+跨多个文件、多个场景的修改在**候选区**中进行（工程文件的副本，位于 Runtime 数据目录），完成后整体给开发者预览：
+
+```text
+Runtime：准备候选区、写入修改、验证 → txn.proposed（逐文件 diff，状态 PREVIEWED）
+开发者：txn.approve（带预览时的 candidate_sha256）/ txn.discard
+Runtime：fs.status（受影响的文件有未保存的修改 → 阻止提交，R-02）
+       → 快照旧字节、写 journal → 逐文件原子替换（txn.state APPLYING / 逐文件状态）
+       → fs.refresh（重新导入、重载没有修改的场景）→ txn.state COMMITTED
+```
+
+- **批准绑定内容**：`txn.approve` 必须带预览时的候选 Hash；候选区之后有任何变化都不能用这次批准提交。
+- **提交前再确认**：每个文件的当前 Hash 必须仍等于准备时的 before Hash；开发者在批准之后改过的文件使事务进入 `CONFLICTED`，开发者的修改保留（R-01）。
+- **中断与恢复**：替换前后任何一步失败，只还原“当前内容仍等于本事务写入的 Hash”的文件；无法安全还原的进入 `RECOVERY_REQUIRED`，`txn.state.recovery` 列出这些文件与本事务版本保存的位置，由开发者用 `txn.restore` 决定（还原或保留现状）。Runtime 重启时先扫描未完成的 journal；恢复完成之前该工程不接受新的提交（R-04~R-06、R-12）。
+- 编辑器 Undo 历史与磁盘替换不能天然同步：提交后重载的场景，其 Undo 历史会被重置，界面上说明。
+
 ### 5.3 超时与取消
 
 - 每个请求带 `deadline_ms`；超时返回 `TIMEOUT`，结果未知时标注 `outcome: "unknown"`，Runtime 必须先对账（重新读取状态）再继续。
@@ -274,8 +293,21 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `VALIDATION_FAILED` | 验证失败 | 否 |
 | `BUDGET_EXCEEDED` | 超出预算 | 否 |
 | `RECOVERY_REQUIRED` | 需要人工恢复 | 否 |
+| `IO_ERROR` | 文件系统错误：磁盘已满、文件被占用、无权限（M4，R-12）；写入停止，进入恢复 | 否 |
 
-幂等：EditorHost 缓存最近的 `request_id → (参数 Hash, 结果)`。同 ID 同参数返回已有结果；同 ID 不同参数返回 `INVALID_ARGUMENT`。
+错误码集合以 `common.json` 的 `ErrorCode` 为准（M4 定稿），本表与之逐项对应（合同测试检查）。“可重试”指同一请求原样重发可能成功；其余错误需要改变输入或由开发者处理。错误的 `data.details` 可带补充信息（如修改组中出错的 `operation_index`）。
+
+幂等规则（M4 定稿）：
+
+| 对象 | 键 | 规则 |
+|---|---|---|
+| `tool.invoke` | `request_id` | 编辑器缓存最近 64 个：同 ID 同参数返回已有结果；同 ID 不同参数返回 `INVALID_ARGUMENT`。Runtime 断线重连后以同一 ID 重发（M2） |
+| `edit.apply` / `edit.undo` | `group_id` | 同上；同一修改组只应用 / 撤销一次 |
+| 模型的工具调用 | 会话 + 历史位置 + 调用 ID | Runtime 记录在 SQLite：已完成的调用不再执行，直接返回记录的结果 |
+| 开发者的决定（`step.*`、`plan.*`、`ask.answer`、`txn.*`） | 步骤 / 计划 / 问题 / 事务 ID | 只对处于等待状态的对象生效；重复的决定返回 `INVALID_ARGUMENT`，不会重复执行 |
+| 通知（`step.proposed` 等） | 对象 ID | 编辑器按 ID 去重；重连后 Runtime 原样重发仍在等待的卡片 |
+| `task.event` | 会话 + 序号 | 编辑器忽略已显示过的序号（恢复时重放） |
+| 批量事务提交 | `txn_id` + journal | 每个文件的进度先写入 journal；中断后只按 journal 继续或恢复，不会重复替换（M4，见 5.6） |
 
 ## 9. 版本管理
 

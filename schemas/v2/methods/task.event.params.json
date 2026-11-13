@@ -36,6 +36,39 @@
     },
     "message": {
       "type": "string"
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tokens_in",
+        "tokens_out"
+      ],
+      "properties": {
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cached_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "amount": {
+          "$ref": "../common.json#/$defs/Money"
+        },
+        "today": {
+          "$ref": "../common.json#/$defs/Money"
+        },
+        "limit": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "description": "type budget (M4): what this task has used; amount only for providers with a price"
     }
   }
 }

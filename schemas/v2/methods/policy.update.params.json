@@ -54,6 +54,15 @@
           "description": "replaces the given keys in that scope"
         }
       }
+    },
+    "budget": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/BudgetLimits"
+        }
+      ],
+      "minProperties": 1,
+      "description": "replaces the given limits (null removes one)"
     }
   },
   "anyOf": [
@@ -65,6 +74,11 @@
     {
       "required": [
         "autonomy"
+      ]
+    },
+    {
+      "required": [
+        "budget"
       ]
     }
   ]
