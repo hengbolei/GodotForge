@@ -56,6 +56,55 @@ func _setup() -> void:
 	await _frames(5)
 
 
+## M4 step 2 (R-08): the editor applies the path policy again before writing. The fixed attack set is the
+## same file the Runtime is tested with; a junction leading out of the project is refused for real.
+func _path_policy(ex) -> void:
+	var Paths = ex.editing.Paths
+	var fixture := ProjectSettings.globalize_path("res://").path_join("../tests/fixtures/path_attacks.json").simplify_path()
+	var data = JSON.parse_string(FileAccess.get_file_as_string(fixture))
+	var wrong: Array = []
+	var n := 0
+	if data is Dictionary:
+		for c in data["cases"]:
+			var why: String = Paths.check(c["path"], c["access"] == "write", c["access"] == "folder")
+			if (why.is_empty()) != (c["expect"] == "allow"):
+				wrong.append(c)
+			n += 1
+	_check("path attack set: the editor agrees with every case", data is Dictionary and n >= 60 and wrong.is_empty(),
+		{"cases": n, "wrong": wrong})
+
+	var bad := "res://addons/godotforge/m4_injected.gd"
+	var r: Dictionary = await ex.apply_group({"group_id": "grp-path-1", "step_id": "step-path-1", "undo_label": "AI: x",
+		"operations": [{"request_id": "rp1", "tool": "script.create", "arguments": {"path": bad, "content": "extends Node\n"}}]})
+	_check("a change to the plugin is refused by the editor; nothing written",
+		not r.get("ok", true) and r.get("gf_code", "") == "PATH_OUTSIDE_PROJECT" and not FileAccess.file_exists(bad),
+		r)
+
+	# a junction from the project to a folder outside it (Windows: no privilege needed)
+	if OS.get_name() != "Windows":
+		return
+	var outside := OS.get_temp_dir().path_join("godotforge_m4_outside")
+	DirAccess.make_dir_recursive_absolute(outside)
+	var f := FileAccess.open(outside.path_join("victim.gd"), FileAccess.WRITE)
+	f.store_string("# outside\n")
+	f.close()
+	var link := ProjectSettings.globalize_path("res://m4_link")
+	OS.execute("cmd", ["/c", "mklink", "/J", link.replace("/", "\\"), outside.replace("/", "\\")])
+	var made := DirAccess.dir_exists_absolute(link)
+	if made:
+		var read_why: String = Paths.check_on_disk("res://m4_link/victim.gd")
+		r = await ex.apply_group({"group_id": "grp-path-2", "step_id": "step-path-2", "undo_label": "AI: x",
+			"operations": [{"request_id": "rp2", "tool": "script.create", "arguments": {"path": "res://m4_link/new.gd", "content": "x\n"}}]})
+		_check("a junction leading out of the project is refused (read and create); nothing written outside",
+			not read_why.is_empty() and not r.get("ok", true) and not FileAccess.file_exists(outside.path_join("new.gd")),
+			{"read": read_why, "create": r})
+		OS.execute("cmd", ["/c", "rmdir", link.replace("/", "\\")])   # removes the junction only
+	else:
+		_check("a junction leading out of the project is refused", false, "could not create the junction")
+	DirAccess.remove_absolute(outside.path_join("victim.gd"))
+	DirAccess.remove_absolute(outside)
+
+
 func run() -> Dictionary:
 	await _setup()
 	var ex = plugin.executor
@@ -105,6 +154,8 @@ func run() -> Dictionary:
 			_check("Ctrl+Shift+Z re-applies the edit", ce.text.contains("var hp := 10\nvar mp := 5"), ce.text)
 		while ce.text != SCRIPT_TEXT and ce.has_undo():
 			ce.undo()   # leave the buffer clean
+
+	await _path_policy(ex)
 
 	var all_ok := true
 	for c in checks:

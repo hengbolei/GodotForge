@@ -167,8 +167,9 @@ func _current_buffer(path: String):
 # AI edit that is not saved yet is what the model sees); other files from disk.
 func _script_read(args: Dictionary) -> Dictionary:
 	var path := str(args.get("path", ""))
-	if not path.begins_with("res://") or ".." in path or path.begins_with("res://.godot/"):
-		return _err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
+	var why: String = Editing.Paths.check_on_disk(path)
+	if not why.is_empty():
+		return _err("PATH_OUTSIDE_PROJECT", "不能读取 %s：%s" % [path, why])
 	# project.godot: input map, autoloads, main scene (M2 step 7: models looked for it and gave up)
 	if not path.get_extension().to_lower() in READ_EXTENSIONS and path != "res://project.godot":
 		return _err("INVALID_ARGUMENT", "not a readable text file: %s" % path)

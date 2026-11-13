@@ -16,6 +16,8 @@ extends RefCounted
 
 var ex  # tool_executor.gd
 
+const Paths := preload("res://addons/godotforge/paths.gd")
+
 const SCENE_TOOLS := ["node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"]
 const FILE_TOOLS := ["script.create", "scene.create"]
 const PROJECT_TOOLS := ["input.configure", "project_setting.set"]   # M3: saved to project.godot at once
@@ -166,11 +168,15 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 			return ex._err("INVALID_ARGUMENT", "没有打开的场景")
 		if not sp.is_empty() and sp != root.scene_file_path:
 			return ex._err("UNSUPPORTED_OPERATION", "%s 不是编辑器中当前的场景；请先切换到它" % sp)
+		var scene_why := "" if root.scene_file_path.is_empty() else Paths.check_on_disk(root.scene_file_path, true)
+		if not scene_why.is_empty():
+			return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [root.scene_file_path, scene_why])
 	match tool:
 		"script.edit":
 			var path := str(a.get("path", ""))
-			if not _res_ok(path):
-				return ex._err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
+			var why := Paths.check_on_disk(path, true)
+			if not why.is_empty():
+				return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [path, why])
 			if creating.has(path) or creating.has("edited:" + path):
 				# created or already edited earlier in this group: its text exists only after those
 				# operations, so the check happens when this one is performed
@@ -183,8 +189,9 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 			return _check_edit_text(text, a)
 		"script.create", "scene.create":
 			var path := str(a.get("path", ""))
-			if not _res_ok(path):
-				return ex._err("PATH_OUTSIDE_PROJECT", "path not allowed: %s" % path)
+			var why := Paths.check_on_disk(path, true)
+			if not why.is_empty():
+				return ex._err("PATH_OUTSIDE_PROJECT", "不能创建 %s：%s" % [path, why])
 			if FileAccess.file_exists(path) or creating.has(path):
 				return ex._err("INVALID_ARGUMENT", "文件已存在：%s（新建工具不会覆盖文件）" % path)
 			creating[path] = true
@@ -244,7 +251,7 @@ func _check_class(type: String, base: String) -> Dictionary:
 
 
 static func _res_ok(path: String) -> bool:
-	return path.begins_with("res://") and not ".." in path and not path.begins_with("res://.godot/") and not "\\" in path
+	return Paths.check_on_disk(path).is_empty()
 
 
 # ---- 2. perform (each returns result + rollback; scene ops also a recorder) ---------------

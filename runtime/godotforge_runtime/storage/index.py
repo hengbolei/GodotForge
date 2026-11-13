@@ -15,6 +15,8 @@ import json
 import sqlite3
 import uuid
 
+from ..policy import paths
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS index_files (
     path TEXT PRIMARY KEY,
@@ -132,7 +134,8 @@ class ProjectIndex:
             sql += f" AND path IN (SELECT src FROM index_deps WHERE dst IN ({','.join('?' * len(targets))}))"
             params += targets
         sql += " ORDER BY path"
-        rows = self.conn.execute(sql, params).fetchall()
+        # credentials, private keys and protected folders are never listed to a model (DESIGN 11.2)
+        rows = [r for r in self.conn.execute(sql, params).fetchall() if not paths.sensitive(r[0])]
         uids = self._uid_to_path()
         files = [{"path": p, "size": s, "deps": [uids.get(d, d) for d in json.loads(deps)]} for p, s, deps in rows[:limit]]
         return {"total": len(rows), "truncated": len(rows) > limit, "files": files}

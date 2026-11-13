@@ -67,6 +67,8 @@ class ToolGateway:
         # enforce_plan is switched on by the execute-mode loop (agent/loop.py), which can ask for a plan;
         # it stays off only for the M0 evaluation's legacy execute path (run_task(legacy_execute=True))
         self.policy = policy or PolicyEngine(mode, policy_config.effective_levels(root), enforce_plan=False)
+        if self.policy.project_root is None:
+            self.policy.project_root = root
         self.last_decision = None
         # True only for the M0 evaluation's legacy execute path (run_task(legacy_execute=True)): its tools run
         # directly. Everywhere else an "ask" goes to the developer or is refused.

@@ -45,9 +45,46 @@
       "detail": "extends Node\n\nvar hp := 10\nvar mp := 5\n",
       "name": "Ctrl+Shift+Z re-applies the edit",
       "ok": true
+    },
+    {
+      "detail": {
+        "cases": 73,
+        "wrong": []
+      },
+      "name": "path attack set: the editor agrees with every case",
+      "ok": true
+    },
+    {
+      "detail": {
+        "details": {
+          "operation_index": 0,
+          "request_id": "rp1"
+        },
+        "gf_code": "PATH_OUTSIDE_PROJECT",
+        "message": "第 1 项（script.create）：不能创建 res://addons/godotforge/m4_injected.gd：GodotForge 插件本身不能由模型修改",
+        "ok": false
+      },
+      "name": "a change to the plugin is refused by the editor; nothing written",
+      "ok": true
+    },
+    {
+      "detail": {
+        "create": {
+          "details": {
+            "operation_index": 0,
+            "request_id": "rp2"
+          },
+          "gf_code": "PATH_OUTSIDE_PROJECT",
+          "message": "第 1 项（script.create）：不能创建 res://m4_link/new.gd：路径经过链接指向工程之外",
+          "ok": false
+        },
+        "read": "路径经过链接指向工程之外"
+      },
+      "name": "a junction leading out of the project is refused (read and create); nothing written outside",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-13T10:49:31",
+  "generated_at": "2026-11-13T13:18:55",
   "ok": true
 }

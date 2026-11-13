@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .. import schemas
+from . import paths
 from .config import DEFAULTS, KEYS, LEVELS
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
@@ -35,7 +36,6 @@ PERMISSION = {"read_project": "read", "edit_script": "edit", "create_file": "edi
 MODE_PERMISSIONS = {"ask": {"read"}, "suggest": {"read", "edit"}, "execute": {"read", "edit", "collaborate"}}
 CHANGE = {"edit_script", "create_file", "scene_edit", "modify_project_godot", "autoload_change", "delete"}
 HIGH_IMPACT = {"modify_project_godot", "autoload_change", "delete"}
-PROTECTED = ("res://.godot/", "res://.git/", "res://.import/")
 PROJECT_GODOT = "res://project.godot"
 _PATH_ARGS = ("path", "scene_path", "script_path", "resource_path", "references", "path_prefix")
 
@@ -86,6 +86,7 @@ class PolicyEngine:
         self.current_script: str | None = None
         self.active_scene: str | None = None
         self.budget_exceeded = False
+        self.project_root: str | None = None   # set by the gateway: real-path checks (links) need the folder
         self._tools = schemas.model_tools(mode)
 
     # ---- session state the loop keeps up to date ----------------------------------------
@@ -114,11 +115,19 @@ class PolicyEngine:
         need = PERMISSION.get(risk)
         if need is None or need not in MODE_PERMISSIONS.get(self.mode, set()):
             return Decision(DENY, "POLICY_DENIED", reason=f"{self.mode} 模式没有执行 {tool} 的权限", stage="permission")
-        # 4 path
+        # 4 path (DESIGN 11.2, policy/paths.py): every path argument is read access; the files a change
+        # would create or modify (including the active scene when scene_path is left out) need write access
         for key in _PATH_ARGS:
             p = args.get(key)
-            if isinstance(p, str) and p and not self._path_ok(p):
-                return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=f"路径不允许：{p}", stage="path")
+            if isinstance(p, str) and p:
+                why = paths.resolve(self.project_root, p, folder=key == "path_prefix")
+                if why:
+                    return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=f"路径不允许：{p}（{why}）", stage="path")
+        if risk in CHANGE:
+            for p in targets(tool, args, self.active_scene):
+                why = paths.resolve(self.project_root, p, write=True) if p else None
+                if why:
+                    return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=f"不能修改 {p}：{why}", stage="path")
         if risk not in CHANGE:
             if need == "read" and self.levels["read_project"] == "never":
                 return Decision(DENY, "POLICY_DENIED", reason="策略禁止读取工程内容", kind="read_project", stage="autonomy")
@@ -146,12 +155,6 @@ class PolicyEngine:
         if self.budget_exceeded:
             return Decision(DENY, "BUDGET_EXCEEDED", reason="本次任务的预算已用完", kind=d.kind, stage="budget")
         return d
-
-    @staticmethod
-    def _path_ok(p: str) -> bool:
-        if not p.startswith("res://") or "\\" in p or ".." in p.split("/"):
-            return False
-        return not any(p.startswith(x) or p + "/" == x for x in PROTECTED)
 
     def _kind(self, risk: str, args: dict) -> str:
         if risk == "edit_script":

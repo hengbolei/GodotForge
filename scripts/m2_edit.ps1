@@ -22,6 +22,9 @@ $ed = Start-Process -FilePath $godot -ArgumentList $edArgs -PassThru `
 $null = $ed.Handle
 if (-not $ed.WaitForExit(120000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }
 foreach ($f in "scenes\m2_undo.tscn", "scripts\m2_undo_probe.gd") { Remove-Item (Join-Path $root "editor\$f*") -ErrorAction SilentlyContinue }
+# the path-policy check's junction (removes the link only, never what it points to)
+$link = Join-Path $root "editor\m4_link"
+if (Test-Path $link) { cmd /c rmdir "$link" | Out-Null }
 
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "edit_stderr.log") -Tail 20; exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json
