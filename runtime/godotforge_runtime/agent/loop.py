@@ -17,6 +17,7 @@ from ..ipc.connection import EditorConnection, ToolError
 from ..providers import registry as provider_registry
 from ..providers import to_fn_name
 from . import context as ctxsel
+from .collab import Collaboration
 from .gateway import ToolGateway
 from .suggest import ChangeGroupBuilder
 
@@ -40,9 +41,24 @@ MODE_PROMPTS = {
                 "提出脚本修改后，用 lsp.diagnostics 检查修改后的脚本，确认没有引入新的错误。"
                 "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"
                 "提出全部修改后，用一两句话说明改了什么、为什么；引用文件路径与行号。不要声称已经修改完成。"),
-    "execute": ("当前是执行模式。修改前先用 scene.inspect 了解场景结构。"
-                "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"),
+    "execute": ("当前是执行模式：你和开发者协作完成一个功能，开发者始终掌握决定权。按这个顺序工作："
+                "① 先读取相关的场景和脚本，了解现状。"
+                "② 需求有歧义，或存在多个合理的设计方案（用什么节点、数据放在哪里、怎么触发、数值取多少等）时，"
+                "用 ask_developer 提问：给出 2–4 个选项及利弊，一次只问一个决定。能从工程里读到的事不要问；不要替开发者做这类决定。"
+                "③ 用 plan.propose 提出计划：分几步、每步新建或修改哪些文件、怎样算完成。开发者确认之前，任何修改都会被拒绝；"
+                "开发者要求调整时，按反馈修改后重新提出。"
+                "④ 计划确认后一步一步执行：每次回复只做计划中的一步，这一步的所有修改工具调用放在同一次回复里，"
+                "它们会作为一组交给开发者审查，结果在工具返回值里（已应用 / 被拒绝 / 被跳过 / 开发者自己改）。"
+                "只能修改计划中列出的文件；确实需要改别的文件时照常提出，开发者会被单独询问。"
+                "被拒绝或跳过的步骤不要原样重试。"
+                "⑤ script.edit 的 old_text 必须从 script.read 结果中逐字复制（去掉每行开头的行号和制表符），且在文件中只出现一次；"
+                "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。"
+                "⑥ 全部步骤完成后，对照验收条件用几句话总结做了什么、哪些步骤没有应用。"),
 }
+LEGACY_EXECUTE_PROMPT = ("当前是执行模式。修改前先用 scene.inspect 了解场景结构。"
+                         "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。")
+EXECUTE_MAX_TURNS = 30   # a plan, questions and one reply per step need more model calls than a single answer
+COLLAB_TOOLS = {"plan.propose", "ask_developer"}
 
 
 def tool_manifest(mode: str = "execute") -> list[dict]:
@@ -52,8 +68,11 @@ def tool_manifest(mode: str = "execute") -> list[dict]:
 
 async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: str = "execute",
                    provider=None, history: list[dict] | None = None, stream: bool = True,
-                   trace: dict | None = None) -> dict:
+                   trace: dict | None = None, legacy_execute: bool = False) -> dict:
     """Run one turn of a session. Returns a trace (used by tests and evaluations).
+
+    legacy_execute: the pre-M3 execute path of the M0 evaluation - tools run directly, no plan, no
+    review. Never reachable from a real session (the server does not pass it).
 
     history: earlier messages of this session (follow-up questions). New messages are
     returned in trace["new_messages"] for the caller to persist."""
@@ -78,19 +97,26 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         hints = prof.strategy_hints()
         trace["profile"] = {**prof.summary(), "strategy_hints": hints}
     gateway = ToolGateway(conn, session_id, mode)
-    builder = None
+    builder = None     # suggest mode: the turn's proposals, reviewed after the turn
+    collab = None      # execute mode: plan, questions and step reviews, waited for inside the run
     if mode == "suggest":
         builder = gateway.proposals = ChangeGroupBuilder(conn, session_id)
+    elif mode == "execute" and not legacy_execute:
+        gateway.policy.enforce_plan = True
+        collab = gateway.collab = Collaboration(conn, session_id, gateway.policy)
+        gateway.proposals = ChangeGroupBuilder(conn, session_id)
+    max_turns = EXECUTE_MAX_TURNS if collab is not None else MAX_TURNS
     # A2-4: tools, editor context and history sized to the model profile. GODOTFORGE_CONTEXT_SELECTION=off
     # (evaluations only) offers every tool and drops the budget, to measure what the selection saves.
     if os.environ.get("GODOTFORGE_CONTEXT_SELECTION", "on") == "off":
         hints = {**hints, "plan_granularity": "coarse", "context_budget": 10**9}
         trace["context_selection"] = "off"
-    all_tools = tool_manifest(mode)
     by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode)}
+    all_tools = [t for t in tool_manifest(mode) if collab is not None or by_fn[t["function"]["name"]] not in COLLAB_TOOLS]
     offered, omitted = ctxsel.select_tools([by_fn[t["function"]["name"]] for t in all_tools], mode, hints, text)
     tools = [t for t in all_tools if by_fn[t["function"]["name"]] in offered]
-    system = SYSTEM + MODE_PROMPTS.get(mode, "") + (ctxsel.OMITTED_NOTE.format(names="、".join(omitted)) if omitted else "")
+    mode_prompt = LEGACY_EXECUTE_PROMPT if mode == "execute" and collab is None else MODE_PROMPTS.get(mode, "")
+    system = SYSTEM + mode_prompt + (ctxsel.OMITTED_NOTE.format(names="、".join(omitted)) if omitted else "")
     context = ctxsel.compact_context(conn.context, hints)
     user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(context, ensure_ascii=False)}\n\n{text}"}
     budget = int(hints.get("context_budget", 32000))
@@ -104,7 +130,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                         "tool_tokens": ctxsel.estimate_tokens(tools), **hstats, "stubbed_in_run": 0}
     streamer = TextStream(conn, session_id)
     try:
-        for _ in range(MAX_TURNS):
+        for _ in range(max_turns):
             trace["context"]["stubbed_in_run"] += ctxsel.compact_run(messages, first_new + 1, budget - trace["context"]["tool_tokens"])
             reply = await provider.generate(messages, tools, on_text=streamer if stream else None)
             trace["turns"] += 1
@@ -137,8 +163,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 trace["stop"] = "done"
                 if proposed:
                     await _propose(conn, session_id, builder, text, trace)
+                if collab is not None:
+                    await collab.finish()
                 await _budget(conn, session_id, trace)
                 return trace
+            in_step: list[tuple[int, str, dict]] = []   # execute mode: (message index, item id, trace record) of this reply's proposals
             for call in reply.tool_calls:
                 rec = {"name": call.name, "arguments": call.arguments}
                 # position in the history + the provider's call id: unique within the session even if a
@@ -151,21 +180,45 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 await conn.event(session_id, "tool_finished",
                                  message=f"{call.name} {'ok' if 'error' not in content else content['error']}")
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(content, ensure_ascii=False)})
+                if collab is not None and content.get("proposed") and "item_id" in content:
+                    in_step.append((len(messages) - 1, content["item_id"], rec))
+            if collab is not None and gateway.proposals.items:
+                # One reply = one step: its changes go to the developer as one group (or are applied at once
+                # when every item is 'auto'); each call's tool result becomes what actually happened.
+                outcomes = await collab.review(gateway.proposals)
+                for index, item_id, rec in in_step:
+                    outcome = outcomes.get(item_id, {"error": "ENGINE_ERROR", "message": "没有这一项的结果"})
+                    messages[index]["content"] = json.dumps(outcome, ensure_ascii=False)
+                    if "error" in outcome:
+                        trace["tool_errors"] += 1
+                        rec["error"] = outcome["error"]
+                    rec["outcome"] = "applied" if outcome.get("applied") else outcome.get("error") or next(
+                        (k for k in ("skipped", "taken_over") if outcome.get(k)), "")
+                gateway.proposals = ChangeGroupBuilder(conn, session_id)
         trace["stop"] = "max_turns"
-        await conn.event(session_id, "error", message=f"达到 {MAX_TURNS} 轮上限，已停止")
+        await conn.event(session_id, "error", message=f"达到 {max_turns} 轮上限，已停止")
+        if collab is not None:
+            await collab.cancel()
         if builder is not None and builder.items:
             await _propose(conn, session_id, builder, text, trace)   # what was proposed is still reviewable
         await _budget(conn, session_id, trace)   # the tokens were spent all the same
     except asyncio.CancelledError:
         trace["stop"] = "cancelled"
+        if collab is not None:
+            await collab.cancel()   # close the open card; an unconfirmed or unfinished plan is abandoned
         await streamer.finish(None)   # whatever was already generated stays visible
         await conn.event(session_id, "session_state", message="cancelled")
         raise
     except Exception as e:  # surface everything to the Dock; details go to the (redacted) log
         trace["stop"] = f"exception: {type(e).__name__}"
         log.exception("session %s failed", session_id)
+        if collab is not None:
+            await collab.cancel()
         await conn.event(session_id, "error", message=f"{type(e).__name__}: {e}")
     finally:
+        if collab is not None:
+            trace["collaboration"] = dict(collab.stats)
+            trace["policy_denials"] = list(gateway.stats.policy_denials)
         if trace["stop"] == "cancelled":
             # Tool exchanges of an unfinished turn are dropped (they may lack results); the question
             # and the text the developer already saw are kept.

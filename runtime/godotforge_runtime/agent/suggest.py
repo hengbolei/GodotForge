@@ -22,6 +22,7 @@ import uuid
 from .. import schemas
 from ..blobs import BlobStore, inline_or_ref
 from ..ipc.connection import ToolError
+from ..policy.engine import targets
 from . import verify
 
 EDIT_RISKS = {"edit_script", "create_file", "scene_edit"}
@@ -102,6 +103,7 @@ class ChangeGroupBuilder:
         self.virtual: dict[str, str] = {}       # path -> text as it will be after the proposals so far
         self.touched: set[str] = set()          # scripts already edited or created in this group
         self.nodes: dict[str, str] | None = None  # node path -> type, for the active scene (+ proposed nodes)
+        self.decisions: list = []               # execute mode: the PolicyEngine's decision for each item
 
     async def propose(self, name: str, args: dict) -> dict:
         try:
@@ -109,7 +111,8 @@ class ChangeGroupBuilder:
         except ProposalError as e:
             return {"error": e.code, "message": e.message}
         item_id = f"item-{len(self.items) + 1}"
-        self.items.append({"item_id": item_id, "tool": name, "status": "proposed", **item})
+        active = (getattr(self.conn, "context", None) or {}).get("active_scene")
+        self.items.append({"item_id": item_id, "tool": name, "status": "proposed", "targets": targets(name, args, active), **item})
         return {"proposed": True, "item_id": item_id, "summary": item["summary"],
                 "message": "已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。"}
 
@@ -251,16 +254,22 @@ class ChangeGroupBuilder:
                              "old": old, "new": {"type": "Object", "class": "Resource", "path": a["resource_path"]}}}
 
     # -- the group ---------------------------------------------------------------------------
-    async def finalize(self, title: str) -> dict | None:
-        """Store the change group and tell the editor; None if nothing was proposed."""
+    async def finalize(self, title: str, extra: dict | None = None, *, in_run: bool = False, notify: bool = True):
+        """Store the change group and tell the editor; None if nothing was proposed.
+        extra: plan_id / plan_step / policy (execute mode). in_run: the group belongs to a running
+        execute-mode session, which gets the outcome as tool results (not as a history note).
+        notify=False returns (step, step.proposed params) for a caller that sends it itself."""
         if not self.items:
             return None
         step = {"step_id": f"step-{uuid.uuid4().hex[:10]}", "session_id": self.session_id, "state": "PROPOSED",
-                "title": title[:200] or "修改", "items": self.items, "undo": None}
+                "title": title[:200] or "修改", "items": self.items, "undo": None, **(extra or {}),
+                **({"in_run": True} if in_run else {})}
         self.conn.store.save_step(step)
-        await self.conn.notify("step.proposed", {
-            "session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
-            "items": [public_item(i) for i in self.items], "undo_scope": undo_scope(self.items)})
+        params = {"session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
+                  "items": [public_item(i) for i in self.items], "undo_scope": undo_scope(self.items), **(extra or {})}
+        if not notify:
+            return step, params
+        await self.conn.notify("step.proposed", params)
         return step
 
 
@@ -323,7 +332,8 @@ class StepService:
 
     async def _finish(self, step: dict, message: str, note: str) -> dict:
         self.conn.store.save_step(step)
-        self.conn.store.append_message(step["session_id"], {"role": "user", "content": f"[开发者审查] {note}"})
+        if not step.get("in_run"):   # a running execute-mode session is told through its tool results instead
+            self.conn.store.append_message(step["session_id"], {"role": "user", "content": f"[开发者审查] {note}"})
         result = {"step_id": step["step_id"], "state": step["state"], "items": [public_item(i) for i in step["items"]]}
         if message:
             result["message"] = message
@@ -398,6 +408,12 @@ class StepService:
         step = self._load(session_id, step_id, "PROPOSED")
         step["state"] = "REJECTED"
         return await self._finish(step, "", f"修改组「{step['title']}」被拒绝，没有应用。" + (f"原因：{reason}" if reason else ""))
+
+    async def skip(self, session_id: str, step_id: str) -> dict:
+        """Execute mode: this step is not applied; the session goes on with the next one."""
+        step = self._load(session_id, step_id, "PROPOSED")
+        step["state"] = "SKIPPED"
+        return await self._finish(step, "", f"修改组「{step['title']}」被跳过，没有应用。")
 
     async def takeover(self, session_id: str, step_id: str) -> dict:
         step = self._load(session_id, step_id, "PROPOSED")

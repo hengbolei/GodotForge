@@ -30,14 +30,18 @@ def test_protocol_version():
 
 def test_new_tools_are_registered_but_not_offered_until_implemented():
     reg = schemas.registry()["tools"]
+    implemented = {"plan.propose", "ask_developer"}          # M3 step 3; the project.godot tools come in step 5
     for name, risk in NEW_TOOLS.items():
         assert reg[name]["risk_class"] == risk and reg[name]["model_visible"]
-        assert reg[name].get("available") is False, f"{name}: flip to available in the step that implements it"
+        if name in implemented:
+            assert reg[name].get("available", True), name
+        else:
+            assert reg[name].get("available") is False, f"{name}: flip to available in the step that implements it"
     assert reg["plan.propose"]["modes"] == reg["ask_developer"]["modes"] == ["execute"], "planning and asking belong to execute mode"
     assert reg["plan.propose"]["executor"] == reg["ask_developer"]["executor"] == "runtime", "never sent to the editor"
     for mode in ("ask", "suggest", "execute"):
         offered = {f["function"]["name"].replace("__", ".") for f in tool_manifest(mode)}
-        assert not offered & set(NEW_TOOLS)
+        assert offered & set(NEW_TOOLS) == (implemented if mode == "execute" else set())
 
 
 def test_developer_decisions_are_control_plane_and_never_model_tools():
@@ -167,7 +171,8 @@ def test_model_cannot_reach_unimplemented_tools(env):  # noqa: F811
         sid = r["result"]["session_id"]
         await ed.wait_event(lambda e: e["session_id"] == sid and e["type"] == "session_state" and e.get("message") in ("completed", "waiting", "failed"))
         results = [json.loads(m["content"]) for m in fake.calls[1]["messages"] if m["role"] == "tool"]
-        assert [r["error"] for r in results] == ["INVALID_ARGUMENT", "INVALID_ARGUMENT"], results
+        # plan.propose exists since step 3 but only in execute mode; input.configure is not implemented yet
+        assert [r["error"] for r in results] == ["POLICY_DENIED", "INVALID_ARGUMENT"], results
         assert ed.tool_calls == [] and ed.groups_received == [], "nothing reached the editor"
 
     run(env, script, body)

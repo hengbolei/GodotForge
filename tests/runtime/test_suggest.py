@@ -174,15 +174,6 @@ def test_developer_change_before_apply_is_a_conflict(env):
     run(env, script, body)
 
 
-def test_execute_mode_is_still_closed(env):
-    # (review requests from a non-UI origin are refused: test_sessions.test_control_plane_requires_ui_origin)
-    async def body(ed, fake):
-        r = await ed.start_task("直接改", mode="execute")
-        assert r["error"]["data"]["gf_code"] == "POLICY_DENIED"
-
-    run(env, [], body)
-
-
 def test_large_diff_goes_by_blob(env):
     # script.edit texts are capped at 20,000 characters by the Schema, so only a new file (up to 200 KB)
     # can produce a diff over the 64 KB inline limit

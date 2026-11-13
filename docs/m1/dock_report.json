@@ -41,7 +41,7 @@
       "ok": true
     },
     {
-      "detail": "sess-b56363b3",
+      "detail": "sess-825272f4",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -56,7 +56,7 @@
       "ok": true
     },
     {
-      "detail": "sess-b56363b3",
+      "detail": "sess-825272f4",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -122,6 +122,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T14:22:26",
+  "generated_at": "2026-11-13T04:23:37",
   "ok": true
 }

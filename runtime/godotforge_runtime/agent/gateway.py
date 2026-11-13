@@ -64,10 +64,11 @@ class ToolGateway:
         self.visible = schemas.model_tools(mode)
         self.proposals = None   # suggest mode: a ChangeGroupBuilder; edit tools become proposals, never executions
         root = ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
-        # enforce_plan stays off until the execute-mode loop (M3 step 3) can ask for a plan; the only
-        # execute path before that is the M0 evaluation (GODOTFORGE_ALLOW_EDIT_MODES)
+        # enforce_plan is switched on by the execute-mode loop (agent/loop.py), which can ask for a plan;
+        # it stays off only for the M0 evaluation's legacy execute path (run_task(legacy_execute=True))
         self.policy = policy or PolicyEngine(mode, policy_config.effective_levels(root), enforce_plan=False)
         self.last_decision = None
+        self.collab = None      # execute mode: agent.collab.Collaboration (plan.propose / ask_developer wait there)
 
     # ---- 1. check ---------------------------------------------------------------------
     def check(self, name: str, args) -> dict | None:
@@ -99,7 +100,10 @@ class ToolGateway:
         if on_start is not None:
             await on_start()
         if self.proposals is not None and is_edit_tool(name):
-            return await self.proposals.propose(name, args)
+            out = await self.proposals.propose(name, args)
+            if "error" not in out:
+                self.proposals.decisions.append(self.last_decision)   # what the group's review is based on
+            return out
         if self.last_decision.outcome == "ask" and self.policy.enforce_plan:
             # An "ask" may only proceed through a review the developer answers (a change group). With no
             # such path for this call, it is refused - never executed on the model's say-so.

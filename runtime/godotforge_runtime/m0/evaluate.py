@@ -85,7 +85,7 @@ async def run_eval(conn: EditorConnection, repeat: int) -> dict:
             diag = {"open_scenes_before": conn.context.get("open_scenes"),
                     "nodes_before": [n["path"] for n in before["nodes"]]}
             t0 = time.perf_counter()
-            trace = await run_task(conn, f"eval-{tid}-{i}", text)
+            trace = await run_task(conn, f"eval-{tid}-{i}", text, legacy_execute=True)   # M0 tasks: direct execution, no plan
             elapsed = round(time.perf_counter() - t0, 2)
             ins = await conn.invoke("scene.inspect", {"scene_path": scene}, base_epoch=None)
             ok, detail = await check(conn, scene, ins, trace)

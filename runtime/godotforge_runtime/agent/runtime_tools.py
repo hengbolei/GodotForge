@@ -40,7 +40,25 @@ async def lsp_diagnostics(conn, args: dict, gateway=None) -> dict:
     return out
 
 
-HANDLERS = {"project.index": project_index, "lsp.diagnostics": lsp_diagnostics}
+def _collab(gateway):
+    collab = getattr(gateway, "collab", None)
+    if collab is None:
+        raise ToolError("UNSUPPORTED_OPERATION", "只有执行模式的会话可以提出计划或向开发者提问")
+    return collab
+
+
+async def plan_propose(conn, args: dict, gateway=None) -> dict:
+    """CP-PLAN: returns when the developer has confirmed, asked for changes, or rejected."""
+    return await _collab(gateway).propose_plan(args)
+
+
+async def ask_developer(conn, args: dict, gateway=None) -> dict:
+    """Returns the developer's answer (no timeout)."""
+    return await _collab(gateway).ask(args)
+
+
+HANDLERS = {"project.index": project_index, "lsp.diagnostics": lsp_diagnostics,
+            "plan.propose": plan_propose, "ask_developer": ask_developer}
 
 
 async def run(name: str, conn, args: dict, gateway=None) -> dict:

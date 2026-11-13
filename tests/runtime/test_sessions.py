@@ -116,12 +116,28 @@ def test_ask_mode_blocks_edit_tools_before_the_editor(env):
     run(env, script, body)
 
 
-def test_edit_modes_are_refused_in_m1(env):
+def test_unknown_mode_is_refused(env):
     async def body(ed, fake):
-        r = await ed.start_task("加个节点", mode="execute")
-        assert r["error"]["data"]["gf_code"] == "POLICY_DENIED"
+        r = await ed.request("task.start", {"text": "x", "mode": "autopilot", "origin": {"kind": "ui", "widget": "dock", "action": "send"},
+                                             "context": ed.context()})
+        assert "error" in r
 
-    run(env, [], body)
+    # deliberately invalid request: no traffic check
+    fake = FakeProvider([])
+    provider_registry.install(fake)
+
+    async def main():
+        rt = asyncio.create_task(amain("serve", "test", None))
+        ed = MockEditor(env, "test")
+        await ed.connect()
+        try:
+            await body(ed, fake)
+        finally:
+            await ed.disconnect()
+            rt.cancel()
+            await asyncio.gather(rt, return_exceptions=True)
+
+    asyncio.run(main())
 
 
 def test_control_plane_requires_ui_origin(env):
@@ -277,17 +293,18 @@ def test_provider_list_and_select_without_leaking_keys(env):
         assert "sk-test-value-that-must-not-leak-123" not in Path(f).read_text(encoding="utf-8")
 
 
-def test_lost_reply_is_retried_without_executing_twice(env, monkeypatch):
-    # ToolGateway idempotency: the editor executes node.add but the reply is lost with the connection.
+def test_lost_reply_is_retried_without_executing_twice(env):
+    # ToolGateway idempotency: the editor executes a tool.invoke but the reply is lost with the connection.
     # The gateway waits for the editor, resends with the same request_id, and the editor answers from
-    # memory: the node exists once, and the model gets the real result.
-    monkeypatch.setenv("GODOTFORGE_ALLOW_EDIT_MODES", "1")
-    script = [{"tool_calls": [{"name": "node.add", "arguments": {"parent_path": ".", "type": "Area2D", "name": "Hurtbox"}}]},
-              {"text": "加好了。"}]
+    # memory: executed once, and the model gets the real result. (Since M3 a model's edits never travel
+    # as tool.invoke - they are change groups, resent with the same group_id: test_suggest - so a read
+    # tool carries this test; the mechanism is the same for every tool.invoke.)
+    script = [{"tool_calls": [{"name": "scene.inspect", "arguments": {}}]},
+              {"text": "场景里只有 Player。"}]
 
     async def body(ed, fake):
-        ed.drop_reply_once.add("node.add")
-        await ed.start_task("加个 Hurtbox", mode="execute")
+        ed.drop_reply_once.add("scene.inspect")
+        await ed.start_task("场景里有什么？")
         for _ in range(100):                          # the mock closed the socket after executing
             if ed.ws.close_code is not None:
                 break
@@ -295,11 +312,10 @@ def test_lost_reply_is_retried_without_executing_twice(env, monkeypatch):
         await ed.connect()
         end = await ed.wait_event(done)
         assert end["message"] == "completed"
-        assert [t for t, _ in ed.tool_calls] == ["node.add", "node.add"], "resent once"
-        assert [t for t, _ in ed.executions] == ["node.add"], "executed once"
-        assert list(ed.nodes) == [".", "Hurtbox"]
+        assert [t for t, _ in ed.tool_calls] == ["scene.inspect", "scene.inspect"], "resent once"
+        assert [t for t, _ in ed.executions] == ["scene.inspect"], "executed once"
         result = json.loads([m for m in fake.calls[1]["messages"] if m["role"] == "tool"][0]["content"])
-        assert result["node_path"] == "Hurtbox"
+        assert [n["path"] for n in result["nodes"]] == ["."]
 
     run(env, script, body)
 

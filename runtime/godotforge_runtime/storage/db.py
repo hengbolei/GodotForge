@@ -10,6 +10,7 @@ from pathlib import Path
 from .index import ProjectIndex
 
 SCHEMA_VERSION = 1
+STEP_META = ("in_run", "plan_id", "plan_step", "policy", "verification")   # optional step fields kept as JSON
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -45,10 +46,20 @@ CREATE TABLE IF NOT EXISTS steps (
     session_id TEXT NOT NULL,
     state TEXT NOT NULL,          -- PROPOSED | APPLIED | REJECTED | TAKEN_OVER | UNDONE | PARTIALLY_UNDONE | FAILED | CONFLICTED
     title TEXT NOT NULL,
+    meta TEXT,                    -- JSON: optional fields (STEP_META)
     items TEXT NOT NULL,          -- JSON: [{item_id, tool, arguments, summary, status, proposed, actual?, ...}]
     undo TEXT,                    -- JSON: edit.apply result "undo", once applied
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS records (
+    kind TEXT NOT NULL,           -- plan | question
+    id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    data TEXT NOT NULL,           -- JSON
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (kind, id)
 );
 CREATE TABLE IF NOT EXISTS messages (
     session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -71,6 +82,8 @@ class Store:
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(_DDL)
         self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        if "meta" not in {r[1] for r in self.conn.execute("PRAGMA table_info(steps)")}:   # stores created before M3
+            self.conn.execute("ALTER TABLE steps ADD COLUMN meta TEXT")
         self.conn.commit()
         self.index = ProjectIndex(self.conn)
 
@@ -141,20 +154,34 @@ class Store:
         now = _now()
         with self.conn:
             self.conn.execute(
-                "INSERT INTO steps(step_id, session_id, state, title, items, undo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?) "
+                "INSERT INTO steps(step_id, session_id, state, title, items, undo, meta, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(step_id) DO UPDATE SET state=excluded.state, items=excluded.items, undo=excluded.undo, "
-                "updated_at=excluded.updated_at",
+                "meta=excluded.meta, updated_at=excluded.updated_at",
                 (step["step_id"], step["session_id"], step["state"], step["title"],
                  json.dumps(step["items"], ensure_ascii=False),
-                 json.dumps(step["undo"], ensure_ascii=False) if step.get("undo") is not None else None, now, now))
+                 json.dumps(step["undo"], ensure_ascii=False) if step.get("undo") is not None else None,
+                 json.dumps({k: step[k] for k in STEP_META if k in step}, ensure_ascii=False), now, now))
 
     def step(self, step_id: str) -> dict | None:
-        row = self.conn.execute("SELECT step_id, session_id, state, title, items, undo FROM steps WHERE step_id=?",
+        row = self.conn.execute("SELECT step_id, session_id, state, title, items, undo, meta FROM steps WHERE step_id=?",
                                 (step_id,)).fetchone()
         if row is None:
             return None
         return {"step_id": row[0], "session_id": row[1], "state": row[2], "title": row[3], "items": json.loads(row[4]),
-                "undo": json.loads(row[5]) if row[5] else None}
+                "undo": json.loads(row[5]) if row[5] else None, **(json.loads(row[6]) if row[6] else {})}
+
+    # plans and questions (M3): what a session is waiting for, and what was decided
+    def save_record(self, kind: str, id_: str, session_id: str, state: str, data: dict) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO records(kind, id, session_id, state, data, updated_at) VALUES (?,?,?,?,?,?) "
+                "ON CONFLICT(kind, id) DO UPDATE SET state=excluded.state, data=excluded.data, updated_at=excluded.updated_at",
+                (kind, id_, session_id, state, json.dumps(data, ensure_ascii=False), _now()))
+
+    def record(self, kind: str, id_: str) -> dict | None:
+        row = self.conn.execute("SELECT session_id, state, data FROM records WHERE kind=? AND id=?", (kind, id_)).fetchone()
+        return None if row is None else {"session_id": row[0], "state": row[1], **json.loads(row[2])}
 
     # egress policy (A1-4): per project, never per connection
     def egress(self) -> dict:

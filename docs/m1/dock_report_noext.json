@@ -46,7 +46,7 @@
       "ok": true
     },
     {
-      "detail": "sess-fe553ff9",
+      "detail": "sess-5d00a39d",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -61,7 +61,7 @@
       "ok": true
     },
     {
-      "detail": "sess-fe553ff9",
+      "detail": "sess-5d00a39d",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -127,6 +127,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-12T14:22:47",
+  "generated_at": "2026-11-13T04:23:54",
   "ok": true
 }

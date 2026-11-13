@@ -147,6 +147,9 @@ class Runtime:
             replayed = await link.attach(conn, resume.get("session_id"), int(resume.get("last_sequence") or 0))
             if replayed:
                 self.log.info("resumed session %s: replayed %d events", resume.get("session_id"), replayed)
+            # whatever a session is waiting for is shown again (same id: the editor de-duplicates)
+            for pending in list(link.waits.values()):
+                await conn.notify(pending.method, pending.params)
 
             reader = asyncio.create_task(self._read_loop(conn))
             if self.mode in ("demo", "eval"):
@@ -259,9 +262,8 @@ class Runtime:
             return
         if method == "task.start":
             mode = str(params.get("mode", "ask"))
-            if mode == "execute" and self.mode == "serve" and os.environ.get("GODOTFORGE_ALLOW_EDIT_MODES") != "1":
-                # M2 has ask and suggest; execute needs the M3 plan confirmation and policy engine.
-                await conn.respond_error(rid, "POLICY_DENIED", "mode 'execute' is not available yet (ask and suggest are)")
+            if mode not in ("ask", "suggest", "execute"):
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown mode {mode!r}")
                 return
             refusal = self._egress_refusal(conn)
             if refusal is not None:
@@ -340,10 +342,15 @@ class Runtime:
             state = conn.store.set_egress(granted=state["granted"] + [pid])
             self.log.info("egress granted for this project: %s", pid)
             await conn.respond(rid, {"egress": state})
-        elif method in ("step.apply", "step.reject", "step.takeover", "step.undo"):
+        elif method in ("step.apply", "step.reject", "step.takeover", "step.undo", "step.skip"):
             from ..agent.suggest import StepError, StepService
             service = StepService(conn.link)
             sid, step_id = str(params.get("session_id", "")), str(params.get("step_id", ""))
+            pending = conn.link.waits.get(sid)
+            waiting = pending is not None and pending.kind == "step" and pending.id == step_id
+            if method == "step.skip" and not waiting:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", "只有执行模式中正在等待审查的步骤可以跳过")
+                return
             try:
                 if method == "step.apply":
                     result = await service.apply(sid, step_id, list(params.get("exclude", [])))
@@ -351,6 +358,8 @@ class Runtime:
                     result = await service.reject(sid, step_id, str(params.get("reason", "")))
                 elif method == "step.takeover":
                     result = await service.takeover(sid, step_id)
+                elif method == "step.skip":
+                    result = await service.skip(sid, step_id)
                 else:
                     result = await service.undo(sid, step_id)
             except StepError as e:
@@ -358,6 +367,36 @@ class Runtime:
                 return
             self.log.info("%s %s -> %s", method, step_id, result["state"])
             await conn.respond(rid, result)
+            if waiting and not pending.future.done() and method != "step.undo":
+                pending.future.set_result({**result, **({"reason": params["reason"]} if params.get("reason") else {})})
+        elif method in ("plan.confirm", "plan.revise", "plan.reject"):
+            sid, plan_id = str(params.get("session_id", "")), str(params.get("plan_id", ""))
+            pending = conn.link.waits.get(sid)
+            if pending is None or pending.kind != "plan" or pending.id != plan_id or pending.future.done():
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待确认的计划 {plan_id}")
+                return
+            decision, state = {"plan.confirm": ("confirmed", "CONFIRMED"), "plan.revise": ("revision_requested", "REVISION_REQUESTED"),
+                               "plan.reject": ("rejected", "REJECTED")}[method]
+            feedback = str(params.get("feedback") or params.get("reason") or "")
+            self.log.info("%s %s", method, plan_id)
+            await conn.respond(rid, {"plan_id": plan_id, "state": state})
+            pending.future.set_result({"decision": decision, **({"feedback": feedback} if feedback else {})})
+        elif method == "ask.answer":
+            sid, qid = str(params.get("session_id", "")), str(params.get("question_id", ""))
+            pending = conn.link.waits.get(sid)
+            if pending is None or pending.kind != "question" or pending.id != qid or pending.future.done():
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待回答的问题 {qid}")
+                return
+            option = params.get("option_id")
+            if option is not None and option not in {o["id"] for o in pending.params["options"]}:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个选项：{option}")
+                return
+            if params.get("text") and not pending.params.get("allow_free_text", True) and option is None:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", "这个问题需要选择一个选项")
+                return
+            self.log.info("ask.answer %s", qid)
+            await conn.respond(rid, {"question_id": qid, "state": "ANSWERED"})
+            pending.future.set_result({"option_id": option, "text": str(params.get("text") or "")})
         elif method == "provider.select":
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:

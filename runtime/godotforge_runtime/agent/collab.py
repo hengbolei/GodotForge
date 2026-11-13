@@ -1,0 +1,225 @@
+"""Collaboration in execute mode (ROADMAP A3-1): the points where a session stops and waits for the developer.
+
+Three things can be waited for, one at a time per session:
+  plan      - plan.propose  -> plan.proposed  -> plan.confirm / plan.revise / plan.reject      (CP-PLAN)
+  question  - ask_developer -> ask.question   -> ask.answer                                   (CP-DECISION / CP-CLARIFY)
+  step      - a change group -> step.proposed -> step.apply / reject / skip / takeover
+Waiting has no timeout. What is waited for is registered on the editor link (link.waits), so the
+server can hand the developer's decision to the session and re-send the notification when the editor
+reconnects; it is also persisted (Store records / steps) for recovery after a restart (A3-3).
+
+Nothing here can answer for the developer: a wait ends only when the server resolves it from a
+control-plane request, or when the session is cancelled."""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from dataclasses import dataclass, field
+
+from ..policy import PolicyEngine
+from . import verify
+from .suggest import ChangeGroupBuilder, StepService
+
+HIGH_LEVEL_HINT = "只能修改计划中列出的文件；每一步的修改会交给开发者审查。"
+
+
+@dataclass
+class Pending:
+    kind: str                 # plan | question | step
+    id: str
+    session_id: str
+    method: str               # the notification that asks: plan.proposed / ask.question / step.proposed
+    params: dict
+    future: asyncio.Future = field(repr=False, default=None)
+
+
+class Collaboration:
+    def __init__(self, conn, session_id: str, policy: PolicyEngine):
+        self.conn = conn
+        self.session_id = session_id
+        self.policy = policy
+        self.plan: dict | None = None          # the latest plan (any state)
+        self.stats = {"plans": 0, "plan_revisions": 0, "questions": 0, "steps": 0, "steps_auto": 0,
+                      "scope_asks": 0, "waits": 0}
+
+    # ---- waiting -----------------------------------------------------------------------------
+    async def _wait(self, kind: str, id_: str, method: str, params: dict):
+        waits = self.conn.waits
+        pending = Pending(kind, id_, self.session_id, method, params, asyncio.get_running_loop().create_future())
+        waits[self.session_id] = pending
+        self.stats["waits"] += 1
+        self.conn.store.set_state(self.session_id, "WAITING_FOR_DEVELOPER")
+        await self.conn.notify(method, params)
+        await self.conn.event(self.session_id, "session_state", message="waiting")
+        try:
+            return await pending.future
+        finally:
+            if waits.get(self.session_id) is pending:
+                del waits[self.session_id]
+            if pending.future.done() and not pending.future.cancelled():
+                self.conn.store.set_state(self.session_id, "ACTIVE")
+                await self.conn.event(self.session_id, "session_state", message="running")
+
+    def _epoch(self) -> dict:
+        return {"new_epoch": int(getattr(self.conn, "epoch", 0) or 0)}
+
+    # ---- CP-PLAN -------------------------------------------------------------------------------
+    def _plan_public(self) -> dict:
+        p = self.plan
+        return {"session_id": self.session_id, "plan_id": p["plan_id"], "summary": p["summary"], "steps": p["steps"],
+                "acceptance": p["acceptance"], **({"revision_of": p["revision_of"]} if p.get("revision_of") else {})}
+
+    async def _plan_state(self, state: str, message: str = "") -> None:
+        self.plan["state"] = state
+        self.conn.store.save_record("plan", self.plan["plan_id"], self.session_id, state, self.plan)
+        await self.conn.notify("plan.state", {"session_id": self.session_id, "plan_id": self.plan["plan_id"], "state": state,
+                                              "steps": self.plan["steps"], **({"message": message} if message else {})})
+
+    async def propose_plan(self, args: dict) -> dict:
+        """The plan.propose tool. A new plan replaces the previous one and needs its own confirmation."""
+        previous = self.plan
+        self.policy.clear_plan()
+        if previous is not None and previous["state"] == "CONFIRMED":
+            await self._plan_state("ABANDONED", "被新的计划取代")
+        self.plan = {"plan_id": f"plan-{uuid.uuid4().hex[:10]}", "state": "PROPOSED", "summary": args["summary"],
+                     "acceptance": list(args["acceptance"]),
+                     "steps": [{"index": i, "title": s["title"], "files": list(s.get("files", [])), "status": "pending",
+                                **({"detail": s["detail"]} if s.get("detail") else {})}
+                               for i, s in enumerate(args["steps"], 1)]}
+        if previous is not None:
+            self.plan["revision_of"] = previous["plan_id"]
+            self.stats["plan_revisions"] += 1
+        self.stats["plans"] += 1
+        self.conn.store.save_record("plan", self.plan["plan_id"], self.session_id, "PROPOSED", self.plan)
+        decision = await self._wait("plan", self.plan["plan_id"], "plan.proposed", self._plan_public())
+        out = {**self._epoch(), "plan_id": self.plan["plan_id"], "decision": decision["decision"]}
+        if decision["decision"] == "confirmed":
+            self.policy.confirm_plan({f for s in self.plan["steps"] for f in s["files"]})
+            await self._plan_state("CONFIRMED")
+            out["message"] = "计划已确认，按步骤执行。" + HIGH_LEVEL_HINT
+        elif decision["decision"] == "revision_requested":
+            await self._plan_state("REVISION_REQUESTED")
+            out["feedback"] = decision.get("feedback", "")
+            out["message"] = "开发者要求调整计划：按反馈修改后重新调用 plan.propose。确认之前不能做任何修改。"
+        else:
+            await self._plan_state("REJECTED")
+            if decision.get("feedback"):
+                out["feedback"] = decision["feedback"]
+            out["message"] = "开发者拒绝了这个计划。不要做任何修改；简短说明后结束，或按开发者的意见重新提出计划。"
+        return out
+
+    async def finish(self) -> None:
+        """The run ended normally: close the plan."""
+        if self.plan is not None and self.plan["state"] == "CONFIRMED":
+            left = [s["index"] for s in self.plan["steps"] if s["status"] in ("pending", "running")]
+            for s in self.plan["steps"]:
+                if s["status"] == "running":
+                    s["status"] = "pending"
+            await self._plan_state("COMPLETED", f"第 {'、'.join(map(str, left))} 步没有执行" if left else "")
+            self.policy.clear_plan()
+
+    # ---- CP-DECISION / CP-CLARIFY ----------------------------------------------------------------
+    async def ask(self, args: dict) -> dict:
+        """The ask_developer tool."""
+        ids = [o["id"] for o in args["options"]]
+        if len(set(ids)) != len(ids):
+            return {"error": "INVALID_ARGUMENT", "message": "选项 id 不能重复"}
+        if args.get("recommended") and args["recommended"] not in ids:
+            return {"error": "INVALID_ARGUMENT", "message": "recommended 必须是某个选项的 id"}
+        qid = f"q-{uuid.uuid4().hex[:10]}"
+        params = {"session_id": self.session_id, "question_id": qid, "checkpoint": args.get("checkpoint", "CP-DECISION"),
+                  "question": args["question"], "options": args["options"], "allow_free_text": bool(args.get("allow_free_text", True)),
+                  **({"recommended": args["recommended"]} if args.get("recommended") else {}),
+                  **({"context_refs": args["context_refs"]} if args.get("context_refs") else {})}
+        self.stats["questions"] += 1
+        self.conn.store.save_record("question", qid, self.session_id, "ASKED", params)
+        answer = await self._wait("question", qid, "ask.question", params)
+        self.conn.store.save_record("question", qid, self.session_id, "ANSWERED", {**params, "answer": answer})
+        await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": qid, "state": "ANSWERED"})
+        return {**self._epoch(), "question_id": qid, "option_id": answer.get("option_id"), "text": answer.get("text", "")}
+
+    # ---- steps -------------------------------------------------------------------------------------
+    def _plan_step(self, builder: ChangeGroupBuilder) -> dict | None:
+        """The plan step a change group belongs to: the first unfinished step that lists one of its files."""
+        if self.plan is None or self.plan["state"] != "CONFIRMED":
+            return None
+        touched = {t for item in builder.items for t in item.get("targets", [])}
+        open_ = [s for s in self.plan["steps"] if s["status"] in ("pending", "running")]
+        hit = next((s for s in open_ if touched & set(s["files"])), open_[0] if open_ else None)
+        if hit is None:
+            # every step already has a group, and the model goes on with one of them (a step done in two
+            # replies): attach to the latest step that lists the file
+            hit = next((s for s in reversed(self.plan["steps"]) if touched & set(s["files"])), None)
+        return hit
+
+    async def review(self, builder: ChangeGroupBuilder) -> dict[str, dict]:
+        """One step: the change group goes to the developer (or is applied at once if every item is
+        'auto'). Returns item_id -> the tool result the model gets for that call."""
+        policy = PolicyEngine.group(builder.decisions)
+        plan_step = self._plan_step(builder)
+        extra = {"policy": policy}
+        if plan_step is not None:
+            extra.update(plan_id=self.plan["plan_id"], plan_step=plan_step["index"])
+            plan_step["status"] = "running"
+            await self._plan_state("CONFIRMED")
+        title = plan_step["title"] if plan_step is not None else builder.items[0]["summary"]
+        self.stats["steps"] += 1
+        self.stats["scope_asks"] += policy.get("checkpoint") == "CP-SCOPE"
+        service = StepService(self.conn)
+        if policy["level"] == "auto":
+            self.stats["steps_auto"] += 1
+            step = await builder.finalize(title, extra, in_run=True)
+            result = await service.apply(self.session_id, step["step_id"], [])
+        else:
+            step, params = await builder.finalize(title, extra, in_run=True, notify=False)
+            result = await self._wait("step", step["step_id"], "step.proposed", params)
+        state = result["state"]
+        if plan_step is not None:
+            plan_step["status"] = {"APPLIED": "done", "SKIPPED": "skipped", "TAKEN_OVER": "skipped"}.get(state, "pending")
+            await self._plan_state("CONFIRMED")
+        return {i["item_id"]: self._outcome(i, result) for i in result.get("items", [])}
+
+    @staticmethod
+    def _outcome(item: dict, result: dict) -> dict:
+        state, status = result["state"], item.get("status")
+        base = {"item_id": item["item_id"], "summary": item.get("summary", "")}
+        if state == "APPLIED":
+            if status == "applied":
+                out = {**base, "applied": True}
+                if item.get("mismatch"):
+                    out["message"] = "已应用，但实际修改与提案不一致，请重新读取确认"
+                check = verify.describe(result.get("verification"))
+                if check:
+                    out["verification"] = check
+                return out
+            return {**base, "error": "DEVELOPER_DECLINED", "message": "开发者应用了这一步，但去掉了这一项。不要重复提出，除非开发者要求。"}
+        if state == "REJECTED":
+            return {**base, "error": "DEVELOPER_DECLINED",
+                    "message": "开发者拒绝了这一步的修改，没有应用。" + (f"原因：{result['reason']}" if result.get("reason") else
+                                                                 "不要原样重试；需要时用 ask_developer 问清楚。")}
+        if state == "SKIPPED":
+            return {**base, "skipped": True, "message": "开发者跳过了这一步，没有应用。继续下一步，不要重试这一步。"}
+        if state == "TAKEN_OVER":
+            return {**base, "taken_over": True, "message": "开发者要自己完成这一步，没有应用。不要再修改这些文件；继续之前重新读取相关文件。"}
+        code = "EDITOR_STATE_CHANGED" if state == "CONFLICTED" else "ENGINE_ERROR"
+        return {**base, "error": code, "message": (result.get("message") or item.get("message") or "修改没有应用") +
+                "。项目没有变化；重新读取后再提出。"}
+
+    # ---- cancellation ------------------------------------------------------------------------------
+    async def cancel(self) -> None:
+        """The session was cancelled: close whatever card is open."""
+        pending = self.conn.waits.pop(self.session_id, None)
+        if pending is not None:
+            if pending.kind == "question":
+                await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": pending.id, "state": "CANCELLED"})
+            elif pending.kind == "step":
+                step = self.conn.store.step(pending.id)
+                if step is not None and step["state"] == "PROPOSED":
+                    step["state"] = "REJECTED"
+                    self.conn.store.save_step(step)
+                    await self.conn.notify("step.state", {"session_id": self.session_id, "step_id": pending.id, "state": "REJECTED",
+                                                          "message": "任务已取消"})
+        if self.plan is not None and self.plan["state"] in ("PROPOSED", "CONFIRMED"):
+            await self._plan_state("ABANDONED", "任务已取消")
+        self.policy.clear_plan()
