@@ -119,6 +119,45 @@ class FixtureEditor(MockEditor):
                     "properties": {k: n["props"].get(k) for k in args["properties"]}}
         return super().execute(tool, args)
 
+    # ---- scene edits (execute-mode evaluation) -------------------------------------------
+    def scene_op(self, tool: str, a: dict) -> dict:
+        """A scene edit inside a change group. The eval does not grade scenes (scripts and project.godot are
+        graded with the language server); the edit is recorded (self.scene_ops) and answered with the diff an
+        editor would report, so the Runtime's proposal / actual comparison holds."""
+        self.scene_ops = getattr(self, "scene_ops", [])
+        self.scene_ops.append((tool, a))
+        scene = a.get("scene_path") or self.active_scene
+        if tool == "scene.create":
+            self.scripts[a["path"]] = f'[gd_scene format=3]\n\n[node name="{a["root_name"]}" type="{a["root_type"]}"]\n'
+            fop = {"op": "create", "path": a["path"], "before_sha256": None,
+                   "after_sha256": hashlib.sha256(self.scripts[a["path"]].encode()).hexdigest()}
+            return {"path": a["path"], "file_ops": [fop],
+                    "diff": {"kind": "scene_create", "path": a["path"], "root_type": a["root_type"], "root_name": a["root_name"]}}
+        if tool == "node.add":
+            parent = a.get("parent_path", ".")
+            path = a["name"] if parent == "." else f"{parent}/{a['name']}"
+            return {"node_path": path, "undo_label": "AI", "diff": {"kind": "node_add", "scene_path": scene, "node_path": path, "type": a["type"]}}
+        if tool == "node.set_property":
+            return {"node_path": a["node_path"], "old": None, "new": a["value"], "undo_label": "AI",
+                    "diff": {"kind": "property", "scene_path": scene, "node_path": a["node_path"], "property": a["property"],
+                             "old": None, "new": a["value"]}}
+        if tool == "node.reparent":
+            name = a["node_path"].rsplit("/", 1)[-1]
+            to = name if a["new_parent_path"] == "." else f"{a['new_parent_path']}/{name}"
+            return {"old_path": a["node_path"], "new_path": to, "undo_label": "AI",
+                    "diff": {"kind": "node_move", "scene_path": scene, "from_path": a["node_path"], "to_path": to}}
+        if tool == "signal.connect":
+            return {"undo_label": "AI", "diff": {"kind": "signal_connect", "scene_path": scene,
+                                                 **{k: a[k] for k in ("source_path", "signal", "target_path", "method")}}}
+        if tool == "script.attach":
+            return {"node_path": a["node_path"], "undo_label": "AI",
+                    "diff": {"kind": "script_attach", "scene_path": scene, "node_path": a["node_path"], "old_script": "",
+                             "new_script": a["script_path"]}}
+        new = {"type": "Object", "class": "Resource", "path": a["resource_path"]}   # resource.assign
+        return {"node_path": a["node_path"], "property": a["property"], "old": None, "new": new, "undo_label": "AI",
+                "diff": {"kind": "property", "scene_path": scene, "node_path": a["node_path"], "property": a["property"],
+                         "old": None, "new": new}}
+
     # ---- index ------------------------------------------------------------------------
     def index_batch(self) -> dict:
         files = []

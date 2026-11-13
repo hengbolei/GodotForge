@@ -197,6 +197,9 @@ class MockEditor:
                     undo["file_ops"].append(fop)
                 elif t in ("input.configure", "project_setting.set"):
                     res = self._project_setting(t, a, undo)
+                elif hasattr(self, "scene_op") and t in ("node.reparent", "signal.connect", "script.attach", "resource.assign", "scene.create",
+                                                           "node.add", "node.set_property"):
+                    res = self.scene_op(t, a)   # FixtureEditor: scene edits of an eval project, recorded, not simulated in depth
                 elif t in ("node.add", "node.set_property"):
                     res = self.execute(t, a)
                     res["diff"] = ({"kind": "node_add", "scene_path": "res://scenes/player.tscn", "node_path": res["node_path"], "type": a["type"]}
@@ -213,8 +216,9 @@ class MockEditor:
             results.append({"request_id": op["request_id"], "tool": t, "result": res})
         for s in undo.get("project_settings", []):
             s["after_sha256"] = sha(self.scripts[PROJECT_GODOT])
-        if any(op["tool"].startswith("node.") for op in p["operations"]):
-            undo["scene_actions"].append({"scene_path": "res://scenes/player.tscn", "undo_label": p["undo_label"]})
+        scene_tools = ("node.", "signal.connect", "script.attach", "resource.assign")
+        if any(op["tool"].startswith(scene_tools) for op in p["operations"]):
+            undo["scene_actions"].append({"scene_path": getattr(self, "active_scene", "res://scenes/player.tscn"), "undo_label": p["undo_label"]})
         self.epoch += 1
         for r in results:
             r["result"]["new_epoch"] = self.epoch

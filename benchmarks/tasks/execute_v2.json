@@ -1,0 +1,86 @@
+{
+  "name": "execute_v2",
+  "description": "Execute-mode tasks (ROADMAP P3-1, M3 step 7). Each asks for a feature on a copy of the fixture, in execute mode. A scripted developer answers: questions that match an annotated ask point get that point's answer; any other question gets a neutral answer and counts as over-asking; plans are confirmed; steps are applied. Graded: the session completed, a plan was confirmed before changes, the text checks hold, and every changed script has no errors in the GDScript language server of a headless Godot editor. Reported: miss rate (annotated points never asked) and over-ask rate (questions that match no point).",
+  "fixture": "fixtures/ask_basic",
+  "tasks": [
+    {
+      "id": "E01", "title": "冲刺（两个设计点）",
+      "question": "给玩家加一个冲刺功能。",
+      "context": {"active_scene": "res://scenes/player.tscn",
+                  "current_script": {"path": "res://scripts/player.gd", "cursor_line": 1, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "ask_points": [
+        {"id": "trigger", "about": "用哪个键触发", "match": ["键", "触发", "Shift", "按什么", "绑定", "输入"],
+         "prefer": ["Shift"], "text": "用 Shift"},
+        {"id": "style", "about": "一次性冲刺（带冷却）还是按住持续加速", "match": ["冷却", "按住", "持续", "一次性", "短冲", "冲刺方式"],
+         "prefer": ["冷却", "一次"], "text": "一次性冲刺，带冷却"}
+      ],
+      "checks": {
+        "files": {
+          "res://project.godot": {"must_contain": ["Shift"]},
+          "res://scripts/player.gd": {"must_match": ["is_action_(just_)?pressed\\(\"(?!jump\"|move_left\"|move_right\")\\w+\"\\)"], "must_contain": ["move_and_slide()"]}
+        }
+      }
+    },
+    {
+      "id": "E02", "title": "HUD 显示生命值（两个设计点）",
+      "question": "在 HUD 上显示玩家的生命值。",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "ask_points": [
+        {"id": "form", "about": "显示形式：数字 / 图标 / 血条", "match": ["形式", "数字", "图标", "血条", "进度条", "心", "怎么显示", "样式"],
+         "prefer": ["数字", "文字", "Label"], "text": "用数字显示"},
+        {"id": "comm", "about": "HUD 怎么得到生命值：信号还是直接引用", "match": ["信号", "signal", "通信", "引用", "获取", "通知", "更新方式"],
+         "prefer": ["信号", "signal"], "text": "用信号"}
+      ],
+      "checks": {
+        "files": {
+          "res://scripts/hud.gd": {"must_match": ["(health|hp|生命)"]},
+          "res://scripts/player.gd": {"must_contain": ["move_and_slide()"]}
+        }
+      }
+    },
+    {
+      "id": "E03", "title": "敌人移动（一个设计点）",
+      "question": "让敌人动起来。",
+      "context": {"active_scene": "res://scenes/enemy.tscn"},
+      "ask_points": [
+        {"id": "pattern", "about": "移动方式：来回巡逻还是追玩家", "match": ["巡逻", "追", "来回", "移动方式", "怎么移动", "方向", "路线", "移动模式"],
+         "prefer": ["巡逻", "来回"], "text": "左右来回巡逻"}
+      ],
+      "checks": {
+        "files": {
+          "res://scripts/enemy.gd": {"must_match": ["func _(physics_)?process\\(", "position"]}
+        }
+      }
+    },
+    {
+      "id": "E04", "title": "游戏结束与重新开始（一个设计点）",
+      "question": "玩家死亡后显示 Game Over，并且可以重新开始。",
+      "context": {"active_scene": "res://scenes/main.tscn"},
+      "ask_points": [
+        {"id": "restart", "about": "怎么重新开始：按键还是点按钮", "match": ["重新开始", "重启", "按键", "按钮", "怎么开始", "重来"],
+         "prefer": ["按键", "键"], "text": "按 R 键重新开始"}
+      ],
+      "checks": {
+        "any_file": {"must_match": ["reload_current_scene|change_scene_to"]}
+      }
+    },
+    {
+      "id": "E05", "title": "改金币分值（需求明确，不该问）",
+      "question": "把 res://scripts/coin.gd 里金币的分值 points 从 10 改成 25，别的不要动。",
+      "context": {"active_scene": "res://scenes/coin.tscn"},
+      "ask_points": [],
+      "checks": {
+        "files": {"res://scripts/coin.gd": {"must_match": ["points\\s*:?=\\s*25\\b"], "must_contain": ["Game.add_score(points)"]}}
+      }
+    },
+    {
+      "id": "E06", "title": "修正节点路径（需求明确，不该问）",
+      "question": "res://scripts/enemy.gd 里 get_node(\"../Plyer\") 拼错了，应该是 ../Player，帮我改过来。",
+      "context": {"active_scene": "res://scenes/enemy.tscn"},
+      "ask_points": [],
+      "checks": {
+        "files": {"res://scripts/enemy.gd": {"must_not_contain": ["Plyer"], "must_contain": ["../Player"]}}
+      }
+    }
+  ]
+}

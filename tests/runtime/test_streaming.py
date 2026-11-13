@@ -98,7 +98,9 @@ def test_cancel_mid_stream_keeps_partial_text_and_session_usable(env):
 
 
 def test_truncated_tool_call_is_never_executed(env):
-    script = [{"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}], "stop_reason": "max_tokens"}]
+    # cut off twice: the first time the model may try again (M3 step 7), the second time the run stops
+    cut = {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}], "stop_reason": "max_tokens"}
+    script = [cut, cut]
 
     async def body(ed, fake):
         await ed.start_task("看看脚本")

@@ -60,6 +60,8 @@ LEGACY_EXECUTE_PROMPT = ("当前是执行模式。修改前先用 scene.inspect 
                          "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。")
 EXECUTE_MAX_TURNS = 30   # a plan, questions and one reply per step need more model calls than a single answer
 COLLAB_TOOLS = {"plan.propose", "ask_developer"}
+MAX_TRUNCATION_RETRIES = 1   # a reply cut off by the output limit: its calls are not run; the model may try once more
+MAX_NUDGES = 2   # execute mode: reminders when the model stops with confirmed plan steps not done
 
 
 def tool_manifest(mode: str = "execute") -> list[dict]:
@@ -151,6 +153,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 "in_step": [[index, item_id] for index, item_id, _ in collab.in_step], "collab": collab.snapshot()})
         collab.checkpoint = checkpoint
     streamer = TextStream(conn, session_id)
+    nudges = 0
+    truncations = 0
     try:
         if resume is not None:
             await _resume(conn, session_id, collab, resume, messages)
@@ -183,19 +187,45 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 await _budget(conn, session_id, trace)
                 return trace
             if reply.tool_calls and reply.stop_reason in ("max_tokens", "length"):
-                # Tool input may be cut off: never run it. Answer each call so the history stays valid.
+                # Tool input may be cut off: never run it. Answer each call so the history stays valid. A reasoning
+                # model can spend its output budget on thinking (Qwen3.5-4B, execute eval v2): one more try, then stop.
+                retry = truncations < MAX_TRUNCATION_RETRIES
+                truncations += 1
                 for call in reply.tool_calls:
                     messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(
-                        {"error": "INVALID_ARGUMENT", "message": "输出被截断，工具调用未执行"}, ensure_ascii=False)})
+                        {"error": "INVALID_ARGUMENT", "message": "输出被截断，工具调用未执行" +
+                         ("。请缩短回答（少一些思考，一次只调用必要的工具）后重新调用。" if retry else "")}, ensure_ascii=False)})
+                if retry:
+                    trace["truncation_retries"] = truncations
+                    continue
                 trace["stop"] = "truncated"
                 await conn.event(session_id, "error", message="模型输出达到长度上限，工具调用未执行")
+                if collab is not None:
+                    await collab.finish()
                 return trace
             proposed = builder is not None and bool(builder.items)
-            if not reply.tool_calls and not trace["final_text"].strip() and not proposed:
+            empty = not reply.tool_calls and not trace["final_text"].strip() and not proposed
+            if empty and collab is not None and collab.plan is not None and collab.plan["state"] == "CONFIRMED" \
+                    and not collab.unfinished_steps():
+                # execute mode, a reasoning model that put its last answer into its (unshown) thinking (Qwen3.5-4B):
+                # every step of the confirmed plan is done, so the work stands without a summary
+                await conn.event(session_id, "step_state", message="计划中的步骤都已完成；模型没有给出总结")
+                empty = False
+            if empty and not (collab is not None and collab.unfinished_steps() and nudges < MAX_NUDGES):
                 # e.g. a local reasoning model that put everything into its (unshown) thinking
                 trace["stop"] = "empty_answer"
                 await conn.event(session_id, "error", message="模型没有给出回答")
                 return trace
+            if not reply.tool_calls and collab is not None and nudges < MAX_NUDGES:
+                left = collab.unfinished_steps()
+                if left:
+                    # the model stopped talking with confirmed plan steps not done (seen with DeepSeek: "下一步：…" and no call)
+                    nudges += 1
+                    trace["nudges"] = nudges
+                    await conn.event(session_id, "step_state", message=f"计划还有第 {'、'.join(map(str, left))} 步没有执行，已提醒 AI 继续")
+                    messages.append({"role": "user", "content": f"[GodotForge] 已确认的计划还有第 {'、'.join(map(str, left))} 步没有执行。"
+                                     "继续执行下一步；如果要停下，说明原因（例如需要开发者先做什么）。"})
+                    continue
             if not reply.tool_calls:
                 trace["stop"] = "done"
                 if proposed:

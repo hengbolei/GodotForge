@@ -317,3 +317,94 @@ def test_developer_change_between_steps_is_noticed_and_not_overwritten(env):
         assert len(notes) == 1 and "检测到你修改了 res://player.gd" in notes[0]
 
     run(env, script, body)
+
+def test_a_model_that_stops_early_is_reminded_of_the_plan(env):
+    # seen with DeepSeek (execute eval v2): after step 1 of 2 it answered "下一步：…" with no tool call
+    two_steps = {"tool_calls": [{"name": "plan.propose", "arguments": {
+        "summary": "两处", "acceptance": ["a"], "steps": [{"title": "改速度", "files": [P]}, {"title": "删掉清零", "files": [P]}]}}]}
+    script = [two_steps, {"tool_calls": [edit()]}, {"text": "第 1 步完成。下一步：删掉清零。"},
+              {"tool_calls": [edit("\tvelocity = Vector2.ZERO\n", "")]}, {"text": "两步都完成了。"}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        s1 = await note(ed, "step.proposed")
+        await ed.request("step.apply", {"session_id": sid, "step_id": s1["step_id"], "origin": UI})
+        s2 = await note(ed, "step.proposed", lambda s: s["step_id"] != s1["step_id"])
+        await ed.request("step.apply", {"session_id": sid, "step_id": s2["step_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        reminder = fake.calls[3]["messages"][-1]
+        assert reminder["role"] == "user" and "第 2 步没有执行" in reminder["content"]
+        assert "velocity = Vector2.ZERO" not in ed.scripts[P]
+        notes = [e["message"] for e in ed.events if e["session_id"] == sid and e["type"] == "step_state"]
+        assert any("已提醒 AI 继续" in n for n in notes)
+        final = await note(ed, "plan.state", lambda s: s["state"] == "COMPLETED")
+        assert [s["status"] for s in final["steps"]] == ["done", "done"]
+
+    run(env, script, body)
+
+
+def test_plan_steps_without_titles_are_accepted(env):
+    # seen with Qwen3.5-4B: every step had files and detail but no title, and the model repeated the call
+    untitled = {"tool_calls": [{"name": "plan.propose", "arguments": {
+        "summary": "改分值", "acceptance": ["25"], "steps": [{"files": [P], "detail": "把 speed 从 200 改为 300，其他不变"}, {"files": []}]}}]}
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        assert [s["title"] for s in p["steps"]] == ["把 speed 从 200 改为 300，其他不变", "第 2 步"]
+        await ed.request("plan.reject", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+
+    run(env, [untitled, {"text": "好的"}], body)
+
+
+def test_a_truncated_reply_is_not_run_and_may_be_retried_once(env):
+    cut = {"tool_calls": [edit()], "stop_reason": "length"}
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        assert await ended(ed, sid) == "failed"
+        first = tool_results(fake, 1)[-1]
+        assert first["error"] == "INVALID_ARGUMENT" and "缩短" in first["message"], "told to try again, shorter"
+        assert len(fake.calls) == 2, "one retry, then the run stops"
+        assert ed.groups_received == [] and ed.scripts[P] == PLAYER_GD, "a cut-off call is never run"
+
+    run(env, [cut, cut, {"text": "不会到这里"}], body)
+
+
+def test_an_empty_last_answer_after_the_plan_is_done_is_not_a_failure(env):
+    # seen with Qwen3.5-4B: the plan's step applied, then a reply with no text and no call (all in its thinking)
+    script = [plan(), {"tool_calls": [edit()]}, {"text": ""}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        s1 = await note(ed, "step.proposed")
+        await ed.request("step.apply", {"session_id": sid, "step_id": s1["step_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        notes = [e["message"] for e in ed.events if e["session_id"] == sid and e["type"] == "step_state"]
+        assert any("没有给出总结" in n for n in notes)
+
+    run(env, script, body)
+
+
+def test_an_empty_answer_with_steps_left_gets_a_reminder(env):
+    two_steps = {"tool_calls": [{"name": "plan.propose", "arguments": {
+        "summary": "两处", "acceptance": ["a"], "steps": [{"title": "改速度", "files": [P]}, {"title": "删掉清零", "files": [P]}]}}]}
+    script = [two_steps, {"tool_calls": [edit()]}, {"text": ""}, {"tool_calls": [edit("\tvelocity = Vector2.ZERO\n", "")]}, {"text": "完成"}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        s1 = await note(ed, "step.proposed")
+        await ed.request("step.apply", {"session_id": sid, "step_id": s1["step_id"], "origin": UI})
+        s2 = await note(ed, "step.proposed", lambda s: s["step_id"] != s1["step_id"])
+        await ed.request("step.apply", {"session_id": sid, "step_id": s2["step_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        assert "第 2 步没有执行" in fake.calls[3]["messages"][-1]["content"]
+
+    run(env, script, body)

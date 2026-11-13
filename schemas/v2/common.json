@@ -173,9 +173,9 @@
     "PlanStep": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["title", "files"],
+      "required": ["files"],
       "properties": {
-        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "short name of the step; when missing, the start of detail is used" },
         "detail": { "type": "string", "maxLength": 1000 },
         "files": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/ResPath" },
                    "description": "scripts, scenes and other files this step creates or modifies (res://project.godot for input map / project settings). Anything else needs a new confirmation (CP-SCOPE)." }

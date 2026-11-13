@@ -25,6 +25,16 @@ from .suggest import ChangeGroupBuilder, StepService
 HIGH_LEVEL_HINT = "只能修改计划中列出的文件；每一步的修改会交给开发者审查。"
 
 
+def _step_title(step: dict, index: int) -> str:
+    """A plan step's title. Small models leave it out (Qwen3.5-4B repeated the same call six times after the
+    schema error); the step's files are what matter, so the title falls back to its detail."""
+    title = str(step.get("title") or "").strip()
+    if title:
+        return title[:200]
+    detail = str(step.get("detail") or "").strip().splitlines()[0] if step.get("detail") else ""
+    return (detail[:40] + ("…" if len(detail) > 40 else "")) if detail else f"第 {index} 步"
+
+
 @dataclass
 class Pending:
     kind: str                 # plan | question | step
@@ -119,7 +129,7 @@ class Collaboration:
             await self._plan_state("ABANDONED", "被新的计划取代")
         self.plan = {"plan_id": f"plan-{uuid.uuid4().hex[:10]}", "state": "PROPOSED", "summary": args["summary"],
                      "acceptance": list(args["acceptance"]),
-                     "steps": [{"index": i, "title": s["title"], "files": list(s.get("files", [])), "status": "pending",
+                     "steps": [{"index": i, "title": _step_title(s, i), "files": list(s.get("files", [])), "status": "pending",
                                 **({"detail": s["detail"]} if s.get("detail") else {})}
                                for i, s in enumerate(args["steps"], 1)]}
         if previous is not None:
@@ -146,6 +156,12 @@ class Collaboration:
                 out["feedback"] = decision["feedback"]
             out["message"] = "开发者拒绝了这个计划。不要做任何修改；简短说明后结束，或按开发者的意见重新提出计划。"
         return out
+
+    def unfinished_steps(self) -> list[int]:
+        """Steps of the confirmed plan that no change group has finished yet."""
+        if self.plan is None or self.plan["state"] != "CONFIRMED":
+            return []
+        return [s["index"] for s in self.plan["steps"] if s["status"] in ("pending", "running")]
 
     async def finish(self) -> None:
         """The run ended normally: close the plan."""
