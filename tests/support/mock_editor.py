@@ -26,6 +26,8 @@ class MockEditor:
         self.scripts: dict[str, str] = {PROJECT_GODOT: MOCK_PROJECT_GODOT}
         self.other_scenes: dict[str, dict] = {}            # scene path -> nodes: scenes other than the active one (M4)
         self.open_tabs: list[str] = [ACTIVE]               # scenes open in the editor
+        self.unsaved: set[str] = set()                     # files with unsaved changes (fs.status, M4)
+        self.batch_requests: list[tuple[str, dict]] = []   # fs.status / fs.refresh / candidate.scene received
         self.errors: list[dict] = []
         self.current_script = None
         self.epoch = 0
@@ -103,6 +105,8 @@ class MockEditor:
             msg = json.loads(raw)
             if msg.get("method") in ("edit.apply", "edit.undo"):
                 await self._handle_group(msg)
+            elif msg.get("method") in ("fs.status", "fs.refresh", "candidate.scene"):
+                await self._handle_batch(msg)
             elif "method" in msg and "id" in msg:
                 await self._handle_request(msg)
             elif "method" in msg:
@@ -148,6 +152,40 @@ class MockEditor:
             await self.ws.close()                   # executed, but the reply never arrives
             return
         await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], **reply}))
+
+    # ---- batch transactions (M4): fs.status / fs.refresh / candidate.scene, like batch.gd ------------
+    async def _handle_batch(self, msg: dict) -> None:
+        method, p = msg["method"], msg["params"]
+        self.batch_requests.append((method, p))
+        if method == "fs.status":
+            result = {"files": [{"path": x, "open": x in self.unsaved or x in self.open_tabs, "unsaved": x in self.unsaved}
+                                for x in p["paths"]], "new_epoch": self.epoch}
+        elif method == "fs.refresh":
+            reloaded = [x for x in p["paths"] if x in self.open_tabs and x not in self.unsaved]
+            skipped = [{"path": x, "reason": "unsaved"} for x in p["paths"] if x in self.open_tabs and x in self.unsaved]
+            self.epoch += 1
+            result = {"refreshed": len(p["paths"]), "reloaded_scenes": reloaded, "skipped": skipped, "new_epoch": self.epoch}
+        else:
+            text = p["content"]
+            results = []
+            for i, op in enumerate(p["operations"]):
+                a = op["arguments"]
+                if op["tool"] == "scene.create":
+                    text = f'[gd_scene format=3]\n\n[node name="{a["root_name"]}" type="{a["root_type"]}"]\n'
+                    results.append({"tool": "scene.create", "result": {}})
+                elif op["tool"] == "node.add":
+                    text += f'\n[node name="{a["name"]}" type="{a["type"]}" parent="{a["parent_path"]}"]\n'
+                    results.append({"tool": "node.add", "result": {}})
+                elif op["tool"] == "node.set_property":
+                    text += f'; {a["node_path"]}.{a["property"]} = {json.dumps(a["value"], sort_keys=True)}\n'
+                    results.append({"tool": "node.set_property", "result": {}})
+                else:
+                    await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "error": {
+                        "code": -32000, "message": f"mock: {op['tool']}", "data": {
+                            "gf_code": "UNSUPPORTED_OPERATION", "retryable": False, "details": {"operation_index": i}}}}))
+                    return
+            result = {"content": text, "sha256": hashlib.sha256(text.encode()).hexdigest(), "results": results}
+        await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}))
 
     # ---- change groups (edit.apply / edit.undo), like editing.gd --------------------------
     async def _handle_group(self, msg: dict) -> None:

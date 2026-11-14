@@ -96,9 +96,105 @@
       "detail": "UNDONE",
       "name": "undone: buffer restored, new file deleted",
       "ok": true
+    },
+    {
+      "detail": {
+        "candidate_sha256": "9a887ac07738e02bc7667da79d0a894acb15c27b257abaea5f3ee6d2754e6b28",
+        "files": [
+          {
+            "after_sha256": "14c3317687f6e876bc1e18a11dd1fae45532d5e28f58d5663cbab40d789ef5dd",
+            "before_sha256": "fca994f7a7154410ab5518f576253c9496d783f072a7b4e81f4d547d9f364279",
+            "diff": {
+              "added": 2.0,
+              "after_sha256": "14c3317687f6e876bc1e18a11dd1fae45532d5e28f58d5663cbab40d789ef5dd",
+              "before_sha256": "fca994f7a7154410ab5518f576253c9496d783f072a7b4e81f4d547d9f364279",
+              "kind": "text",
+              "new_file": false,
+              "path": "res://m2_review/batch_a.tscn",
+              "removed": 0.0,
+              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=1833716720]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=757405822]\n"
+            },
+            "op": "modify",
+            "path": "res://m2_review/batch_a.tscn",
+            "size": 168.0,
+            "status": "applied"
+          },
+          {
+            "after_sha256": "5cea05cb11a10a05e6b4d40d6f4a35c57fbbbd845ec6b7c7942e00484089b950",
+            "before_sha256": "237ee13d959447c90abe43c95b72941578747f8042ad236c8fd70d8afa5373a6",
+            "diff": {
+              "added": 2.0,
+              "after_sha256": "5cea05cb11a10a05e6b4d40d6f4a35c57fbbbd845ec6b7c7942e00484089b950",
+              "before_sha256": "237ee13d959447c90abe43c95b72941578747f8042ad236c8fd70d8afa5373a6",
+              "kind": "text",
+              "new_file": false,
+              "path": "res://m2_review/batch_b.tscn",
+              "removed": 0.0,
+              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=872287683]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=86338167]\n"
+            },
+            "op": "modify",
+            "path": "res://m2_review/batch_b.tscn",
+            "size": 166.0,
+            "status": "applied"
+          },
+          {
+            "after_sha256": "b77cac16552d89e938651b225aabdf7bf89c43361edac8890a4ad9299f3ca5aa",
+            "before_sha256": "f8aa4ab16a8283e361cd38c80e09421bc7d72c6a5937ee6b0bd279e7846e3160",
+            "diff": {
+              "added": 2.0,
+              "after_sha256": "b77cac16552d89e938651b225aabdf7bf89c43361edac8890a4ad9299f3ca5aa",
+              "before_sha256": "f8aa4ab16a8283e361cd38c80e09421bc7d72c6a5937ee6b0bd279e7846e3160",
+              "kind": "text",
+              "new_file": false,
+              "path": "res://m2_review/batch_c.tscn",
+              "removed": 0.0,
+              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=265790628]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1596809554]\n"
+            },
+            "op": "modify",
+            "path": "res://m2_review/batch_c.tscn",
+            "size": 166.0,
+            "status": "applied"
+          }
+        ],
+        "message": "已提交 3 个文件",
+        "session_id": "sess-31776d80",
+        "state": "COMMITTED",
+        "title": "给三个场景都加一个 Score 标签",
+        "txn_id": "txn-8669dd04253547ab"
+      },
+      "name": "a change to three scenes is shown as one batch transaction (not a change group)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing is written before the approval",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "批准并提交 pressed",
+      "ok": true
+    },
+    {
+      "detail": "已提交 3 个文件",
+      "name": "committed: all three scenes written, each keeps its uid",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the open scene was reloaded with the committed change",
+      "ok": true
+    },
+    {
+      "detail": [
+        "restore",
+        "keep_current"
+      ],
+      "name": "a transaction needing recovery shows 还原 / 保留现状",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-14T06:24:53",
+  "generated_at": "2026-11-14T06:40:51",
   "ok": true
 }

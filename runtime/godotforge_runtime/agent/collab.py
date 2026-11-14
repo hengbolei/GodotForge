@@ -227,13 +227,15 @@ class Collaboration:
         self.stats["steps"] += 1
         self.stats["scope_asks"] += policy.get("checkpoint") == "CP-SCOPE"
         service = StepService(self.conn)
-        if policy["level"] == "auto":
+        step, params = await builder.finalize(title, extra, in_run=True, notify=False)
+        if policy["level"] == "auto" and step.get("track") != "batch":
+            # a batch transaction always waits for the developer's approval, whatever the autonomy level (M4)
             self.stats["steps_auto"] += 1
-            step = await builder.finalize(title, extra, in_run=True)
+            await self.conn.notify(step["ask_method"], params)
             result = await service.apply(self.session_id, step["step_id"], [])
         else:
-            step, params = await builder.finalize(title, extra, in_run=True, notify=False)
-            result = await self._wait("step", step["step_id"], "step.proposed", params)
+            self.stats["batch_steps"] = self.stats.get("batch_steps", 0) + (step.get("track") == "batch")
+            result = await self._wait("step", step["step_id"], step["ask_method"], params)
         return await self._reviewed(builder.items, plan_step, result)
 
     async def _reviewed(self, items: list[dict], plan_step: dict | None, result: dict) -> dict[str, dict]:

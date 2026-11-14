@@ -8,6 +8,7 @@ const StepCard := preload("res://addons/godotforge/step_card.gd")
 const QuestionCard := preload("res://addons/godotforge/question_card.gd")
 const PlanCard := preload("res://addons/godotforge/plan_card.gd")
 const AutonomyPanel := preload("res://addons/godotforge/autonomy_panel.gd")
+const TxnCard := preload("res://addons/godotforge/txn_card.gd")
 const MODES := ["ask", "suggest", "execute"]
 
 signal send_requested(text: String)
@@ -35,6 +36,7 @@ var _errors: OptionButton
 var _explain_btn: Button
 var _mode: OptionButton
 var card   # step_card.gd: the latest change group
+var txn_card   # txn_card.gd: the latest batch transaction (M4)
 var question_card   # question_card.gd (M3)
 var plan_card       # plan_card.gd (M3)
 var autonomy        # autonomy_panel.gd (M3)
@@ -148,6 +150,8 @@ func _init() -> void:
 	add_child(plan_card)
 	card = StepCard.new()
 	add_child(card)
+	txn_card = TxnCard.new()
+	add_child(txn_card)
 
 	_log = RichTextLabel.new()
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL

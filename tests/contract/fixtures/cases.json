@@ -2214,6 +2214,7 @@
    "session_id": "s1",
    "txn_id": "txn-1a",
    "title": "Game Over 界面",
+   "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
    "files": [
     {
      "path": "res://scenes/hud.tscn",
@@ -2250,6 +2251,7 @@
    "session_id": "s1",
    "txn_id": "txn-1a",
    "title": "Game Over 界面",
+   "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
    "files": [],
    "plan_id": "plan-1",
    "plan_step": 2
@@ -2263,6 +2265,7 @@
    "session_id": "s1",
    "txn_id": "t1",
    "title": "Game Over 界面",
+   "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
    "files": [
     {
      "path": "res://scenes/hud.tscn",
@@ -2299,6 +2302,7 @@
    "session_id": "s1",
    "txn_id": "txn-1a",
    "title": "Game Over 界面",
+   "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
    "files": [
     {
      "path": "res://scenes/hud.tscn",
@@ -2329,6 +2333,7 @@
    "session_id": "s1",
    "txn_id": "txn-1a",
    "title": "Game Over 界面",
+   "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
    "files": [
     {
      "path": "res://scenes/hud.tscn",
@@ -2359,6 +2364,7 @@
    "session_id": "s1",
    "txn_id": "txn-1a",
    "title": "Game Over 界面",
+   "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
    "files": [
     {
      "path": "C:/x.gd",

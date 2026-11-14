@@ -146,6 +146,25 @@ async def candidate_scene(conn, scene_path: str, content: bytes | None, operatio
     return data, r["results"]
 
 
+def service_for(link) -> "TransactionService":
+    """The project's TransactionService, one per editor link (one Runtime serves a project). It reaches the
+    editor through the link, so it keeps working across reconnects."""
+    svc = getattr(link, "txn", None)
+    if svc is None:
+        from .config import project_dir
+        root = ((link.hello or {}).get("project") or {}).get("root")
+        if not root or not os.path.isdir(root):
+            raise TxnError("UNSUPPORTED_OPERATION", "工程目录不可用，不能使用批量事务")
+
+        async def notify(method, params):
+            await link.notify(method, params)
+
+        svc = TransactionService(root, project_dir(root), editor=EditorFs(link), notify=notify,
+                                 blobs=getattr(link, "blobs", None))
+        link.txn = svc
+    return svc
+
+
 class TransactionService:
     def __init__(self, project_root: str, data_dir: Path, *, editor=None, notify=None, blobs: BlobStore | None = None,
                  fault=None):
@@ -197,16 +216,23 @@ class TransactionService:
             txn["message"] = message[:2000]
         self._save(txn)
         if self.notify is not None:
-            params = {"session_id": txn["session_id"], "txn_id": txn["txn_id"], "state": state,
-                      "files": [self._public(f) for f in txn["files"]]}
-            if txn.get("message"):
-                params["message"] = txn["message"]
-            if state == "RECOVERY_REQUIRED" and txn.get("recovery"):
-                params["recovery"] = txn["recovery"]
             try:
-                await self.notify("txn.state", params)
+                await self.notify("txn.state", self.state_params(txn))
             except Exception:
-                pass    # the record on disk is what counts; the Dock re-reads it
+                pass    # the record on disk is what counts; it is re-sent when the editor reconnects
+
+    def state_params(self, txn: dict) -> dict:
+        params = {"session_id": txn["session_id"], "txn_id": txn["txn_id"], "state": txn["state"],
+                  "files": [self._public(f) for f in txn["files"]]}
+        if txn.get("message"):
+            params["message"] = txn["message"]
+        if txn["state"] == "RECOVERY_REQUIRED" and txn.get("recovery"):
+            params["recovery"] = txn["recovery"]
+        return params
+
+    def needing_recovery(self) -> list[dict]:
+        """Transactions waiting for the developer's txn.restore (shown again whenever the editor connects)."""
+        return [t for t in (self.load(i) for i in self.blocking()) if t["state"] == "RECOVERY_REQUIRED"]
 
     @staticmethod
     def _public(f: dict) -> dict:
@@ -218,8 +244,10 @@ class TransactionService:
         return hashlib.sha256(json.dumps(canon).encode("utf-8")).hexdigest()
 
     # ---- prepare -------------------------------------------------------------------------------------
-    async def prepare(self, session_id: str, title: str, files: dict[str, bytes], *, plan_id=None, plan_step=None) -> dict:
-        """files: res:// path -> the new content. Returns the txn.proposed params (state PREVIEWED)."""
+    async def prepare(self, session_id: str, title: str, files: dict[str, bytes], *, plan_id=None, plan_step=None,
+                      step_id: str | None = None, announce: bool = True) -> dict:
+        """files: res:// path -> the new content. Returns the txn.proposed params (state PREVIEWED).
+        step_id: the change group this transaction carries out. announce=False: the caller sends txn.proposed."""
         if not files or len(files) > MAX_FILES:
             raise TxnError("INVALID_ARGUMENT", f"一个事务包含 1 到 {MAX_FILES} 个文件")
         for p in files:
@@ -234,6 +262,8 @@ class TransactionService:
         txn = {"txn_id": txn_id, "session_id": session_id, "title": title[:200], "state": "PREPARED", "files": []}
         if plan_id:
             txn.update(plan_id=plan_id, plan_step=plan_step)
+        if step_id:
+            txn["step_id"] = step_id
         self._save(txn)
         for p, data in sorted(files.items()):
             before = self._read(p)
@@ -251,13 +281,18 @@ class TransactionService:
         txn["state"] = "STAGED"
         txn["candidate_sha256"] = self.candidate_sha(txn["files"])
         await self._state(txn, "PREVIEWED")
-        out = {"session_id": session_id, "txn_id": txn_id, "title": txn["title"],
-               "files": [self._public(f) for f in txn["files"]]}
-        if plan_id:
-            out.update(plan_id=plan_id, plan_step=plan_step)
-        if self.notify is not None:
+        out = self.proposed(txn)
+        if self.notify is not None and announce:
             await self.notify("txn.proposed", out)
-        return {**out, "candidate_sha256": txn["candidate_sha256"]}
+        return out
+
+    def proposed(self, txn: dict) -> dict:
+        """The txn.proposed params of a transaction (also re-sent when the editor reconnects)."""
+        out = {"session_id": txn["session_id"], "txn_id": txn["txn_id"], "title": txn["title"],
+               "candidate_sha256": txn["candidate_sha256"], "files": [self._public(f) for f in txn["files"]]}
+        if txn.get("plan_id"):
+            out.update(plan_id=txn["plan_id"], plan_step=txn["plan_step"])
+        return out
 
     def _diff(self, path: str, before: bytes | None, after: bytes) -> dict | None:
         try:

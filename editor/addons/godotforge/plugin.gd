@@ -82,6 +82,10 @@ func _enter_tree() -> void:
 	dock.plan_card.reject_requested.connect(func(plan_id): _plan_request("plan.reject", plan_id, {}))
 	dock.autonomy.level_changed.connect(_on_autonomy_changed)
 	dock.card.diff_requested.connect(_show_diff)
+	dock.txn_card.approve_requested.connect(func(txn_id, sha): _txn_request("txn.approve", txn_id, {"candidate_sha256": sha}))
+	dock.txn_card.discard_requested.connect(func(txn_id): _txn_request("txn.discard", txn_id, {}))
+	dock.txn_card.restore_requested.connect(func(txn_id, action): _txn_request("txn.restore", txn_id, {"action": action}))
+	dock.txn_card.diff_requested.connect(_show_diff)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	diff_panel = DiffPanel.new()
 	add_control_to_bottom_panel(diff_panel, "AI 修改")
@@ -426,6 +430,15 @@ func _on_notification(method: String, params: Dictionary) -> void:
 					dock.note("提出了 %d 处修改，请在上方的修改组中审查；点“查看”看完整的 diff" % params.get("items", []).size())
 		"step.state":
 			dock.card.update_step(params)
+		"txn.proposed":
+			if params.has("plan_id"):
+				_adopt_waiting_session(params)
+			if dock.txn_card.show_txn(params):
+				dock.note("提出了 %d 个文件的批量修改，请在上方的批量修改中查看并批准" % params.get("files", []).size())
+		"txn.state":
+			dock.txn_card.update_txn(params)
+			if str(params.get("state", "")) == "RECOVERY_REQUIRED":
+				dock.note("有一次批量修改需要你决定如何恢复（见上方的批量修改）", "orange")
 		"ask.question":
 			_adopt_waiting_session(params)
 			if dock.question_card.state() != "WAITING" or dock.question_card.question_id() != str(params.get("question_id", "")):
@@ -615,6 +628,29 @@ func _step_request(method: String, step_id: String, extra: Dictionary) -> void:
 		else:
 			dock.card.set_busy(false)
 			dock.note("操作失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
+
+
+## Batch-transaction decisions from the Dock card (control plane: origin ui).
+func _txn_request(method: String, txn_id: String, extra: Dictionary) -> void:
+	if not ipc.is_open():
+		dock.note("Runtime 未连接，无法处理批量修改", "orange")
+		dock.txn_card.set_busy(false)
+		return
+	var params := {"session_id": str(dock.txn_card.txn.get("session_id", "")), "txn_id": txn_id,
+		"origin": {"kind": "ui", "widget": "txn_card", "action": method.trim_prefix("txn.")}}
+	params.merge(extra)
+	ipc.request(method, params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			var r: Dictionary = msg["result"]
+			dock.txn_card.update_txn(r)
+			var st := str(r.get("state", ""))
+			var text := {"COMMITTED": "批量修改已提交", "DISCARDED": "已丢弃批量修改", "ROLLED_BACK": "批量修改没有提交，已恢复原样",
+				"CONFLICTED": "内容已经变化，批量修改没有提交", "RECOVERY_REQUIRED": "批量修改中断，需要你决定如何恢复"}.get(st, st)
+			dock.note(text + ("：" + str(r["message"]) if r.has("message") else ""), "gray" if st in ["COMMITTED", "DISCARDED"] else "orange")
+		else:
+			dock.txn_card.set_busy(false)
+			dock.note("没有提交：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 

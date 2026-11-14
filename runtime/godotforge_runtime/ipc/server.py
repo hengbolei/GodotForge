@@ -97,6 +97,7 @@ class Runtime:
         self.links: dict[str, EditorLink] = {}
         self.selected_provider: dict[str, str] = {}   # editor instance -> provider id (survives reconnects)
         self.blobs = BlobStore()
+        self.background: set[asyncio.Task] = set()     # e.g. transaction recovery when an editor connects (M4)
 
     # ---- storage --------------------------------------------------------------
     def store_for(self, project_root: str) -> Store:
@@ -147,7 +148,11 @@ class Runtime:
             replayed = await link.attach(conn, resume.get("session_id"), int(resume.get("last_sequence") or 0))
             if replayed:
                 self.log.info("resumed session %s: replayed %d events", resume.get("session_id"), replayed)
-            # a restarted Runtime picks up the sessions that were waiting for the developer (A3-3)
+            # an interrupted batch commit is recovered (M4). In the background: it asks the editor to reload files,
+            # and the editor's answers are read only after this handshake. No commit can start before it is done
+            # (the TransactionService's commit lock, and the journal blocks commits until recovery).
+            self.background.add(asyncio.create_task(self._txn_on_connect(conn)))
+            # waiting sessions resume (A3-3)
             self._resume_waiting(conn)
             # whatever a session is waiting for is shown again (same id: the editor de-duplicates)
             for pending in list(link.waits.values()):
@@ -274,11 +279,63 @@ class Runtime:
                 method = "step.proposed"
                 params = {"session_id": sid, "step_id": id_, "title": s["title"], "items": [public_item(i) for i in s["items"]],
                           "undo_scope": undo_scope(s["items"]), **{k: s[k] for k in ("plan_id", "plan_step", "policy") if k in s}}
+                if s.get("track") == "batch":   # a batch transaction: its card is txn.proposed (M4)
+                    from ..txn import TxnError, service_for
+                    try:
+                        svc = service_for(conn.link)
+                        method, params = "txn.proposed", svc.proposed(svc.load(s["txn_id"]))
+                    except TxnError as e:
+                        self.log.warning("cannot resume batch step %s: %s", id_, e.message)
                 if s["state"] != "PROPOSED":   # decided while no Runtime was waiting for it
-                    future.set_result({"step_id": id_, "state": s["state"], "items": params["items"]})
+                    future.set_result({"step_id": id_, "state": s["state"], "items": [public_item(i) for i in s["items"]]})
             conn.link.waits[sid] = Pending(kind, id_, sid, method, params, future)
             self.log.info("resuming session %s: waiting for %s %s", sid, kind, id_)
             self.tasks[sid] = asyncio.create_task(self._run_session(conn.link, sid, cp["text"], cp["mode"], [], resume=cp))
+
+    async def _txn_decision(self, conn: EditorConnection, rid: str, method: str, params: dict) -> None:
+        """txn.approve / txn.discard / txn.restore (control plane). The transaction's change group (a step the
+        session may be waiting for) is finished from the outcome."""
+        from ..agent.suggest import StepService
+        from ..txn import TxnError, service_for
+        sid, txn_id = str(params.get("session_id", "")), str(params.get("txn_id", ""))
+        try:
+            service = service_for(conn.link)
+            txn = service.load(txn_id)
+            if txn["session_id"] != sid:
+                raise TxnError("INVALID_ARGUMENT", f"事务 {txn_id} 不属于会话 {sid}")
+            if method == "txn.approve":
+                result = await service.approve(txn_id, str(params.get("candidate_sha256", "")))
+            elif method == "txn.discard":
+                result = await service.discard(txn_id)
+            else:
+                result = await service.restore(txn_id, str(params.get("action", "")))
+        except TxnError as e:
+            await conn.respond_error(rid, e.code if e.code in _ERROR_CODES else "ENGINE_ERROR", e.message)
+            return
+        self.log.info("%s %s -> %s", method, txn_id, result["state"])
+        await conn.respond(rid, {k: result[k] for k in ("txn_id", "state", "message") if k in result})
+        step_id = txn.get("step_id")
+        if method == "txn.restore" or not step_id:
+            return
+        step = await StepService(conn.link).batch_decided(sid, step_id, result)
+        pending = conn.link.waits.get(sid)
+        if step is not None and pending is not None and pending.kind == "step" and pending.id == step_id and not pending.future.done():
+            pending.future.set_result(step)
+
+    async def _txn_on_connect(self, conn: EditorConnection) -> None:
+        """Interrupted commits are recovered before anything else; transactions that need the developer's
+        decision are shown again (M4, R-04 / R-05)."""
+        from ..txn import TxnError, service_for
+        try:
+            service = service_for(conn.link)
+            for out in await service.recover():
+                self.log.warning("transaction %s recovered at start-up: %s", out["txn_id"], out["state"])
+            for txn in service.needing_recovery():
+                await conn.notify("txn.state", service.state_params(txn))
+        except Exception as e:     # never takes the connection down; the journal stays and blocks commits
+            self.log.warning("transaction recovery: %s", e)
+        finally:
+            self.background.discard(asyncio.current_task())
 
     @staticmethod
     def _root(conn: EditorConnection) -> str | None:
@@ -404,6 +461,8 @@ class Runtime:
             await conn.respond(rid, result)
             if waiting and not pending.future.done() and method != "step.undo":
                 pending.future.set_result({**result, **({"reason": params["reason"]} if params.get("reason") else {})})
+        elif method in ("txn.approve", "txn.discard", "txn.restore"):
+            await self._txn_decision(conn, rid, method, params)
         elif method in ("plan.confirm", "plan.revise", "plan.reject"):
             sid, plan_id = str(params.get("session_id", "")), str(params.get("plan_id", ""))
             pending = conn.link.waits.get(sid)

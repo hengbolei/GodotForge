@@ -29,6 +29,10 @@ EDIT_RISKS = {"edit_script", "create_file", "scene_edit", "modify_project_godot"
 SCENE_TOOLS = {"node.add", "node.set_property", "node.reparent", "signal.connect", "script.attach", "resource.assign"}
 PROJECT_TOOLS = {"input.configure", "project_setting.set"}   # M3: written to project.godot at once
 PROJECT_GODOT = "res://project.godot"
+# Track selection (M4 step 6, DESIGN 9.1): a change group goes through a batch transaction (track B: candidate
+# workspace, one preview, atomic commit, recovery) when it is large; small groups stay in the editor (track A).
+BATCH_MIN_SCENES = 3
+BATCH_MIN_FILES = 6
 MOUSE_TEXT = {"left": "鼠标左键", "right": "鼠标右键", "middle": "鼠标中键"}
 
 
@@ -313,24 +317,87 @@ class ChangeGroupBuilder:
         return {"arguments": a, "summary": f"项目设置 {a['name']} = {_fmt(a['value'])}（project.godot）",
                 "proposed": {"kind": "project_setting", "name": a["name"], "old": old, "new": a["value"]}}
 
+    # -- track B: the files of a batch transaction ----------------------------------------------
+    async def _candidate_files(self, service) -> dict[str, bytes]:
+        """New content of every file the group changes: scripts from the virtual copy, scenes by the editor
+        (candidate.scene: the saved scene plus this group's scene operations, without opening it)."""
+        from ..txn import TxnError, candidate_scene
+        files: dict[str, bytes] = {}
+        scene_ops: dict[str, list] = {}
+        created: set[str] = set()
+        for i in self.items:
+            a = i["arguments"]
+            if i["tool"] in ("script.edit", "script.create"):
+                files[a["path"]] = self.virtual[a["path"]].encode("utf-8")
+            elif i["tool"] == "scene.create":
+                scene_ops.setdefault(a["path"], []).append({"tool": "scene.create", "arguments": a})
+                created.add(a["path"])
+            elif i["tool"] in SCENE_TOOLS:
+                scene_ops.setdefault(i["targets"][0], []).append({"tool": i["tool"], "arguments": a})
+        for scene, ops in scene_ops.items():
+            content = None if scene in created else service._read(scene)
+            if content is None and scene not in created:
+                raise TxnError("INVALID_ARGUMENT", f"场景不存在：{scene}")
+            files[scene], _ = await candidate_scene(self.conn, scene, content, ops)
+        return files
+
+    async def _batch(self, step: dict, extra: dict) -> dict | None:
+        """Prepare the transaction for a large group; None (and the group stays in the editor) when it cannot."""
+        from ..txn import TxnError, service_for
+        try:
+            service = service_for(self.conn)
+            files = await self._candidate_files(service)
+            return await service.prepare(self.session_id, step["title"], files, plan_id=extra.get("plan_id"),
+                                         plan_step=extra.get("plan_step"), step_id=step["step_id"], announce=False)
+        except (TxnError, ToolError) as e:
+            import logging
+            logging.getLogger("godotforge.txn").warning("batch transaction not prepared (%s: %s); applying in the editor",
+                                                        getattr(e, "code", getattr(e, "gf_code", "?")), getattr(e, "message", e))
+            return None
+
     # -- the group ---------------------------------------------------------------------------
     async def finalize(self, title: str, extra: dict | None = None, *, in_run: bool = False, notify: bool = True):
         """Store the change group and tell the editor; None if nothing was proposed.
         extra: plan_id / plan_step / policy (execute mode). in_run: the group belongs to a running
         execute-mode session, which gets the outcome as tool results (not as a history note).
-        notify=False returns (step, step.proposed params) for a caller that sends it itself."""
+        notify=False returns (step, params) for a caller that sends step["ask_method"] itself.
+        A large group (choose_track) becomes a batch transaction: txn.proposed instead of step.proposed."""
         if not self.items:
             return None
         step = {"step_id": f"step-{uuid.uuid4().hex[:10]}", "session_id": self.session_id, "state": "PROPOSED",
                 "title": title[:200] or "修改", "items": self.items, "undo": None, **(extra or {}),
                 **({"in_run": True} if in_run else {})}
-        self.conn.store.save_step(step)
         params = {"session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
                   "items": [public_item(i) for i in self.items], "undo_scope": undo_scope(self.items), **(extra or {})}
+        step["ask_method"] = "step.proposed"
+        if choose_track(self.items) == "batch":
+            proposed = await self._batch(step, extra or {})
+            if proposed is not None:
+                step.update(track="batch", txn_id=proposed["txn_id"], ask_method="txn.proposed")
+                params = proposed
+        self.conn.store.save_step(step)
         if not notify:
             return step, params
-        await self.conn.notify("step.proposed", params)
+        await self.conn.notify(step["ask_method"], params)
         return step
+
+
+def choose_track(items: list[dict]) -> str:
+    """"batch" for a group that changes BATCH_MIN_SCENES scenes or BATCH_MIN_FILES files, else "editor".
+    Always "editor" when the group writes project.godot (the editor keeps project settings in memory), attaches a
+    script created in the same group (it does not exist in the project before the commit) or changes a binary
+    scene (.scn: the candidate is built from text)."""
+    tools = {i["tool"] for i in items}
+    if tools & PROJECT_TOOLS:
+        return "editor"
+    created = {i["arguments"]["path"] for i in items if i["tool"] == "script.create"}
+    if any(i["tool"] == "script.attach" and i["arguments"].get("script_path") in created for i in items):
+        return "editor"
+    files = {t for i in items for t in i.get("targets", []) if t}
+    scenes = {t for t in files if t.endswith((".tscn", ".scn"))}
+    if any(s.endswith(".scn") for s in scenes):
+        return "editor"
+    return "batch" if len(scenes) >= BATCH_MIN_SCENES or len(files) >= BATCH_MIN_FILES else "editor"
 
 
 def public_item(item: dict) -> dict:
@@ -411,8 +478,34 @@ class StepService:
         await self.conn.notify("step.state", {"session_id": step["session_id"], **result})
         return result
 
+    # -- batch transactions (track B) ----------------------------------------------------------------
+    TXN_TO_STEP = {"COMMITTED": "APPLIED", "DISCARDED": "REJECTED", "CONFLICTED": "CONFLICTED",
+                   "ROLLED_BACK": "FAILED", "RECOVERY_REQUIRED": "FAILED"}
+
+    async def batch_decided(self, session_id: str, step_id: str, txn: dict) -> dict | None:
+        """The developer decided on a batch transaction (txn.approve / txn.discard): finish its change group.
+        None while the transaction is still open (blocked by unsaved files: the developer can approve again)."""
+        state = self.TXN_TO_STEP.get(txn["state"])
+        step = self.conn.store.step(step_id)
+        if state is None or step is None or step["session_id"] != session_id or step["state"] != "PROPOSED":
+            return None
+        step["state"] = state
+        for i in step["items"]:
+            i["status"] = "applied" if state == "APPLIED" else ("failed" if state in ("FAILED", "CONFLICTED") else i["status"])
+        message = txn.get("message", "")
+        if txn["state"] == "RECOVERY_REQUIRED":
+            message = f"批量提交中断，{message}"
+        verb = {"APPLIED": "已提交", "REJECTED": "被丢弃，没有应用", "CONFLICTED": "没有提交（内容已变化）",
+                "FAILED": "没有提交"}[state]
+        note = f"批量事务「{step['title']}」{verb}" + (f"：{message}" if message and state != "APPLIED" else "。")
+        if state == "APPLIED":
+            note += f"（{len({t for i in step['items'] for t in i.get('targets', [])})} 个文件已写入磁盘；编辑器已重新加载）"
+        return await self._finish(step, message if state != "APPLIED" else "", note)
+
     async def apply(self, session_id: str, step_id: str, exclude: list[str]) -> dict:
         step = self._load(session_id, step_id, "PROPOSED")
+        if step.get("track") == "batch":
+            raise StepError("INVALID_ARGUMENT", "这组修改是批量事务，请在事务卡片中批准或丢弃")
         chosen = [i for i in step["items"] if i["item_id"] not in exclude]
         for i in step["items"]:
             if i["item_id"] in exclude:
@@ -496,6 +589,8 @@ class StepService:
 
     async def undo(self, session_id: str, step_id: str) -> dict:
         step = self._load(session_id, step_id, "APPLIED")
+        if step.get("track") == "batch":
+            raise StepError("UNSUPPORTED_OPERATION", "批量事务已写入磁盘，不在编辑器的撤销历史中；请用版本控制或再次修改来还原")
         msg = await self._request("edit.undo", {"group_id": "grp-" + step_id[5:], "undo": step["undo"]})
         if "error" in msg:
             raise StepError(msg["error"].get("data", {}).get("gf_code", "ENGINE_ERROR"), msg["error"].get("message", ""))

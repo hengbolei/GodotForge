@@ -6,5 +6,7 @@
     {"name": "node.add", "arguments": {"parent_path": ".", "type": "Node2D", "name": "Marker"}}
   ]},
   {"tool_calls": [{"name": "lsp.diagnostics", "arguments": {"path": "res://m2_review/probe.gd"}}]},
-  {"text": "已提出 3 处修改：把 res://m2_review/probe.gd:3 的 hp 改为 10，新建辅助脚本，并添加 Marker 节点。请审查。", "chunk": 8}
+  {"text": "已提出 3 处修改：把 res://m2_review/probe.gd:3 的 hp 改为 10，新建辅助脚本，并添加 Marker 节点。请审查。", "chunk": 8},
+  {"tool_calls": [{"name": "node.add", "arguments": {"scene_path": "res://m2_review/batch_a.tscn", "parent_path": ".", "type": "Label", "name": "Score"}}, {"name": "node.add", "arguments": {"scene_path": "res://m2_review/batch_b.tscn", "parent_path": ".", "type": "Label", "name": "Score"}}, {"name": "node.add", "arguments": {"scene_path": "res://m2_review/batch_c.tscn", "parent_path": ".", "type": "Label", "name": "Score"}}]},
+  {"text": "三个场景都加了 Score 标签（批量修改，请批准）。"}
 ]

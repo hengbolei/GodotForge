@@ -55,6 +55,61 @@ func _buffer() -> String:
 	return ce.text if ce != null else FileAccess.get_file_as_string(PROBE)
 
 
+## M4 step 6: a change to three scenes becomes a batch transaction - the Dock shows the transaction card,
+## nothing is written before 批准并提交, then all three files are written at once and the open (clean)
+## scene is reloaded with the change.
+const BATCH := ["res://m2_review/batch_a.tscn", "res://m2_review/batch_b.tscn", "res://m2_review/batch_c.tscn"]
+
+
+func _batch(dock) -> void:
+	var tc = dock.txn_card
+	for path in BATCH:
+		var r := Node2D.new()
+		r.name = path.get_file().get_basename().capitalize().replace(" ", "")
+		var packed := PackedScene.new()
+		packed.pack(r)
+		r.free()
+		ResourceSaver.save(packed, path)
+		EditorInterface.get_resource_filesystem().update_file(path)
+	var before := {}
+	for path in BATCH:
+		before[path] = FileAccess.get_file_as_string(path)
+	EditorInterface.open_scene_from_path(BATCH[0])         # open and clean: reloaded after the commit
+	EditorInterface.open_scene_from_path(SCENE)
+	plugin.context_push_now()
+	dock.submit("给三个场景都加一个 Score 标签")
+	var ok: bool = await _wait(func(): return tc.visible and tc.state() == "PREVIEWED", 20.0)
+	_check("a change to three scenes is shown as one batch transaction (not a change group)",
+		ok and tc.txn.get("files", []).size() == 3 and tc.button_texts().has("approve") and tc.button_texts().has("discard"),
+		tc.txn)
+	var unchanged := true
+	for path in BATCH:
+		unchanged = unchanged and FileAccess.get_file_as_string(path) == before[path]
+	_check("nothing is written before the approval", unchanged)
+	_check("批准并提交 pressed", tc.press("approve"))
+	ok = await _wait(func(): return tc.state() == "COMMITTED", 20.0)
+	var written := true
+	for path in BATCH:
+		var text := FileAccess.get_file_as_string(path)
+		written = written and text.contains("[node name=\"Score\" type=\"Label\" parent=\".\"") and text.get_slice("\n", 0) == before[path].get_slice("\n", 0)
+	_check("committed: all three scenes written, each keeps its uid", ok and written, tc.txn.get("message", ""))
+	var reloaded: Node = null
+	for root in EditorInterface.get_open_scene_roots():
+		if root.scene_file_path == BATCH[0]:
+			reloaded = root
+	_check("the open scene was reloaded with the committed change", reloaded != null and reloaded.has_node("Score"))
+	# a transaction that needs recovery (as re-sent when the editor connects) shows the two decisions
+	plugin._on_notification("txn.state", {"session_id": "s0", "txn_id": "txn-recovery1", "state": "RECOVERY_REQUIRED",
+		"files": [{"path": BATCH[1], "op": "modify", "before_sha256": "a".repeat(64), "after_sha256": "b".repeat(64), "status": "failed"}],
+		"recovery": [{"path": BATCH[1], "reason": "提交之后又被修改过", "kept_copy": "txn/txn-recovery1/kept/m2_review/batch_b.tscn"}]})
+	_check("a transaction needing recovery shows 还原 / 保留现状", tc.state() == "RECOVERY_REQUIRED"
+		and tc.button_texts().has("restore") and tc.button_texts().has("keep_current"), tc.button_texts())
+	if BATCH[0] in Array(EditorInterface.get_open_scenes()):
+		EditorInterface.open_scene_from_path(BATCH[0])
+		EditorInterface.close_scene()
+	EditorInterface.open_scene_from_path(SCENE)
+
+
 func run() -> Dictionary:
 	var dock = plugin.dock
 	var card = dock.card
@@ -125,6 +180,8 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return card.state() == "UNDONE", 15.0)
 	_check("undone: buffer restored, new file deleted", ok and _buffer() == PROBE_TEXT and not FileAccess.file_exists(HELPER),
 		card.state())
+
+	await _batch(dock)
 
 	var all_ok := true
 	for c in checks:

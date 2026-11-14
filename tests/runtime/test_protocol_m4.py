@@ -110,7 +110,7 @@ def _flow():
     res_out = lambda rid, result: {"dir": "out", "msg": {"jsonrpc": "2.0", "id": rid, "result": result}}  # noqa: E731
     res_in = lambda rid, result: {"dir": "in", "msg": {"jsonrpc": "2.0", "id": rid, "result": result}}  # noqa: E731
     return [
-        out("txn.proposed", {"session_id": "s1", "txn_id": "txn-1", "title": "HUD", "files": [f]}),
+        out("txn.proposed", {"session_id": "s1", "txn_id": "txn-1", "title": "HUD", "candidate_sha256": H, "files": [f]}),
         req_in("e1", "txn.approve", {"session_id": "s1", "txn_id": "txn-1", "origin": UI, "candidate_sha256": H}),
         res_out("e1", {"txn_id": "txn-1", "state": "APPROVED"}),
         req_out("r1", "fs.status", {"paths": ["res://scenes/hud.tscn"]}),
