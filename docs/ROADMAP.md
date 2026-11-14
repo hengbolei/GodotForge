@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.2.6 |
+| 文档版本 | v0.2.7 |
 | 编制日期 | 2026-11-11（Asia/Shanghai） |
 | 状态 | 待评审；规划文档，所有里程碑与工作项均未开始 |
 | 关联文档 | [DESIGN.md](DESIGN.md) · [GODOT.md](design/GODOT.md) · [AGENT.md](design/AGENT.md) · [PROTOCOL.md](design/PROTOCOL.md) · [PERIPHERALS.md](design/PERIPHERALS.md) |
@@ -122,9 +122,9 @@ flowchart LR
 | G3-1 | QuestionCard、计划确认视图、模式切换 | 交互卡片 | I3-1 | 已完成（问题卡片、计划卡片、“执行”模式） |
 | G3-2 | 步骤操作（应用、拒绝、跳过、接手、撤销）与开发者修改检测 | 步骤控制 | G2-4 | 已完成（步骤操作含“跳过”；步骤之间的开发者修改检测） |
 | G3-3 | 自主度设置 UI（项目级 / 用户级） | 设置页 | I3-2 | 已完成（Dock 中的 ⚙ 面板） |
-| G4-1 | 批量事务预览、批准、恢复 UI | 事务 UI | I4-1 | 未开始 |
-| G4-2 | 外发确认、外发内容查看、预算与费用显示 | 隐私与费用 UI | I4-1 | 未开始 |
-| G4-3 | 事务提交后的资源刷新与场景重载 | 同步模块 | G4-1 | 未开始 |
+| G4-1 | 批量事务预览、批准、恢复 UI | 事务 UI | I4-1 | 已完成 |
+| G4-2 | 外发确认、外发内容查看、预算与费用显示 | 隐私与费用 UI | I4-1 | 已完成 |
+| G4-3 | 事务提交后的资源刷新与场景重载 | 同步模块 | G4-1 | 已完成 |
 | G5-1 | 编辑器内运行（播放接口）与验证结果展示 | 验证 UI | I5-1 | 未开始 |
 | G6-1 | DebuggerBridge（`EditorDebuggerPlugin`） | 运行时通道 | I6-1、P5-2 | 未开始 |
 | G6-2 | 运行时面板：属性采样曲线、截图、临时调参写回确认 | 运行时 UI | G6-1 | 未开始 |
@@ -150,8 +150,8 @@ flowchart LR
 | I2-3 | `blob.get` 大载荷分块（M1 遗留） | 协议扩展 | I1-1 | 已完成 |
 | I3-1 | ask.* / plan / task.set_mode / 会话恢复（resume） | Schema + 夹具 | I1-1 | 已完成（plan / ask / step.skip；恢复靠重发等待中的卡片，不另设方法；不设 task.set_mode，模式随 task.start 传递） |
 | I3-2 | policy.* 消息 | Schema + 夹具 | I1-1 | 已完成（policy.get / policy.update 增加自主度） |
-| I4-1 | txn.* / egress.* / exec.*；控制面隔离规则与测试 | Schema + 隔离测试 | I1-1 | 未开始 |
-| I4-2 | 错误码全集与幂等规则定稿 | PROTOCOL 第 8 节定稿 | — | 未开始 |
+| I4-1 | txn.* / egress.* / exec.*；控制面隔离规则与测试 | Schema + 隔离测试 | I1-1 | 已调整（`exec.*` 随运行验证移至 M5；其余已完成） |
+| I4-2 | 错误码全集与幂等规则定稿 | PROTOCOL 第 8 节定稿 | — | 已完成 |
 | I5-1 | validate.* / game.run / game.stop；验证报告格式 | Schema + 夹具 | I1-1 | 未开始 |
 | I6-1 | 编辑器 ↔ 游戏 probe 消息（`godotforge:` 前缀） | 消息规范 | — | 未开始 |
 | I7-1 | 触点来源字段（`origin`）与触点上下文载荷 | Schema 次版本 | I1-1 | 未开始 |
@@ -177,9 +177,9 @@ flowchart LR
 | A3-1 | AgentLoop v1：执行模式、计划、步骤状态机、按模式的工具清单 | Agent 循环 | A2-1 | 已完成（执行模式、计划与步骤、提问等待、按步骤的修改组、计划范围） |
 | A3-2 | PolicyEngine v1：判定流水线、关键点、自主度、配置合并；表驱动测试 | 策略引擎 | A3-1 | 已完成（判定流水线、硬性规则、配置合并；1,080 组合的表驱动测试） |
 | A3-3 | 会话持久化与恢复；项目记忆 `GODOTFORGE.md`；PromptBuilder | 会话模块 | A3-1 | 已完成（等待中的会话在 Runtime / 编辑器重启后继续；GODOTFORGE.md 进入系统提示） |
-| A4-1 | TransactionService：候选区（git worktree / 复制）、快照、journal、原子替换、恢复 | 事务服务 | P4-1 | 未开始 |
-| A4-2 | 权限与路径策略；攻击夹具 | 安全模块 | A3-2 | 未开始 |
-| A4-3 | 外发策略完整版（deny / redact / allow）、BudgetMeter、审计 | 隐私与审计 | A1-4 | 未开始 |
+| A4-1 | TransactionService：候选区（git worktree / 复制）、快照、journal、原子替换、恢复 | 事务服务 | P4-1 | 已完成（复制到独立目录；git worktree 未做） |
+| A4-2 | 权限与路径策略；攻击夹具 | 安全模块 | A3-2 | 已完成 |
+| A4-3 | 外发策略完整版（deny / redact / allow）、BudgetMeter、审计 | 隐私与审计 | A1-4 | 已完成 |
 | A5-1 | ValidationRunner：headless 进程、Job Object、超时、报告解析 | 验证 Runner | P5-1 | 未开始 |
 | A5-2 | 修复流程（CP-REPAIR）与验收条件保护 | 修复模块 | A5-1 | 未开始 |
 | A6-1 | 运行时工具（runtime.*）与视觉输入 | 运行时工具 | I6-1 | 未开始 |
@@ -200,7 +200,7 @@ flowchart LR
 | P1-2 | Fake Provider | 测试工具 | A1-2 | 已完成 |
 | P1-3 | 评测任务集 v1（只读理解类 ≥ 10 个）与评估器 | `benchmarks/` | — | 已完成（12 个任务；DeepSeek 12/12，本地 Qwen3.5-4B 14/24） |
 | P3-1 | 评测任务集 v2：执行类任务，标注应询问点，模拟开发者 | 评测集 v2 | P1-3 | 已完成（6 题、6 个询问点、脚本化开发者；DeepSeek 漏问率 25% / 多问率 55%） |
-| P4-1 | Godot 工具脚本（候选区场景操作） | `tools/godot_executor/` | G0-1 | 未开始 |
+| P4-1 | Godot 工具脚本（候选区场景操作） | `tools/godot_executor/` | G0-1 | 已调整（在编辑器进程中执行：无头 Godot 加载场景会运行工程脚本；见 docs/m4 5.5） |
 | P5-1 | 测试驱动器 `runner.gd`：固定帧率与种子、真实输入注入、断言报告 | `tools/test_runner/` | G0-1 | 未开始 |
 | P5-2 | 调试探针最小版：注入方式 ADR、断言结果回传 | 探针 v0 | G0-3 | 未开始 |
 | P6-1 | 调试探针完整版：inspect / sample / inject_input / capture / set_temp；导出排除插件 | 探针 v1 | P5-2 | 未开始 |
@@ -355,7 +355,7 @@ flowchart LR
 | M1 行走骨架 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m1/README.md](m1/README.md) 4.7（证据）与 5（遗留项转入 M2）；`scripts/ci.ps1 -Models` 全部通过 |
 | M2 原生编辑 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m2/README.md](m2/README.md) 5.8（证据）与 6（遗留项）；S-02 真实编辑器实测（`scripts/m2_s02.ps1`，DeepSeek 与本地模型）；建议模式评测 suggest_v1：DeepSeek 24/24、本地 8/8；`scripts/ci.ps1 -Models` 全部通过 |
 | M3 协作式 Agent | 已完成 | 2026-11-12 | 2026-11-13 | [docs/m3/README.md](m3/README.md) 5.8（证据）与 6（遗留项）；S-03 / S-04 真实编辑器实测（DeepSeek）；等待中重启 Runtime 与编辑器；执行评测 v2（DeepSeek 漏问率 25% / 多问率 55%）；`scripts/ci.ps1 -Models` 25 步全部通过 |
-| M4 安全与事务底座 | 进行中 | 2026-11-13 | | 见 [docs/m4/README.md](m4/README.md)；候选区复制到独立目录、跨场景修改自动打开目标场景、做基础脱敏、预算按金额（无价格按 token） |
+| M4 安全与事务底座 | 已完成 | 2026-11-13 | 2026-11-14 | [docs/m4/README.md](m4/README.md) 5.8（证据与遗留项）；R-01~R-08、R-12 故障注入与攻击夹具，R-11 控制面隔离，A-10 两种网络监测下实测（DeepSeek），预算停止实测；`scripts/ci.ps1 -Models` 28 步全部通过 |
 | M5 验证闭环 | 未开始 | | | |
 | M6 运行时感知 | 未开始 | | | |
 | M7 全面编辑器触点 | 未开始 | | | |
@@ -374,6 +374,7 @@ flowchart LR
 | 2026-11-11 | v0.2.0 | 改为四轨道（G / I / A / P）组织：新增轨道协作规则、里程碑 × 轨道矩阵、分轨工作项表（含依赖与状态）；里程碑详情改为集成视角 |
 | 2026-11-12 | v0.2.1 | 登记 M0 完成；本地 Provider 实测移至 M1 |
 | 2026-11-12 | v0.2.2 | 登记 M1 完成（退出标准全部满足）；M1 遗留项转入 M2：LspClient（A2-3）、上下文选择 v1（A2-4）、`blob.get`（I2-3）、`debug.*` 只在测试构建可用（G2-1） |
+| 2026-11-14 | v0.2.7 | 登记 M4 完成（退出标准全部满足）；候选区场景操作改在编辑器进程中执行（P4-1 已调整）；`exec.*` 移至 M5；轨道 B 挂载新建脚本、批量事务提交后撤销、审计查看界面转入后续里程碑（见 [docs/m4/README.md](m4/README.md) 5.8） |
 | 2026-11-13 | v0.2.6 | M4 开始：候选区复制到独立目录；跨场景修改自动打开目标场景；外发做基础脱敏；预算按金额（无价格按 token）（见 [docs/m4/README.md](m4/README.md)） |
 | 2026-11-13 | v0.2.5 | 登记 M3 完成（退出标准全部满足）；跨场景修改、多问率改进、LSP 符号查询、预算计量、autoload 修改转入后续里程碑（见 [docs/m3/README.md](m3/README.md) 6） |
 | 2026-11-12 | v0.2.4 | M3 开始：计划内修改默认每步确认；`input.configure` / `project_setting.set` 放进 M3；评测 v2 用脚本化开发者（见 [docs/m3/README.md](m3/README.md)） |

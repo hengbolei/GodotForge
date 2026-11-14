@@ -366,6 +366,13 @@ class Runtime:
         if method in self.CONTROL_PLANE and params.get("origin", {}).get("kind") != "ui":
             await conn.respond_error(rid, "POLICY_DENIED", f"{method} must originate from the UI")
             return
+        # R-07 (M4): a request whose parameters do not match its schema is refused before any handler runs
+        spec = schemas.registry()["methods"].get(method)
+        if spec is not None and spec.get("direction") == "editor_to_runtime" and spec.get("params"):
+            problems = schemas.errors(spec["params"], params) if isinstance(params, dict) else ["params must be an object"]
+            if problems:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"{method}: " + "; ".join(problems[:3]))
+                return
         if method in self.CONTROL_PLANE and self._root(conn):
             # audit (A4-3): the developer's decisions - ids and choices; free text only as a short summary
             from .. import egress

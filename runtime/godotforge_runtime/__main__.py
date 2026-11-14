@@ -28,6 +28,10 @@ def main() -> int:
         action = "set" if args.set else "delete" if args.delete else "list"
         return credentials.cli(action, args.set or args.delete)
     try:
+        import os
+        if os.environ.get("GODOTFORGE_NET_AUDIT"):   # acceptance runs only (M4 A-10): record every network attempt
+            from .netaudit import install
+            install(os.environ["GODOTFORGE_NET_AUDIT"])
         return asyncio.run(amain(args.mode, args.instance, args.report, args.repeat, args.project, args.parent_pid))
     except KeyboardInterrupt:
         return 130
