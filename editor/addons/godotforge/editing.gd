@@ -41,11 +41,17 @@ func apply(ops: Array, label: String) -> Dictionary:
 		if not v["ok"]:
 			return _fail(i, ops[i], v)
 	var done: Array = []
+	var scenes := {"original": _active_path(), "opened": []}
 	for i in ops.size():
-		var res: Dictionary = await _perform(str(ops[i]["tool"]), ops[i]["arguments"], label)
+		var res: Dictionary = await _perform(str(ops[i]["tool"]), ops[i]["arguments"], label, scenes)
 		if not res["ok"]:
 			for j in range(done.size() - 1, -1, -1):
 				done[j]["rollback"].call()
+			for sp in scenes["opened"]:   # opened only for this group: its changes are rolled back, close it again
+				EditorInterface.open_scene_from_path(sp)
+				if _active_path() == sp:
+					EditorInterface.close_scene()
+			_restore_active(scenes["original"])
 			return _fail(i, ops[i], res)
 		done.append(res)
 	var undo := {"scene_actions": [], "scripts": [], "file_ops": []}
@@ -56,15 +62,27 @@ func apply(ops: Array, label: String) -> Dictionary:
 	if not settings.is_empty():
 		var after := FileAccess.get_sha256(PROJECT_GODOT)
 		undo["project_settings"] = settings.map(func(s): return {"name": s["name"], "before": s["before"], "after_sha256": after})
-	var recorders := done.filter(func(d): return d.has("record"))
-	if not recorders.is_empty():
-		var root := EditorInterface.get_edited_scene_root()
-		var ur: EditorUndoRedoManager = ex.plugin.get_undo_redo()
+	# one Undo action per scene, recorded in that scene's history (the scene is made current for it)
+	var order: Array = []
+	var by_scene := {}
+	for d in done:
+		if d.has("record"):
+			var sp: String = d["scene_root"].scene_file_path
+			if not by_scene.has(sp):
+				order.append(sp)
+				by_scene[sp] = []
+			by_scene[sp].append(d)
+	var ur: EditorUndoRedoManager = ex.plugin.get_undo_redo()
+	for sp in order:
+		var root: Node = by_scene[sp][0]["scene_root"]
+		if EditorInterface.get_edited_scene_root() != root:
+			EditorInterface.open_scene_from_path(sp)
 		ur.create_action(label, UndoRedo.MERGE_DISABLE, root)
-		for d in recorders:
+		for d in by_scene[sp]:
 			d["record"].call(ur)
 		ur.commit_action(false)   # already applied: only record do / undo
-		undo["scene_actions"].append({"scene_path": root.scene_file_path, "undo_label": label})
+		undo["scene_actions"].append({"scene_path": sp, "undo_label": label})
+	_restore_active(scenes["original"])
 	for d in done:
 		if d.has("script"):
 			# several edits of one script in a group: keep the last state
@@ -78,14 +96,46 @@ func apply(ops: Array, label: String) -> Dictionary:
 		var r: Dictionary = done[i]["result"]
 		r["new_epoch"] = ex.epoch
 		results.append({"request_id": str(ops[i]["request_id"]), "tool": str(ops[i]["tool"]), "result": r})
-	return ex._ok({"results": results, "undo": undo})
+	var out := {"results": results, "undo": undo}
+	if not scenes["opened"].is_empty():
+		out["opened_scenes"] = scenes["opened"]
+	return ex._ok(out)
+
+
+func _active_path() -> String:
+	var root := EditorInterface.get_edited_scene_root()
+	return root.scene_file_path if root != null else ""
+
+
+## Back to the scene the developer was working in (cross-scene groups switch scenes while applying).
+func _restore_active(original: String) -> void:
+	if not original.is_empty() and _active_path() != original and original in Array(EditorInterface.get_open_scenes()):
+		EditorInterface.open_scene_from_path(original)
+
+
+## The scene a scene tool changes, made current in the editor: opened (or switched to) when it is not.
+func _edit_scene(a: Dictionary, scenes: Dictionary) -> Node:
+	var target := str(a.get("scene_path", ""))
+	var root := EditorInterface.get_edited_scene_root()
+	if target.is_empty() or (root != null and root.scene_file_path == target):
+		return root
+	var was_open := target in Array(EditorInterface.get_open_scenes())
+	EditorInterface.open_scene_from_path(target)
+	root = EditorInterface.get_edited_scene_root()
+	if root == null or root.scene_file_path != target:
+		return null
+	if not was_open:
+		scenes["opened"].append(target)
+	return root
 
 
 ## Undo an applied group: each part only if it is still exactly as the group left it.
 func undo(info: Dictionary) -> Dictionary:
 	var parts: Array = []
+	var original := _active_path()
 	for a in info.get("scene_actions", []):
 		parts.append(_undo_scene(str(a["scene_path"]), str(a["undo_label"])))
+	_restore_active(original)
 	for s in info.get("scripts", []):
 		parts.append(_undo_script(str(s["path"]), str(s["after_sha256"])))
 	for f in info.get("file_ops", []):
@@ -164,13 +214,17 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 	if tool in SCENE_TOOLS:
 		var root := EditorInterface.get_edited_scene_root()
 		var sp := str(a.get("scene_path", ""))
-		if root == null:
-			return ex._err("INVALID_ARGUMENT", "没有打开的场景")
-		if not sp.is_empty() and sp != root.scene_file_path:
-			return ex._err("UNSUPPORTED_OPERATION", "%s 不是编辑器中当前的场景；请先切换到它" % sp)
-		var scene_why := "" if root.scene_file_path.is_empty() else Paths.check_on_disk(root.scene_file_path, true)
+		if root == null and sp.is_empty():
+			return ex._err("INVALID_ARGUMENT", "没有打开的场景；请用 scene_path 指明要修改的场景")
+		var target := sp if not sp.is_empty() else root.scene_file_path
+		var scene_why := "" if target.is_empty() else Paths.check_on_disk(target, true)
 		if not scene_why.is_empty():
-			return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [root.scene_file_path, scene_why])
+			return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [target, scene_why])
+		# another scene (M4): opened when the group is performed; it must exist, or be created earlier in the group
+		var active := root.scene_file_path if root != null else ""
+		if target != active and not (target in Array(EditorInterface.get_open_scenes()) or creating.has(target)
+				or (target.get_extension().to_lower() in ["tscn", "scn"] and ResourceLoader.exists(target))):
+			return ex._err("INVALID_ARGUMENT", "场景不存在：%s" % target)
 	match tool:
 		"script.edit":
 			var path := str(a.get("path", ""))
@@ -255,7 +309,7 @@ static func _res_ok(path: String) -> bool:
 
 
 # ---- 2. perform (each returns result + rollback; scene ops also a recorder) ---------------
-func _perform(tool: String, a: Dictionary, label: String) -> Dictionary:
+func _perform(tool: String, a: Dictionary, label: String, scenes: Dictionary) -> Dictionary:
 	match tool:
 		"script.edit":
 			return await _script_edit(a)
@@ -267,21 +321,28 @@ func _perform(tool: String, a: Dictionary, label: String) -> Dictionary:
 			return _input_configure(a)
 		"project_setting.set":
 			return _project_setting_set(a)
-	var root := EditorInterface.get_edited_scene_root()
+	var root := _edit_scene(a, scenes)
+	if root == null:
+		return ex._err("ENGINE_ERROR", "无法在编辑器中打开场景 %s" % str(a.get("scene_path", "")))
+	var res: Dictionary
 	match tool:
 		"node.add":
-			return _node_add(root, a, label)
+			res = _node_add(root, a, label)
 		"node.set_property":
-			return _set_property(root, a, label)
+			res = _set_property(root, a, label)
 		"node.reparent":
-			return _reparent(root, a, label)
+			res = _reparent(root, a, label)
 		"signal.connect":
-			return _signal_connect(root, a, label)
+			res = _signal_connect(root, a, label)
 		"script.attach":
-			return _script_attach(root, a, label)
+			res = _script_attach(root, a, label)
 		"resource.assign":
-			return _resource_assign(root, a, label)
-	return ex._err("UNSUPPORTED_OPERATION", tool)
+			res = _resource_assign(root, a, label)
+		_:
+			return ex._err("UNSUPPORTED_OPERATION", tool)
+	if res.get("ok", false):
+		res["scene_root"] = root
+	return res
 
 
 # ---- project.godot (M3) ------------------------------------------------------------------

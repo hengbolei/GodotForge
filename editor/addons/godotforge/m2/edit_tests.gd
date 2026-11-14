@@ -105,6 +105,112 @@ func _path_policy(ex) -> void:
 	DirAccess.remove_absolute(outside)
 
 
+## M4 step 3: a change group may change scenes other than the active one. The editor opens each target
+## scene, records one Undo entry in each scene's own history, and switches back to the developer's scene.
+const OTHER := "res://scenes/m4_other.tscn"
+const OTHER2 := "res://scenes/m4_other2.tscn"
+const FRESH := "res://scenes/m4_fresh.tscn"
+
+
+func _save_scene(path: String, root_name: String) -> void:
+	var r := Node2D.new()
+	r.name = root_name
+	var packed := PackedScene.new()
+	packed.pack(r)
+	r.free()
+	ResourceSaver.save(packed, path)
+	EditorInterface.get_resource_filesystem().update_file(path)
+
+
+func _open() -> Array:
+	return Array(EditorInterface.get_open_scenes())
+
+
+func _cross_scene(ex) -> void:
+	_save_scene(OTHER, "Other")
+	_save_scene(OTHER2, "Other2")
+	var active := SCENE
+	if _open().find(active) < 0 or EditorInterface.get_edited_scene_root().scene_file_path != active:
+		EditorInterface.open_scene_from_path(active)
+
+	# reading another scene does not switch or open anything
+	var r: Dictionary = ex.invoke({"tool": "scene.inspect", "arguments": {"scene_path": OTHER}})
+	_check("scene.inspect reads a scene that is not open, without opening it",
+		r.get("ok", false) and r["result"]["scene_path"] == OTHER and r["result"]["nodes"][0]["name"] == "Other"
+		and not OTHER in _open() and EditorInterface.get_edited_scene_root().scene_file_path == active, r)
+
+	# one group, two scenes
+	r = await ex.apply_group({"group_id": "grp-x-1", "step_id": "step-x-1", "undo_label": "AI: 跨场景",
+		"operations": [
+			{"request_id": "rx1", "tool": "node.add", "arguments": {"parent_path": ".", "type": "Node2D", "name": "Here"}},
+			{"request_id": "rx2", "tool": "node.add", "arguments": {"scene_path": OTHER, "parent_path": ".", "type": "Sprite2D", "name": "There"}},
+			{"request_id": "rx3", "tool": "node.set_property", "arguments": {"scene_path": OTHER, "node_path": "There", "property": "position",
+				"value": {"type": "Vector2", "x": 5, "y": 6}}}]})
+	var other_root: Node = null
+	for root in EditorInterface.get_open_scene_roots():
+		if root.scene_file_path == OTHER:
+			other_root = root
+	var actions: Array = r.get("result", {}).get("undo", {}).get("scene_actions", []) if r.get("ok", false) else []
+	_check("a group changing another scene opens it, applies there, and returns to the developer's scene",
+		r.get("ok", false) and r["result"].get("opened_scenes", []) == [OTHER] and other_root != null
+		and other_root.has_node("There") and other_root.get_node("There").position == Vector2(5, 6)
+		and EditorInterface.get_edited_scene_root().scene_file_path == active
+		and EditorInterface.get_edited_scene_root().has_node("Here"), r)
+	_check("one Undo entry per scene, each in that scene's own history",
+		actions.map(func(x): return x["scene_path"]) == [active, OTHER] and other_root != null
+		and _history_name(other_root) == "AI: 跨场景" and _history_name(EditorInterface.get_edited_scene_root()) == "AI: 跨场景", actions)
+
+	r = ex.undo_group({"group_id": "grp-x-1", "undo": r.get("result", {}).get("undo", {})})
+	var parts: Array = r.get("result", {}).get("parts", [])
+	_check("edit.undo undoes both scenes and stays in the developer's scene",
+		parts.size() == 2 and parts.all(func(p): return p["status"] == "undone") and other_root != null
+		and not other_root.has_node("There") and not EditorInterface.get_edited_scene_root().has_node("Here")
+		and EditorInterface.get_edited_scene_root().scene_file_path == active, parts)
+
+	# a failing group: the scene it opened is closed again, nothing changed
+	r = await ex.apply_group({"group_id": "grp-x-2", "step_id": "step-x-2", "undo_label": "AI: x",
+		"operations": [
+			{"request_id": "ry1", "tool": "node.add", "arguments": {"scene_path": OTHER2, "parent_path": ".", "type": "Node2D", "name": "A"}},
+			{"request_id": "ry2", "tool": "node.set_property", "arguments": {"scene_path": OTHER2, "node_path": "Missing", "property": "position",
+				"value": {"type": "Vector2", "x": 1, "y": 1}}}]})
+	_check("a failed cross-scene group rolls back, closes the scene it opened, keeps the developer's scene",
+		not r.get("ok", true) and not OTHER2 in _open() and EditorInterface.get_edited_scene_root().scene_file_path == active, r)
+
+	# create a scene and fill it in the same group
+	r = await ex.apply_group({"group_id": "grp-x-3", "step_id": "step-x-3", "undo_label": "AI: 新场景",
+		"operations": [
+			{"request_id": "rz1", "tool": "scene.create", "arguments": {"path": FRESH, "root_type": "Node2D", "root_name": "Fresh"}},
+			{"request_id": "rz2", "tool": "node.add", "arguments": {"scene_path": FRESH, "parent_path": ".", "type": "Label", "name": "Title"}}]})
+	var fresh_ok := false
+	for root in EditorInterface.get_open_scene_roots():
+		if root.scene_file_path == FRESH:
+			fresh_ok = root.has_node("Title")
+	_check("scene.create then a node in the new scene, one group", r.get("ok", false) and fresh_ok
+		and EditorInterface.get_edited_scene_root().scene_file_path == active, r)
+
+	# leave: close the test scenes (unsaved test changes are discarded)
+	for sp in [OTHER, OTHER2, FRESH]:
+		if sp in _open():
+			EditorInterface.open_scene_from_path(sp)
+			EditorInterface.close_scene()
+	_restore(active)
+
+
+func _restore(path: String) -> void:
+	if EditorInterface.get_edited_scene_root() == null or EditorInterface.get_edited_scene_root().scene_file_path != path:
+		EditorInterface.open_scene_from_path(path)
+
+
+## The latest Undo entry of a scene's own history (read with that scene current, then switch back).
+func _history_name(root: Node) -> String:
+	var back := EditorInterface.get_edited_scene_root().scene_file_path
+	EditorInterface.open_scene_from_path(root.scene_file_path)
+	var ur: EditorUndoRedoManager = plugin.get_undo_redo()
+	var name := ur.get_history_undo_redo(ur.get_object_history_id(EditorInterface.get_edited_scene_root())).get_current_action_name()
+	_restore(back)
+	return name
+
+
 func run() -> Dictionary:
 	await _setup()
 	var ex = plugin.executor
@@ -156,6 +262,7 @@ func run() -> Dictionary:
 			ce.undo()   # leave the buffer clean
 
 	await _path_policy(ex)
+	await _cross_scene(ex)
 
 	var all_ok := true
 	for c in checks:

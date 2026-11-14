@@ -136,6 +136,13 @@
     "exec_us": {
       "type": "integer",
       "minimum": 0
+    },
+    "opened_scenes": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.json#/$defs/ResPath"
+      },
+      "description": "scenes the group opened in the editor because a change targeted them (M4: cross-scene edits); they stay open, with the group's Undo entry. The developer's active scene is restored afterwards."
     }
   }
 }

@@ -8,7 +8,7 @@
   "properties": {
     "scene_path": {
       "$ref": "../common.json#/$defs/OptionalResPath",
-      "description": "res:// path of the scene; omit or '' for the active scene."
+      "description": "res:// path of the scene; omit or '' for the active scene. Another scene is read without switching the editor to it (from its open tab, or from disk)."
     }
   }
 }

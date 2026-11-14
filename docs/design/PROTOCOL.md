@@ -213,6 +213,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 - 编辑器先校验全部操作（参数、路径、`expected_sha256`、`old_text` 是否恰好出现一次、节点与类型）；任一不合法则什么也不做，错误的 `data.details` 给出 `operation_index` 与 `request_id`。
 - 全部合法后执行：每个受影响的场景一条 `EditorUndoRedoManager` 动作（名称即 `undo_label`，场景编辑器中一次 Ctrl+Z 撤销）；每个脚本在缓冲区中一次复合编辑（脚本编辑器中一次 Ctrl+Z 撤销）；新建文件经 FileOps 写入并在 `file_ops` 中回报前后 Hash。
 - 结果按操作顺序给出每个工具的结果（含实际 diff，`diff.kind` 与工具对应），以及撤销所需的信息 `undo: {scene_actions, scripts, file_ops}`。Runtime 保存它，`edit.undo` 时原样发回；编辑器只撤销仍保持应用后状态的部分，其余跳过并说明原因，绝不覆盖开发者的修改。
+- 跨场景（M4）：场景工具的 `scene_path` 可以是当前场景以外的场景（已存在，或同一组中先 `scene.create`）。编辑器应用时依次打开（或切换到）目标场景再修改，**每个场景在自己的 Undo 历史中各一条记录**（`scene_actions` 每个场景一项），完成后切回开发者原来的场景；为此新打开的场景列在结果的 `opened_scenes` 中，保持打开、修改未保存。组中途失败时回滚，并关闭为它新打开的场景。`scene.inspect` / `node.inspect` 读取其他场景时不切换编辑器：已打开的场景读其标签页中的内容（含未保存的修改），未打开的从磁盘加载后读取。
 - `script.edit` 用“旧文本 → 新文本”（旧文本必须恰好出现一次）而不是行号：模型数行号容易出错，旧文本既定位又自带校验。`expected_sha256` 由 Runtime 填写，模型不需要提供。
 
 ### 5.5 计划、提问与等待（M3）

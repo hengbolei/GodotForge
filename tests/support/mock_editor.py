@@ -15,6 +15,7 @@ from websockets.asyncio.client import connect
 
 from godotforge_runtime.agent.suggest import PROJECT_GODOT, event_text, setting_text
 
+ACTIVE = "res://scenes/player.tscn"
 MOCK_PROJECT_GODOT = 'config_version=5\n\n[application]\n\nconfig/name="Mock"\n\n[display]\n\nwindow/size/viewport_width=1152\n'
 
 
@@ -23,6 +24,8 @@ class MockEditor:
         self.data_dir, self.instance, self.project_root = data_dir, instance, project_root
         self.nodes = {".": {"name": "Player", "type": "CharacterBody2D", "props": {"position": {"type": "Vector2", "x": 0, "y": 0}}}}
         self.scripts: dict[str, str] = {PROJECT_GODOT: MOCK_PROJECT_GODOT}
+        self.other_scenes: dict[str, dict] = {}            # scene path -> nodes: scenes other than the active one (M4)
+        self.open_tabs: list[str] = [ACTIVE]               # scenes open in the editor
         self.errors: list[dict] = []
         self.current_script = None
         self.epoch = 0
@@ -166,6 +169,8 @@ class MockEditor:
     def _apply_group(self, p: dict) -> dict:
         import copy
         scripts_before, nodes_before = dict(self.scripts), copy.deepcopy(self.nodes)
+        others_before, tabs_before = copy.deepcopy(self.other_scenes), list(self.open_tabs)
+        touched: list[str] = []
         results, undo = [], {"scene_actions": [], "scripts": [], "file_ops": []}
         sha = lambda t: hashlib.sha256(t.encode()).hexdigest()  # noqa: E731
         for i, op in enumerate(p["operations"]):
@@ -201,15 +206,21 @@ class MockEditor:
                                                            "node.add", "node.set_property"):
                     res = self.scene_op(t, a)   # FixtureEditor: scene edits of an eval project, recorded, not simulated in depth
                 elif t in ("node.add", "node.set_property"):
+                    scene = a.get("scene_path") or ACTIVE
+                    if scene not in self.open_tabs:          # like editing.gd: open the target scene (M4)
+                        self._nodes_of(scene)
+                        self.open_tabs.append(scene)
+                    touched += [] if scene in touched else [scene]
                     res = self.execute(t, a)
-                    res["diff"] = ({"kind": "node_add", "scene_path": "res://scenes/player.tscn", "node_path": res["node_path"], "type": a["type"]}
+                    res["diff"] = ({"kind": "node_add", "scene_path": scene, "node_path": res["node_path"], "type": a["type"]}
                                    if t == "node.add" else
-                                   {"kind": "property", "scene_path": "res://scenes/player.tscn", "node_path": res["node_path"],
+                                   {"kind": "property", "scene_path": scene, "node_path": res["node_path"],
                                     "property": a["property"], "old": res["old"], "new": res["new"]})
                 else:
                     raise ValueError("UNSUPPORTED_OPERATION", t)
             except (ValueError, KeyError) as e:
                 self.scripts, self.nodes = scripts_before, nodes_before        # all or nothing
+                self.other_scenes, self.open_tabs = others_before, tabs_before
                 code, message = e.args if isinstance(e, ValueError) else ("INVALID_ARGUMENT", f"not found: {e}")
                 return {"error": {"code": -32000, "message": message, "data": {
                     "gf_code": code, "retryable": False, "details": {"operation_index": i, "request_id": op["request_id"]}}}}
@@ -217,25 +228,38 @@ class MockEditor:
         for s in undo.get("project_settings", []):
             s["after_sha256"] = sha(self.scripts[PROJECT_GODOT])
         scene_tools = ("node.", "signal.connect", "script.attach", "resource.assign")
-        if any(op["tool"].startswith(scene_tools) for op in p["operations"]):
-            undo["scene_actions"].append({"scene_path": getattr(self, "active_scene", "res://scenes/player.tscn"), "undo_label": p["undo_label"]})
+        for scene in touched:                           # one Undo entry per scene
+            undo["scene_actions"].append({"scene_path": scene, "undo_label": p["undo_label"]})
+        if not touched and any(op["tool"].startswith(scene_tools) for op in p["operations"]):
+            undo["scene_actions"].append({"scene_path": getattr(self, "active_scene", ACTIVE), "undo_label": p["undo_label"]})
+        opened = [s for s in self.open_tabs if s not in tabs_before]
         self.epoch += 1
         for r in results:
             r["result"]["new_epoch"] = self.epoch
         import copy as _c
         self._applied[p["group_id"]] = {"nodes_before": nodes_before, "nodes_after": _c.deepcopy(self.nodes),
+                                        "others_before": others_before, "others_after": _c.deepcopy(self.other_scenes),
                                         "scripts_before": scripts_before}
         self.executions += [(op["tool"], op["arguments"]) for op in p["operations"]]
-        return {"result": {"group_id": p["group_id"], "results": results, "undo": undo, "new_epoch": self.epoch}}
+        out = {"group_id": p["group_id"], "results": results, "undo": undo, "new_epoch": self.epoch}
+        if opened:
+            out["opened_scenes"] = opened
+        return {"result": out}
 
     def _undo_group(self, p: dict) -> dict:
         snap = self._applied.get(p["group_id"], {})
         sha = lambda t: hashlib.sha256(t.encode()).hexdigest()  # noqa: E731
         parts = []
         for a in p["undo"]["scene_actions"]:
-            ok = self.nodes == snap.get("nodes_after")
-            if ok:
-                self.nodes = snap["nodes_before"]
+            if a["scene_path"] == ACTIVE:
+                ok = self.nodes == snap.get("nodes_after")
+                if ok:
+                    self.nodes = snap["nodes_before"]
+            else:
+                s = a["scene_path"]
+                ok = self.other_scenes.get(s) == snap.get("others_after", {}).get(s)
+                if ok:
+                    self.other_scenes[s] = snap["others_before"][s]
             parts.append({"kind": "scene", "target": a["scene_path"], "status": "undone" if ok else "skipped",
                           **({} if ok else {"reason": "scene changed since"})})
         for s in p["undo"]["scripts"]:
@@ -301,19 +325,25 @@ class MockEditor:
 
     # ---- editor model ---------------------------------------------------------
     def context(self) -> dict:
-        return {"epoch": self.epoch, "active_scene": "res://scenes/player.tscn", "selection": [],
-                "open_scenes": ["res://scenes/player.tscn"], "current_script": self.current_script,
+        return {"epoch": self.epoch, "active_scene": ACTIVE, "selection": [],
+                "open_scenes": list(self.open_tabs), "current_script": self.current_script,
                 "recent_errors": self.errors[-5:]}
+
+    def _nodes_of(self, scene: str | None) -> dict:
+        if not scene or scene == ACTIVE:
+            return self.nodes
+        return self.other_scenes[scene]      # KeyError: no such scene -> INVALID_ARGUMENT
 
     def execute(self, tool: str, args: dict) -> dict:
         if tool == "editor.context":
             return self.context()
         if tool == "scene.inspect":
-            return {"scene_path": "res://scenes/player.tscn", "nodes": [
+            scene = args.get("scene_path") or ACTIVE
+            return {"scene_path": scene, "nodes": [
                 {"path": path, "name": n["name"], "type": n["type"], "owner_ok": True, "script": ""}
-                for path, n in self.nodes.items()]}
+                for path, n in self._nodes_of(scene).items()]}
         if tool == "node.inspect":
-            n = self.nodes[args["node_path"]]
+            n = self._nodes_of(args.get("scene_path"))[args["node_path"]]
             return {"node_path": args["node_path"], "type": n["type"],
                     "properties": {k: n["props"][k] for k in args["properties"] if k in n["props"]}}
         if tool == "script.read":
@@ -327,11 +357,11 @@ class MockEditor:
             return {"errors": self.errors[-args.get("limit", 20):]}
         if tool == "node.add":
             path = args["name"] if args["parent_path"] == "." else f"{args['parent_path']}/{args['name']}"
-            self.nodes[path] = {"name": args["name"], "type": args["type"], "props": {}}
+            self._nodes_of(args.get("scene_path"))[path] = {"name": args["name"], "type": args["type"], "props": {}}
             self.epoch += 1
             return {"node_path": path, "undo_label": "AI: node.add"}
         if tool == "node.set_property":
-            n = self.nodes[args["node_path"]]
+            n = self._nodes_of(args.get("scene_path"))[args["node_path"]]
             old = n["props"].get(args["property"])
             n["props"][args["property"]] = args["value"]
             self.epoch += 1

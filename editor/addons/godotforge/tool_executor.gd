@@ -199,12 +199,17 @@ func _script_read(args: Dictionary) -> Dictionary:
 # --- tools ---------------------------------------------------------------
 
 func _scene_inspect(args: Dictionary) -> Dictionary:
-	var root := _root_for(str(args.get("scene_path", "")))
-	if root == null:
-		return _err("INVALID_ARGUMENT", "scene is not the active edited scene: %s" % str(args.get("scene_path", "")))
+	var sp := str(args.get("scene_path", ""))
+	var got := _inspect_root(sp)
+	if got.has("error"):
+		return got["error"]
+	var root: Node = got["root"]
 	var nodes: Array = []
 	_walk(root, root, nodes)
-	return _ok({"scene_path": root.scene_file_path, "nodes": nodes})
+	var path := sp if not sp.is_empty() else root.scene_file_path
+	if got["temp"]:
+		root.free()
+	return _ok({"scene_path": path, "nodes": nodes})
 
 
 func _walk(root: Node, n: Node, out: Array) -> void:
@@ -221,17 +226,47 @@ func _walk(root: Node, n: Node, out: Array) -> void:
 
 
 func _node_inspect(args: Dictionary) -> Dictionary:
-	var root := _root_for(str(args.get("scene_path", "")))
-	if root == null:
-		return _err("INVALID_ARGUMENT", "scene is not the active edited scene")
+	var got := _inspect_root(str(args.get("scene_path", "")))
+	if got.has("error"):
+		return got["error"]
+	var root: Node = got["root"]
 	var node := root.get_node_or_null(NodePath(str(args.get("node_path", "."))))
+	var out: Dictionary
 	if node == null:
-		return _err("INVALID_ARGUMENT", "node not found: %s" % str(args.get("node_path", "")))
-	var props := {}
-	for p in args.get("properties", []):
-		if _has_property(node, str(p)):
-			props[str(p)] = _encode(node.get(str(p)))
-	return _ok({"node_path": str(root.get_path_to(node)), "type": node.get_class(), "properties": props})
+		out = _err("INVALID_ARGUMENT", "node not found: %s" % str(args.get("node_path", "")))
+	else:
+		var props := {}
+		for p in args.get("properties", []):
+			if _has_property(node, str(p)):
+				props[str(p)] = _encode(node.get(str(p)))
+		out = _ok({"node_path": str(root.get_path_to(node)), "type": node.get_class(), "properties": props})
+	if got["temp"]:
+		root.free()
+	return out
+
+
+## The scene to read (M4): the active scene, a scene open in another tab (its live tree, unsaved
+## changes included), or - without switching the editor - an instance loaded from disk and freed after.
+## {"root", "temp"} or {"error"}.
+func _inspect_root(scene_path: String) -> Dictionary:
+	var active := EditorInterface.get_edited_scene_root()
+	if scene_path.is_empty() or (active != null and active.scene_file_path == scene_path):
+		if active == null:
+			return {"error": _err("INVALID_ARGUMENT", "没有打开的场景；请用 scene_path 指明场景")}
+		return {"root": active, "temp": false}
+	var why: String = Editing.Paths.check_on_disk(scene_path)
+	if not why.is_empty():
+		return {"error": _err("PATH_OUTSIDE_PROJECT", "不能读取 %s：%s" % [scene_path, why])}
+	for r in EditorInterface.get_open_scene_roots():
+		if r != null and r.scene_file_path == scene_path:
+			return {"root": r, "temp": false}
+	if not scene_path.get_extension().to_lower() in ["tscn", "scn"] or not ResourceLoader.exists(scene_path):
+		return {"error": _err("INVALID_ARGUMENT", "场景不存在：%s" % scene_path)}
+	var packed := ResourceLoader.load(scene_path, "PackedScene") as PackedScene
+	var inst: Node = packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE) if packed != null else null
+	if inst == null:
+		return {"error": _err("ENGINE_ERROR", "无法加载场景：%s" % scene_path)}
+	return {"root": inst, "temp": true}
 
 
 func _scene_open(args: Dictionary) -> Dictionary:

@@ -12,7 +12,7 @@
   "properties": {
     "scene_path": {
       "$ref": "../common.json#/$defs/OptionalResPath",
-      "description": "res:// path of the scene; omit or '' for the active scene."
+      "description": "res:// path of the scene; omit or '' for the active scene. Another scene (existing, or created earlier in the same group) is opened in the editor automatically when the change is applied; each scene gets its own Undo entry."
     },
     "node_path": {
       "$ref": "../common.json#/$defs/NodePath"

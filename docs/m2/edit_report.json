@@ -82,9 +82,238 @@
       },
       "name": "a junction leading out of the project is refused (read and create); nothing written outside",
       "ok": true
+    },
+    {
+      "detail": {
+        "ok": true,
+        "result": {
+          "new_epoch": 5,
+          "nodes": [
+            {
+              "name": "Other",
+              "owner_ok": true,
+              "path": ".",
+              "script": "",
+              "type": "Node2D"
+            }
+          ],
+          "scene_path": "res://scenes/m4_other.tscn"
+        }
+      },
+      "name": "scene.inspect reads a scene that is not open, without opening it",
+      "ok": true
+    },
+    {
+      "detail": {
+        "ok": true,
+        "result": {
+          "group_id": "grp-x-1",
+          "new_epoch": 10,
+          "opened_scenes": [
+            "res://scenes/m4_other.tscn"
+          ],
+          "results": [
+            {
+              "request_id": "rx1",
+              "result": {
+                "diff": {
+                  "kind": "node_add",
+                  "node_path": "Here",
+                  "scene_path": "res://scenes/m2_undo.tscn",
+                  "type": "Node2D"
+                },
+                "new_epoch": 10,
+                "node_path": "Here",
+                "undo_label": "AI: 跨场景"
+              },
+              "tool": "node.add"
+            },
+            {
+              "request_id": "rx2",
+              "result": {
+                "diff": {
+                  "kind": "node_add",
+                  "node_path": "There",
+                  "scene_path": "res://scenes/m4_other.tscn",
+                  "type": "Sprite2D"
+                },
+                "new_epoch": 10,
+                "node_path": "There",
+                "undo_label": "AI: 跨场景"
+              },
+              "tool": "node.add"
+            },
+            {
+              "request_id": "rx3",
+              "result": {
+                "diff": {
+                  "kind": "property",
+                  "new": {
+                    "type": "Vector2",
+                    "x": 5.0,
+                    "y": 6.0
+                  },
+                  "node_path": "There",
+                  "old": {
+                    "type": "Vector2",
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "property": "position",
+                  "scene_path": "res://scenes/m4_other.tscn"
+                },
+                "new": {
+                  "type": "Vector2",
+                  "x": 5.0,
+                  "y": 6.0
+                },
+                "new_epoch": 10,
+                "node_path": "There",
+                "old": {
+                  "type": "Vector2",
+                  "x": 0.0,
+                  "y": 0.0
+                },
+                "undo_label": "AI: 跨场景"
+              },
+              "tool": "node.set_property"
+            }
+          ],
+          "undo": {
+            "file_ops": [],
+            "scene_actions": [
+              {
+                "scene_path": "res://scenes/m2_undo.tscn",
+                "undo_label": "AI: 跨场景"
+              },
+              {
+                "scene_path": "res://scenes/m4_other.tscn",
+                "undo_label": "AI: 跨场景"
+              }
+            ],
+            "scripts": []
+          }
+        }
+      },
+      "name": "a group changing another scene opens it, applies there, and returns to the developer's scene",
+      "ok": true
+    },
+    {
+      "detail": [
+        {
+          "scene_path": "res://scenes/m2_undo.tscn",
+          "undo_label": "AI: 跨场景"
+        },
+        {
+          "scene_path": "res://scenes/m4_other.tscn",
+          "undo_label": "AI: 跨场景"
+        }
+      ],
+      "name": "one Undo entry per scene, each in that scene's own history",
+      "ok": true
+    },
+    {
+      "detail": [
+        {
+          "kind": "scene",
+          "status": "undone",
+          "target": "res://scenes/m2_undo.tscn"
+        },
+        {
+          "kind": "scene",
+          "status": "undone",
+          "target": "res://scenes/m4_other.tscn"
+        }
+      ],
+      "name": "edit.undo undoes both scenes and stays in the developer's scene",
+      "ok": true
+    },
+    {
+      "detail": {
+        "details": {
+          "operation_index": 1,
+          "request_id": "ry2"
+        },
+        "gf_code": "INVALID_ARGUMENT",
+        "message": "第 2 项（node.set_property）：节点不存在：Missing",
+        "ok": false
+      },
+      "name": "a failed cross-scene group rolls back, closes the scene it opened, keeps the developer's scene",
+      "ok": true
+    },
+    {
+      "detail": {
+        "ok": true,
+        "result": {
+          "group_id": "grp-x-3",
+          "new_epoch": 21,
+          "opened_scenes": [
+            "res://scenes/m4_fresh.tscn"
+          ],
+          "results": [
+            {
+              "request_id": "rz1",
+              "result": {
+                "diff": {
+                  "kind": "scene_create",
+                  "path": "res://scenes/m4_fresh.tscn",
+                  "root_name": "Fresh",
+                  "root_type": "Node2D"
+                },
+                "file_ops": [
+                  {
+                    "after_sha256": "45326c8983a568e3e1a70dd5b274ab6cbcb8a1b644f28adfb687caecfebabe01",
+                    "before_sha256": null,
+                    "op": "create",
+                    "path": "res://scenes/m4_fresh.tscn"
+                  }
+                ],
+                "new_epoch": 21,
+                "path": "res://scenes/m4_fresh.tscn",
+                "sha256": "45326c8983a568e3e1a70dd5b274ab6cbcb8a1b644f28adfb687caecfebabe01"
+              },
+              "tool": "scene.create"
+            },
+            {
+              "request_id": "rz2",
+              "result": {
+                "diff": {
+                  "kind": "node_add",
+                  "node_path": "Title",
+                  "scene_path": "res://scenes/m4_fresh.tscn",
+                  "type": "Label"
+                },
+                "new_epoch": 21,
+                "node_path": "Title",
+                "undo_label": "AI: 新场景"
+              },
+              "tool": "node.add"
+            }
+          ],
+          "undo": {
+            "file_ops": [
+              {
+                "after_sha256": "45326c8983a568e3e1a70dd5b274ab6cbcb8a1b644f28adfb687caecfebabe01",
+                "before_sha256": null,
+                "op": "create",
+                "path": "res://scenes/m4_fresh.tscn"
+              }
+            ],
+            "scene_actions": [
+              {
+                "scene_path": "res://scenes/m4_fresh.tscn",
+                "undo_label": "AI: 新场景"
+              }
+            ],
+            "scripts": []
+          }
+        }
+      },
+      "name": "scene.create then a node in the new scene, one group",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-13T13:18:55",
+  "generated_at": "2026-11-14T05:58:00",
   "ok": true
 }

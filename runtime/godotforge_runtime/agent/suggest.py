@@ -132,8 +132,11 @@ class ChangeGroupBuilder:
         self.items: list[dict] = []
         self.virtual: dict[str, str] = {}       # path -> text as it will be after the proposals so far
         self.touched: set[str] = set()          # scripts already edited or created in this group
-        self.nodes: dict[str, str] | None = None  # node path -> type, for the active scene (+ proposed nodes)
+        self.nodes: dict[str, dict[str, str]] = {}   # scene -> node path -> type (+ proposed nodes)
+        self._new_nodes: set[tuple[str, str]] = set()   # (scene, node path) added by this group
         self.decisions: list = []               # execute mode: the PolicyEngine's decision for each item
+        self._created_scenes: dict[str, str] = {}   # scene.create in this group: path -> root type
+        self._scene_now = ""
 
     async def propose(self, name: str, args: dict) -> dict:
         try:
@@ -160,23 +163,31 @@ class ChangeGroupBuilder:
         return text
 
     async def _scene(self, args: dict) -> str:
+        """The scene a scene tool changes: scene_path, else the active scene. Another scene than the active
+        one is fine (M4): the editor opens it when the group is applied."""
         active = (getattr(self.conn, "context", None) or {}).get("active_scene") or ""
         scene = args.get("scene_path") or active
-        if not active:
-            raise ProposalError("INVALID_ARGUMENT", "编辑器中没有打开的场景")
-        if scene != active:
-            raise ProposalError("UNSUPPORTED_OPERATION", f"只能修改编辑器中当前打开的场景（{active}），请让开发者先切换到 {scene}")
-        if self.nodes is None:
-            r = await self.conn.invoke("scene.inspect", {"scene_path": active}, base_epoch=None)
-            self.nodes = {n["path"]: n["type"] for n in r["nodes"]}
-        return active
+        if not scene:
+            raise ProposalError("INVALID_ARGUMENT", "编辑器中没有打开的场景；请用 scene_path 指明要修改的场景")
+        if scene not in self.nodes:
+            created = self._created_scenes.get(scene)
+            if created is not None:          # scene.create earlier in this group: only its root so far
+                self.nodes[scene] = {".": created}
+            else:
+                try:
+                    r = await self.conn.invoke("scene.inspect", {"scene_path": scene}, base_epoch=None)
+                except ToolError as e:
+                    raise ProposalError(e.gf_code, f"无法读取场景 {scene}：{e.message}")
+                self.nodes[scene] = {n["path"]: n["type"] for n in r["nodes"]}
+        self._scene_now = scene
+        return scene
 
     def _need(self, path: str) -> None:
-        if path not in self.nodes:
-            raise ProposalError("INVALID_ARGUMENT", f"节点不存在：{path}（先用 scene.inspect 确认节点路径）")
+        if path not in self.nodes[self._scene_now]:
+            raise ProposalError("INVALID_ARGUMENT", f"节点不存在：{path}（{self._scene_now}；先用 scene.inspect 确认节点路径）")
 
     async def _current(self, scene: str, node: str, prop: str):
-        if node in getattr(self, "_new_nodes", set()):
+        if (scene, node) in self._new_nodes:
             return None
         r = await self.conn.invoke("node.inspect", {"scene_path": scene, "node_path": node, "properties": [prop]}, base_epoch=None)
         if prop not in r["properties"]:
@@ -223,6 +234,7 @@ class ChangeGroupBuilder:
         if await self._read(a["path"]) is not None:
             raise ProposalError("INVALID_ARGUMENT", f"文件已存在：{a['path']}")
         self.virtual[a["path"]] = ""
+        self._created_scenes[a["path"]] = a["root_type"]
         return {"arguments": a, "summary": f"新建场景 {a['path']}（根节点 {a['root_name']}：{a['root_type']}）",
                 "proposed": {"kind": "scene_create", "path": a["path"], "root_type": a["root_type"], "root_name": a["root_name"]}}
 
@@ -231,10 +243,11 @@ class ChangeGroupBuilder:
         parent = a.get("parent_path", ".")
         self._need(parent)
         path = a["name"] if parent == "." else f"{parent}/{a['name']}"
-        if path in self.nodes:
+        nodes = self.nodes[scene]
+        if path in nodes:
             raise ProposalError("INVALID_ARGUMENT", f"{parent} 下已有名为 {a['name']} 的节点")
-        self.nodes[path] = a["type"]
-        self._new_nodes = getattr(self, "_new_nodes", set()) | {path}
+        nodes[path] = a["type"]
+        self._new_nodes.add((scene, path))
         return {"arguments": a, "summary": f"在 {parent} 下添加 {a['name']}（{a['type']}）",
                 "proposed": {"kind": "node_add", "scene_path": scene, "node_path": path, "type": a["type"]}}
 
@@ -252,8 +265,9 @@ class ChangeGroupBuilder:
         self._need(a["new_parent_path"])
         name = a["node_path"].rsplit("/", 1)[-1]
         to = name if a["new_parent_path"] == "." else f"{a['new_parent_path']}/{name}"
-        for p in [p for p in self.nodes if p == a["node_path"] or p.startswith(a["node_path"] + "/")]:
-            self.nodes[to + p[len(a["node_path"]):]] = self.nodes.pop(p)
+        nodes = self.nodes[scene]
+        for p in [p for p in nodes if p == a["node_path"] or p.startswith(a["node_path"] + "/")]:
+            nodes[to + p[len(a["node_path"]):]] = nodes.pop(p)
         return {"arguments": a, "summary": f"把 {a['node_path']} 移到 {a['new_parent_path']} 下",
                 "proposed": {"kind": "node_move", "scene_path": scene, "from_path": a["node_path"], "to_path": to}}
 
@@ -436,7 +450,12 @@ class StepService:
         excluded = [i["item_id"] for i in step["items"] if i["status"] == "excluded"]
         mismatched = [i["item_id"] for i in chosen if i["mismatch"]]
         note = f"修改组「{step['title']}」已应用" + (f"（去掉了 {', '.join(excluded)}）" if excluded else "") + "。"
+        if result.get("opened_scenes"):
+            step["opened_scenes"] = result["opened_scenes"]
+            note += f" 为此在编辑器中打开了 {'、'.join(result['opened_scenes'])}（修改尚未保存，开发者保存场景后才写入磁盘）。"
         message = f"实际修改与提案不一致：{', '.join(mismatched)}" if mismatched else ""
+        if result.get("opened_scenes"):
+            message = "；".join(x for x in (message, f"已在编辑器中打开 {'、'.join(result['opened_scenes'])}（未保存）") if x)
         if scripts:
             step["verification"] = await self._verify(before, list(dict.fromkeys(scripts)))
             note += " " + verify.describe(step["verification"])
@@ -485,8 +504,9 @@ class StepService:
         for item in step["items"]:
             if item["status"] != "applied":
                 continue
-            if item["tool"] in SCENE_TOOLS:
-                part = next((p for p in parts if p["kind"] == "scene"), None)
+            if item["tool"] in SCENE_TOOLS:   # each scene has its own Undo entry (M4: cross-scene groups)
+                part = next((p for p in parts if p["kind"] == "scene" and p["target"] in item.get("targets", [])),
+                            next((p for p in parts if p["kind"] == "scene"), None))
             elif item["tool"] in PROJECT_TOOLS:
                 part = next((p for p in parts if p["kind"] == "project_setting"), None)
             else:
