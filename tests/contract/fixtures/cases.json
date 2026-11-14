@@ -2942,5 +2942,2714 @@
     }
    }
   }
+ },
+ {
+  "name": "m5 test plan S-06",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": true,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test plan minimal",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": true,
+  "instance": {
+   "test_id": "test-boot",
+   "title": "启动",
+   "scene": "res://main.tscn",
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 10
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test plan no steps",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": []
+  }
+ },
+ {
+  "name": "m5 test plan bad id",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "wasd",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test plan scene outside res",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "C:/game/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test plan fps too high",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 1000,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test plan timeout too long",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 600,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test step unknown kind",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "eval",
+     "code": "get_tree().quit()"
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test step code smuggled into a press",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30,
+     "script": "OS.execute('cmd')"
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test step key with spaces",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "Left Arrow"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test step five keys",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "W",
+      "A",
+      "S",
+      "D",
+      "Space"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test step zero frames",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 0
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test assert unknown op",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "matches",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test assert expect object without from",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "label": "向右移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "times": 2
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 test assert without label",
+  "schema": "common.json#/$defs/TestPlan",
+  "valid": false,
+  "instance": {
+   "test_id": "test-wasd-right",
+   "title": "按 D 方块向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 7,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves_right",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "no_vertical",
+     "label": "没有上下移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 plan.propose with tests",
+  "schema": "tools/plan.propose.args.json",
+  "valid": true,
+  "instance": {
+   "summary": "蓝色方块 WASD 移动",
+   "steps": [
+    {
+     "title": "玩家场景与脚本",
+     "files": [
+      "res://scenes/player.tscn",
+      "res://scripts/player.gd"
+     ]
+    }
+   ],
+   "acceptance": [
+    "WASD 四个方向都能移动",
+    "速度可在 Inspector 中调整"
+   ],
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 plan.propose with eleven tests",
+  "schema": "tools/plan.propose.args.json",
+  "valid": false,
+  "instance": {
+   "summary": "蓝色方块 WASD 移动",
+   "steps": [
+    {
+     "title": "玩家场景与脚本",
+     "files": [
+      "res://scenes/player.tscn",
+      "res://scripts/player.gd"
+     ]
+    }
+   ],
+   "acceptance": [
+    "WASD 四个方向都能移动",
+    "速度可在 Inspector 中调整"
+   ],
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    },
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 ask_developer CP-REPAIR",
+  "schema": "tools/ask_developer.args.json",
+  "valid": true,
+  "instance": {
+   "question": "验证失败：按 D 时方块没有移动。怎么修？",
+   "checkpoint": "CP-REPAIR",
+   "options": [
+    {
+     "id": "fix",
+     "label": "修正 velocity 被清零的那一行"
+    },
+    {
+     "id": "stop",
+     "label": "先停下，我自己看"
+    }
+   ],
+   "recommended": "fix"
+  }
+ },
+ {
+  "name": "m5 ask_developer CP-EXEC is not the model's",
+  "schema": "tools/ask_developer.args.json",
+  "valid": false,
+  "instance": {
+   "question": "可以运行吗？",
+   "checkpoint": "CP-EXEC",
+   "options": [
+    {
+     "id": "y",
+     "label": "可以"
+    },
+    {
+     "id": "n",
+     "label": "不行"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 exec.request",
+  "schema": "methods/exec.request.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "summary": "运行验证 L1~L4（副本中的无头 Godot）",
+   "levels": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "scene": "res://scenes/main.tscn",
+   "tests": [
+    "test-wasd-right"
+   ]
+  }
+ },
+ {
+  "name": "m5 exec.grant",
+  "schema": "methods/exec.grant.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "decision": "allow_session"
+  }
+ },
+ {
+  "name": "m5 exec.grant deny",
+  "schema": "methods/exec.grant.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "decision": "deny"
+  }
+ },
+ {
+  "name": "m5 exec.grant from the model",
+  "schema": "methods/exec.grant.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "decision": "allow_session"
+  }
+ },
+ {
+  "name": "m5 exec.grant forever is not offered",
+  "schema": "methods/exec.grant.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "decision": "allow_always"
+  }
+ },
+ {
+  "name": "m5 exec.grant without origin",
+  "schema": "methods/exec.grant.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "decision": "allow_session"
+  }
+ },
+ {
+  "name": "m5 validation.run",
+  "schema": "methods/validation.run.params.json",
+  "valid": true,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "levels": [
+    "L2",
+    "L3"
+   ],
+   "scene": "res://scenes/main.tscn"
+  }
+ },
+ {
+  "name": "m5 validation.run unknown level",
+  "schema": "methods/validation.run.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "levels": [
+    "L5"
+   ]
+  }
+ },
+ {
+  "name": "m5 validation.run from the model",
+  "schema": "methods/validation.run.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   }
+  }
+ },
+ {
+  "name": "m5 validation.cancel",
+  "schema": "methods/validation.cancel.params.json",
+  "valid": true,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "report_id": "val-1a"
+  }
+ },
+ {
+  "name": "m5 validation report failed",
+  "schema": "common.json#/$defs/ValidationReport",
+  "valid": true,
+  "instance": {
+   "report_id": "val-1a",
+   "target": {
+    "editor_epoch": 12,
+    "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "engine": {
+    "version": "4.7.2.stable",
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "overall_status": "failed",
+   "levels": {
+    "L1": {
+     "status": "passed",
+     "checked": 14
+    },
+    "L2": {
+     "status": "passed",
+     "checked": 6
+    },
+    "L3": {
+     "status": "passed",
+     "checked": 1
+    },
+    "L4": {
+     "status": "failed",
+     "checked": 3
+    }
+   },
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 向右",
+     "level": "L4",
+     "status": "failed",
+     "duration_ms": 640,
+     "assertions": [
+      {
+       "id": "moves_right",
+       "label": "向右移动",
+       "status": "failed",
+       "actual": 0.0,
+       "expected": "> 0",
+       "message": "position.x 没有变化"
+      }
+     ]
+    }
+   ],
+   "issues": [
+    {
+     "level": "L3",
+     "kind": "warning",
+     "message": "unused variable",
+     "file": "res://scripts/hud.gd",
+     "line": 8
+    }
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "cancelled": false,
+   "seed": 7,
+   "duration_ms": 4200,
+   "functional_validation": true,
+   "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+  }
+ },
+ {
+  "name": "m5 validation report timed out",
+  "schema": "common.json#/$defs/ValidationReport",
+  "valid": true,
+  "instance": {
+   "report_id": "val-1a",
+   "target": {
+    "editor_epoch": 12,
+    "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "engine": {
+    "version": "4.7.2.stable",
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "overall_status": "timed_out",
+   "levels": {
+    "L1": {
+     "status": "passed",
+     "checked": 14
+    },
+    "L2": {
+     "status": "passed",
+     "checked": 6
+    },
+    "L3": {
+     "status": "passed",
+     "checked": 1
+    },
+    "L4": {
+     "status": "failed",
+     "checked": 3
+    }
+   },
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 向右",
+     "level": "L4",
+     "status": "failed",
+     "duration_ms": 640,
+     "assertions": [
+      {
+       "id": "moves_right",
+       "label": "向右移动",
+       "status": "failed",
+       "actual": 0.0,
+       "expected": "> 0",
+       "message": "position.x 没有变化"
+      }
+     ]
+    }
+   ],
+   "issues": [
+    {
+     "level": "L3",
+     "kind": "timeout",
+     "message": "超过 120 秒，进程树已终止"
+    }
+   ],
+   "exit_code": null,
+   "timed_out": true,
+   "cancelled": false,
+   "seed": 7,
+   "duration_ms": 4200,
+   "functional_validation": true,
+   "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+  }
+ },
+ {
+  "name": "m5 validation report passed without L4",
+  "schema": "common.json#/$defs/ValidationReport",
+  "valid": true,
+  "instance": {
+   "report_id": "val-1a",
+   "target": {
+    "editor_epoch": 12,
+    "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "engine": {
+    "version": "4.7.2.stable",
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "overall_status": "passed",
+   "levels": {
+    "L1": {
+     "status": "passed",
+     "checked": 14
+    },
+    "L2": {
+     "status": "passed",
+     "checked": 6
+    },
+    "L3": {
+     "status": "passed",
+     "checked": 1
+    }
+   },
+   "tests": [],
+   "issues": [
+    {
+     "level": "L3",
+     "kind": "warning",
+     "message": "unused variable",
+     "file": "res://scripts/hud.gd",
+     "line": 8
+    }
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "cancelled": false,
+   "seed": 7,
+   "duration_ms": 4200,
+   "functional_validation": false,
+   "summary": "L1~L3 通过；未做功能验证"
+  }
+ },
+ {
+  "name": "m5 validation report unknown status",
+  "schema": "common.json#/$defs/ValidationReport",
+  "valid": false,
+  "instance": {
+   "report_id": "val-1a",
+   "target": {
+    "editor_epoch": 12,
+    "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "engine": {
+    "version": "4.7.2.stable",
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "overall_status": "mostly_passed",
+   "levels": {
+    "L1": {
+     "status": "passed",
+     "checked": 14
+    },
+    "L2": {
+     "status": "passed",
+     "checked": 6
+    },
+    "L3": {
+     "status": "passed",
+     "checked": 1
+    },
+    "L4": {
+     "status": "failed",
+     "checked": 3
+    }
+   },
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 向右",
+     "level": "L4",
+     "status": "failed",
+     "duration_ms": 640,
+     "assertions": [
+      {
+       "id": "moves_right",
+       "label": "向右移动",
+       "status": "failed",
+       "actual": 0.0,
+       "expected": "> 0",
+       "message": "position.x 没有变化"
+      }
+     ]
+    }
+   ],
+   "issues": [
+    {
+     "level": "L3",
+     "kind": "warning",
+     "message": "unused variable",
+     "file": "res://scripts/hud.gd",
+     "line": 8
+    }
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "cancelled": false,
+   "seed": 7,
+   "duration_ms": 4200,
+   "functional_validation": true,
+   "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+  }
+ },
+ {
+  "name": "m5 validation report without functional flag",
+  "schema": "common.json#/$defs/ValidationReport",
+  "valid": false,
+  "instance": {
+   "report_id": "val-1a",
+   "target": {
+    "editor_epoch": 12,
+    "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "engine": {
+    "version": "4.7.2.stable",
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "overall_status": "failed",
+   "levels": {
+    "L1": {
+     "status": "passed",
+     "checked": 14
+    },
+    "L2": {
+     "status": "passed",
+     "checked": 6
+    },
+    "L3": {
+     "status": "passed",
+     "checked": 1
+    },
+    "L4": {
+     "status": "failed",
+     "checked": 3
+    }
+   },
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 向右",
+     "level": "L4",
+     "status": "failed",
+     "duration_ms": 640,
+     "assertions": [
+      {
+       "id": "moves_right",
+       "label": "向右移动",
+       "status": "failed",
+       "actual": 0.0,
+       "expected": "> 0",
+       "message": "position.x 没有变化"
+      }
+     ]
+    }
+   ],
+   "issues": [
+    {
+     "level": "L3",
+     "kind": "warning",
+     "message": "unused variable",
+     "file": "res://scripts/hud.gd",
+     "line": 8
+    }
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "cancelled": false,
+   "seed": 7,
+   "duration_ms": 4200,
+   "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+  }
+ },
+ {
+  "name": "m5 validation report test status ok",
+  "schema": "common.json#/$defs/ValidationReport",
+  "valid": false,
+  "instance": {
+   "report_id": "val-1a",
+   "target": {
+    "editor_epoch": 12,
+    "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "engine": {
+    "version": "4.7.2.stable",
+    "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "overall_status": "failed",
+   "levels": {
+    "L1": {
+     "status": "passed",
+     "checked": 14
+    },
+    "L2": {
+     "status": "passed",
+     "checked": 6
+    },
+    "L3": {
+     "status": "passed",
+     "checked": 1
+    },
+    "L4": {
+     "status": "failed",
+     "checked": 3
+    }
+   },
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 向右",
+     "level": "L4",
+     "status": "ok",
+     "duration_ms": 640,
+     "assertions": [
+      {
+       "id": "moves_right",
+       "label": "向右移动",
+       "status": "failed",
+       "actual": 0.0,
+       "expected": "> 0",
+       "message": "position.x 没有变化"
+      }
+     ]
+    }
+   ],
+   "issues": [
+    {
+     "level": "L3",
+     "kind": "warning",
+     "message": "unused variable",
+     "file": "res://scripts/hud.gd",
+     "line": 8
+    }
+   ],
+   "exit_code": 0,
+   "timed_out": false,
+   "cancelled": false,
+   "seed": 7,
+   "duration_ms": 4200,
+   "functional_validation": true,
+   "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+  }
+ },
+ {
+  "name": "m5 validation.state done",
+  "schema": "methods/validation.state.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "report_id": "val-1a",
+   "state": "done",
+   "report": {
+    "report_id": "val-1a",
+    "target": {
+     "editor_epoch": 12,
+     "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "engine": {
+     "version": "4.7.2.stable",
+     "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "overall_status": "failed",
+    "levels": {
+     "L1": {
+      "status": "passed",
+      "checked": 14
+     },
+     "L2": {
+      "status": "passed",
+      "checked": 6
+     },
+     "L3": {
+      "status": "passed",
+      "checked": 1
+     },
+     "L4": {
+      "status": "failed",
+      "checked": 3
+     }
+    },
+    "tests": [
+     {
+      "test_id": "test-wasd-right",
+      "title": "按 D 向右",
+      "level": "L4",
+      "status": "failed",
+      "duration_ms": 640,
+      "assertions": [
+       {
+        "id": "moves_right",
+        "label": "向右移动",
+        "status": "failed",
+        "actual": 0.0,
+        "expected": "> 0",
+        "message": "position.x 没有变化"
+       }
+      ]
+     }
+    ],
+    "issues": [
+     {
+      "level": "L3",
+      "kind": "warning",
+      "message": "unused variable",
+      "file": "res://scripts/hud.gd",
+      "line": 8
+     }
+    ],
+    "exit_code": 0,
+    "timed_out": false,
+    "cancelled": false,
+    "seed": 7,
+    "duration_ms": 4200,
+    "functional_validation": true,
+    "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+   }
+  }
+ },
+ {
+  "name": "m5 validation.state running",
+  "schema": "methods/validation.state.params.json",
+  "valid": true,
+  "instance": {
+   "report_id": "val-1a",
+   "state": "running",
+   "level": "L3",
+   "message": "启动 res://scenes/main.tscn"
+  }
+ },
+ {
+  "name": "m5 validate.run args",
+  "schema": "tools/validate.run.args.json",
+  "valid": true,
+  "instance": {
+   "levels": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "tests": [
+    "test-wasd-right"
+   ],
+   "reason": "修复后重新验证"
+  }
+ },
+ {
+  "name": "m5 validate.run inline test is not accepted",
+  "schema": "tools/validate.run.args.json",
+  "valid": false,
+  "instance": {
+   "tests": [
+    {
+     "test_id": "test-wasd-right",
+     "title": "按 D 方块向右移动，速度与 Inspector 一致",
+     "scene": "res://scenes/player.tscn",
+     "physics_fps": 60,
+     "seed": 7,
+     "timeout_s": 20,
+     "steps": [
+      {
+       "do": "wait",
+       "frames": 5
+      },
+      {
+       "do": "record",
+       "name": "p0",
+       "node": ".",
+       "property": "position"
+      },
+      {
+       "do": "press",
+       "keys": [
+        "D"
+       ],
+       "frames": 30
+      },
+      {
+       "do": "assert",
+       "id": "moves_right",
+       "label": "向右移动",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "gt",
+       "expect": 0
+      },
+      {
+       "do": "assert",
+       "id": "speed",
+       "label": "半秒移动 speed × 0.5",
+       "node": ".",
+       "property": "position",
+       "component": "x",
+       "minus": "p0",
+       "op": "approx",
+       "expect": {
+        "from": {
+         "node": ".",
+         "property": "speed"
+        },
+        "times": 0.5
+       },
+       "tolerance": 0.1,
+       "relative": true
+      },
+      {
+       "do": "assert",
+       "id": "no_vertical",
+       "label": "没有上下移动",
+       "node": ".",
+       "property": "position",
+       "component": "y",
+       "minus": "p0",
+       "op": "approx",
+       "expect": 0,
+       "tolerance": 0.5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "m5 validate.run result",
+  "schema": "tools/validate.run.result.json",
+  "valid": true,
+  "instance": {
+   "new_epoch": 3,
+   "report": {
+    "report_id": "val-1a",
+    "target": {
+     "editor_epoch": 12,
+     "project_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "engine": {
+     "version": "4.7.2.stable",
+     "binary_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "test_plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "overall_status": "failed",
+    "levels": {
+     "L1": {
+      "status": "passed",
+      "checked": 14
+     },
+     "L2": {
+      "status": "passed",
+      "checked": 6
+     },
+     "L3": {
+      "status": "passed",
+      "checked": 1
+     },
+     "L4": {
+      "status": "failed",
+      "checked": 3
+     }
+    },
+    "tests": [
+     {
+      "test_id": "test-wasd-right",
+      "title": "按 D 向右",
+      "level": "L4",
+      "status": "failed",
+      "duration_ms": 640,
+      "assertions": [
+       {
+        "id": "moves_right",
+        "label": "向右移动",
+        "status": "failed",
+        "actual": 0.0,
+        "expected": "> 0",
+        "message": "position.x 没有变化"
+       }
+      ]
+     }
+    ],
+    "issues": [
+     {
+      "level": "L3",
+      "kind": "warning",
+      "message": "unused variable",
+      "file": "res://scripts/hud.gd",
+      "line": 8
+     }
+    ],
+    "exit_code": 0,
+    "timed_out": false,
+    "cancelled": false,
+    "seed": 7,
+    "duration_ms": 4200,
+    "functional_validation": true,
+    "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
+   }
+  }
  }
 ]

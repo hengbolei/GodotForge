@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/exec.request.params.json",
+  "title": "exec.request params",
+  "description": "CP-EXEC (M5): the session wants to run project code (validation in a headless Godot on a copy of the project). Shown as a card; answered with exec.grant.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "request_id",
+    "summary"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^exec-[A-Za-z0-9_-]{1,40}$"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "levels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../common.json#/$defs/ValidationLevel"
+      }
+    },
+    "scene": {
+      "$ref": "../common.json#/$defs/ResPath"
+    },
+    "tests": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../common.json#/$defs/TestId"
+      },
+      "description": "confirmed test plans to run; default: every confirmed test of the session's plan"
+    }
+  }
+}

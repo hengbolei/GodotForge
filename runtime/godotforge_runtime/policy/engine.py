@@ -33,7 +33,7 @@ ALLOW, ASK, DENY = "allow", "ask", "deny"
 PERMISSION = {"read_project": "read", "edit_script": "edit", "create_file": "edit", "scene_edit": "edit",
               "modify_project_godot": "edit", "autoload_change": "edit", "delete": "edit",
               "plan": "collaborate", "ask": "collaborate", "run_game": "execute"}
-MODE_PERMISSIONS = {"ask": {"read"}, "suggest": {"read", "edit"}, "execute": {"read", "edit", "collaborate"}}
+MODE_PERMISSIONS = {"ask": {"read"}, "suggest": {"read", "edit"}, "execute": {"read", "edit", "collaborate", "execute"}}
 CHANGE = {"edit_script", "create_file", "scene_edit", "modify_project_godot", "autoload_change", "delete"}
 HIGH_IMPACT = {"modify_project_godot", "autoload_change", "delete"}
 PROJECT_GODOT = "res://project.godot"
@@ -128,6 +128,12 @@ class PolicyEngine:
                 why = paths.resolve(self.project_root, p, write=True) if p else None
                 if why:
                     return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=f"不能修改 {p}：{why}", stage="path")
+        # 6 execution (M5): running project code (validation in a headless Godot) - never: refused; otherwise it
+        # asks CP-EXEC. A session-level grant from the developer (exec.grant) is applied by the caller, not here.
+        if risk == "run_game":
+            if self.levels["run_game"] == "never":
+                return Decision(DENY, "POLICY_DENIED", reason="策略禁止运行项目代码（run_game = never）", kind="run_game", stage="exec")
+            return self._budget(Decision(ASK, None, "CP-EXEC", "运行项目代码需要开发者授权", "run_game", "exec"))
         if risk not in CHANGE:
             if need == "read" and self.levels["read_project"] == "never":
                 return Decision(DENY, "POLICY_DENIED", reason="策略禁止读取工程内容", kind="read_project", stage="autonomy")

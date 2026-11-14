@@ -45,7 +45,10 @@ def registry() -> dict:
 
 @lru_cache(maxsize=None)
 def validator(rel_path: str) -> Draft202012Validator:
+    """rel_path: a schema file (methods/x.params.json), or one definition in it (common.json#/$defs/TestPlan)."""
     _, docs, reg = _load()
+    if "#" in rel_path:
+        return Draft202012Validator({"$ref": BASE_URI + rel_path}, registry=reg)
     return Draft202012Validator(docs[BASE_URI + rel_path], registry=reg)
 
 

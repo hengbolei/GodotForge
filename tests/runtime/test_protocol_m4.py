@@ -27,7 +27,9 @@ H = "a" * 64
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.8.0-m4"
+    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"]
+    major, minor = (int(x) for x in PROTOCOL_VERSION.split(".")[:2])
+    assert (major, minor) >= (2, 8), "the M4 additions are in 2.8 and later"
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 

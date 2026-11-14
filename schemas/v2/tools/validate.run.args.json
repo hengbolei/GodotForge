@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/validate.run.args.json",
+  "title": "validate.run arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "levels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../common.json#/$defs/ValidationLevel"
+      },
+      "description": "default: every level that applies (L4 only with confirmed tests)"
+    },
+    "scene": {
+      "$ref": "../common.json#/$defs/ResPath",
+      "description": "the scene to start for L3; default: the project's main scene"
+    },
+    "tests": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../common.json#/$defs/TestId"
+      },
+      "description": "confirmed test plans to run; default: every confirmed test of the session's plan"
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "why now (shown to the developer with CP-EXEC)"
+    }
+  }
+}

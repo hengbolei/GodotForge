@@ -35,7 +35,8 @@
     "checkpoint": {
       "enum": [
         "CP-DECISION",
-        "CP-CLARIFY"
+        "CP-CLARIFY",
+        "CP-REPAIR"
       ],
       "default": "CP-DECISION",
       "description": "CP-DECISION: a design choice with several reasonable answers; CP-CLARIFY: the request is ambiguous"

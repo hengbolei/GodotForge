@@ -534,6 +534,10 @@ class Runtime:
             self.selected_provider[str(conn.hello.get("editor_instance_id", "default"))] = pid
             self.log.info("provider selected: %s", pid)
             await conn.respond(rid, {"selected": pid})
+        elif method in ("exec.grant", "validation.run", "validation.cancel"):
+            # defined in protocol 2.9 (M5 step 1), implemented in M5 steps 3-4: refused until then, never accepted
+            # and ignored (a grant must not look given when nothing can use it)
+            await conn.respond_error(rid, "UNSUPPORTED_OPERATION", "执行授权与运行验证尚未实现（M5 第 3、4 步）")
         else:
             await conn.respond_error(rid, "UNSUPPORTED_OPERATION", f"unknown method: {method}")
 

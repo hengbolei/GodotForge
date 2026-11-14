@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/validation.cancel.params.json",
+  "title": "validation.cancel params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "origin",
+    "report_id"
+  ],
+  "properties": {
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "report_id": {
+      "$ref": "../common.json#/$defs/ReportId"
+    }
+  }
+}

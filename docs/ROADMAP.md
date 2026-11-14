@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.2.7 |
+| 文档版本 | v0.2.8 |
 | 编制日期 | 2026-11-11（Asia/Shanghai） |
 | 状态 | 待评审；规划文档，所有里程碑与工作项均未开始 |
 | 关联文档 | [DESIGN.md](DESIGN.md) · [GODOT.md](design/GODOT.md) · [AGENT.md](design/AGENT.md) · [PROTOCOL.md](design/PROTOCOL.md) · [PERIPHERALS.md](design/PERIPHERALS.md) |
@@ -356,7 +356,7 @@ flowchart LR
 | M2 原生编辑 | 已完成 | 2026-11-12 | 2026-11-12 | [docs/m2/README.md](m2/README.md) 5.8（证据）与 6（遗留项）；S-02 真实编辑器实测（`scripts/m2_s02.ps1`，DeepSeek 与本地模型）；建议模式评测 suggest_v1：DeepSeek 24/24、本地 8/8；`scripts/ci.ps1 -Models` 全部通过 |
 | M3 协作式 Agent | 已完成 | 2026-11-12 | 2026-11-13 | [docs/m3/README.md](m3/README.md) 5.8（证据）与 6（遗留项）；S-03 / S-04 真实编辑器实测（DeepSeek）；等待中重启 Runtime 与编辑器；执行评测 v2（DeepSeek 漏问率 25% / 多问率 55%）；`scripts/ci.ps1 -Models` 25 步全部通过 |
 | M4 安全与事务底座 | 已完成 | 2026-11-13 | 2026-11-14 | [docs/m4/README.md](m4/README.md) 5.8（证据与遗留项）；R-01~R-08、R-12 故障注入与攻击夹具，R-11 控制面隔离，A-10 两种网络监测下实测（DeepSeek），预算停止实测；`scripts/ci.ps1 -Models` 28 步全部通过 |
-| M5 验证闭环 | 未开始 | | | |
+| M5 验证闭环 | 进行中 | 2026-11-14 | | 见 [docs/m5/README.md](m5/README.md)；无头进程 + 验证副本、执行授权按会话、声明式测试计划、失败后先报告并询问 |
 | M6 运行时感知 | 未开始 | | | |
 | M7 全面编辑器触点 | 未开始 | | | |
 | M8 Alpha 发布 | 未开始 | | | |
@@ -374,6 +374,7 @@ flowchart LR
 | 2026-11-11 | v0.2.0 | 改为四轨道（G / I / A / P）组织：新增轨道协作规则、里程碑 × 轨道矩阵、分轨工作项表（含依赖与状态）；里程碑详情改为集成视角 |
 | 2026-11-12 | v0.2.1 | 登记 M0 完成；本地 Provider 实测移至 M1 |
 | 2026-11-12 | v0.2.2 | 登记 M1 完成（退出标准全部满足）；M1 遗留项转入 M2：LspClient（A2-3）、上下文选择 v1（A2-4）、`blob.get`（I2-3）、`debug.*` 只在测试构建可用（G2-1） |
+| 2026-11-14 | v0.2.8 | M5 开始：验证在无头进程与验证副本中进行；执行授权首次询问、授权本会话；L4 用声明式测试计划；验证失败后先报告并询问修复方向；调试探针（P5-2）建议移至 M6（见 [docs/m5/README.md](m5/README.md)） |
 | 2026-11-14 | v0.2.7 | 登记 M4 完成（退出标准全部满足）；候选区场景操作改在编辑器进程中执行（P4-1 已调整）；`exec.*` 移至 M5；轨道 B 挂载新建脚本、批量事务提交后撤销、审计查看界面转入后续里程碑（见 [docs/m4/README.md](m4/README.md) 5.8） |
 | 2026-11-13 | v0.2.6 | M4 开始：候选区复制到独立目录；跨场景修改自动打开目标场景；外发做基础脱敏；预算按金额（无价格按 token）（见 [docs/m4/README.md](m4/README.md)） |
 | 2026-11-13 | v0.2.5 | 登记 M3 完成（退出标准全部满足）；跨场景修改、多问率改进、LSP 符号查询、预算计量、autoload 修改转入后续里程碑（见 [docs/m3/README.md](m3/README.md) 6） |

@@ -34,6 +34,14 @@
         "maxLength": 300
       },
       "description": "how the developer can tell it works"
+    },
+    "tests": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "../common.json#/$defs/TestPlan"
+      },
+      "description": "M5: L4 tests for the acceptance criteria (declarative). Proposed here, locked when the developer confirms the plan; the model cannot change a confirmed test."
     }
   }
 }

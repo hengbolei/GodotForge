@@ -109,7 +109,9 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤（修改组）的操作；`step.apply` 可带 `exclude` 去掉部分项。M2 起实现除 `step.skip`（执行模式，M3）外的四个 | 是 |
 | `txn.approve` / `txn.discard` / `txn.restore` | 请求 | 开发者对批量事务的决定：批准（绑定预览时的候选 Hash）、丢弃、恢复中断的事务（M4，见 5.6） | 是 |
 | `policy.get` / `policy.update` | 请求 | 读取 / 修改外发策略与自主度。自主度按 `scope`（`project` = 项目内的 `godotforge.toml`，`user` = 开发者自己的设置）修改；结果给出两层配置、合并后的有效值与不可放宽的硬性关键点（M3） | 是（update） |
-| `egress.grant` | 请求 | 外发授权（CP-EGRESS，每个云端模型首次）。执行授权 `exec.grant` 随运行验证在 M5 定义 | 是 |
+| `egress.grant` | 请求 | 外发授权（CP-EGRESS，每个云端模型首次） | 是 |
+| `exec.grant` | 请求 | 执行授权（CP-EXEC）：回答 `exec.request`，`allow_session`（本会话内运行验证不再询问）或 `deny`（M5，见 5.7） | 是 |
+| `validation.run` / `validation.cancel` | 请求 | 开发者在 Dock 中运行验证（点击本身就是授权）/ 取消正在进行的验证（M5，见 5.7） | 是 |
 | `egress.last` | 请求 | 查看最近一次实际发往云端模型的内容（脱敏后）与脱敏统计（M4） | — |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
 | `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
@@ -130,6 +132,8 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `txn.proposed` / `txn.state` | 通知 | 批量事务已在候选区准备好、等待批准；事务状态变化与逐文件结果、需要人工恢复的文件（M4，见 5.6） |
 | `fs.status` / `fs.refresh` | 请求 | 提交前查询受影响文件是否打开、是否有未保存的修改；提交或恢复后让编辑器重新导入文件、重载没有修改的场景（M4，见 5.6） |
 | `candidate.scene` | 请求 | 批量事务：在候选区的场景上执行场景操作并返回新的场景文本。由编辑器进程执行（场景不打开、不进入撤销历史；编辑器中只有 `@tool` 脚本会运行，无头 Godot 加载场景会运行工程脚本），保留场景的 uid（M4，见 5.6） |
+| `exec.request` | 通知 | 会话要运行项目代码（在工程副本中用无头 Godot 验证），等待开发者授权（CP-EXEC，M5，见 5.7） |
+| `validation.state` | 通知 | 验证的进度（正在运行的层级）与完成后的 ValidationReport（M5，见 5.7） |
 | `notify` | 通知 | 非打断式提示（等待决策、外发确认等） |
 | `blob.get` | 请求 | 获取编辑器侧的大载荷（如截图） |
 
@@ -249,6 +253,24 @@ Runtime：fs.status（受影响的文件有未保存的修改 → 阻止提交�
 - **提交前再确认**：每个文件的当前 Hash 必须仍等于准备时的 before Hash；开发者在批准之后改过的文件使事务进入 `CONFLICTED`，开发者的修改保留（R-01）。
 - **中断与恢复**：替换前后任何一步失败，只还原“当前内容仍等于本事务写入的 Hash”的文件；无法安全还原的进入 `RECOVERY_REQUIRED`，`txn.state.recovery` 列出这些文件与本事务版本保存的位置，由开发者用 `txn.restore` 决定（还原或保留现状）。Runtime 重启时先扫描未完成的 journal；恢复完成之前该工程不接受新的提交（R-04~R-06、R-12）。
 - 编辑器 Undo 历史与磁盘替换不能天然同步：提交后重载的场景，其 Undo 历史会被重置，界面上说明。
+
+### 5.7 运行验证与执行授权（M5）
+
+验证在**工程的副本**中进行（Runtime 数据目录下的验证目录，编辑器中未保存的脚本与场景以当前内容写入副本），由 Runtime 用固定的 Godot 二进制无头运行，开发者的工程不受影响。无头 Godot 加载场景就会运行工程脚本，所以任何验证都是“运行项目代码”：
+
+```text
+模型：validate.run {levels, scene?, tests?}           （测试只能引用已确认的测试计划，不能内联）
+Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片）→ 开发者 exec.grant allow_session / deny
+       → 复制工程 → L1 结构 → L2 解析与加载 → L3 启动场景 → L4 运行已确认的测试计划
+       → validation.state running（逐层）→ validation.state done {report}
+       → 工具结果：ValidationReport
+开发者：validation.run（Dock 中的“验证”，点击即授权）/ validation.cancel（终止进程树）
+```
+
+- **ValidationReport**（`common.json`，DESIGN 7.7）：总体状态只在“要求的每一层都运行并通过、收到完成标记、没有关键项被跳过 / 阻塞 / 超时”时才是 `passed`；退出码为 0 本身不算通过（R-10）。`functional_validation` 为 false 表示没有运行 L4 断言，界面与模型都必须说“未做功能验证”，不能说“已验证”。报错带引擎报告的真实文件与行号。
+- **声明式测试计划**（`TestPlan`）：场景、固定物理帧率与随机种子、步骤（`wait` 等待若干帧；`press` 按下真实按键若干帧后释放，经过工程的 InputMap；`record` 记录一个属性值；`assert` 对属性或其变化做比较，期望值可以是常量或另一个属性乘以系数，例如“半秒移动 speed × 0.5”）。测试计划是数据，由受保护的测试驱动器解释执行，**不能包含代码**；模型在 `plan.propose` 的 `tests` 中提出，开发者确认计划后锁定，模型不能修改已确认的测试。
+- **执行授权**按会话：每个会话第一次要运行验证时 `exec.request`，开发者 `allow_session` 后本会话不再询问；`deny` 时工具结果为 `DEVELOPER_DECLINED`。自主度 `run_game = never` 时直接拒绝。`exec.grant` 是控制面方法，模型没有任何途径发出。
+- **验证失败后的修复方向（CP-REPAIR）**：模型先用 `ask_developer`（`checkpoint` 为 `CP-REPAIR`）说明原因与修复方向，开发者选择后再修改（`repair_after_failure = ask`，默认）。`CP-EXEC` 不是模型可以发起的关键点。
 
 ### 5.3 超时与取消
 

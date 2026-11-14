@@ -1,4 +1,4 @@
 """GodotForge Agent Runtime (M0 prototype)."""
 
 __version__ = "0.1.0-m1"
-PROTOCOL_VERSION = "2.8.0-m4"
+PROTOCOL_VERSION = "2.9.0-m5"

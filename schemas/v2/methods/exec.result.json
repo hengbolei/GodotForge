@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/exec.result.json",
+  "title": "exec.grant result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "state"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "GRANTED",
+        "DENIED"
+      ]
+    }
+  }
+}

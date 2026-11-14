@@ -42,6 +42,7 @@ ARGS = {
     "ask_developer": {"question": "q", "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]},
     "input.configure": {"action": "dash", "events": [{"type": "key", "key": "Shift"}]},
     "project_setting.set": {"name": "display/window/size/viewport_width", "value": {"type": "int", "value": 1280}},
+    "validate.run": {"levels": ["L1", "L2"]},
 }
 TARGET = {"script.edit": CURRENT, "script.create": "res://new.gd", "scene.create": "res://new.tscn",
           "input.configure": "res://project.godot", "project_setting.set": "res://project.godot"}
@@ -74,6 +75,8 @@ def expected(tool, spec, mode, level, plan, current):
         return ("deny", "POLICY_DENIED", None) if level == "never" else ("allow", None, None)
     if risk in ("plan", "ask"):
         return ("allow", None, None)                       # the asking mechanisms themselves
+    if risk == "run_game":                                 # M5: running project code - CP-EXEC, no plan needed
+        return ("deny", "POLICY_DENIED", None) if level == "never" else ("ask", None, "CP-EXEC")
     assert risk in CHANGE
     if level == "never":
         return ("deny", "POLICY_DENIED", None)
@@ -108,7 +111,7 @@ def test_every_combination_follows_the_rules(all_tools):
         assert (d.outcome, d.code, d.checkpoint) == want, (tool, mode, level, plan, current, d)
         checked += 1
         by_outcome[d.outcome] += 1
-    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1080
+    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1134
     assert all(by_outcome.values()), by_outcome
 
 
