@@ -63,6 +63,8 @@
                          "params": "methods/fs.status.params.json", "result": "methods/fs.status.result.json" },
     "fs.refresh":      { "direction": "runtime_to_editor", "kind": "request", "control_plane": false,
                          "params": "methods/fs.refresh.params.json", "result": "methods/fs.refresh.result.json" },
+    "candidate.scene": { "direction": "runtime_to_editor", "kind": "request", "control_plane": false,
+                         "params": "methods/candidate.scene.params.json", "result": "methods/candidate.scene.result.json" },
     "egress.last":     { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
                          "params": "methods/egress.last.params.json", "result": "methods/egress.last.result.json" },
     "blob.get":        { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,

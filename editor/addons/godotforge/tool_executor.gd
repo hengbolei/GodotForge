@@ -5,11 +5,13 @@ extends RefCounted
 ## tool.invoke of an edit tool is a group of one. Tools prefixed "debug." are for test runs only.
 
 const Editing := preload("res://addons/godotforge/editing.gd")
+const Batch := preload("res://addons/godotforge/batch.gd")
 
 var plugin: EditorPlugin
 var epoch := 0
 var errors = null  # error_capture.gd instance, set by the plugin
 var editing
+var batch   # batch.gd: fs.status / fs.refresh / candidate.scene (M4)
 
 const READ_EXTENSIONS := ["gd", "gdshader", "tscn", "tres", "cfg", "json", "md", "txt"]
 const MAX_READ_LINES := 400
@@ -18,6 +20,19 @@ const MAX_READ_LINES := 400
 func _init(p: EditorPlugin) -> void:
 	plugin = p
 	editing = Editing.new(self)
+	batch = Batch.new(self)
+
+
+func fs_status(params: Dictionary) -> Dictionary:
+	return batch.fs_status(params)
+
+
+func fs_refresh(params: Dictionary) -> Dictionary:
+	return batch.fs_refresh(params)
+
+
+func candidate_scene(params: Dictionary) -> Dictionary:
+	return batch.candidate_scene(params)
 
 
 func bump(_a = null) -> void:

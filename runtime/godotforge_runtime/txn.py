@@ -95,6 +95,57 @@ def _io_reason(e: OSError) -> str:
     return f"文件系统错误：{e.strerror or e}"
 
 
+MAX_SCENE_TEXT = 2_000_000          # candidate.scene content limit (the editor's WebSocket buffer is 4 MB)
+
+
+def _answer(msg: dict, method: str) -> dict:
+    if "error" in msg:
+        err = msg["error"]
+        data = err.get("data", {})
+        e = TxnError(data.get("gf_code", "ENGINE_ERROR"), f"{method}：{err.get('message', '')}")
+        e.details = data.get("details")
+        raise e
+    return msg["result"]
+
+
+class EditorFs:
+    """The editor side of a commit, over the session's editor connection (fs.status / fs.refresh)."""
+
+    def __init__(self, conn, timeout: float = 15.0):
+        self.conn, self.timeout = conn, timeout
+
+    async def status(self, res_paths: list[str]) -> dict:
+        return _answer(await self.conn.request("fs.status", {"paths": list(res_paths)}, timeout=self.timeout), "fs.status")
+
+    async def refresh(self, res_paths: list[str]) -> dict:
+        return _answer(await self.conn.request("fs.refresh", {"paths": list(res_paths), "reload_scenes": True},
+                                               timeout=self.timeout), "fs.refresh")
+
+
+async def candidate_scene(conn, scene_path: str, content: bytes | None, operations: list[dict],
+                          timeout: float = 30.0) -> tuple[bytes, list[dict]]:
+    """Scene operations on a candidate scene, done by the editor without opening the scene or running
+    project code (candidate.scene). Returns the new text and each operation's result."""
+    if not scene_path.endswith(".tscn"):
+        raise TxnError("UNSUPPORTED_OPERATION", f"批量事务只能修改文本格式的场景（.tscn）：{scene_path}")
+    text = None
+    if content is not None:
+        try:
+            text = content.decode("utf-8")
+        except UnicodeDecodeError:
+            raise TxnError("INVALID_ARGUMENT", f"{scene_path} 不是 UTF-8 文本")
+        if len(text) > MAX_SCENE_TEXT:
+            raise TxnError("UNSUPPORTED_OPERATION", f"{scene_path} 太大（超过 {MAX_SCENE_TEXT} 个字符），不能在批量事务中修改")
+    msg = await conn.request("candidate.scene", {"scene_path": scene_path, "content": text,
+                                                 "operations": [{"tool": o["tool"], "arguments": o["arguments"]} for o in operations]},
+                             timeout=timeout)
+    r = _answer(msg, "candidate.scene")
+    data = r["content"].encode("utf-8")
+    if sha_bytes(data) != r["sha256"]:
+        raise TxnError("ENGINE_ERROR", f"{scene_path}：编辑器返回的内容与 Hash 不一致")
+    return data, r["results"]
+
+
 class TransactionService:
     def __init__(self, project_root: str, data_dir: Path, *, editor=None, notify=None, blobs: BlobStore | None = None,
                  fault=None):

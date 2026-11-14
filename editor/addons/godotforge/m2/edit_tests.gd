@@ -196,6 +196,96 @@ func _cross_scene(ex) -> void:
 	_restore(active)
 
 
+## M4 step 5: candidate.scene changes a candidate scene without opening it and without running project
+## code; fs.status reports unsaved files; fs.refresh reloads clean open scenes and skips unsaved ones.
+const BATCH_SCENE := "res://scenes/m4_batch.tscn"
+const EVIL := "res://scripts/m4_evil.gd"
+
+
+func _marker() -> String:
+	return OS.get_temp_dir().path_join("godotforge_m4_project_code_ran")
+
+
+func _batch(ex) -> void:
+	var active := EditorInterface.get_edited_scene_root().scene_file_path
+	DirAccess.remove_absolute(_marker())
+	# a NON-tool script that leaves a marker if it ever runs (static init or instance init)
+	var f := FileAccess.open(EVIL, FileAccess.WRITE)
+	f.store_string("extends Node\n\nstatic func _static_init() -> void:\n\tFileAccess.open(\"%s\", FileAccess.WRITE).store_string(\"static\")\n\nfunc _init() -> void:\n\tFileAccess.open(\"%s\", FileAccess.WRITE).store_string(\"init\")\n" % [_marker(), _marker()])
+	f.close()
+	EditorInterface.get_resource_filesystem().update_file(EVIL)
+	var r2 := Node2D.new()
+	r2.name = "Batch"
+	var child := Node.new()
+	child.name = "Logic"
+	child.set_script(load(EVIL))
+	r2.add_child(child)
+	child.owner = r2
+	var packed := PackedScene.new()
+	packed.pack(r2)
+	r2.free()
+	ResourceSaver.save(packed, BATCH_SCENE)
+	EditorInterface.get_resource_filesystem().update_file(BATCH_SCENE)
+	var original := FileAccess.get_file_as_string(BATCH_SCENE)
+
+	var r: Dictionary = ex.candidate_scene({"scene_path": BATCH_SCENE, "content": original, "operations": [
+		{"tool": "node.add", "arguments": {"parent_path": ".", "type": "Label", "name": "Score"}},
+		{"tool": "node.set_property", "arguments": {"node_path": "Score", "property": "position", "value": {"type": "Vector2", "x": 4, "y": 2}}}]})
+	var text: String = r.get("result", {}).get("content", "")
+	_check("candidate.scene changes the scene text: new node and property, the original child and its script kept",
+		r.get("ok", false) and text.contains("[node name=\"Score\" type=\"Label\" parent=\".\"") and text.contains("offset_left = 4.0") and text.contains("offset_top = 2.0")
+		and text.contains("[node name=\"Logic\"") and text.contains(EVIL) and r["result"]["sha256"] == text.sha256_text(), r)
+	_check("candidate.scene runs no project code (the non-@tool script stayed inactive)",
+		not FileAccess.file_exists(_marker()), FileAccess.get_file_as_string(_marker()))
+	_check("candidate.scene keeps the scene's uid, leaves the file, the open scenes and the active scene alone",
+		text.get_slice("\n", 0) == original.get_slice("\n", 0) and FileAccess.get_file_as_string(BATCH_SCENE) == original
+		and not BATCH_SCENE in _open() and EditorInterface.get_edited_scene_root().scene_file_path == active
+		and not Array(DirAccess.get_files_at(ProjectSettings.globalize_path("res://.godot/godotforge"))).any(func(x): return x.begins_with("candidate_")),
+		{"head_old": original.get_slice("\n", 0), "head_new": text.get_slice("\n", 0)})
+	var bad: Dictionary = ex.candidate_scene({"scene_path": BATCH_SCENE, "content": original, "operations": [
+		{"tool": "node.add", "arguments": {"parent_path": ".", "type": "Label", "name": "Ok"}},
+		{"tool": "node.set_property", "arguments": {"node_path": "Missing", "property": "position", "value": {"type": "Vector2", "x": 1, "y": 1}}}]})
+	var created: Dictionary = ex.candidate_scene({"scene_path": "res://scenes/m4_new.tscn", "content": null, "operations": [
+		{"tool": "scene.create", "arguments": {"path": "res://scenes/m4_new.tscn", "root_type": "Control", "root_name": "Menu"}},
+		{"tool": "node.add", "arguments": {"parent_path": ".", "type": "Button", "name": "Start"}}]})
+	_check("candidate.scene: a failing operation names its index; a new scene can be built from scene.create",
+		not bad.get("ok", true) and bad.get("details", {}).get("operation_index", -1) == 1
+		and created.get("ok", false) and created["result"]["content"].contains("[node name=\"Menu\" type=\"Control\"")
+		and created["result"]["content"].contains("[node name=\"Start\" type=\"Button\" parent=\".\"")
+		and not FileAccess.file_exists("res://scenes/m4_new.tscn"), [bad, created])
+
+	# fs.status: an unsaved scene, a clean open scene, a file that is not open
+	EditorInterface.open_scene_from_path(BATCH_SCENE)
+	_restore(active)
+	EditorInterface.mark_scene_as_unsaved()          # the developer's scene has unsaved changes
+	r = ex.fs_status({"paths": [active, BATCH_SCENE, EVIL]})
+	var st := {}
+	for x in r.get("result", {}).get("files", []):
+		st[x["path"]] = [x["open"], x["unsaved"]]
+	_check("fs.status: unsaved scene, clean open scene, closed file", st.get(active) == [true, true]
+		and st.get(BATCH_SCENE) == [true, false] and st.get(EVIL) == [false, false], st)
+
+	# fs.refresh: the committed text reaches the open (clean) scene; the unsaved one is not reloaded
+	var w := FileAccess.open(BATCH_SCENE, FileAccess.WRITE)
+	w.store_string(text)
+	w.close()
+	r = ex.fs_refresh({"paths": [BATCH_SCENE, active], "reload_scenes": true})
+	var reloaded_root: Node = null
+	for root in EditorInterface.get_open_scene_roots():
+		if root.scene_file_path == BATCH_SCENE:
+			reloaded_root = root
+	var res: Dictionary = r.get("result", {})
+	_check("fs.refresh reloads the clean open scene with the committed content and skips the unsaved one",
+		r.get("ok", false) and res["reloaded_scenes"] == [BATCH_SCENE] and res["skipped"].size() == 1
+		and res["skipped"][0]["path"] == active and reloaded_root != null and reloaded_root.has_node("Score")
+		and not FileAccess.file_exists(_marker()), res)
+	if BATCH_SCENE in _open():
+		EditorInterface.open_scene_from_path(BATCH_SCENE)
+		EditorInterface.close_scene()
+	_restore(active)
+	DirAccess.remove_absolute(_marker())
+
+
 func _restore(path: String) -> void:
 	if EditorInterface.get_edited_scene_root() == null or EditorInterface.get_edited_scene_root().scene_file_path != path:
 		EditorInterface.open_scene_from_path(path)
@@ -263,6 +353,7 @@ func run() -> Dictionary:
 
 	await _path_policy(ex)
 	await _cross_scene(ex)
+	await _batch(ex)
 
 	var all_ok := true
 	for c in checks:

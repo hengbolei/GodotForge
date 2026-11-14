@@ -262,7 +262,7 @@
                 },
                 "file_ops": [
                   {
-                    "after_sha256": "86495e216d02c1cc954ae30ab46173294ea06e72eb05de3f7cf0db804d199d40",
+                    "after_sha256": "3a47bb4fa09e83facd46326fd645dbd077582974733d62eebc80e92da36c1cd5",
                     "before_sha256": null,
                     "op": "create",
                     "path": "res://scenes/m4_fresh.tscn"
@@ -270,7 +270,7 @@
                 ],
                 "new_epoch": 21,
                 "path": "res://scenes/m4_fresh.tscn",
-                "sha256": "86495e216d02c1cc954ae30ab46173294ea06e72eb05de3f7cf0db804d199d40"
+                "sha256": "3a47bb4fa09e83facd46326fd645dbd077582974733d62eebc80e92da36c1cd5"
               },
               "tool": "scene.create"
             },
@@ -293,7 +293,7 @@
           "undo": {
             "file_ops": [
               {
-                "after_sha256": "86495e216d02c1cc954ae30ab46173294ea06e72eb05de3f7cf0db804d199d40",
+                "after_sha256": "3a47bb4fa09e83facd46326fd645dbd077582974733d62eebc80e92da36c1cd5",
                 "before_sha256": null,
                 "op": "create",
                 "path": "res://scenes/m4_fresh.tscn"
@@ -311,9 +311,163 @@
       },
       "name": "scene.create then a node in the new scene, one group",
       "ok": true
+    },
+    {
+      "detail": {
+        "ok": true,
+        "result": {
+          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_7rdoc\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=965537159]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=62592801]\nscript = ExtResource(\"1_7rdoc\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=621931433]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
+          "results": [
+            {
+              "result": {
+                "diff": {
+                  "kind": "node_add",
+                  "node_path": "Score",
+                  "scene_path": "res://scenes/m4_batch.tscn",
+                  "type": "Label"
+                },
+                "node_path": "Score"
+              },
+              "tool": "node.add"
+            },
+            {
+              "result": {
+                "diff": {
+                  "kind": "property",
+                  "new": {
+                    "type": "Vector2",
+                    "x": 4.0,
+                    "y": 2.0
+                  },
+                  "node_path": "Score",
+                  "old": {
+                    "type": "Vector2",
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "property": "position",
+                  "scene_path": "res://scenes/m4_batch.tscn"
+                },
+                "new": {
+                  "type": "Vector2",
+                  "x": 4.0,
+                  "y": 2.0
+                },
+                "node_path": "Score",
+                "old": {
+                  "type": "Vector2",
+                  "x": 0.0,
+                  "y": 0.0
+                }
+              },
+              "tool": "node.set_property"
+            }
+          ],
+          "sha256": "b2ab36994421c863c3113cbbcc5981ebbd126988c0ac816e7f50ea26eb459d5a"
+        }
+      },
+      "name": "candidate.scene changes the scene text: new node and property, the original child and its script kept",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "candidate.scene runs no project code (the non-@tool script stayed inactive)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "head_new": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]",
+        "head_old": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]"
+      },
+      "name": "candidate.scene keeps the scene's uid, leaves the file, the open scenes and the active scene alone",
+      "ok": true
+    },
+    {
+      "detail": [
+        {
+          "details": {
+            "operation_index": 1
+          },
+          "gf_code": "INVALID_ARGUMENT",
+          "message": "节点不存在：Missing",
+          "ok": false
+        },
+        {
+          "ok": true,
+          "result": {
+            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1363163412]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=1554777486]\nlayout_mode = 0\n",
+            "results": [
+              {
+                "result": {
+                  "diff": {
+                    "kind": "scene_create",
+                    "path": "res://scenes/m4_new.tscn",
+                    "root_name": "Menu",
+                    "root_type": "Control"
+                  },
+                  "file_ops": [],
+                  "path": "res://scenes/m4_new.tscn",
+                  "sha256": "07831e1db38053e9149707de4a219b7e53d68ca79f49b191f3d93858e27af689"
+                },
+                "tool": "scene.create"
+              },
+              {
+                "result": {
+                  "diff": {
+                    "kind": "node_add",
+                    "node_path": "Start",
+                    "scene_path": "res://scenes/m4_new.tscn",
+                    "type": "Button"
+                  },
+                  "node_path": "Start"
+                },
+                "tool": "node.add"
+              }
+            ],
+            "sha256": "07831e1db38053e9149707de4a219b7e53d68ca79f49b191f3d93858e27af689"
+          }
+        }
+      ],
+      "name": "candidate.scene: a failing operation names its index; a new scene can be built from scene.create",
+      "ok": true
+    },
+    {
+      "detail": {
+        "res://scenes/m2_undo.tscn": [
+          true,
+          true
+        ],
+        "res://scenes/m4_batch.tscn": [
+          true,
+          false
+        ],
+        "res://scripts/m4_evil.gd": [
+          false,
+          false
+        ]
+      },
+      "name": "fs.status: unsaved scene, clean open scene, closed file",
+      "ok": true
+    },
+    {
+      "detail": {
+        "new_epoch": 28,
+        "refreshed": 2,
+        "reloaded_scenes": [
+          "res://scenes/m4_batch.tscn"
+        ],
+        "skipped": [
+          {
+            "path": "res://scenes/m2_undo.tscn",
+            "reason": "场景有未保存的修改，没有重新加载"
+          }
+        ]
+      },
+      "name": "fs.refresh reloads the clean open scene with the committed content and skips the unsaved one",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-14T06:10:53",
+  "generated_at": "2026-11-14T06:24:43",
   "ok": true
 }

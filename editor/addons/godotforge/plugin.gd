@@ -325,7 +325,7 @@ var _recent_order: Array[String] = []
 
 
 func _on_request(id: String, method: String, params: Dictionary) -> void:
-	if not method in ["tool.invoke", "edit.apply", "edit.undo"]:
+	if not method in ["tool.invoke", "edit.apply", "edit.undo", "fs.status", "fs.refresh", "candidate.scene"]:
 		ipc.respond_error(id, "UNSUPPORTED_OPERATION", "unknown method: %s" % method)
 		return
 	if _queue.size() >= MAX_QUEUE:
@@ -348,6 +348,21 @@ func _drain_requests() -> void:
 
 
 func _handle_request(id: String, method: String, params: Dictionary) -> void:
+	# M4 batch transactions: queries and idempotent actions, answered without the de-duplication cache
+	if method in ["fs.status", "fs.refresh", "candidate.scene"]:
+		var t := Time.get_ticks_usec()
+		var res: Dictionary
+		match method:
+			"fs.status":
+				res = executor.fs_status(params)
+			"fs.refresh":
+				res = executor.fs_refresh(params)
+			_:
+				res = executor.candidate_scene(params)
+				if res.get("ok", false):
+					res["result"]["exec_us"] = Time.get_ticks_usec() - t
+		_reply(id, res)
+		return
 	var key: String
 	var args_key: String
 	match method:
