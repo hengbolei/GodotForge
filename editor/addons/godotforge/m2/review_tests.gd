@@ -110,6 +110,50 @@ func _batch(dock) -> void:
 	EditorInterface.open_scene_from_path(SCENE)
 
 
+## M4 step 7: the Dock's egress and budget controls reach the Runtime (policy.update, control plane) and
+## show what the Runtime reports back.
+func _policy() -> Dictionary:
+	var box := {}
+	plugin.ipc.request("policy.get", {}, func(msg: Dictionary) -> void: box["r"] = msg.get("result", {}))
+	await _wait(func(): return box.has("r"), 5.0)
+	return box.get("r", {})
+
+
+func _egress_and_budget(dock) -> void:
+	dock.set_redact(true)
+	var p: Dictionary = {}
+	var ok: bool = await _wait(func(): return dock.egress_mode() == "redact", 5.0)
+	p = await _policy()
+	_check("发送前脱敏 sets the project to redact; the Runtime lists the rules in force",
+		ok and p.get("egress", {}).get("mode", "") == "redact" and "secret" in p.get("egress", {}).get("redact_rules", []),
+		p.get("egress"))
+	dock._deny_check.button_pressed = true
+	await _wait(func(): return dock.egress_mode() == "deny", 5.0)
+	var redact_locked: bool = dock._redact_check.disabled
+	dock._deny_check.button_pressed = false
+	await _wait(func(): return dock.egress_mode() == "redact", 5.0)
+	p = await _policy()
+	_check("禁止外发 overrides it and, switched off again, returns to redact", redact_locked
+		and p.get("egress", {}).get("mode", "") == "redact", p.get("egress"))
+	dock.set_redact(false)
+	await _wait(func(): return dock.egress_mode() == "confirm", 5.0)
+
+	dock._last_btn.pressed.emit()
+	ok = await _wait(func(): return plugin.diff_panel.text().contains("最近发送的内容"), 5.0)
+	_check("最近发送的内容 opens the bottom panel (nothing sent to a cloud model in this test)",
+		ok and plugin.diff_panel.text().contains("还没有向云端模型发送过内容"), plugin.diff_panel.text().left(200))
+
+	dock.autonomy.save_budget(0.5, 2.0, "USD", 200000)
+	ok = await _wait(func(): return dock.autonomy.budget.get("limits", {}).get("task") is Dictionary, 5.0)
+	p = await _policy()
+	var lim: Dictionary = p.get("budget", {}).get("limits", {})
+	_check("保存预算 stores the limits in the Runtime; the panel shows today's spending",
+		ok and lim.get("task") == {"amount": 0.5, "currency": "USD"} and lim.get("day") == {"amount": 2.0, "currency": "USD"}
+		and int(lim.get("task_tokens", 0)) == 200000 and dock.autonomy._spent.text.begins_with("今天"), lim)
+	dock.autonomy.save_budget(0, 0, "USD", 0)      # leave the project without limits
+	await _wait(func(): return dock.autonomy.budget.get("limits", {}).get("task") == null, 5.0)
+
+
 func run() -> Dictionary:
 	var dock = plugin.dock
 	var card = dock.card
@@ -182,6 +226,7 @@ func run() -> Dictionary:
 		card.state())
 
 	await _batch(dock)
+	await _egress_and_budget(dock)
 
 	var all_ok := true
 	for c in checks:

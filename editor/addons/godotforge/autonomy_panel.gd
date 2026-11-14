@@ -62,6 +62,96 @@ func _init() -> void:
 	_hard.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hard.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
 	add_child(_hard)
+	_build_budget()
+
+
+# ---- budget (M4, G4-2) -------------------------------------------------------------------------
+## Spending limits of this project: money for priced models (per task, per day), tokens per task for models
+## without a price. 0 = no limit. Saved with policy.update (control plane) from plugin.gd.
+signal budget_changed(limits: Dictionary)
+
+var budget: Dictionary = {}
+var _task_amount: SpinBox
+var _day_amount: SpinBox
+var _currency: LineEdit
+var _task_tokens: SpinBox
+var _spent: Label
+
+
+func _build_budget() -> void:
+	var head := Label.new()
+	head.text = "费用预算（本项目）：达到上限时任务停止并提示。0 表示不限。没有价格的模型（本地模型等）按每个任务的 token 数计。"
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	_task_amount = _spin(grid, "每个任务（金额）", 0.0, 1000.0, 0.01)
+	_day_amount = _spin(grid, "每天（金额）", 0.0, 10000.0, 0.01)
+	var cl := Label.new()
+	cl.text = "货币"
+	grid.add_child(cl)
+	_currency = LineEdit.new()
+	_currency.text = "USD"
+	_currency.max_length = 3
+	grid.add_child(_currency)
+	_task_tokens = _spin(grid, "每个任务（token，无价格的模型）", 0, 100000000, 1000)
+	add_child(grid)
+	var row := HBoxContainer.new()
+	_spent = Label.new()
+	_spent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(_spent)
+	var save := Button.new()
+	save.text = "保存预算"
+	save.pressed.connect(func(): budget_changed.emit(limits_from_fields()))
+	row.add_child(save)
+	add_child(row)
+
+
+func _spin(grid: GridContainer, text: String, lo: float, hi: float, step: float) -> SpinBox:
+	var l := Label.new()
+	l.text = text
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(l)
+	var s := SpinBox.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	grid.add_child(s)
+	return s
+
+
+func limits_from_fields() -> Dictionary:
+	var cur := _currency.text.strip_edges().to_upper()
+	var money := func(v: float): return null if v <= 0.0 else {"amount": v, "currency": cur}
+	return {"task": money.call(_task_amount.value), "day": money.call(_day_amount.value),
+		"task_tokens": null if _task_tokens.value <= 0 else int(_task_tokens.value)}
+
+
+func set_budget(state: Dictionary) -> void:
+	budget = state.duplicate(true)
+	var lim: Dictionary = budget.get("limits", {})
+	var task = lim.get("task")
+	var day = lim.get("day")
+	_task_amount.value = float(task["amount"]) if task is Dictionary else 0.0
+	_day_amount.value = float(day["amount"]) if day is Dictionary else 0.0
+	if task is Dictionary or day is Dictionary:
+		_currency.text = str((task if task is Dictionary else day)["currency"])
+	_task_tokens.value = float(lim["task_tokens"]) if lim.get("task_tokens") != null else 0.0
+	var today: Dictionary = budget.get("today", {})
+	var spent = today.get("spent")
+	_spent.text = "今天（%s）已用：%s，%d tokens" % [str(today.get("date", "")),
+		("%.4f %s" % [float(spent["amount"]), str(spent["currency"])]) if spent is Dictionary else "—", int(today.get("tokens", 0))]
+
+
+## test helper: fill the fields and press 保存预算
+func save_budget(task_amount: float, day_amount: float, currency: String, task_tokens: int) -> void:
+	_task_amount.value = task_amount
+	_day_amount.value = day_amount
+	_currency.text = currency
+	_task_tokens.value = task_tokens
+	budget_changed.emit(limits_from_fields())
 
 
 func set_policy(autonomy: Dictionary) -> void:

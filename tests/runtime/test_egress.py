@@ -18,12 +18,16 @@ async def policy(ed, **egress):
     return await ed.request("policy.update", {"egress": egress, "origin": UI})
 
 
+def _eg(result: dict) -> dict:
+    """The egress state without the (read-only) list of redaction rules in force (M4)."""
+    return {k: v for k, v in result["egress"].items() if k != "redact_rules"}
+
 def test_cloud_provider_needs_confirmation_once_per_project(env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
     replay = Replay([(200, fixture("text"), {}), (200, fixture("text"), {})])
 
     async def body(ed, fake):
-        assert (await ed.request("policy.get", {}))["result"]["egress"] == {"mode": "confirm", "granted": []}
+        assert _eg((await ed.request("policy.get", {}))["result"]) == {"mode": "confirm", "granted": []}
         listing = (await ed.request("provider.list", {}))["result"]["providers"]
         cloud = {p["id"]: p for p in listing if p["egress"]}
         assert cloud["anthropic"]["egress_granted"] is False
@@ -39,7 +43,7 @@ def test_cloud_provider_needs_confirmation_once_per_project(env, monkeypatch):
         bad = await ed.request("egress.grant", {"provider_id": "anthropic", "origin": {"kind": "model", "widget": "", "action": ""}})
         assert bad["error"]["data"]["gf_code"] == "POLICY_DENIED"
         ok = await ed.request("egress.grant", {"provider_id": "anthropic", "origin": UI})
-        assert ok["result"]["egress"] == {"mode": "confirm", "granted": ["anthropic"]}
+        assert _eg(ok["result"]) == {"mode": "confirm", "granted": ["anthropic"]}
         ed.events.clear()
         await ed.start_task("云端问题")
         assert (await ed.wait_event(done))["message"] == "completed"
@@ -69,7 +73,7 @@ def test_project_switch_denies_all_cloud_providers(env, monkeypatch):
     async def body(ed, fake):
         await ed.request("egress.grant", {"provider_id": "anthropic", "origin": UI})
         r = await policy(ed, mode="deny")
-        assert r["result"]["egress"] == {"mode": "deny", "granted": ["anthropic"]}
+        assert _eg(r["result"]) == {"mode": "deny", "granted": ["anthropic"]}
         listing = (await ed.request("provider.list", {}))["result"]["providers"]
         a = next(p for p in listing if p["id"] == "anthropic")
         assert a["available"] is False and a["unavailable_reason"] == "本项目已禁止外发"

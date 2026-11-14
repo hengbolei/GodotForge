@@ -137,14 +137,16 @@ def test_checker_accepts_the_m4_flow_and_catches_violations():
     assert any("wrong direction" in p for p in check_recording(broken))
 
 
-def test_settings_not_implemented_yet_are_refused_not_ignored(env):  # noqa: F811
-    """redact and budgets are defined in 2.8 and implemented in M4 step 7: until then they must be refused,
-    never accepted and silently ignored."""
+def test_redact_and_budget_settings_are_applied(env):  # noqa: F811
+    """Defined in 2.8 (step 1), refused until implemented, implemented in M4 step 7: now accepted and in force."""
     async def body(ed, fake):
         r = await ed.request("policy.update", {"origin": UI, "egress": {"mode": "redact"}})
-        assert r["error"]["data"]["gf_code"] == "UNSUPPORTED_OPERATION"
+        assert r["result"]["egress"]["mode"] == "redact" and "secret" in r["result"]["egress"]["redact_rules"]
         r = await ed.request("policy.update", {"origin": UI, "budget": {"day": {"amount": 1, "currency": "USD"}}})
-        assert r["error"]["data"]["gf_code"] == "UNSUPPORTED_OPERATION"
-        assert (await ed.request("policy.get", {}))["result"]["egress"]["mode"] == "confirm"
+        assert r["result"]["budget"]["limits"]["day"] == {"amount": 1, "currency": "USD"}
+        bad = await ed.request("policy.update", {"origin": UI, "budget": {"task": {"amount": 1, "currency": "CNY"}}})
+        assert bad["error"]["data"]["gf_code"] == "INVALID_ARGUMENT", "one currency for both limits"
+        got = (await ed.request("policy.get", {}))["result"]
+        assert got["egress"]["mode"] == "redact" and got["budget"]["limits"]["task"] is None
 
     run(env, [], body)

@@ -202,6 +202,36 @@ class Store:
                                   "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(sorted(set(granted))),))
         return self.egress()
 
+    # budget (M4, A4-3): limits per project, spending per day
+    def _meta_json(self, key: str, default):
+        row = self.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return json.loads(row[0]) if row else default
+
+    def _set_meta_json(self, key: str, value) -> None:
+        with self.conn:
+            self.conn.execute("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                              (key, json.dumps(value)))
+
+    def budget_limits(self) -> dict:
+        return {"task": None, "day": None, "task_tokens": None, **self._meta_json("budget_limits", {})}
+
+    def set_budget_limits(self, changes: dict) -> dict:
+        limits = {**self.budget_limits(), **changes}
+        self._set_meta_json("budget_limits", limits)
+        return limits
+
+    def spend(self, date: str) -> dict:
+        """{"amounts": {currency: amount}, "tokens": n} spent on that day (UTC date)."""
+        return {"amounts": {}, "tokens": 0, **self._meta_json(f"spend:{date}", {})}
+
+    def add_spend(self, date: str, currency: str | None, amount: float, tokens: int) -> dict:
+        s = self.spend(date)
+        if currency:
+            s["amounts"][currency] = s["amounts"].get(currency, 0.0) + amount
+        s["tokens"] += tokens
+        self._set_meta_json(f"spend:{date}", s)
+        return s
+
     def messages(self, session_id: str) -> list[dict]:
         rows = self.conn.execute("SELECT message FROM messages WHERE session_id=? ORDER BY idx", (session_id,)).fetchall()
         return [json.loads(r[0]) for r in rows]

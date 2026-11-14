@@ -69,7 +69,9 @@ func _enter_tree() -> void:
 	dock.new_conversation_requested.connect(_on_new_conversation)
 	dock.egress_allowed.connect(_on_egress_allowed)
 	dock.egress_declined.connect(_on_egress_declined)
-	dock.egress_deny_toggled.connect(_on_egress_deny_toggled)
+	dock.egress_mode_changed.connect(_on_egress_mode)
+	dock.egress_last_requested.connect(_on_egress_last)
+	dock.autonomy.budget_changed.connect(_on_budget)
 	dock.explain_error_requested.connect(_on_explain_error)
 	dock.card.apply_requested.connect(func(step_id, exclude): _step_request("step.apply", step_id, {"exclude": exclude}))
 	dock.card.reject_requested.connect(func(step_id): _step_request("step.reject", step_id, {}))
@@ -269,6 +271,8 @@ func _on_connected(info: Dictionary) -> void:
 			dock.set_egress_policy(str(msg["result"]["egress"]["mode"]))
 			if msg["result"].has("autonomy"):
 				dock.autonomy.set_policy(msg["result"]["autonomy"])
+			if msg["result"].has("budget"):
+				dock.autonomy.set_budget(msg["result"]["budget"])
 	)
 
 
@@ -494,6 +498,12 @@ func _show_event(params: Dictionary) -> void:
 			dock.note(msg, "orange")   # e.g. the developer changed a file between steps (S-04)
 		"budget":
 			dock.note(msg)
+			var cost: Dictionary = params.get("cost", {})
+			if cost.has("today") and dock.autonomy.budget.has("today"):   # keep "today's spending" current
+				var b: Dictionary = dock.autonomy.budget.duplicate(true)
+				b["today"]["spent"] = cost["today"]
+				b["today"]["tokens"] = int(b["today"].get("tokens", 0)) + int(cost.get("tokens_in", 0)) + int(cost.get("tokens_out", 0))
+				dock.autonomy.set_budget(b)
 		"error":
 			dock.note(msg, "orange")
 		"session_state":
@@ -573,14 +583,50 @@ func _on_egress_declined() -> void:
 	dock.note("未发送。可以切换到本地模型后再问。", "orange")
 
 
-func _on_egress_deny_toggled(deny: bool) -> void:
-	ipc.request("policy.update", {"egress": {"mode": "deny" if deny else "confirm"},
-		"origin": {"kind": "ui", "widget": "dock", "action": "toggle_egress"}}, func(msg: Dictionary) -> void:
+func _on_egress_mode(mode: String) -> void:
+	ipc.request("policy.update", {"egress": {"mode": mode},
+		"origin": {"kind": "ui", "widget": "dock", "action": "set_egress"}}, func(msg: Dictionary) -> void:
 		if msg.has("result"):
-			var mode := str(msg["result"]["egress"]["mode"])
-			dock.set_egress_policy(mode)
-			dock.note("本项目已禁止外发，只能使用本地模型" if mode == "deny" else "本项目允许外发（每个云端模型首次使用时确认）")
+			var m := str(msg["result"]["egress"]["mode"])
+			dock.set_egress_policy(m)
+			dock.note({"deny": "本项目已禁止外发，只能使用本地模型",
+				"redact": "本项目允许外发，发送前脱敏（规则：%s）" % "、".join(msg["result"]["egress"].get("redact_rules", [])),
+				"confirm": "本项目允许外发（每个云端模型首次使用时确认）"}.get(m, m))
+		else:
+			dock.note("外发设置没有更新：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 		refresh_providers()
+	)
+
+
+## What was last sent to a cloud model, in the bottom panel (egress.last).
+func _on_egress_last() -> void:
+	ipc.request("egress.last", {}, func(msg: Dictionary) -> void:
+		var r: Dictionary = msg.get("result", {})
+		make_bottom_panel_item_visible(diff_panel)
+		if not r.get("available", false):
+			diff_panel.show_text("最近发送的内容", "本次运行中还没有向云端模型发送过内容。")
+			return
+		var red: Array = r.get("redactions", [])
+		var head := "最近发送给 %s（%s）· %s · %s" % [str(r.get("provider", "")), str(r.get("model", "")), str(r.get("sent_at", "")),
+			"已脱敏：" + "、".join(red.map(func(x): return "%s %d 处" % [str(x["rule"]), int(x["count"])])) if not red.is_empty()
+			else ("未脱敏" if str(r.get("mode", "")) == "confirm" else "没有需要脱敏的内容")]
+		var lines := PackedStringArray()
+		for m in r.get("messages", []):
+			lines.append("── %s%s ──\n%s" % [str(m["role"]), "（截断）" if m.get("truncated", false) else "", str(m["text"])])
+		lines.append("（另有 %d 个工具定义）" % int(r.get("tools", 0)))
+		diff_panel.show_text(head, "\n\n".join(lines))
+	)
+
+
+## Budget limits from the settings panel (policy.update, control plane).
+func _on_budget(limits: Dictionary) -> void:
+	ipc.request("policy.update", {"budget": limits, "origin": {"kind": "ui", "widget": "autonomy", "action": "set_budget"}},
+		func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.autonomy.set_budget(msg["result"]["budget"])
+			dock.note("费用预算已更新")
+		else:
+			dock.note("费用预算没有更新：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 

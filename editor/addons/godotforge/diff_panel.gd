@@ -45,6 +45,13 @@ func show_item(item: Dictionary, unified = null) -> void:
 	_body.append_text("\n".join(out))
 
 
+## Plain text with a header (M4: what was last sent to a cloud model).
+func show_text(header: String, body: String) -> void:
+	_header.text = header
+	_body.clear()
+	_body.append_text(_esc(body))
+
+
 func text() -> String:
 	return _header.text + "\n" + _body.get_parsed_text()
 

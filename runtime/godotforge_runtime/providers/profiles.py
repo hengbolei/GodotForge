@@ -71,8 +71,12 @@ class ModelProfile:
 
 BUILTIN: dict[str, dict] = {
     # Values a vendor documents. Not measured yet - the probe (P0-1 / P1-3) replaces them.
+    # price: DeepSeek's published per-million-token prices (cache hit / miss, output) at "as_of"; a developer can
+    # correct them in <data>/profiles/overrides.json - the budget (M4) is only as right as these numbers
     "deepseek": {"tool_calling": "native", "parallel_tool_calls": True, "context_limit": 65536, "max_output": 8192,
-                 "prompt_caching": True},
+                 "prompt_caching": True,
+                 "price": {"input_per_mtok": 0.28, "cached_input_per_mtok": 0.028, "output_per_mtok": 0.42,
+                           "currency": "USD", "as_of": "2025-12"}},
     "anthropic": {"tool_calling": "native", "parallel_tool_calls": True, "context_limit": 1_000_000,
                   "max_output": 128_000, "vision": True, "prompt_caching": True, "concurrency": 4,
                   "price": {"input_per_mtok": 4.0, "output_per_mtok": 20.0, "currency": "USD"},

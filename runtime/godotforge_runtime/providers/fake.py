@@ -78,4 +78,5 @@ class FakeProvider:
         if calls:
             raw["tool_calls"] = [{"id": c.id, "type": "function",
                                   "function": {"name": c.name.replace(".", "__"), "arguments": c.raw_arguments}} for c in calls]
-        return Reply(turn.get("text", ""), calls, raw, {"prompt_tokens": 0, "completion_tokens": 0}, turn.get("stop_reason", ""))
+        usage = {"prompt_tokens": 0, "completion_tokens": 0, **turn.get("usage", {})}   # "usage": budget tests (M4)
+        return Reply(turn.get("text", ""), calls, raw, usage, turn.get("stop_reason", ""))

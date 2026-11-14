@@ -13,7 +13,8 @@ import os
 import time
 from pathlib import Path
 
-from .. import logs, schemas
+from .. import egress, logs, schemas
+from ..budget import BudgetMeter
 from ..ipc.connection import EditorConnection, ToolError
 from ..providers import registry as provider_registry
 from ..providers import to_fn_name
@@ -98,10 +99,19 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         return trace
     trace["provider"] = provider.id
     hints = {"context_budget": 32000, "max_tools_per_step": 8, "plan_granularity": "coarse"}
-    if hasattr(provider, "profile"):
-        prof = provider.profile()
+    prof = provider.profile() if hasattr(provider, "profile") else None
+    if prof is not None:
         hints = prof.strategy_hints()
         trace["profile"] = {**prof.summary(), "strategy_hints": hints}
+    # M4 (A4-3): spending, egress and the audit trail of this task
+    meter = BudgetMeter(getattr(conn, "store", None), prof.price if prof is not None else None)
+    root, pdata = _project(conn)
+    cloud = bool(getattr(provider, "egress", False))
+    egress_mode = conn.store.egress()["mode"] if getattr(conn, "store", None) is not None else "confirm"
+    rules = egress.rules_for(root) if cloud and egress_mode == "redact" else []
+    model_name = getattr(prof, "model", "") if prof is not None else ""
+    egress.audit(pdata, "task", session_id=session_id, mode=mode, provider=provider.id, text=text[:200],
+                 egress=egress_mode if cloud else "local")
     gateway = ToolGateway(conn, session_id, mode)
     gateway.ask_runs_directly = mode == "execute" and legacy_execute
     builder = None     # suggest mode: the turn's proposals, reviewed after the turn
@@ -173,7 +183,38 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                     body["note_from_runtime"] = ("开发者在你上次读取之后修改了这些文件。继续之前用 script.read 重新读取；"
                                                  "如果这影响已确认的计划，用 plan.propose 重新提出计划。不要覆盖开发者的修改。")
                     messages[-1] = {**last, "content": json.dumps(body, ensure_ascii=False)}
-            reply = await provider.generate(messages, tools, on_text=streamer if stream else None)
+            over = meter.exceeded()
+            if over:
+                # BudgetMeter: no further model call once a limit is reached (checked before every call)
+                trace["stop"] = "budget"
+                await conn.event(session_id, "error", message=f"已停止：{over}。可以在 Dock 的设置中调整预算后继续。")
+                if collab is not None:
+                    await collab.cancel()
+                if builder is not None and builder.items:
+                    await _propose(conn, session_id, builder, text, trace)   # what was proposed is still reviewable
+                await _budget(conn, session_id, trace, meter, limit=over)
+                egress.audit(pdata, "budget_stop", session_id=session_id, reason=over, cost=meter.cost())
+                return trace
+            outgoing, counts = messages, {}
+            if cloud:
+                if egress_mode == "deny":
+                    # the server refuses such a task; this is the last line before anything would leave (A-10)
+                    trace["stop"] = "egress_denied"
+                    await conn.event(session_id, "error", message="本项目已禁止外发，没有向云端模型发送任何内容")
+                    return trace
+                if egress_mode == "redact":
+                    outgoing, counts = egress.redact_messages(messages, rules)
+                    total = trace.setdefault("redactions", {})
+                    for k, v in counts.items():
+                        total[k] = total.get(k, 0) + v
+                egress.record_sent(_data_dir(), root, provider=provider.id, model=model_name,
+                                   mode=egress_mode, messages=outgoing, counts=counts, tools=len(tools))
+            reply = await provider.generate(outgoing, tools, on_text=streamer if stream else None)
+            call_cost = meter.add(reply.usage)
+            egress.audit(pdata, "model_call", session_id=session_id, provider=provider.id, model=model_name,
+                         tokens_in=reply.usage.get("prompt_tokens", 0), tokens_out=reply.usage.get("completion_tokens", 0),
+                         cached_in=reply.usage.get("cache_read_tokens", 0), cost=round(call_cost, 6), currency=meter.currency,
+                         egress=egress_mode if cloud else "local", redactions=counts, tool_calls=[c.name for c in reply.tool_calls or []])
             trace["turns"] += 1
             trace["prompt_tokens"] += int(reply.usage.get("prompt_tokens", 0) or 0)
             trace["completion_tokens"] += int(reply.usage.get("completion_tokens", 0) or 0)
@@ -184,7 +225,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
             messages.append(reply.raw_message)
             if reply.stop_reason == "refusal":
                 trace["stop"] = "refusal"
-                await _budget(conn, session_id, trace)
+                await _budget(conn, session_id, trace, meter)
                 return trace
             if reply.tool_calls and reply.stop_reason in ("max_tokens", "length"):
                 # Tool input may be cut off: never run it. Answer each call so the history stays valid. A reasoning
@@ -232,7 +273,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                     await _propose(conn, session_id, builder, text, trace)
                 if collab is not None:
                     await collab.finish()
-                await _budget(conn, session_id, trace)
+                await _budget(conn, session_id, trace, meter)
                 return trace
             in_step: list[tuple[int, str, dict]] = []   # execute mode: (message index, item id, trace record) of this reply's proposals
             if collab is not None:
@@ -244,6 +285,10 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 # position in the history + the provider's call id: unique within the session even if a
                 # provider reuses simple call ids ("call_0") from one turn to the next
                 content = await _run_tool(conn, session_id, call, gateway, trace, f"{len(messages)}:{call.id}")
+                args = call.arguments if isinstance(call.arguments, dict) else {}
+                egress.audit(pdata, "tool_call", session_id=session_id, tool=call.name,
+                             target=next((args[k] for k in ("path", "scene_path", "script_path") if args.get(k)), None),
+                             outcome=content.get("error") or ("proposed" if content.get("proposed") else "ok"))
                 if "error" in content:
                     trace["tool_errors"] += 1
                     rec["error"] = content["error"]
@@ -274,7 +319,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
             await collab.cancel()
         if builder is not None and builder.items:
             await _propose(conn, session_id, builder, text, trace)   # what was proposed is still reviewable
-        await _budget(conn, session_id, trace)   # the tokens were spent all the same
+        await _budget(conn, session_id, trace, meter)   # the tokens were spent all the same
     except asyncio.CancelledError:
         cancels = getattr(conn, "cancels", None)
         if cancels is not None and session_id not in cancels:
@@ -405,10 +450,32 @@ async def _propose(conn, session_id: str, builder: ChangeGroupBuilder, text: str
     trace["stop"] = "proposed"
 
 
-async def _budget(conn, session_id: str, trace: dict) -> None:
+def _data_dir():
+    from ..config import data_dir
+    return data_dir()
+
+
+def _project(conn) -> tuple[str | None, Path | None]:
+    """The project root and its data directory (audit, egress record); (None, None) without a handshake."""
+    root = ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
+    if not root:
+        return None, None
+    from ..config import project_dir
+    return root, project_dir(root)
+
+
+async def _budget(conn, session_id: str, trace: dict, meter: BudgetMeter | None = None, limit: str | None = None) -> None:
+    cost = meter.cost(limit) if meter is not None else None
+    if cost is not None:
+        trace["cost"] = cost
+    money = ""
+    if cost and cost.get("amount"):
+        money = f" · 约 {cost['amount']['amount']:.4f} {cost['amount']['currency']}"
+        if cost.get("today"):
+            money += f"（本项目今天 {cost['today']['amount']:.4f}）"
     await conn.event(session_id, "budget", message=f"tokens 输入 {trace['prompt_tokens']} / 输出 {trace['completion_tokens']}"
                      + (f"（缓存命中 {trace['cache_read_tokens']}）" if trace.get("cache_read_tokens") else "")
-                     + f" · 模型调用 {trace['turns']} 次")
+                     + f" · 模型调用 {trace['turns']} 次" + money, **({"cost": cost} if cost else {}))
 
 
 async def _run_tool(conn, session_id, call, gateway: ToolGateway, trace, call_key: str) -> dict:

@@ -99,20 +99,20 @@
     },
     {
       "detail": {
-        "candidate_sha256": "9a887ac07738e02bc7667da79d0a894acb15c27b257abaea5f3ee6d2754e6b28",
+        "candidate_sha256": "771838ff9f1b3527cdf7e9c99448311dc5aee09762f2e6aea77d9bd08ad4a152",
         "files": [
           {
-            "after_sha256": "14c3317687f6e876bc1e18a11dd1fae45532d5e28f58d5663cbab40d789ef5dd",
-            "before_sha256": "fca994f7a7154410ab5518f576253c9496d783f072a7b4e81f4d547d9f364279",
+            "after_sha256": "5cd83249869af99b0c250726c9644f0a6e308c8709d78ac3d22c41d42d40d3a4",
+            "before_sha256": "06421bcc487c50d2f1ac05b12abd7bad203a3d2baca5becf4e5b9e88e36a9d3b",
             "diff": {
               "added": 2.0,
-              "after_sha256": "14c3317687f6e876bc1e18a11dd1fae45532d5e28f58d5663cbab40d789ef5dd",
-              "before_sha256": "fca994f7a7154410ab5518f576253c9496d783f072a7b4e81f4d547d9f364279",
+              "after_sha256": "5cd83249869af99b0c250726c9644f0a6e308c8709d78ac3d22c41d42d40d3a4",
+              "before_sha256": "06421bcc487c50d2f1ac05b12abd7bad203a3d2baca5becf4e5b9e88e36a9d3b",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_a.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=1833716720]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=757405822]\n"
+              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=267873902]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1462653205]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_a.tscn",
@@ -120,35 +120,35 @@
             "status": "applied"
           },
           {
-            "after_sha256": "5cea05cb11a10a05e6b4d40d6f4a35c57fbbbd845ec6b7c7942e00484089b950",
-            "before_sha256": "237ee13d959447c90abe43c95b72941578747f8042ad236c8fd70d8afa5373a6",
+            "after_sha256": "5a47770308f728d2d12c842ca696f6ae052ab96d81fba66068e4edb5fa95cad1",
+            "before_sha256": "6726fbdd30e70a8aa1c60e8e4484bfcdda86afaff68c47eb64f9176c67c1a004",
             "diff": {
               "added": 2.0,
-              "after_sha256": "5cea05cb11a10a05e6b4d40d6f4a35c57fbbbd845ec6b7c7942e00484089b950",
-              "before_sha256": "237ee13d959447c90abe43c95b72941578747f8042ad236c8fd70d8afa5373a6",
+              "after_sha256": "5a47770308f728d2d12c842ca696f6ae052ab96d81fba66068e4edb5fa95cad1",
+              "before_sha256": "6726fbdd30e70a8aa1c60e8e4484bfcdda86afaff68c47eb64f9176c67c1a004",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_b.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=872287683]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=86338167]\n"
+              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=1152684831]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=408198829]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_b.tscn",
-            "size": 166.0,
+            "size": 168.0,
             "status": "applied"
           },
           {
-            "after_sha256": "b77cac16552d89e938651b225aabdf7bf89c43361edac8890a4ad9299f3ca5aa",
-            "before_sha256": "f8aa4ab16a8283e361cd38c80e09421bc7d72c6a5937ee6b0bd279e7846e3160",
+            "after_sha256": "692ddb1f29a09abc7414d976ada64d2bf0733b597ef08ed0387a2fcb08f13789",
+            "before_sha256": "90888b1be59b20d2f070c8395ca8ecfbc38d1ae715f80d4c53d11d50c96a16b2",
             "diff": {
               "added": 2.0,
-              "after_sha256": "b77cac16552d89e938651b225aabdf7bf89c43361edac8890a4ad9299f3ca5aa",
-              "before_sha256": "f8aa4ab16a8283e361cd38c80e09421bc7d72c6a5937ee6b0bd279e7846e3160",
+              "after_sha256": "692ddb1f29a09abc7414d976ada64d2bf0733b597ef08ed0387a2fcb08f13789",
+              "before_sha256": "90888b1be59b20d2f070c8395ca8ecfbc38d1ae715f80d4c53d11d50c96a16b2",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_c.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=265790628]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1596809554]\n"
+              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=694888071]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1743027046]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_c.tscn",
@@ -157,10 +157,10 @@
           }
         ],
         "message": "已提交 3 个文件",
-        "session_id": "sess-31776d80",
+        "session_id": "sess-9b7ded4b",
         "state": "COMMITTED",
         "title": "给三个场景都加一个 Score 标签",
-        "txn_id": "txn-8669dd04253547ab"
+        "txn_id": "txn-b11170c9470d4516"
       },
       "name": "a change to three scenes is shown as one batch transaction (not a change group)",
       "ok": true
@@ -192,9 +192,55 @@
       ],
       "name": "a transaction needing recovery shows 还原 / 保留现状",
       "ok": true
+    },
+    {
+      "detail": {
+        "granted": [],
+        "mode": "redact",
+        "redact_rules": [
+          "secret",
+          "email",
+          "local_path"
+        ]
+      },
+      "name": "发送前脱敏 sets the project to redact; the Runtime lists the rules in force",
+      "ok": true
+    },
+    {
+      "detail": {
+        "granted": [],
+        "mode": "redact",
+        "redact_rules": [
+          "secret",
+          "email",
+          "local_path"
+        ]
+      },
+      "name": "禁止外发 overrides it and, switched off again, returns to redact",
+      "ok": true
+    },
+    {
+      "detail": "最近发送的内容\n本次运行中还没有向云端模型发送过内容。",
+      "name": "最近发送的内容 opens the bottom panel (nothing sent to a cloud model in this test)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "day": {
+          "amount": 2.0,
+          "currency": "USD"
+        },
+        "task": {
+          "amount": 0.5,
+          "currency": "USD"
+        },
+        "task_tokens": 200000.0
+      },
+      "name": "保存预算 stores the limits in the Runtime; the panel shows today's spending",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-14T06:40:51",
+  "generated_at": "2026-11-14T07:19:53",
   "ok": true
 }

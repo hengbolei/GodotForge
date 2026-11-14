@@ -337,6 +337,24 @@ class Runtime:
         finally:
             self.background.discard(asyncio.current_task())
 
+    def _policy(self, conn: EditorConnection) -> dict:
+        """policy.get / policy.update result: egress (with the redaction rules in force), autonomy, budget."""
+        from .. import budget, egress
+        root = self._root(conn)
+        return {"egress": {**conn.store.egress(), "redact_rules": egress.rule_names(root)},
+                "autonomy": policy_config.describe(root), "budget": budget.state(conn.store)}
+
+    @staticmethod
+    def _budget_problem(b: dict) -> str | None:
+        money = [b[k] for k in ("task", "day") if isinstance(b.get(k), dict)]
+        if len({m["currency"] for m in money}) > 1:
+            return "任务与每天的预算必须使用同一种货币"
+        for k in ("task", "day"):
+            m = b.get(k)
+            if isinstance(m, dict) and not m.get("amount", 0) > 0:
+                return f"{k} 预算必须大于 0（不限请设为 null）"
+        return None
+
     @staticmethod
     def _root(conn: EditorConnection) -> str | None:
         return (conn.hello.get("project") or {}).get("root")
@@ -348,6 +366,15 @@ class Runtime:
         if method in self.CONTROL_PLANE and params.get("origin", {}).get("kind") != "ui":
             await conn.respond_error(rid, "POLICY_DENIED", f"{method} must originate from the UI")
             return
+        if method in self.CONTROL_PLANE and self._root(conn):
+            # audit (A4-3): the developer's decisions - ids and choices; free text only as a short summary
+            from .. import egress
+            keep = {k: params[k] for k in ("session_id", "step_id", "plan_id", "txn_id", "question_id", "option_id", "action",
+                                           "exclude", "provider_id", "mode", "egress", "autonomy", "budget") if k in params}
+            for k in ("text", "reason", "feedback"):
+                if params.get(k):
+                    keep[k] = str(params[k])[:200]
+            egress.audit(project_dir(self._root(conn)), "decision", method=method, **keep)
         if method == "task.start":
             mode = str(params.get("mode", "ask"))
             if mode not in ("ask", "suggest", "execute"):
@@ -387,38 +414,38 @@ class Runtime:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", "unknown or expired blob")
             else:
                 await conn.respond(rid, chunk)
-        elif method == "policy.update" and (params.get("egress", {}).get("mode") == "redact" or "budget" in params):
-            # defined in protocol 2.8 (M4 step 1), implemented in M4 step 7: never accept a setting that would
-            # silently do nothing (a project set to "redact" must not send unredacted content)
-            await conn.respond_error(rid, "UNSUPPORTED_OPERATION", "脱敏外发与费用预算尚未实现（M4 第 7 步）")
         elif method == "policy.get":
-            await conn.respond(rid, {"egress": conn.store.egress(), "autonomy": policy_config.describe(self._root(conn))})
-        elif method == "policy.update" and "autonomy" in params and "egress" not in params:
-            a = params["autonomy"]
-            try:
-                autonomy = policy_config.update(self._root(conn), str(a.get("scope", "")), dict(a.get("levels", {})))
-            except (ValueError, OSError) as e:
-                await conn.respond_error(rid, "INVALID_ARGUMENT", str(e))
-                return
-            self.log.info("autonomy updated (%s): %s", a.get("scope"), a.get("levels"))
-            await conn.respond(rid, {"egress": conn.store.egress(), "autonomy": autonomy})
+            await conn.respond(rid, self._policy(conn))
         elif method == "policy.update":
+            # egress first, then autonomy, then budget; each validated before anything is written
             e = params.get("egress", {})
             unknown = [p for p in e.get("granted", []) if provider_registry.get(p) is None]
             if unknown:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {unknown[0]!r}")
                 return
-            state = conn.store.set_egress(e.get("mode"), e.get("granted"))
-            self.log.info("egress policy updated: %s", state)
-            autonomy = policy_config.describe(self._root(conn))
-            if "autonomy" in params:   # both in one request: egress first, then autonomy
+            budget = params.get("budget")
+            if budget is not None:
+                problem = self._budget_problem({**conn.store.budget_limits(), **budget})   # as it would be after the update
+                if problem:
+                    await conn.respond_error(rid, "INVALID_ARGUMENT", problem)
+                    return
+            if e:
+                self.log.info("egress policy updated: %s", conn.store.set_egress(e.get("mode"), e.get("granted")))
+            if "autonomy" in params:
                 a = params["autonomy"]
                 try:
-                    autonomy = policy_config.update(self._root(conn), str(a.get("scope", "")), dict(a.get("levels", {})))
+                    policy_config.update(self._root(conn), str(a.get("scope", "")), dict(a.get("levels", {})))
                 except (ValueError, OSError) as err:
                     await conn.respond_error(rid, "INVALID_ARGUMENT", str(err))
                     return
-            await conn.respond(rid, {"egress": state, "autonomy": autonomy})
+                self.log.info("autonomy updated (%s): %s", a.get("scope"), a.get("levels"))
+            if budget is not None:
+                self.log.info("budget limits updated: %s", conn.store.set_budget_limits(budget))
+            await conn.respond(rid, self._policy(conn))
+        elif method == "egress.last":
+            from .. import egress
+            from ..config import data_dir
+            await conn.respond(rid, egress.last_sent(data_dir(), self._root(conn)))
         elif method == "egress.grant":
             pid = str(params.get("provider_id", ""))
             if provider_registry.get(pid) is None:

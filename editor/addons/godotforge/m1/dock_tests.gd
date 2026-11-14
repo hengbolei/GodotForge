@@ -33,7 +33,11 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 func _set_policy(egress: Dictionary) -> void:
 	var done := [false]
-	plugin.ipc.request("policy.update", {"egress": egress, "origin": {"kind": "ui", "widget": "dock_test", "action": "reset"}},
+	var settable := {}
+	for k in ["mode", "granted"]:   # policy.get also reports read-only fields (redact_rules, M4)
+		if egress.has(k):
+			settable[k] = egress[k]
+	plugin.ipc.request("policy.update", {"egress": settable, "origin": {"kind": "ui", "widget": "dock_test", "action": "reset"}},
 		func(_m): done[0] = true)
 	await _wait(func(): return done[0], 5.0)
 	plugin.refresh_providers()

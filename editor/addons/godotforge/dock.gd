@@ -17,7 +17,8 @@ signal provider_selected(provider_id: String)
 signal new_conversation_requested()
 signal egress_allowed()
 signal egress_declined()
-signal egress_deny_toggled(deny: bool)
+signal egress_mode_changed(mode: String)     # confirm / redact / deny (M4)
+signal egress_last_requested()
 signal explain_error_requested(index: int)
 
 var _status: Label
@@ -28,6 +29,8 @@ var _input: LineEdit
 var _send_btn: Button
 var _cancel_btn: Button
 var _deny_check: CheckBox
+var _redact_check: CheckBox
+var _last_btn: Button
 var _egress_box: PanelContainer
 var _egress_label: Label
 var _setting_policy := false
@@ -97,9 +100,25 @@ func _init() -> void:
 	_deny_check.text = "禁止向云端模型发送本项目内容"
 	_deny_check.tooltip_text = "开启后只能使用本地模型；对本项目生效"
 	_deny_check.toggled.connect(func(on: bool):
+		_redact_check.disabled = on or not _connected or _running
 		if not _setting_policy:
-			egress_deny_toggled.emit(on))
+			egress_mode_changed.emit(_egress_mode()))
 	add_child(_deny_check)
+	var erow2 := HBoxContainer.new()
+	_redact_check = CheckBox.new()
+	_redact_check.text = "发送前脱敏"
+	_redact_check.tooltip_text = "发往云端模型之前替换密钥形样的字符串、邮箱、本机路径与 godotforge.toml 中自定义的规则（只影响发送的内容，不影响工程）"
+	_redact_check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_redact_check.toggled.connect(func(_on: bool):
+		if not _setting_policy:
+			egress_mode_changed.emit(_egress_mode()))
+	erow2.add_child(_redact_check)
+	_last_btn = Button.new()
+	_last_btn.text = "最近发送的内容"
+	_last_btn.tooltip_text = "在底部面板查看最近一次实际发往云端模型的内容（脱敏之后）"
+	_last_btn.pressed.connect(func(): egress_last_requested.emit())
+	erow2.add_child(_last_btn)
+	add_child(erow2)
 
 	_egress_box = PanelContainer.new()
 	var ebox := VBoxContainer.new()
@@ -304,7 +323,25 @@ func press_egress(allow: bool) -> void:
 func set_egress_policy(mode: String) -> void:
 	_setting_policy = true
 	_deny_check.button_pressed = mode == "deny"
+	if mode != "deny":       # deny keeps the redact choice for when the project allows egress again
+		_redact_check.button_pressed = mode == "redact"
 	_setting_policy = false
+	_refresh_controls()
+
+
+func _egress_mode() -> String:
+	if _deny_check.button_pressed:
+		return "deny"
+	return "redact" if _redact_check.button_pressed else "confirm"
+
+
+func egress_mode() -> String:
+	return _egress_mode()
+
+
+## test helper: the same path as ticking the box
+func set_redact(on: bool) -> void:
+	_redact_check.button_pressed = on
 
 
 func egress_denied() -> bool:
@@ -424,6 +461,8 @@ func _refresh_controls() -> void:
 	var waiting := _egress_box.visible
 	_send_btn.disabled = not _connected or _running or _waiting or waiting
 	_deny_check.disabled = not _connected or _running
+	_redact_check.disabled = not _connected or _running or _deny_check.button_pressed
+	_last_btn.disabled = not _connected
 	_input.editable = _connected
 	_cancel_btn.disabled = not (_connected and (_running or _waiting))
 	# the confirmation card is about the selected provider: no switching while it is shown
