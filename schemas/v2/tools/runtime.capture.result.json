@@ -7,8 +7,7 @@
   "required": [
     "run_id",
     "width",
-    "height",
-    "delivered"
+    "height"
   ],
   "properties": {
     "new_epoch": {
@@ -37,6 +36,19 @@
     "message": {
       "type": "string",
       "maxLength": 500
+    },
+    "png_base64": {
+      "type": "string",
+      "maxLength": 11200000,
+      "description": "editor -> Runtime only"
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mime": {
+      "const": "image/png"
     }
-  }
+  },
+  "description": "The editor replies with the PNG (png_base64, bytes, mime); the Runtime keeps it as blob_ref for the developer's panel and gives the model width, height and delivered (image | text_only), never the PNG data in this result."
 }

@@ -112,6 +112,10 @@ def redact_messages(messages: list[dict], rules) -> tuple[list[dict], dict[str, 
             m["content"] = redact_text(c, rules, counts)
         elif isinstance(c, list):
             for part in c:
+                if isinstance(part, dict) and part.get("type") == "text":
+                    part["text"] = redact_text(str(part.get("text", "")), rules, counts)
+        elif isinstance(c, list):
+            for part in c:
                 if isinstance(part, dict) and isinstance(part.get("text"), str):
                     part["text"] = redact_text(part["text"], rules, counts)
         for tc in m.get("tool_calls") or []:
@@ -134,6 +138,9 @@ def record_sent(data_dir, project_root, *, provider: str, model: str, mode: str,
     shown = []
     for m in messages[-MAX_MESSAGES:]:
         c = m.get("content")
+        if isinstance(c, list):      # M6: a screenshot is shown as a placeholder, not as its data
+            c = "\n".join(str(p.get("text", "")) if p.get("type") != "image" else f"[图片 {p.get('mime', '')}，{len(p.get('data', '')) * 3 // 4} 字节]"
+                           for p in c if isinstance(p, dict))
         text = c if isinstance(c, str) else json.dumps(c, ensure_ascii=False) if c is not None else ""
         for tc in m.get("tool_calls") or []:
             fn = tc.get("function", {}) if isinstance(tc, dict) else {}

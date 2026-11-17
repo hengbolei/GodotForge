@@ -35,6 +35,8 @@ class MockEditor:
         self.events: list[dict] = []
         self.duplicates = 0
         self.tool_calls: list[tuple[str, dict]] = []      # every tool.invoke received (including resends)
+        self.invoke_params: list[dict] = []                # every tool.invoke's params (session id, base epoch), M6
+        self.game_replies: dict[str, dict] = {}            # M6: canned results of game.* / runtime.* (the probe's side)
         self.executions: list[tuple[str, dict]] = []      # tools actually executed
         self.recent: dict[str, tuple[str, dict]] = {}     # request_id -> (args json, reply), like plugin.gd
         self.drop_reply_once: set[str] = set()            # tools whose next reply is "lost": execute, then drop the connection
@@ -129,6 +131,7 @@ class MockEditor:
     async def _handle_request(self, msg: dict) -> None:
         p = msg["params"]
         self.tool_calls.append((p["tool"], p.get("arguments", {})))
+        self.invoke_params.append(p)
         rid, args_key = p.get("request_id", ""), json.dumps(p.get("arguments", {}), sort_keys=True)
         if rid in self.recent:                      # resent after a lost reply: answer from memory
             prev_args, reply = self.recent[rid]
@@ -378,6 +381,8 @@ class MockEditor:
         return self.other_scenes[scene]      # KeyError: no such scene -> INVALID_ARGUMENT
 
     def execute(self, tool: str, args: dict) -> dict:
+        if tool in self.game_replies:
+            return json.loads(json.dumps(self.game_replies[tool]))
         if tool == "editor.context":
             return self.context()
         if tool == "scene.inspect":

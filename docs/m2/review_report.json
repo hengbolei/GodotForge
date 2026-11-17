@@ -99,56 +99,56 @@
     },
     {
       "detail": {
-        "candidate_sha256": "53f71078baba05c15812ae79c2a4e9586c1e683e55c27a56c572bc6102205307",
+        "candidate_sha256": "50dbd29b72df59d9986b827fd2b50db304b863a863fadc5a8804be35c857c988",
         "files": [
           {
-            "after_sha256": "82ab68f1435334da2fb0ccf283b6ec8b400a3b4313e35fc9457a655e514a2eb2",
-            "before_sha256": "a8b3a52a8d2a9754198781b009b0e25aeea6de676867e29d6453299c5f0e5130",
+            "after_sha256": "ed005b6079b6931c1707b242e0c4a4e8fb2c20c1f6e60ef60f9fed4b4dbb9f4d",
+            "before_sha256": "5e8eaa400eb77ef43836314edf215979312426bc6b4261cc5d534719f5e8457c",
             "diff": {
               "added": 2.0,
-              "after_sha256": "82ab68f1435334da2fb0ccf283b6ec8b400a3b4313e35fc9457a655e514a2eb2",
-              "before_sha256": "a8b3a52a8d2a9754198781b009b0e25aeea6de676867e29d6453299c5f0e5130",
+              "after_sha256": "ed005b6079b6931c1707b242e0c4a4e8fb2c20c1f6e60ef60f9fed4b4dbb9f4d",
+              "before_sha256": "5e8eaa400eb77ef43836314edf215979312426bc6b4261cc5d534719f5e8457c",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_a.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=522149368]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=503704492]\n"
+              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=1226168294]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1326966625]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_a.tscn",
-            "size": 167.0,
-            "status": "applied"
-          },
-          {
-            "after_sha256": "74e9d87f96b4eee7bcda08160f8132824434fc457c5990b91dbf6be1ff23b70f",
-            "before_sha256": "2c60fb21be32e95a605d6e146afc806ea2d6ff431c719d2913a5db9fbe18ef38",
-            "diff": {
-              "added": 2.0,
-              "after_sha256": "74e9d87f96b4eee7bcda08160f8132824434fc457c5990b91dbf6be1ff23b70f",
-              "before_sha256": "2c60fb21be32e95a605d6e146afc806ea2d6ff431c719d2913a5db9fbe18ef38",
-              "kind": "text",
-              "new_file": false,
-              "path": "res://m2_review/batch_b.tscn",
-              "removed": 0.0,
-              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=1121089407]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1287120683]\n"
-            },
-            "op": "modify",
-            "path": "res://m2_review/batch_b.tscn",
             "size": 169.0,
             "status": "applied"
           },
           {
-            "after_sha256": "9cd8afc3adc4467f80cd62f63783e2dd096badbb400c08a32aa75003fd7a8815",
-            "before_sha256": "7fcd55b340c1728dfe6f392cd805a4781b52963e7f705778035267e053fd67da",
+            "after_sha256": "cd661253c0ba9ede08e35a734937036ea38ebead442b6ba5e012ee729d308510",
+            "before_sha256": "737b8b22ba8f7e4e6ed937eb267a3be2a04505bd0adf0227db8b100274e163ca",
             "diff": {
               "added": 2.0,
-              "after_sha256": "9cd8afc3adc4467f80cd62f63783e2dd096badbb400c08a32aa75003fd7a8815",
-              "before_sha256": "7fcd55b340c1728dfe6f392cd805a4781b52963e7f705778035267e053fd67da",
+              "after_sha256": "cd661253c0ba9ede08e35a734937036ea38ebead442b6ba5e012ee729d308510",
+              "before_sha256": "737b8b22ba8f7e4e6ed937eb267a3be2a04505bd0adf0227db8b100274e163ca",
+              "kind": "text",
+              "new_file": false,
+              "path": "res://m2_review/batch_b.tscn",
+              "removed": 0.0,
+              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=611257718]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1509717695]\n"
+            },
+            "op": "modify",
+            "path": "res://m2_review/batch_b.tscn",
+            "size": 168.0,
+            "status": "applied"
+          },
+          {
+            "after_sha256": "7167d998247cb067630082f02e21f6054ef6a4f8e91376106a421602b8f39051",
+            "before_sha256": "ed5709bee20a047dc11990eee4bdb56fdee55e34901e9c8b36d1584b40b6adee",
+            "diff": {
+              "added": 2.0,
+              "after_sha256": "7167d998247cb067630082f02e21f6054ef6a4f8e91376106a421602b8f39051",
+              "before_sha256": "ed5709bee20a047dc11990eee4bdb56fdee55e34901e9c8b36d1584b40b6adee",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_c.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=1600484980]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1376865020]\n"
+              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=1803736347]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1228670396]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_c.tscn",
@@ -157,10 +157,10 @@
           }
         ],
         "message": "已提交 3 个文件",
-        "session_id": "sess-8033e630",
+        "session_id": "sess-0c362f62",
         "state": "COMMITTED",
         "title": "给三个场景都加一个 Score 标签",
-        "txn_id": "txn-1f5badc55d1043d4"
+        "txn_id": "txn-bdbbaa6231f0427e"
       },
       "name": "a change to three scenes is shown as one batch transaction (not a change group)",
       "ok": true
@@ -241,6 +241,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-17T07:55:37",
+  "generated_at": "2026-11-17T11:17:57",
   "ok": true
 }

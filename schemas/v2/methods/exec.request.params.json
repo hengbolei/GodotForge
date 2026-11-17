@@ -42,6 +42,17 @@
         "$ref": "../common.json#/$defs/TestId"
       },
       "description": "confirmed test plans to run; default: every confirmed test of the session's plan"
+    },
+    "tool": {
+      "enum": [
+        "validate.run",
+        "game.run",
+        "game.stop",
+        "runtime.inject_input",
+        "runtime.set_temp",
+        "runtime.revert_temp"
+      ],
+      "description": "M6: what the authorization is first asked for (default validate.run); the grant covers the session"
     }
   }
 }

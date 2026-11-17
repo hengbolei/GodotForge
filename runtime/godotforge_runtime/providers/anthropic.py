@@ -105,6 +105,9 @@ def to_anthropic_messages(messages: list[dict]) -> tuple[str, list[dict]]:
                 append_user_blocks([{"type": "text", "text": f"[系统提示] {m.get('content') or ''}"}])
         elif role == "user":
             content = m.get("content") or ""
+            if isinstance(content, list):     # M6 screenshots: image parts become base64 image blocks
+                content = [{"type": "image", "source": {"type": "base64", "media_type": p["mime"], "data": p["data"]}}
+                           if p.get("type") == "image" else {"type": "text", "text": str(p.get("text", ""))} for p in content]
             if out and out[-1]["role"] == "user":
                 append_user_blocks([{"type": "text", "text": content}] if isinstance(content, str) else content)
             else:

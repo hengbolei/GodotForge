@@ -96,7 +96,7 @@ class EditorConnection:
 
     async def invoke(self, tool: str, arguments: dict, *, base_epoch: int | None | str = "auto",
                      undo_label: str | None = None, timeout: float = 15.0, negative_test: bool = False,
-                     request_id: str | None = None) -> dict:
+                     request_id: str | None = None, session_id: str | None = None) -> dict:
         """Call an editor tool. Raises ToolError on failure; tracks editor_epoch.
 
         negative_test: the request is deliberately invalid (tests the editor's own checks). Its
@@ -110,6 +110,8 @@ class EditorConnection:
             params["base_epoch"] = base_epoch
         if undo_label:
             params["undo_label"] = undo_label
+        if session_id:
+            params["session_id"] = session_id     # M6: game.run tells the editor the run is this session's
         msg = await self.request("tool.invoke", params, timeout=timeout)
         if "error" in msg:
             data = msg["error"].get("data", {})

@@ -92,6 +92,9 @@ class Collaboration:
         if pending.kind == "exec":
             if not await self._exec_decided(pending.id, decision):
                 return dict(self.EXEC_DECLINED)
+            if (self.conn.store.record("exec", pending.id) or {}).get("tool", "validate.run") != "validate.run":
+                # the game the call wanted to act on may be gone with the old Runtime: say so, do not guess
+                return {"error": "ENGINE_ERROR", "message": "已获得授权，但 GodotForge 在等待时重启了，这个调用没有执行；需要的话重新调用"}
             from types import SimpleNamespace
             from .runtime_tools import validate_run
             rec = self.conn.store.record("exec", pending.id) or {}
@@ -252,11 +255,18 @@ class Collaboration:
         g = self.conn.store.record("exec_grant", self.session_id)
         return g is not None and g["state"] == "GRANTED"
 
-    async def authorize_exec(self, args: dict) -> bool:
+    async def authorize_exec(self, args: dict, tool: str = "validate.run") -> bool:
         """True once the developer has allowed this session to run project code (asked the first time only).
-        There is no "always": a new session asks again."""
+        There is no "always": a new session asks again. The grant covers validation and the running game (M6) alike."""
         if self.exec_granted():
             return True
+        if tool != "validate.run":
+            from .game import exec_summary
+            rid = f"exec-{uuid.uuid4().hex[:10]}"
+            params = {"session_id": self.session_id, "request_id": rid, "summary": exec_summary(tool, args)[:1000], "tool": tool}
+            self.conn.store.save_record("exec", rid, self.session_id, "ASKED", {**params, "args": args})
+            decision = await self._wait("exec", rid, "exec.request", params)
+            return await self._exec_decided(rid, decision)
         from ..validation import resolve_tests
         tests, _ = resolve_tests(self.plan, args.get("tests"))
         levels = args.get("levels") or (["L1", "L2", "L3", "L4"] if tests else ["L1", "L2", "L3"])

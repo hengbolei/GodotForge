@@ -19,12 +19,14 @@ def test_protocol_version():
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 
-def test_runtime_tools_are_registered_but_not_offered_before_they_work():
+def test_runtime_tools_are_offered_by_mode():
+    """Registered unavailable in step 1, offered from step 4 on: observing in every mode, acting in execute mode."""
     tools = schemas.registry()["tools"]
     for name in OBSERVE + ACT:
         spec = tools[name]
-        assert spec["executor"] == "editor" and spec["available"] is False, name
-        assert all(name not in schemas.model_tools(m) for m in ("ask", "suggest", "execute")), name
+        assert spec["executor"] == "editor" and spec["available"] is True, name
+    assert all(n in schemas.model_tools(m) for n in OBSERVE for m in ("ask", "suggest", "execute"))
+    assert all(n in schemas.model_tools("execute") and n not in schemas.model_tools("ask") for n in ACT)
     # observing the developer's run is reading; starting the game, input, temporary tuning run project code
     assert all(tools[n]["risk_class"] == "read_project" and tools[n]["modes"] == ["ask", "suggest", "execute"] for n in OBSERVE)
     assert all(tools[n]["risk_class"] == "run_game" and tools[n]["modes"] == ["execute"] for n in ACT)

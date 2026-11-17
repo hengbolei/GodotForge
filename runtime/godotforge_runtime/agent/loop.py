@@ -20,6 +20,7 @@ from ..providers import registry as provider_registry
 from ..providers import to_fn_name
 from . import context as ctxsel
 from .collab import Collaboration
+from . import game as game_ctx
 from .gateway import ToolGateway
 from .suggest import ChangeGroupBuilder
 
@@ -117,6 +118,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     egress.audit(pdata, "task", session_id=session_id, mode=mode, provider=provider.id, text=text[:200],
                  egress=egress_mode if cloud else "local")
     gateway = ToolGateway(conn, session_id, mode)
+    gateway.image_policy = lambda: game_ctx.image_decision(egress_mode=egress_mode, cloud=cloud,
+                                                           vision=bool(getattr(prof, "vision", False)) if prof is not None else False)
     gateway.ask_runs_directly = mode == "execute" and legacy_execute
     builder = None     # suggest mode: the turn's proposals, reviewed after the turn
     collab = None      # execute mode: plan, questions and step reviews, waited for inside the run
@@ -143,6 +146,9 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         system += memory
         trace["project_memory_chars"] = len(memory)
     context = ctxsel.compact_context(conn.context, hints)
+    run_note = game_ctx.context_note(getattr(conn, "game", None) if not isinstance(conn, dict) else None)
+    if run_note is not None:
+        context = {**context, "game": run_note}   # M6: a game is running (the developer's own too) - runtime.* can look
     user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(context, ensure_ascii=False)}\n\n{text}"}
     budget = int(hints.get("context_budget", 32000))
     fixed = ctxsel.estimate_tokens(tools) + ctxsel.estimate_tokens(system) + ctxsel.estimate_tokens(user_msg["content"])
@@ -309,6 +315,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 await conn.event(session_id, "tool_finished",
                                  message=f"{call.name} {'ok' if 'error' not in content else content['error']}")
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(content, ensure_ascii=False)})
+                if gateway.pending_image is not None:
+                    image, gateway.pending_image = gateway.pending_image, None
+                    messages.append(game_ctx.image_message(image, str(content.get("run_id", ""))))
+                    egress.audit(pdata, "image_sent", session_id=session_id, provider=provider.id, bytes=image["bytes"],
+                                 sha256=image["sha256"], egress=egress_mode if cloud else "local")
                 if collab is not None and call.name == "script.read" and "sha256" in content:
                     collab.saw(content["path"], content["sha256"])
                 if collab is not None and content.get("proposed") and "item_id" in content:

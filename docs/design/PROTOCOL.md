@@ -292,7 +292,9 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 - **读取与作用分开**：观察开发者的运行（读取节点、采样属性、截图）属于读取；启动、停止、注入输入、临时调参属于运行项目代码（`run_game`），与验证共用每个会话一次的执行授权。`game.stop` 只能停止 AI 启动的运行。
 - **采样**：最多 8 个属性、5~120 Hz、最长 20 秒；向量要指定分量；结果是每个属性的数值序列与最小、最大、平均、首末值。`runtime.inject_input` 的步骤只有 `wait` 与 `press`（真实按键，经工程的输入映射），没有任何字段能放代码。
 - **临时调参**：只在这次运行中有效，不写磁盘；值只能是标量（不能新建资源）。游戏停止时全部失效，`game.state` 报告仍在生效的数量。
-- **截图**：按外发策略——`deny` 与 `redact` 下不发给模型（结果中 `delivered: text_only`），`confirm` / `allow` 下只发给支持图片的模型；本地模型不受影响。PNG 以 `blob_ref` 留给开发者的面板。
+- **截图**：按外发策略——`deny` 与 `redact` 下不发给模型（结果中 `delivered: text_only`），`confirm` / `allow` 下只发给支持图片的模型；本地模型不受影响。PNG 以 `blob_ref` 留给开发者的面板。编辑器的回复带 `png_base64`；Runtime 把它存为 `blob_ref`，模型得到的结果里永远没有图片数据——允许发送时，图片作为紧随工具结果的一条用户消息（文字 + 图片）附上，各 Provider 适配器转换为自己的格式；外发审计记录图片的大小与 Hash。
+- **调用方式**：`game.*` / `runtime.*` 的 `tool.invoke` 不带 `base_epoch`（游戏不是被编辑的场景），超时 60 秒，并带上 `session_id`（编辑器据此知道这次运行是哪个会话的）。执行授权卡片（`exec.request`）带 `tool`，说明这次授权最初是为什么而问的；授权覆盖整个会话的验证、运行与调参。
+- **上下文**：有游戏在运行时（包括开发者自己的运行），模型的编辑器上下文里有 `game`：运行 ID、由谁启动、场景、探针状态，以及能否观察（`observable`）。
 - **探针消息**：`schemas/v2/probe.json`。编辑器 → 游戏：`inspect`、`sample`、`inject_input`、`capture`、`set_temp`、`revert_temp`、`pause`、`step`；游戏 → 编辑器：`hello`（探针在调试会话中启动）、`reply`、`chunk`。探针从不写磁盘。
 
 ### 5.3 超时与取消

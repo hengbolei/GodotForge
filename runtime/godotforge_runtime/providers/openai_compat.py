@@ -23,8 +23,20 @@ from .base import Reply, ToolCall
 _MSG_KEYS = ("role", "content", "tool_calls", "tool_call_id", "name")
 
 
+def _part(p: dict) -> dict:
+    if p.get("type") == "image":     # M6 screenshots: an image part becomes a data URL
+        return {"type": "image_url", "image_url": {"url": f"data:{p['mime']};base64,{p['data']}"}}
+    return {"type": "text", "text": str(p.get("text", ""))}
+
+
 def sanitize(messages: list[dict]) -> list[dict]:
-    return [{k: v for k, v in m.items() if k in _MSG_KEYS} for m in messages]
+    out = []
+    for m in messages:
+        m = {k: v for k, v in m.items() if k in _MSG_KEYS}
+        if isinstance(m.get("content"), list):
+            m["content"] = [_part(p) for p in m["content"]]
+        out.append(m)
+    return out
 
 
 def to_fn_name(tool: str) -> str:

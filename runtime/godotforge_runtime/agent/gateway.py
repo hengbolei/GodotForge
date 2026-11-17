@@ -27,7 +27,7 @@ from .. import schemas
 from ..ipc.connection import ToolError
 from ..policy import PolicyEngine
 from ..policy import config as policy_config
-from . import runtime_tools
+from . import game, runtime_tools
 from .suggest import is_edit_tool
 
 RECONNECT_WAIT = 30.0
@@ -74,6 +74,8 @@ class ToolGateway:
         # directly. Everywhere else an "ask" goes to the developer or is refused.
         self.ask_runs_directly = False
         self.collab = None      # execute mode: agent.collab.Collaboration (plan.propose / ask_developer wait there)
+        self.image_policy = None   # M6: () -> (send screenshots to the model?, why not); set by the loop
+        self.pending_image = None  # M6: a screenshot the loop attaches after the tool result
 
     # ---- 1. check ---------------------------------------------------------------------
     def check(self, name: str, args) -> dict | None:
@@ -118,10 +120,10 @@ class ToolGateway:
         if self.last_decision.outcome == "ask" and self.last_decision.checkpoint == "CP-EXEC" and self.collab is not None:
             # running project code (M5): the developer authorizes it for the session (asked the first time only).
             # A call that cannot run anyway (tests that were never confirmed) is refused before anyone is asked.
-            refusal = self.collab.exec_precheck(args)
+            refusal = self.collab.exec_precheck(args) if name == "validate.run" else None
             if refusal is not None:
                 return refusal
-            if not await self.collab.authorize_exec(args):
+            if not await self.collab.authorize_exec(args, tool=name):
                 self.stats.policy_denials.append({"tool": name, "code": "DEVELOPER_DECLINED", "stage": "exec", "checkpoint": "CP-EXEC"})
                 return dict(self.collab.EXEC_DECLINED)
         elif self.last_decision.outcome == "ask" and not self.ask_runs_directly:
@@ -162,7 +164,8 @@ class ToolGateway:
             if store is not None:
                 store.begin_tool_request(rid, self.session_id, name, digest)
             try:
-                result = await self.conn.invoke(name, args, undo_label=undo_label or f"AI: {name}", request_id=rid)
+                result = await self.conn.invoke(name, args, undo_label=undo_label or f"AI: {name}", request_id=rid,
+                                                **game.invoke_kwargs(name, self.session_id))
             except ToolError as e:
                 if e.gf_code == "EDITOR_DISCONNECTED" and attempt < MAX_ATTEMPTS and hasattr(self.conn, "wait_connected"):
                     if await self.conn.wait_connected(self.reconnect_wait):
@@ -183,6 +186,9 @@ class ToolGateway:
                 if store is not None:
                     store.finish_tool_request(rid, "failed", outcome)
                 return outcome
+            if name == "runtime.capture":
+                # M6: the PNG stays here (blob for the developer's panel); the model gets it only as the policy allows
+                result, self.pending_image = game.capture_result(self.conn, result, self.image_policy)
             self._check_result(name, result)
             if store is not None:
                 store.finish_tool_request(rid, "done", result)
