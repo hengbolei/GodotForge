@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.inspect.result.json",
+  "title": "runtime.inspect result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "frame",
+    "node"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "frame": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "type",
+        "properties"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "script": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "$ref": "../common.json#/$defs/TypedValueOut"
+          }
+        }
+      }
+    },
+    "children": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "type"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

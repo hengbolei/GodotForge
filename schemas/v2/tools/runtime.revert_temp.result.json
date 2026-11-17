@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.revert_temp.result.json",
+  "title": "runtime.revert_temp result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "reverted"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "reverted": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

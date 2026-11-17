@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.inspect.args.json",
+  "title": "runtime.inspect arguments",
+  "description": "M6: the current state of a node in the running game (read-only).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath",
+      "description": "default '.', the current scene's root"
+    },
+    "properties": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 128
+      },
+      "description": "default: the script's exported variables and the common transform / physics properties"
+    },
+    "depth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "child levels to list (names and types only)"
+    }
+  }
+}

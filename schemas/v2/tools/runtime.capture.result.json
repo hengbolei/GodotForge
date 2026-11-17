@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.capture.result.json",
+  "title": "runtime.capture result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "width",
+    "height",
+    "delivered"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "width": {
+      "type": "integer"
+    },
+    "height": {
+      "type": "integer"
+    },
+    "blob_ref": {
+      "type": "string",
+      "description": "the PNG, for the developer's panel"
+    },
+    "delivered": {
+      "enum": [
+        "image",
+        "text_only"
+      ],
+      "description": "text_only: the image was not sent to the model (policy or model)"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

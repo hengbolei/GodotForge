@@ -5832,5 +5832,501 @@
     "path": "res://x.tres"
    }
   }
+ },
+ {
+  "name": "m6 game.run",
+  "schema": "tools/game.run.args.json",
+  "valid": true,
+  "instance": {
+   "scene": "res://scenes/main.tscn",
+   "reason": "看跳跃手感"
+  }
+ },
+ {
+  "name": "m6 game.run scene outside res",
+  "schema": "tools/game.run.args.json",
+  "valid": false,
+  "instance": {
+   "scene": "C:/game/main.tscn"
+  }
+ },
+ {
+  "name": "m6 game.run result",
+  "schema": "tools/game.run.result.json",
+  "valid": true,
+  "instance": {
+   "new_epoch": 3,
+   "run_id": "run-1a",
+   "state": "running",
+   "scene": "res://scenes/main.tscn",
+   "probe": true
+  }
+ },
+ {
+  "name": "m6 game.stop",
+  "schema": "tools/game.stop.args.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a"
+  }
+ },
+ {
+  "name": "m6 game.stop bad run id",
+  "schema": "tools/game.stop.args.json",
+  "valid": false,
+  "instance": {
+   "run_id": "1a"
+  }
+ },
+ {
+  "name": "m6 runtime.inspect",
+  "schema": "tools/runtime.inspect.args.json",
+  "valid": true,
+  "instance": {
+   "node_path": "Player",
+   "properties": [
+    "velocity",
+    "jump_velocity"
+   ],
+   "depth": 1
+  }
+ },
+ {
+  "name": "m6 runtime.inspect depth too deep",
+  "schema": "tools/runtime.inspect.args.json",
+  "valid": false,
+  "instance": {
+   "node_path": "Player",
+   "depth": 9
+  }
+ },
+ {
+  "name": "m6 runtime.inspect result",
+  "schema": "tools/runtime.inspect.result.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a",
+   "frame": 120,
+   "node": {
+    "path": "Player",
+    "type": "CharacterBody2D",
+    "script": "res://scripts/player.gd",
+    "properties": {
+     "velocity": {
+      "type": "Vector2",
+      "x": 0,
+      "y": -400
+     },
+     "jump_velocity": {
+      "type": "float",
+      "value": -400.0
+     }
+    }
+   },
+   "children": [
+    {
+     "path": "Player/Sprite",
+     "type": "Sprite2D"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m6 runtime.sample",
+  "schema": "tools/runtime.sample.args.json",
+  "valid": true,
+  "instance": {
+   "targets": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "position",
+     "component": "y"
+    }
+   ],
+   "hz": 60,
+   "seconds": 2
+  }
+ },
+ {
+  "name": "m6 runtime.sample no targets",
+  "schema": "tools/runtime.sample.args.json",
+  "valid": false,
+  "instance": {
+   "targets": []
+  }
+ },
+ {
+  "name": "m6 runtime.sample too fast",
+  "schema": "tools/runtime.sample.args.json",
+  "valid": false,
+  "instance": {
+   "targets": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "position",
+     "component": "y"
+    }
+   ],
+   "hz": 1000,
+   "seconds": 2
+  }
+ },
+ {
+  "name": "m6 runtime.sample too long",
+  "schema": "tools/runtime.sample.args.json",
+  "valid": false,
+  "instance": {
+   "targets": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "position",
+     "component": "y"
+    }
+   ],
+   "hz": 60,
+   "seconds": 120
+  }
+ },
+ {
+  "name": "m6 runtime.sample nine targets",
+  "schema": "tools/runtime.sample.args.json",
+  "valid": false,
+  "instance": {
+   "targets": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    },
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    }
+   ],
+   "hz": 60,
+   "seconds": 2
+  }
+ },
+ {
+  "name": "m6 runtime.sample result",
+  "schema": "tools/runtime.sample.result.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a",
+   "hz": 60,
+   "seconds": 2,
+   "frames": 120,
+   "series": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y",
+     "values": [
+      -400.0,
+      -380.0,
+      -360.0,
+      null
+     ],
+     "min": -400.0,
+     "max": -360.0,
+     "mean": -380.0,
+     "first": -400.0,
+     "last": -360.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "m6 runtime.inject_input",
+  "schema": "tools/runtime.inject_input.args.json",
+  "valid": true,
+  "instance": {
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 10
+    },
+    {
+     "do": "press",
+     "keys": [
+      "Space"
+     ],
+     "frames": 6
+    }
+   ],
+   "sample": {
+    "targets": [
+     {
+      "node_path": "Player",
+      "property": "velocity",
+      "component": "y"
+     }
+    ],
+    "hz": 60,
+    "seconds": 1.5
+   },
+   "reason": "复现跳跃"
+  }
+ },
+ {
+  "name": "m6 runtime.inject_input code smuggled",
+  "schema": "tools/runtime.inject_input.args.json",
+  "valid": false,
+  "instance": {
+   "steps": [
+    {
+     "do": "eval",
+     "code": "get_tree().quit()"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m6 runtime.capture",
+  "schema": "tools/runtime.capture.args.json",
+  "valid": true,
+  "instance": {
+   "max_width": 640
+  }
+ },
+ {
+  "name": "m6 runtime.capture result text only",
+  "schema": "tools/runtime.capture.result.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a",
+   "width": 640,
+   "height": 360,
+   "delivered": "text_only",
+   "message": "外发策略为脱敏：截图没有发送给模型"
+  }
+ },
+ {
+  "name": "m6 runtime.set_temp",
+  "schema": "tools/runtime.set_temp.args.json",
+  "valid": true,
+  "instance": {
+   "node_path": "Player",
+   "property": "jump_velocity",
+   "value": {
+    "type": "float",
+    "value": -520.0
+   },
+   "reason": "试一下更高的跳跃"
+  }
+ },
+ {
+  "name": "m6 runtime.set_temp new resource is not offered",
+  "schema": "tools/runtime.set_temp.args.json",
+  "valid": false,
+  "instance": {
+   "node_path": "Player",
+   "property": "shape",
+   "value": {
+    "type": "Resource",
+    "class": "RectangleShape2D"
+   },
+   "reason": "试一下更高的跳跃"
+  }
+ },
+ {
+  "name": "m6 runtime.set_temp result",
+  "schema": "tools/runtime.set_temp.result.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a",
+   "temp_id": "temp-1",
+   "node_path": "Player",
+   "property": "jump_velocity",
+   "old": {
+    "type": "float",
+    "value": -400.0
+   },
+   "new": {
+    "type": "float",
+    "value": -520.0
+   }
+  }
+ },
+ {
+  "name": "m6 runtime.revert_temp",
+  "schema": "tools/runtime.revert_temp.args.json",
+  "valid": true,
+  "instance": {}
+ },
+ {
+  "name": "m6 game.state developer run",
+  "schema": "methods/game.state.params.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a",
+   "state": "running",
+   "scene": "res://scenes/main.tscn",
+   "started_by": "developer",
+   "probe": "connected"
+  }
+ },
+ {
+  "name": "m6 game.state ai run",
+  "schema": "methods/game.state.params.json",
+  "valid": true,
+  "instance": {
+   "run_id": "run-1a",
+   "state": "running",
+   "scene": "res://scenes/main.tscn",
+   "started_by": "ai",
+   "probe": "connected",
+   "session_id": "sess-1"
+  }
+ },
+ {
+  "name": "m6 game.state unknown starter",
+  "schema": "methods/game.state.params.json",
+  "valid": false,
+  "instance": {
+   "run_id": "run-1a",
+   "state": "running",
+   "scene": "res://scenes/main.tscn",
+   "started_by": "plugin",
+   "probe": "connected"
+  }
+ },
+ {
+  "name": "m6 game.state unknown probe state",
+  "schema": "methods/game.state.params.json",
+  "valid": false,
+  "instance": {
+   "run_id": "run-1a",
+   "state": "running",
+   "scene": "res://scenes/main.tscn",
+   "started_by": "developer",
+   "probe": "maybe"
+  }
+ },
+ {
+  "name": "m6 probe hello",
+  "schema": "probe.json#/$defs/hello",
+  "valid": true,
+  "instance": {
+   "probe_version": 1,
+   "engine": "4.7.2",
+   "scene": "res://scenes/main.tscn"
+  }
+ },
+ {
+  "name": "m6 probe sample",
+  "schema": "probe.json#/$defs/sample",
+  "valid": true,
+  "instance": {
+   "id": 3,
+   "targets": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    }
+   ],
+   "hz": 60,
+   "seconds": 1
+  }
+ },
+ {
+  "name": "m6 probe sample too fast",
+  "schema": "probe.json#/$defs/sample",
+  "valid": false,
+  "instance": {
+   "id": 3,
+   "targets": [
+    {
+     "node_path": "Player",
+     "property": "velocity",
+     "component": "y"
+    }
+   ],
+   "hz": 500,
+   "seconds": 1
+  }
+ },
+ {
+  "name": "m6 probe reply",
+  "schema": "probe.json#/$defs/reply",
+  "valid": true,
+  "instance": {
+   "id": 3,
+   "ok": true,
+   "result": {
+    "frames": 60
+   }
+  }
+ },
+ {
+  "name": "m6 probe reply without ok",
+  "schema": "probe.json#/$defs/reply",
+  "valid": false,
+  "instance": {
+   "id": 3
+  }
+ },
+ {
+  "name": "m6 probe chunk",
+  "schema": "probe.json#/$defs/chunk",
+  "valid": true,
+  "instance": {
+   "id": 4,
+   "index": 0,
+   "count": 2,
+   "data_base64": "iVBORw0KGgo="
+  }
  }
 ]

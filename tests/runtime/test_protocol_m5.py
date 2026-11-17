@@ -18,7 +18,7 @@ CASES = {c["name"]: c for c in json.loads((REPO / "tests/contract/fixtures/cases
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.9.0-m5"
+    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"]
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 

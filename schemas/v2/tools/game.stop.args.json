@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/game.stop.args.json",
+  "title": "game.stop arguments",
+  "description": "M6: stop a run the AI started (never one the developer started).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    }
+  }
+}

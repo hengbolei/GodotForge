@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/game.run.args.json",
+  "title": "game.run arguments",
+  "description": "M6: run the game in the editor (the developer's own play button, as a debug run with the GodotForge probe). Runs project code: CP-EXEC.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "scene": {
+      "$ref": "../common.json#/$defs/ResPath",
+      "description": "the scene to run; default: the project's main scene"
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "why (shown to the developer with CP-EXEC)"
+    }
+  }
+}

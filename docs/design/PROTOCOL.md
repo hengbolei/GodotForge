@@ -113,6 +113,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `exec.grant` | 请求 | 执行授权（CP-EXEC）：回答 `exec.request`，`allow_session`（本会话内运行验证不再询问）或 `deny`（M5，见 5.7） | 是 |
 | `validation.run` / `validation.cancel` | 请求 | 开发者在 Dock 中运行验证（点击本身就是授权）/ 取消正在进行的验证（M5，见 5.7） | 是 |
 | `audit.report` | 请求 | 一个会话的审计报告（A-11）：需求、计划与其中的测试、问答、步骤与 diff、执行授权、验证、开发者的决定、工具调用、Provider 与费用；JSON 与 Markdown；只读，经内置规则脱敏，不含模型的推理过程（M5） | 否 |
+| `game.state` | 通知（编辑器 → Runtime） | 游戏运行开始、停止或崩溃——包括开发者自己按 F5 的运行，让 AI 知道有游戏可以观察；带运行 ID、由谁启动、探针是否连接、仍在生效的临时修改数（M6，见 5.8） | 否 |
 | `egress.last` | 请求 | 查看最近一次实际发往云端模型的内容（脱敏后）与脱敏统计（M4） | — |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
 | `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
@@ -275,6 +276,24 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 - **开发者的验证**：`validation.run` 立即返回 `report_id`，进度与报告经 `validation.state` 送达；带 `session_id` 时运行该会话已确认计划中的测试（没有时只做 L1~L3）。同一工程同时只有一个验证（`EDITOR_BUSY`）。`validation.cancel` 对已结束的验证返回 `FINISHED`。
 - **验证副本与进程**：副本按文件大小与修改时间增量同步，不含版本库、编辑器状态与 GodotForge 自己的插件；受保护的测试驱动器只放在副本的 `res://godotforge_tests/`。每个 Godot 进程用固定的可执行文件与参数数组启动（不经 shell），放进 Windows Job Object：整次验证共享一个墙钟预算（默认 120 秒）、每个进程的输出上限（10 MB）与内存上限；超时、取消、输出超限或进程结束时，整个进程树（包括工程脚本启动的子进程）都被终止（R-09）。测试驱动器的报告只有在完整、测试计划 Hash 一致、输出中有带同一 Hash 的完成标记时才被采信（R-10）。
 - **验证失败后的修复方向（CP-REPAIR）**：模型先用 `ask_developer`（`checkpoint` 为 `CP-REPAIR`）说明原因与修复方向，开发者选择后再修改（`repair_after_failure = ask`，默认）。这由 Runtime 强制：验证失败后、开发者回答 CP-REPAIR 问题之前，任何修改都被拒绝（`POLICY_REQUIRES_APPROVAL`）；`auto` 时不必询问，但最多自动修复 3 轮（之后 `BUDGET_EXCEEDED`）；`never` 时验证失败后不再修改（`POLICY_DENIED`）。确认后的测试只存在于已确认的计划中，模型没有修改它们的工具；要改测试只能提出新计划并重新确认。`res://godotforge_tests/` 对模型只读（测试驱动器所在目录）。`CP-EXEC` 不是模型可以发起的关键点。
+
+### 5.8 运行中的游戏（M6）
+
+游戏内的调试探针经 `EngineDebugger` 与编辑器内的 DebuggerBridge（`EditorDebuggerPlugin`）通信；Runtime 不直接连接游戏，`game.*` 与 `runtime.*` 都是编辑器执行的工具（`tool.invoke`），由编辑器转发给探针。探针在插件启用期间注册为自动加载项（开发者确认，ADR-0006），只在编辑器调试会话中工作，导出时排除。
+
+```text
+开发者按 F5，或模型 game.run（CP-EXEC）→ 编辑器 game.state running {run_id, started_by, probe}
+模型：runtime.inspect / runtime.sample / runtime.capture（读取；问答、建议、执行模式都可用）
+     runtime.inject_input / runtime.set_temp / runtime.revert_temp / game.stop（作用于游戏：执行模式，CP-EXEC）
+编辑器 → 探针：godotforge:<名字> {id, ...} → 探针：godotforge:reply {id, ok, result | error}（大数据先发 godotforge:chunk）
+写回：临时调参确定后，模型用 node.set_property / script.edit 提出普通的修改组，开发者审查，编辑器 Undo
+```
+
+- **读取与作用分开**：观察开发者的运行（读取节点、采样属性、截图）属于读取；启动、停止、注入输入、临时调参属于运行项目代码（`run_game`），与验证共用每个会话一次的执行授权。`game.stop` 只能停止 AI 启动的运行。
+- **采样**：最多 8 个属性、5~120 Hz、最长 20 秒；向量要指定分量；结果是每个属性的数值序列与最小、最大、平均、首末值。`runtime.inject_input` 的步骤只有 `wait` 与 `press`（真实按键，经工程的输入映射），没有任何字段能放代码。
+- **临时调参**：只在这次运行中有效，不写磁盘；值只能是标量（不能新建资源）。游戏停止时全部失效，`game.state` 报告仍在生效的数量。
+- **截图**：按外发策略——`deny` 与 `redact` 下不发给模型（结果中 `delivered: text_only`），`confirm` / `allow` 下只发给支持图片的模型；本地模型不受影响。PNG 以 `blob_ref` 留给开发者的面板。
+- **探针消息**：`schemas/v2/probe.json`。编辑器 → 游戏：`inspect`、`sample`、`inject_input`、`capture`、`set_temp`、`revert_temp`、`pause`、`step`；游戏 → 编辑器：`hello`（探针在调试会话中启动）、`reply`、`chunk`。探针从不写磁盘。
 
 ### 5.3 超时与取消
 

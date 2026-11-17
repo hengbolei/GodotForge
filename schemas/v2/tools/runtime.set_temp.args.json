@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.set_temp.args.json",
+  "title": "runtime.set_temp arguments",
+  "description": "M6: change a property of the running game for this run only (nothing is written to disk). Writing it back is a normal change (node.set_property / script.edit) the developer reviews. CP-EXEC.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_path",
+    "property",
+    "value"
+  ],
+  "properties": {
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "property": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "value": {
+      "$ref": "../common.json#/$defs/TypedScalarIn"
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "why (shown to the developer with CP-EXEC)"
+    }
+  }
+}

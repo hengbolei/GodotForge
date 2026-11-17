@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.set_temp.result.json",
+  "title": "runtime.set_temp result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "temp_id",
+    "node_path",
+    "property",
+    "old",
+    "new"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "temp_id": {
+      "type": "string",
+      "pattern": "^temp-[A-Za-z0-9_-]{1,40}$"
+    },
+    "node_path": {
+      "type": "string"
+    },
+    "property": {
+      "type": "string"
+    },
+    "old": {
+      "$ref": "../common.json#/$defs/TypedValueOut"
+    },
+    "new": {
+      "$ref": "../common.json#/$defs/TypedValueOut"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.sample.args.json",
+  "title": "runtime.sample arguments",
+  "description": "M6: sample properties of the running game over time while the developer plays (read-only): the curves a feel problem shows in.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "targets"
+  ],
+  "properties": {
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "../common.json#/$defs/GameTarget"
+      }
+    },
+    "hz": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 120,
+      "description": "samples per second (default 30)"
+    },
+    "seconds": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 20,
+      "description": "how long (default 2)"
+    }
+  }
+}

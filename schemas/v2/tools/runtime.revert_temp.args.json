@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.revert_temp.args.json",
+  "title": "runtime.revert_temp arguments",
+  "description": "M6: undo temporary changes in the running game.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "temp_id": {
+      "type": "string",
+      "pattern": "^temp-[A-Za-z0-9_-]{1,40}$",
+      "description": "default: every temporary change of this run"
+    }
+  }
+}

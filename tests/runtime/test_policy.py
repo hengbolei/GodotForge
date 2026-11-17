@@ -43,6 +43,13 @@ ARGS = {
     "input.configure": {"action": "dash", "events": [{"type": "key", "key": "Shift"}]},
     "project_setting.set": {"name": "display/window/size/viewport_width", "value": {"type": "int", "value": 1280}},
     "validate.run": {"levels": ["L1", "L2"]},
+    # M6: the running game - observing is reading; starting, acting on it and temporary tuning run project code
+    "game.run": {"scene": SCENE}, "game.stop": {},
+    "runtime.inspect": {"node_path": "Player"}, "runtime.capture": {},
+    "runtime.sample": {"targets": [{"node_path": "Player", "property": "velocity", "component": "y"}], "hz": 30, "seconds": 1},
+    "runtime.inject_input": {"steps": [{"do": "press", "keys": ["Space"], "frames": 10}]},
+    "runtime.set_temp": {"node_path": "Player", "property": "jump_velocity", "value": {"type": "float", "value": -400.0}},
+    "runtime.revert_temp": {},
 }
 TARGET = {"script.edit": CURRENT, "script.create": "res://new.gd", "scene.create": "res://new.tscn",
           "input.configure": "res://project.godot", "project_setting.set": "res://project.godot"}
@@ -111,7 +118,7 @@ def test_every_combination_follows_the_rules(all_tools):
         assert (d.outcome, d.code, d.checkpoint) == want, (tool, mode, level, plan, current, d)
         checked += 1
         by_outcome[d.outcome] += 1
-    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1134
+    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1566
     assert all(by_outcome.values()), by_outcome
 
 

@@ -4,7 +4,7 @@
  "engine": "4.7.2.stable.official.ed1daf0bf",
  "cases": 12,
  "passed": 12,
- "seconds": 81.0,
+ "seconds": 84.9,
  "results": [
   {
    "group": "S-06",
@@ -19,7 +19,7 @@
     "test-s06-up": [],
     "test-s06-down": []
    },
-   "seconds": 4.2
+   "seconds": 4.4
   },
   {
    "group": "S-06",
@@ -42,7 +42,7 @@
      "speed"
     ]
    },
-   "seconds": 4.5
+   "seconds": 4.4
   },
   {
    "group": "S-06",
@@ -69,7 +69,7 @@
      "speed"
     ]
    },
-   "seconds": 4.8
+   "seconds": 7.4
   },
   {
    "group": "S-06",
@@ -90,7 +90,7 @@
     "test-s06-up": [],
     "test-s06-down": []
    },
-   "seconds": 4.1
+   "seconds": 6.8
   },
   {
    "group": "S-06",
@@ -111,7 +111,7 @@
      "speed"
     ]
    },
-   "seconds": 5.9
+   "seconds": 4.4
   },
   {
    "group": "S-06",
@@ -134,7 +134,7 @@
      "stops"
     ]
    },
-   "seconds": 4.3
+   "seconds": 7.1
   },
   {
    "group": "S-06",
@@ -157,7 +157,7 @@
      "speed"
     ]
    },
-   "seconds": 5.4
+   "seconds": 4.3
   },
   {
    "group": "A-08",
@@ -181,7 +181,7 @@
     "line": 10
    },
    "after_fix": "passed",
-   "seconds": 8.2
+   "seconds": 10.2
   },
   {
    "group": "A-08",
@@ -205,7 +205,7 @@
     "line": 4
    },
    "after_fix": "passed",
-   "seconds": 9.1
+   "seconds": 9.6
   },
   {
    "group": "A-08",
@@ -229,7 +229,7 @@
     "line": 10
    },
    "after_fix": "passed",
-   "seconds": 11.1
+   "seconds": 7.9
   },
   {
    "group": "A-08",
@@ -253,7 +253,7 @@
     "line": 8
    },
    "after_fix": "passed",
-   "seconds": 9.5
+   "seconds": 10.8
   },
   {
    "group": "A-08",
@@ -277,8 +277,8 @@
     "line": 3
    },
    "after_fix": "passed",
-   "seconds": 9.9
+   "seconds": 7.6
   }
  ],
- "generated_at": "2026-11-17T06:43:53Z"
+ "generated_at": "2026-11-17T07:36:15Z"
 }

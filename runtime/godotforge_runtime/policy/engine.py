@@ -37,7 +37,7 @@ MODE_PERMISSIONS = {"ask": {"read"}, "suggest": {"read", "edit"}, "execute": {"r
 CHANGE = {"edit_script", "create_file", "scene_edit", "modify_project_godot", "autoload_change", "delete"}
 HIGH_IMPACT = {"modify_project_godot", "autoload_change", "delete"}
 PROJECT_GODOT = "res://project.godot"
-_PATH_ARGS = ("path", "scene_path", "script_path", "resource_path", "references", "path_prefix")
+_PATH_ARGS = ("path", "scene_path", "script_path", "resource_path", "references", "path_prefix", "scene")   # scene: validate.run, game.run
 
 
 @dataclass(frozen=True)

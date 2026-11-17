@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.capture.args.json",
+  "title": "runtime.capture arguments",
+  "description": "M6: a screenshot of the running game. It goes to the model only as the egress policy allows (never under deny or redact, and only to models that take images).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "max_width": {
+      "type": "integer",
+      "minimum": 64,
+      "maximum": 1920,
+      "description": "scaled down to at most this width (default 960)"
+    }
+  }
+}
