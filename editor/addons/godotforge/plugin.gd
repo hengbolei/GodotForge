@@ -16,6 +16,7 @@ const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
 const ProbeControl := preload("res://addons/godotforge/probe_control.gd")
 const DebuggerBridge := preload("res://addons/godotforge/debugger_bridge.gd")
 const GameTools := preload("res://addons/godotforge/game_tools.gd")
+const RuntimePanel := preload("res://addons/godotforge/runtime_panel.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
 const INDEX_DEBOUNCE := 1.0
@@ -43,6 +44,7 @@ var _session_mode := ""       # mode of the current task: in execute mode "waiti
 var _probe_export = null      # probe_control.gd Exclude: GodotForge never goes into an export (M6, A-12)
 var bridge = null             # debugger_bridge.gd: the channel to the probe in the running game (M6)
 var game_runs: Array = []     # game.state params sent (or that would have been sent), for the Dock and tests
+var runtime_panel = null      # runtime_panel.gd: bottom panel "运行时" (M6, G6-2)
 var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
 
 
@@ -117,6 +119,12 @@ func _enter_tree() -> void:
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	diff_panel = DiffPanel.new()
 	add_control_to_bottom_panel(diff_panel, "AI 修改")
+	runtime_panel = RuntimePanel.new()
+	add_control_to_bottom_panel(runtime_panel, "运行时")
+	executor.game.panel = runtime_panel
+	runtime_panel.capture_requested.connect(_on_dev_capture)
+	runtime_panel.revert_requested.connect(_on_dev_revert)
+	runtime_panel.keep_requested.connect(_on_keep_temp)
 
 	scene_changed.connect(executor.bump)
 	var ur := get_undo_redo()
@@ -204,6 +212,10 @@ func _exit_tree() -> void:
 	if diff_panel != null:
 		remove_control_from_bottom_panel(diff_panel)
 		diff_panel.queue_free()
+	if runtime_panel != null:
+		remove_control_from_bottom_panel(runtime_panel)
+		runtime_panel.queue_free()
+		runtime_panel = null
 		diff_panel = null
 	ipc = null
 	executor = null
@@ -800,10 +812,43 @@ func _on_validation_cancel(report_id: String) -> void:
 ## A game run started, stopped or crashed - the developer's own too (game.state, M6): the AI knows there is a game.
 func _on_run_changed(params: Dictionary) -> void:
 	game_runs.append(params)
+	if runtime_panel != null:
+		runtime_panel.set_run(params)
 	if ipc != null and ipc.is_open():
 		ipc.notify("game.state", params)
 	if str(params.get("state", "")) == "running" and str(params.get("probe", "")) == "absent" and ProbeControl.installed() == false:
 		dock.note("游戏在运行；没有安装运行时探针，AI 看不到它（Dock 中可以安装）", "gray")
+
+
+## Runtime panel: the developer's own screenshot (shown in the panel only, never sent to a model).
+func _on_dev_capture() -> void:
+	var r: Dictionary = await bridge.request("capture", {"max_width": 960}, 15.0)
+	if r.get("ok", false):
+		runtime_panel.show_capture(r.get("png", PackedByteArray()))
+	else:
+		dock.note("截图失败：%s" % str(r.get("error", "")), "orange")
+
+
+func _on_dev_revert(temp_id: String) -> void:
+	var r: Dictionary = await bridge.request("revert_temp", {"temp_id": temp_id})
+	if r.get("ok", false):
+		runtime_panel.temps_reverted(r.get("result", {}).get("reverted", []))
+	else:
+		dock.note("撤销失败：%s" % str(r.get("error", "")), "orange")
+
+
+## 保留（写回场景）, after the developer confirmed old -> new: a normal edit of the scene file's node (one Undo entry).
+func _on_keep_temp(temp: Dictionary) -> void:
+	var tid := str(temp.get("temp_id", ""))
+	var r: Dictionary = await executor.apply_group({"group_id": "keep-%s-%d" % [tid, Time.get_ticks_msec()], "step_id": "keep-" + tid,
+		"undo_label": "保留运行时调参：%s.%s" % [str(temp.get("node_path", ".")), str(temp.get("property", ""))],
+		"operations": [{"request_id": "keep-" + tid, "tool": "node.set_property", "arguments": {
+			"scene_path": str(temp.get("scene", "")), "node_path": str(temp.get("node_path", ".")),
+			"property": str(temp.get("property", "")), "value": temp.get("new")}}]})
+	var ok: bool = r.get("ok", false)
+	runtime_panel.temp_kept(tid, ok, "" if ok else str(r.get("message", "")))
+	dock.note(("已写回 %s：%s.%s（保存场景后写入文件，可用 Ctrl+Z 撤销）" % [str(temp.get("scene", "")), str(temp.get("node_path", ".")),
+		str(temp.get("property", ""))]) if ok else "没有写回：%s" % str(r.get("message", "")), "gray" if ok else "orange")
 
 
 ## The audit report of the current session (audit.report, read-only), in the bottom panel.

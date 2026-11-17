@@ -6,6 +6,7 @@ extends RefCounted
 
 var ex       # tool_executor.gd
 var bridge   # debugger_bridge.gd
+var panel = null   # runtime_panel.gd: what the AI saw (curves, screenshot, temporary changes), for the developer
 
 
 func _init(executor, b) -> void:
@@ -42,6 +43,8 @@ func call_tool(tool: String, a: Dictionary, session_id: String) -> Dictionary:
 			r = await bridge.request("capture", {"max_width": int(a.get("max_width", 960))}, 15.0)
 			if r.get("ok", false):
 				var png: PackedByteArray = r.get("png", PackedByteArray())
+				if panel != null:
+					panel.show_capture(png)
 				# the Runtime keeps the PNG for the developer's panel and decides whether the model gets it (egress)
 				r["result"]["png_base64"] = Marshalls.raw_to_base64(png)
 				r.erase("png")
@@ -56,6 +59,14 @@ func call_tool(tool: String, a: Dictionary, session_id: String) -> Dictionary:
 		return ex._err("ENGINE_ERROR" if str(r.get("error", "")).contains("回复") else "INVALID_ARGUMENT", str(r.get("error", "探针请求失败")))
 	var out: Dictionary = r.get("result", {})
 	out["run_id"] = bridge.run["run_id"] if not bridge.run.is_empty() else ""
+	if panel != null:
+		match tool:
+			"runtime.sample", "runtime.inject_input":
+				panel.show_samples(out, "AI %s · %s" % ["采样" if tool == "runtime.sample" else "按键并采样", Time.get_time_string_from_system()])
+			"runtime.set_temp":
+				panel.add_temp(out, str(bridge.run.get("scene", "")))
+			"runtime.revert_temp":
+				panel.temps_reverted(out.get("reverted", []))
 	if tool == "runtime.set_temp":
 		out["message"] = "只在这次运行中有效，游戏停止后失效；要保留，用 node.set_property 或 script.edit 提出修改，由开发者审查。"
 	return ex._ok(out)

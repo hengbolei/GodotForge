@@ -88,6 +88,7 @@ func run() -> Dictionary:
 	await _frames()
 	_check("disabling the plugin removes the probe", not ProbeControl.installed() and not _on_disk())
 	await _runs()
+	await _panel()
 	var all_ok := true
 	for c in checks:
 		all_ok = all_ok and c["ok"]
@@ -190,4 +191,59 @@ func _runs() -> void:
 		and plugin.bridge.running(), r)
 	EditorInterface.stop_playing_scene()
 	await _wait(func(): return not plugin.bridge.running(), 10.0)
+	ProbeControl.remove(plugin)
+
+
+# ---- step 5: the runtime panel (G6-2) ------------------------------------------------------------------
+func _panel() -> void:
+	var gui := OS.get_environment("GODOTFORGE_TEST_M6_CAPTURE") == "1"
+	var panel = plugin.runtime_panel
+	ProbeControl.install(plugin)
+	EditorInterface.play_custom_scene(SCENE)
+	var up := await _wait(func(): return plugin.bridge.probe_connected())
+	await plugin.get_tree().process_frame
+	_check("panel: the developer's run, probe connected", up and panel.text().contains("开发者启动") and panel.text().contains("探针已连接"),
+		panel.text().left(200))
+	var r := await _tool("runtime.set_temp", {"node_path": ".", "property": "speed", "value": {"type": "float", "value": 400.0}})
+	var tid := str(r.get("result", {}).get("temp_id", ""))
+	_check("panel: the AI's temporary change is listed (old -> new) with 撤销 and 保留", r.get("ok", false) and panel.temps.size() == 1
+		and panel.text().contains("speed：200.0 → 400.0") and panel.text().contains("保留（写回场景）"), panel.text().left(300))
+	r = await _tool("runtime.inject_input", {"steps": [{"do": "press", "keys": ["Right"], "frames": 20}],
+		"sample": {"targets": [{"node_path": ".", "property": "position", "component": "x"},
+			{"node_path": ".", "property": "speed"}], "hz": 60, "seconds": 0.4}})
+	await plugin.get_tree().process_frame
+	_check("panel: the AI's sampling is drawn, one chart per property", r.get("ok", false) and panel.chart_count() == 2
+		and panel.series_title.contains("按键并采样"), {"charts": panel.chart_count(), "title": panel.series_title})
+	_check("撤销 in the panel", panel.press_revert(tid))
+	await _wait(func(): return panel.temps[0]["state"] == "reverted", 10.0)
+	var back := await _tool("runtime.inspect", {"node_path": ".", "properties": ["speed"]})
+	_check("撤销: the game is back to 200, the row says so", panel.temps[0]["state"] == "reverted" and back.get("ok", false)
+		and back["result"]["node"]["properties"]["speed"]["value"] == 200.0 and panel.text().contains("（已撤销）"))
+	r = await _tool("runtime.set_temp", {"node_path": ".", "property": "speed", "value": {"type": "float", "value": 350.0}})
+	var tid2 := str(r.get("result", {}).get("temp_id", ""))
+	_check("保留 asks first: which scene, which node, old -> new, Ctrl+Z", panel.press_keep(tid2) and panel.keep_confirm.visible
+		and panel.keep_confirm.dialog_text.contains(SCENE) and panel.keep_confirm.dialog_text.contains("从 200.0 改为 350.0")
+		and panel.keep_confirm.dialog_text.contains("Ctrl+Z"), panel.keep_confirm.dialog_text)
+	panel.keep_confirm.get_ok_button().pressed.emit()
+	var kept := await _wait(func(): return panel.temps[-1]["state"] == "kept", 10.0)
+	var root: Node = null
+	for s in EditorInterface.get_open_scene_roots():
+		if s.scene_file_path == SCENE:
+			root = s
+	var ur: EditorUndoRedoManager = plugin.get_undo_redo()
+	var hist := ur.get_history_undo_redo(ur.get_object_history_id(root)) if root != null else null
+	_check("写回场景: the scene's node now has speed 350, as one Undo entry", kept and root != null and root.get("speed") == 350.0
+		and hist != null and hist.get_current_action_name().contains("保留运行时调参"),
+		{"kept": kept, "speed": root.get("speed") if root != null else null, "undo": hist.get_current_action_name() if hist != null else null})
+	var on_disk := FileAccess.get_file_as_string(SCENE)
+	_check("nothing reached the file before the developer saves", not on_disk.contains("speed = 350"))
+	if gui:
+		panel._capture_btn.pressed.emit()
+		var shot := await _wait(func(): return panel.capture != null, 15.0)
+		_check("截图 in the panel (the developer's own, not sent to any model)", shot)
+	EditorInterface.stop_playing_scene()
+	await _wait(func(): return not plugin.bridge.running(), 10.0)
+	await plugin.get_tree().process_frame
+	_check("the run ended: the panel says so; the temporary change in effect is marked ended", panel.text().contains("没有正在运行的游戏"),
+		panel.text().left(200))
 	ProbeControl.remove(plugin)
