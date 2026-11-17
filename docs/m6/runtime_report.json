@@ -1,0 +1,47 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "probe not installed at first; the Dock says the AI cannot see the game",
+      "ok": true
+    },
+    {
+      "detail": "在 project.godot 中注册一个自动加载项 GodotForgeProbe，让 AI 能观察从编辑器运行的游戏（读取属性、采样、按你的授权注入输入与临时调参）。\n\n· 只在从编辑器调试运行时工作，其他情况下不做任何事；\n· 从不写磁盘，临时调参只在这次运行中有效；\n· 导出的游戏中不包含它；\n· 禁用 GodotForge 插件时自动移除。",
+      "name": "安装探针… asks first (CP-IMPACT): what it does, that it works only in editor debug runs and never in an export",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "cancel: nothing installed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "dock": true,
+        "installed": true,
+        "on_disk": true,
+        "path": "res://addons/godotforge/probe/godotforge_probe.gd"
+      },
+      "name": "安装: the autoload is in the project settings and in project.godot",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "export: the autoload is out of the settings while exporting and back afterwards",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "移除探针: gone from the settings and project.godot",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "disabling the plugin removes the probe",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-17T07:56:26",
+  "ok": true
+}

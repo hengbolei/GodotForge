@@ -6,12 +6,12 @@
       "ok": true
     },
     {
-      "detail": "plan-da1c02faf4",
+      "detail": "plan-e36d34b8b3",
       "name": "the same plan card came back",
       "ok": true
     },
     {
-      "detail": "sess-bbf33281",
+      "detail": "sess-7310f74a",
       "name": "the Dock knows the session: waiting, cancel available",
       "ok": true
     },
@@ -43,7 +43,7 @@
       "ok": true
     }
   ],
-  "generated_at": "2026-11-17T07:34:15",
+  "generated_at": "2026-11-17T07:56:00",
   "ok": true,
   "phase": "2"
 }

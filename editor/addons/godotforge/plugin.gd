@@ -13,6 +13,7 @@ const ApiProbe := preload("res://addons/godotforge/m0/api_probe.gd")
 const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
 const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
+const ProbeControl := preload("res://addons/godotforge/probe_control.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
 const INDEX_DEBOUNCE := 1.0
@@ -37,6 +38,7 @@ var _index_due := 0.0
 var index_files := 0
 var _pending_text := ""       # question held back until the developer confirms egress
 var _session_mode := ""       # mode of the current task: in execute mode "waiting" happens inside the running task
+var _probe_export = null      # probe_control.gd Exclude: GodotForge never goes into an export (M6, A-12)
 var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
 
 
@@ -62,6 +64,8 @@ func _enter_tree() -> void:
 	ipc.request_received.connect(_on_request)
 	ipc.notification_received.connect(_on_notification)
 
+	_probe_export = ProbeControl.Exclude.new()
+	add_export_plugin(_probe_export)
 	dock = AgentDock.new()
 	dock.send_requested.connect(_on_send)
 	dock.cancel_requested.connect(_on_cancel)
@@ -90,6 +94,15 @@ func _enter_tree() -> void:
 	dock.txn_card.diff_requested.connect(_show_diff)
 	dock.exec_card.decided.connect(_on_exec_decided)
 	dock.audit_requested.connect(_on_audit)
+	dock.probe_install_requested.connect(func():
+		var ok := ProbeControl.install(self)
+		dock.set_probe_installed(ProbeControl.installed())
+		dock.note("运行时探针已安装：之后从编辑器运行的游戏可以被观察" if ok else "运行时探针没有安装", "gray" if ok else "orange"))
+	dock.probe_remove_requested.connect(func():
+		ProbeControl.remove(self)
+		dock.set_probe_installed(ProbeControl.installed())
+		dock.note("运行时探针已移除"))
+	dock.set_probe_installed(ProbeControl.installed())
 	dock.validation_card.run_requested.connect(_on_validation_run)
 	dock.validation_card.cancel_requested.connect(_on_validation_cancel)
 	dock.validation_card.issue_requested.connect(_open_issue)
@@ -126,13 +139,24 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m3/execute_tests.gd", "m3/execute_report")
 	if not OS.get_environment("GODOTFORGE_TEST_S06").is_empty():
 		_run_suite.call_deferred("res://addons/godotforge/m5/s06_live_test.gd", "m5/s06_report")
+	if OS.get_environment("GODOTFORGE_TEST_M6") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m6/runtime_tests.gd", "m6/runtime_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
 
 
+## The plugin is being disabled: the probe autoload goes with it (ADR-0006). (Not on _exit_tree: closing the editor
+## must not take the developer's choice away.)
+func _disable_plugin() -> void:
+	ProbeControl.remove(self)
+
+
 func _exit_tree() -> void:
 	set_process(false)
+	if _probe_export != null:
+		remove_export_plugin(_probe_export)
+		_probe_export = null
 	if ipc != null:
 		# Graceful: a Runtime we started shuts itself down (and removes its discovery file).
 		# If the editor is killed instead, the Runtime's parent-pid watchdog takes over.

@@ -18,6 +18,8 @@ signal cancel_requested()
 signal provider_selected(provider_id: String)
 signal new_conversation_requested()
 signal audit_requested()                       # the current session's audit report (M5, A-11)
+signal probe_install_requested()               # M6: after the developer confirmed (CP-IMPACT)
+signal probe_remove_requested()
 signal egress_allowed()
 signal egress_declined()
 signal egress_mode_changed(mode: String)     # confirm / redact / deny (M4)
@@ -44,6 +46,10 @@ var _mode: OptionButton
 var card   # step_card.gd: the latest change group
 var txn_card   # txn_card.gd: the latest batch transaction (M4)
 var _audit_btn: Button
+var _probe_label: Label
+var _probe_btn: Button
+var _probe_installed := false
+var probe_confirm: ConfirmationDialog   # CP-IMPACT: installing the probe writes project.godot
 var question_card   # question_card.gd (M3)
 var exec_card       # exec_card.gd: running project code needs the developer's authorization (M5)
 var validation_card # validation_card.gd: run / cancel a validation, its report (M5)
@@ -186,6 +192,31 @@ func _init() -> void:
 	add_child(exec_card)
 	validation_card = ValidationCard.new()
 	add_child(validation_card)
+	var prow := HBoxContainer.new()
+	_probe_label = Label.new()
+	_probe_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_probe_label.clip_text = true
+	_probe_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	prow.add_child(_probe_label)
+	_probe_btn = Button.new()
+	_probe_btn.pressed.connect(func():
+		if _probe_installed:
+			probe_remove_requested.emit()
+		else:
+			probe_confirm.popup_centered())
+	prow.add_child(_probe_btn)
+	add_child(prow)
+	probe_confirm = ConfirmationDialog.new()
+	probe_confirm.title = "安装运行时探针"
+	probe_confirm.dialog_text = ("在 project.godot 中注册一个自动加载项 GodotForgeProbe，让 AI 能观察从编辑器运行的游戏"
+		+ "（读取属性、采样、按你的授权注入输入与临时调参）。\n\n· 只在从编辑器调试运行时工作，其他情况下不做任何事；\n"
+		+ "· 从不写磁盘，临时调参只在这次运行中有效；\n· 导出的游戏中不包含它；\n· 禁用 GodotForge 插件时自动移除。")
+	probe_confirm.dialog_autowrap = true
+	probe_confirm.min_size = Vector2i(460, 0)
+	probe_confirm.ok_button_text = "安装"
+	probe_confirm.confirmed.connect(func(): probe_install_requested.emit())
+	add_child(probe_confirm)
+	set_probe_installed(false)
 
 	_log = RichTextLabel.new()
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -434,6 +465,22 @@ static func escape(text: String) -> String:
 
 
 # ---- input ------------------------------------------------------------------------
+func set_probe_installed(on: bool) -> void:
+	_probe_installed = on
+	_probe_label.text = "运行时探针：" + ("已安装" if on else "未安装（AI 看不到运行中的游戏）")
+	_probe_btn.text = "移除探针" if on else "安装探针…"
+	_probe_btn.tooltip_text = "从 project.godot 移除 GodotForgeProbe" if on else "让 AI 能观察从编辑器运行的游戏（会先说明并请你确认）"
+
+
+func probe_installed() -> bool:
+	return _probe_installed
+
+
+## Test helper: the same path as a click on 安装探针… / 移除探针.
+func press_probe() -> void:
+	_probe_btn.pressed.emit()
+
+
 ## Test helper: the same path as a click on 📄.
 func press_audit() -> void:
 	_audit_btn.pressed.emit()
