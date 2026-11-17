@@ -5740,5 +5740,97 @@
    "session_id": "s1",
    "report": {}
   }
+ },
+ {
+  "name": "m5 set_property PackedVector2Array",
+  "schema": "tools/node.set_property.args.json",
+  "valid": true,
+  "instance": {
+   "node_path": "Square",
+   "property": "polygon",
+   "value": {
+    "type": "PackedVector2Array",
+    "items": [
+     {
+      "x": -16,
+      "y": -16
+     },
+     {
+      "x": 16,
+      "y": 16
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "m5 set_property new RectangleShape2D",
+  "schema": "tools/node.set_property.args.json",
+  "valid": true,
+  "instance": {
+   "node_path": "Hit",
+   "property": "shape",
+   "value": {
+    "type": "Resource",
+    "class": "RectangleShape2D",
+    "properties": {
+     "size": {
+      "type": "Vector2",
+      "x": 32,
+      "y": 32
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "m5 set_property nested new resource",
+  "schema": "tools/node.set_property.args.json",
+  "valid": false,
+  "instance": {
+   "node_path": "Hit",
+   "property": "shape",
+   "value": {
+    "type": "Resource",
+    "class": "RectangleShape2D",
+    "properties": {
+     "x": {
+      "type": "Resource",
+      "class": "CircleShape2D"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "m5 set_property point without y",
+  "schema": "tools/node.set_property.args.json",
+  "valid": false,
+  "instance": {
+   "node_path": "Square",
+   "property": "polygon",
+   "value": {
+    "type": "PackedVector2Array",
+    "items": [
+     {
+      "x": 1
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "m5 set_property resource with a path",
+  "schema": "tools/node.set_property.args.json",
+  "valid": false,
+  "instance": {
+   "node_path": "Hit",
+   "property": "shape",
+   "value": {
+    "type": "Resource",
+    "class": "RectangleShape2D",
+    "path": "res://x.tres"
+   }
+  }
  }
 ]

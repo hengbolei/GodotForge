@@ -319,8 +319,8 @@
         "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED", "EDITOR_BUSY", "IO_ERROR"
       ]
     },
-    "TypedValueIn": {
-      "description": "A Godot Variant sent to the editor. Only these types are accepted in M0.",
+    "TypedScalarIn": {
+      "description": "A Godot Variant sent to the editor: the scalar types (M0) and, from M5, an array of 2D points.",
       "oneOf": [
         {
           "type": "object", "additionalProperties": false, "required": ["type", "x", "y"],
@@ -348,6 +348,31 @@
         {
           "type": "object", "additionalProperties": false, "required": ["type", "value"],
           "properties": { "type": { "const": "String" }, "value": { "type": "string", "maxLength": 10000 } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "items"],
+          "properties": {
+            "type": { "const": "PackedVector2Array" },
+            "items": { "type": "array", "maxItems": 1024,
+                       "items": { "type": "object", "additionalProperties": false, "required": ["x", "y"],
+                                  "properties": { "x": { "type": "number" }, "y": { "type": "number" } } } }
+          }
+        }
+      ]
+    },
+    "TypedValueIn": {
+      "description": "A value for node.set_property / project_setting.set: a scalar, or (M5, node.set_property only) a new embedded resource of an instantiable Resource class with its initial properties - e.g. the RectangleShape2D a CollisionShape2D needs. Its properties are scalars (no nesting). Scripts, scenes and extensions cannot be created this way.",
+      "oneOf": [
+        { "$ref": "#/$defs/TypedScalarIn" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "class"],
+          "properties": {
+            "type": { "const": "Resource" },
+            "class": { "$ref": "#/$defs/ClassName" },
+            "properties": { "type": "object", "maxProperties": 32,
+                            "propertyNames": { "$ref": "#/$defs/PropertyName" },
+                            "additionalProperties": { "$ref": "#/$defs/TypedScalarIn" } }
+          }
         }
       ]
     },

@@ -80,6 +80,8 @@ func _needs_developer(sid: String) -> bool:
 		return true
 	if dock.plan_card.visible and dock.plan_card.state() == "PROPOSED":
 		return true
+	if dock.exec_card.visible and dock.exec_card.state() == "WAITING":
+		return true   # M5: the model validates its work at the end and asks to run project code
 	return dock.card.visible and dock.card.state() == "PROPOSED"
 
 
@@ -176,7 +178,10 @@ func run() -> Dictionary:
 		var ended: bool = await _wait(func(): return _needs_developer(sid), 300.0)
 		if not ended or _states.get(sid, "") in ["completed", "failed", "cancelled"]:
 			break
-		if qc.visible and qc.state() == "WAITING":
+		if dock.exec_card.visible and dock.exec_card.state() == "WAITING":
+			dock.exec_card.press_allow()   # the scripted developer allows it for the session (M5)
+			await _wait(func(): return dock.exec_card.state() != "SENDING", 10.0)
+		elif qc.visible and qc.state() == "WAITING":
 			questions += 1
 			var q: Dictionary = qc.question
 			qc.choose(str(q.get("recommended", q.get("options", [{}])[0].get("id", ""))))

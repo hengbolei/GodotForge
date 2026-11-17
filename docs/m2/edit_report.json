@@ -262,7 +262,7 @@
                 },
                 "file_ops": [
                   {
-                    "after_sha256": "3afafd10c4855646e6dd208ab656b806c8c9e2d163f853eedb8bd0cee065d876",
+                    "after_sha256": "f5aea9c89a01f67c18332ea2dbe693013efadecc8d6f7b27855e51691d5be801",
                     "before_sha256": null,
                     "op": "create",
                     "path": "res://scenes/m4_fresh.tscn"
@@ -270,7 +270,7 @@
                 ],
                 "new_epoch": 21,
                 "path": "res://scenes/m4_fresh.tscn",
-                "sha256": "3afafd10c4855646e6dd208ab656b806c8c9e2d163f853eedb8bd0cee065d876"
+                "sha256": "f5aea9c89a01f67c18332ea2dbe693013efadecc8d6f7b27855e51691d5be801"
               },
               "tool": "scene.create"
             },
@@ -293,7 +293,7 @@
           "undo": {
             "file_ops": [
               {
-                "after_sha256": "3afafd10c4855646e6dd208ab656b806c8c9e2d163f853eedb8bd0cee065d876",
+                "after_sha256": "f5aea9c89a01f67c18332ea2dbe693013efadecc8d6f7b27855e51691d5be801",
                 "before_sha256": null,
                 "op": "create",
                 "path": "res://scenes/m4_fresh.tscn"
@@ -316,7 +316,7 @@
       "detail": {
         "ok": true,
         "result": {
-          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_h6bs2\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=391005603]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=823386299]\nscript = ExtResource(\"1_h6bs2\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1500230475]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
+          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_dlcds\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=325882962]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1279055662]\nscript = ExtResource(\"1_dlcds\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=157604281]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
           "results": [
             {
               "result": {
@@ -363,7 +363,7 @@
               "tool": "node.set_property"
             }
           ],
-          "sha256": "e508e9559e5a7d14891da88eede8017d0b22d03e3bb833aec9d21e2de3ee5b15"
+          "sha256": "51a1ecd7188e95615080b0c1ca6f717fe9632638b965b781d443db948e8eb48e"
         }
       },
       "name": "candidate.scene changes the scene text: new node and property, the original child and its script kept",
@@ -395,7 +395,7 @@
         {
           "ok": true,
           "result": {
-            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1920439724]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=1596981692]\nlayout_mode = 0\n",
+            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=83098914]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=647594341]\nlayout_mode = 0\n",
             "results": [
               {
                 "result": {
@@ -407,7 +407,7 @@
                   },
                   "file_ops": [],
                   "path": "res://scenes/m4_new.tscn",
-                  "sha256": "076ea2d4e6eba61e702cb2207134a83209f1bbe42c553e6f12f582462b956c1d"
+                  "sha256": "23e57adadb79ece150423aa278bb12404e127068b90d54f78d5ab669b23f57d8"
                 },
                 "tool": "scene.create"
               },
@@ -424,7 +424,7 @@
                 "tool": "node.add"
               }
             ],
-            "sha256": "076ea2d4e6eba61e702cb2207134a83209f1bbe42c553e6f12f582462b956c1d"
+            "sha256": "23e57adadb79ece150423aa278bb12404e127068b90d54f78d5ab669b23f57d8"
           }
         }
       ],
@@ -485,9 +485,25 @@
       ],
       "name": "fs.unsaved: the script buffer, not the file on disk",
       "ok": true
+    },
+    {
+      "detail": "",
+      "name": "typed values: a polygon of 4 points and a new RectangleShape2D 32×32 in one group",
+      "ok": true
+    },
+    {
+      "detail": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "name": "refused: scripts, scenes, non-resources, a resource of the wrong class, nested new resources",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-17T06:13:59",
+  "generated_at": "2026-11-17T06:41:25",
   "ok": true
 }

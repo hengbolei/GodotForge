@@ -360,7 +360,57 @@ func _decode(v) -> Dictionary:
 			return {"ok": true, "value": bool(v.get("value", false))}
 		"String":
 			return {"ok": true, "value": str(v.get("value", ""))}
+		"PackedVector2Array":
+			var items = v.get("items", [])
+			if typeof(items) != TYPE_ARRAY or items.size() > 1024:
+				return {"ok": false, "message": "PackedVector2Array needs items (at most 1024 points)"}
+			var out := PackedVector2Array()
+			for it in items:
+				if typeof(it) != TYPE_DICTIONARY or not (it.has("x") and it.has("y")):
+					return {"ok": false, "message": "each point needs x and y"}
+				out.append(Vector2(float(it["x"]), float(it["y"])))
+			return {"ok": true, "value": out}
+		"Resource":
+			return _new_resource(v)
 	return {"ok": false, "message": "unsupported value type: %s" % str(v["type"])}
+
+
+## M5: a new embedded resource (saved inside the scene), e.g. the RectangleShape2D a CollisionShape2D needs.
+## Only plain, instantiable Resource classes: never scripts, scenes, extensions or other code-carrying resources.
+const RESOURCE_DENY := ["Script", "PackedScene", "GDExtension", "Shader", "ShaderInclude", "JSON", "Translation",
+	"ResourceImporter", "EditorSettings", "Environment", "World3D", "World2D"]
+
+
+func _new_resource(v: Dictionary) -> Dictionary:
+	var cls := str(v.get("class", ""))
+	if not ClassDB.class_exists(cls) or not ClassDB.is_parent_class(cls, "Resource") or not ClassDB.can_instantiate(cls):
+		return {"ok": false, "message": "%s 不是可以新建的资源类型" % cls}
+	for d in RESOURCE_DENY:
+		if cls == d or ClassDB.is_parent_class(cls, d):
+			return {"ok": false, "message": "不能用这种方式新建 %s" % cls}
+	var res: Resource = ClassDB.instantiate(cls)
+	var props = v.get("properties", {})
+	if typeof(props) != TYPE_DICTIONARY:
+		return {"ok": false, "message": "properties 必须是对象"}
+	for key in props:
+		var prop := str(key)
+		if prop in ["script", "resource_path", "resource_local_to_scene"] or not _has_property(res, prop):
+			return {"ok": false, "message": "%s 没有可设置的属性 %s" % [cls, prop]}
+		var pv = props[key]
+		if typeof(pv) == TYPE_DICTIONARY and str(pv.get("type", "")) == "Resource":
+			return {"ok": false, "message": "资源的属性不能再是新建的资源"}
+		var d := _decode(pv)
+		if not d["ok"]:
+			return d
+		var cur = res.get(prop)
+		var value = d["value"]
+		if cur != null and typeof(cur) != typeof(value):
+			if typeof(cur) == TYPE_FLOAT and typeof(value) == TYPE_INT:
+				value = float(value)
+			else:
+				return {"ok": false, "message": "%s.%s 的类型应为 %s" % [cls, prop, type_string(typeof(cur))]}
+		res.set(prop, value)
+	return {"ok": true, "value": res}
 
 
 func _encode(v):
@@ -379,6 +429,12 @@ func _encode(v):
 			return {"type": "Vector2", "x": v.x, "y": v.y}
 		TYPE_COLOR:
 			return {"type": "Color", "r": v.r, "g": v.g, "b": v.b, "a": v.a}
+		TYPE_PACKED_VECTOR2_ARRAY:
+			if v.size() <= 1024:
+				var items: Array = []
+				for p in v:
+					items.append({"x": p.x, "y": p.y})
+				return {"type": "PackedVector2Array", "items": items}
 		TYPE_OBJECT:
 			if v == null:
 				return null

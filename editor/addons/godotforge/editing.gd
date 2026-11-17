@@ -275,6 +275,8 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 				return ex._err("UNSUPPORTED_OPERATION", "%s 不能用 project_setting.set 修改" % name)
 			if not ProjectSettings.has_setting(name):
 				return ex._err("INVALID_ARGUMENT", "没有这项项目设置：%s" % name)
+			if typeof(a.get("value")) == TYPE_DICTIONARY and str(a["value"].get("type", "")) == "Resource":
+				return ex._err("INVALID_ARGUMENT", "项目设置不能是新建的资源")
 			var d: Dictionary = ex._decode(a.get("value"))
 			if not d["ok"]:
 				return ex._err("INVALID_ARGUMENT", d["message"])
@@ -573,7 +575,16 @@ func _set_property(root: Node, a: Dictionary, label: String) -> Dictionary:
 		return ex._err("INVALID_ARGUMENT", "%s 没有属性 %s" % [node.get_class(), prop])
 	var new_value = ex._decode(a.get("value"))["value"]
 	var old_value = node.get(prop)
-	if old_value != null and typeof(old_value) != typeof(new_value):
+	if new_value is Resource:
+		# a new embedded resource must fit the property: an Object property whose hint names its base class
+		var fits := false
+		for info in node.get_property_list():
+			if info["name"] == prop and info["type"] == TYPE_OBJECT:
+				var bases: PackedStringArray = str(info["hint_string"]).split(",", false)
+				fits = bases.is_empty() or Array(bases).any(func(b): return new_value.is_class(b.strip_edges()))
+		if not fits:
+			return ex._err("INVALID_ARGUMENT", "%s.%s 不能是 %s" % [node.get_class(), prop, new_value.get_class()])
+	elif old_value != null and typeof(old_value) != typeof(new_value):
 		if not (typeof(old_value) == TYPE_FLOAT and typeof(new_value) == TYPE_INT):
 			return ex._err("INVALID_ARGUMENT", "%s 的类型应为 %s" % [prop, type_string(typeof(old_value))])
 		new_value = float(new_value)

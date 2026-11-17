@@ -89,6 +89,13 @@ def _fmt(value) -> str:
         return f"Color({value['r']:g}, {value['g']:g}, {value['b']:g}, {value.get('a', 1):g})"
     if t == "Object":
         return value.get("path") or value.get("class", "Object")
+    if t == "PackedVector2Array":
+        pts = value.get("items", [])
+        shown = ", ".join(f"({p['x']:g}, {p['y']:g})" for p in pts[:4])
+        return f"PackedVector2Array[{len(pts)}]({shown}{', …' if len(pts) > 4 else ''})"
+    if t == "Resource":
+        props = ", ".join(f"{k}={_fmt(v)}" for k, v in (value.get("properties") or {}).items())
+        return f"新建 {value.get('class', 'Resource')}({props})"
     return json.dumps(value.get("value", value), ensure_ascii=False)
 
 
@@ -411,6 +418,26 @@ def undo_scope(items: list[dict]) -> dict:
 
 
 # ---- the developer's decision -------------------------------------------------------------
+def _value_same(pn, an) -> bool:
+    """A proposed value against what the editor reports: numbers within float precision (the editor stores 32-bit
+    floats in colours), a new embedded resource against the object of that class it became (M5)."""
+    if isinstance(pn, dict) and pn.get("type") == "Resource":
+        return isinstance(an, dict) and an.get("type") == "Object" and an.get("class") == pn.get("class")
+    if isinstance(pn, bool) or isinstance(an, bool):
+        return pn == an
+    if isinstance(pn, (int, float)) and isinstance(an, (int, float)):
+        return abs(float(pn) - float(an)) <= 1e-5 * max(1.0, abs(float(pn)))
+    if isinstance(pn, dict) and isinstance(an, dict):
+        if pn.get("type") == "Color" and an.get("type") == "Color":
+            pn = {"a": 1, **pn}
+        if pn.get("type") in ("int", "float") and an.get("type") in ("int", "float"):
+            return _value_same(pn.get("value"), an.get("value"))
+        return set(pn) == set(an) and all(_value_same(pn[k], an[k]) for k in pn)
+    if isinstance(pn, list) and isinstance(an, list):
+        return len(pn) == len(an) and all(_value_same(a, b) for a, b in zip(pn, an))
+    return pn == an
+
+
 def _same(proposed: dict | None, actual: dict | None) -> bool:
     """Does the editor's actual change match the proposal (on the fields a proposal can know)?"""
     if not proposed or not actual or proposed.get("kind") != actual.get("kind"):
@@ -422,7 +449,7 @@ def _same(proposed: dict | None, actual: dict | None) -> bool:
         pn, an = proposed["new"], actual["new"]
         if isinstance(pn, dict) and pn.get("type") == "Object":
             return proposed["node_path"] == actual["node_path"] and isinstance(an, dict) and an.get("path") == pn.get("path")
-        return proposed["node_path"] == actual["node_path"] and proposed["property"] == actual["property"] and pn == an
+        return proposed["node_path"] == actual["node_path"] and proposed["property"] == actual["property"] and _value_same(pn, an)
     if kind == "input_action":
         new = [e.casefold() for e in proposed["events_after"] if not e.startswith("（")]
         got = [e.casefold() for e in actual.get("events_after", [])]

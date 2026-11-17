@@ -47,7 +47,9 @@ async def ended(ed, sid, timeout=10.0):
 
 
 def tool_results(fake, call):
-    return [json.loads(m["content"]) for m in fake.calls[call]["messages"] if m["role"] == "tool"]
+    # (older results may have been replaced by a stub to save context: agent/context.py compact_run)
+    return [json.loads(m["content"]) for m in fake.calls[call]["messages"] if m["role"] == "tool"
+            and not m["content"].startswith("[较早的工具结果已省略")]
 
 
 # ---- the whole flow ------------------------------------------------------------------------------

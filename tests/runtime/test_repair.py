@@ -221,3 +221,51 @@ def test_the_runner_folder_is_not_the_models(tool):
     d = e.evaluate(tool, args)
     assert d.outcome == "deny" and d.stage == "path" and "测试驱动器" in d.reason, d
     assert e.evaluate(tool, {**args, "path": "res://scripts/x.gd"}).outcome == "allow"
+
+
+# ---- a plan with tests is validated before the run ends (M5 step 8, found in the live S-06 run) ----------------
+def test_a_plan_with_tests_is_reminded_to_validate_once_before_ending(env):
+    """The model applies its step and stops without running the confirmed tests: the Runtime reminds it once. Here
+    the developer then declines to run project code, so nothing runs and there is no second reminder."""
+    edit = call("script.edit", path="res://player.gd", old_text="var speed := 200", new_text="var speed := 300")
+    script = [plan_with([s06("D")], files=("res://player.gd",)), edit, {"text": "完成了。"},
+              call("validate.run", reason="按提醒验证"), {"text": "没有授权运行，未做引擎验证。"}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        step = await note(ed, "step.proposed")
+        await ed.request("step.apply", {"session_id": sid, "step_id": step["step_id"], "origin": UI})
+        x = await note(ed, "exec.request")
+        await ed.request("exec.grant", grant(sid, x["request_id"], "deny"))
+        assert await ended(ed, sid) == "completed"
+        reminders = [e for e in ed.events if e["session_id"] == sid and "功能测试还没有运行" in e.get("message", "")]
+        assert len(reminders) == 1 and len(fake.calls) == 5
+        assert any("[GodotForge] 计划中有已确认的功能测试" in m.get("content", "") for m in fake.calls[3]["messages"] if m["role"] == "user")
+
+    run(env, script, body)
+
+
+def test_no_reminder_without_tests_or_without_changes(env):
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        assert not [e for e in ed.events if "功能测试还没有运行" in e.get("message", "")], "nothing changed: nothing to validate"
+        # (the unfinished plan step is reminded about as before; only the validation reminder must not come)
+
+    run(env, [plan_with([s06("D")], files=("res://player.gd",)), {"text": "先这样。"}], body)
+
+
+def test_new_value_types_match_what_the_editor_reports():
+    """Found in the live S-06: a colour (32-bit floats in the editor) and a new embedded resource were flagged as
+    "the change differs from the proposal" although they were applied as proposed."""
+    from godotforge_runtime.agent.suggest import _value_same as same
+    assert same({"type": "Color", "r": 0.2, "g": 0.4, "b": 1}, {"type": "Color", "r": 0.20000000298023224, "g": 0.4000000059604645, "b": 1.0, "a": 1.0})
+    assert same({"type": "Resource", "class": "RectangleShape2D", "properties": {}}, {"type": "Object", "class": "RectangleShape2D", "path": ""})
+    assert not same({"type": "Resource", "class": "RectangleShape2D"}, {"type": "Object", "class": "CircleShape2D", "path": ""})
+    assert same({"type": "PackedVector2Array", "items": [{"x": -16, "y": -16}]}, {"type": "PackedVector2Array", "items": [{"x": -16.0, "y": -16.0}]})
+    assert not same({"type": "Vector2", "x": 1, "y": 2}, {"type": "Vector2", "x": 1, "y": 3})
+    assert not same({"type": "Color", "r": 0.2, "g": 0.4, "b": 1}, {"type": "Color", "r": 0.2, "g": 0.4, "b": 0.9, "a": 1})

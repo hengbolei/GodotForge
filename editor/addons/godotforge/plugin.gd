@@ -124,6 +124,8 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m3/s03_live_test.gd", "m3/s03_report")
 	if OS.get_environment("GODOTFORGE_TEST_EXECUTE") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m3/execute_tests.gd", "m3/execute_report")
+	if not OS.get_environment("GODOTFORGE_TEST_S06").is_empty():
+		_run_suite.call_deferred("res://addons/godotforge/m5/s06_live_test.gd", "m5/s06_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)

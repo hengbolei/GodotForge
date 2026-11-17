@@ -126,7 +126,7 @@
                            "description": "在场景中添加子节点（进入编辑器撤销历史）。",
                            "args": "tools/node.add.args.json", "result": "tools/node.add.result.json" },
     "node.set_property": { "executor": "editor", "risk_class": "scene_edit", "model_visible": true, "modes": ["suggest", "execute"],
-                           "description": "设置节点属性（进入编辑器撤销历史）。value 必须是带类型的对象，如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。",
+                           "description": "设置节点属性（进入编辑器撤销历史）。value 必须是带类型的对象，如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。值是带类型的对象：Vector2 / Color / int / float / bool / String；点的数组用 {\"type\":\"PackedVector2Array\",\"items\":[{\"x\":-16,\"y\":-16},...]}；需要新建的内嵌资源（例如碰撞形状）用 {\"type\":\"Resource\",\"class\":\"RectangleShape2D\",\"properties\":{\"size\":{\"type\":\"Vector2\",\"x\":32,\"y\":32}}}。",
                            "args": "tools/node.set_property.args.json", "result": "tools/node.set_property.result.json" },
     "script.edit":       { "executor": "editor", "risk_class": "edit_script", "model_visible": true, "modes": ["suggest", "execute"],
                            "description": "修改脚本：把 old_text（必须在文件中恰好出现一次，从 script.read 结果中去掉行号前缀后复制）替换为 new_text。已打开的脚本修改编辑器缓冲区（未保存，可在脚本编辑器中 Ctrl+Z 撤销）。",

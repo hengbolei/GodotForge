@@ -51,7 +51,7 @@
                                                                                    "task_tokens":  null
                                                                                },
                                                                     "today":  {
-                                                                                  "date":  "2026-11-14",
+                                                                                  "date":  "2026-11-17",
                                                                                   "spent":  null,
                                                                                   "tokens":  0
                                                                               }
@@ -156,7 +156,7 @@
                        "name":  "control: the call was priced",
                        "ok":  true,
                        "detail":  {
-                                      "session_id":  "sess-65ac559f",
+                                      "session_id":  "sess-d75c7e5d",
                                       "sequence":  4,
                                       "type":  "budget",
                                       "message":  "tokens 输入 1289 / 输出 1（缓存命中 1152） · 模型调用 1 次 · 约 0.0001 USD（本项目今天 0.0001）",
@@ -225,7 +225,7 @@
                                                                                    "task_tokens":  null
                                                                                },
                                                                     "today":  {
-                                                                                  "date":  "2026-11-14",
+                                                                                  "date":  "2026-11-17",
                                                                                   "spent":  "@{amount=7.1E-05; currency=USD}",
                                                                                   "tokens":  1290
                                                                               }
@@ -308,5 +308,5 @@
                                     "audit_events":  0
                                 }
                  },
-    "generated_at":  "2026-11-14T07:37:26"
+    "generated_at":  "2026-11-17T07:00:26"
 }

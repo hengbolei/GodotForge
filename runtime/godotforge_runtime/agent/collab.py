@@ -62,10 +62,13 @@ class Collaboration:
         # after a failed validation (M5, DESIGN 10.5): "needed" until the developer has chosen a repair direction
         # (CP-REPAIR); "failures" counts failed validations since the last pass (auto repair budget)
         self.repair = {"needed": False, "failures": 0}
+        # applied changes, and how many there were at the last validation: a plan with tests whose work changed
+        # since then gets one reminder to validate before the run ends (M5 step 8, live S-06)
+        self.checks = {"changes": 0, "validated_at": 0, "declined": False}
 
     # ---- recovery (A3-3) ------------------------------------------------------------------------
     def snapshot(self) -> dict:
-        return {"plan": self.plan, "seen": self.seen, "stats": self.stats, "repair": self.repair,
+        return {"plan": self.plan, "seen": self.seen, "stats": self.stats, "repair": self.repair, "checks": self.checks,
                 "plan_files": sorted(self.policy.plan_files) if self.policy.plan_files is not None else None}
 
     def restore(self, data: dict) -> None:
@@ -73,6 +76,7 @@ class Collaboration:
         self.seen = dict(data.get("seen") or {})
         self.stats.update(data.get("stats") or {})
         self.repair.update(data.get("repair") or {})
+        self.checks.update(data.get("checks") or {})
         if data.get("plan_files") is not None:
             self.policy.confirm_plan(data["plan_files"])
 
@@ -276,14 +280,21 @@ class Collaboration:
 
     async def _exec_decided(self, rid: str, decision: dict) -> bool:
         allowed = decision.get("decision") == "allow_session"
+        self.checks["declined"] = not allowed
         self._exec_state(rid, "GRANTED" if allowed else "DENIED")
         if allowed:
             self.conn.store.save_record("exec_grant", self.session_id, self.session_id, "GRANTED", {"request_id": rid})
         return allowed
 
     # ---- after a failed validation (M5, DESIGN 10.5) --------------------------------------------------
+    def needs_validation(self) -> bool:
+        """The confirmed plan has tests, its work changed since the last validation, and nobody said no to running it."""
+        return bool(self.plan and self.plan.get("state") == "CONFIRMED" and self.plan.get("tests")
+                    and self.checks["changes"] > self.checks["validated_at"] and not self.checks["declined"])
+
     def validated(self, report: dict) -> str:
         """Record a validation's outcome; returns what the model is told to do next."""
+        self.checks["validated_at"] = self.checks["changes"]
         if report["overall_status"] == "passed":
             self.repair = {"needed": False, "failures": 0}
             if not report["functional_validation"]:
@@ -368,6 +379,7 @@ class Collaboration:
     async def _reviewed(self, items: list[dict], plan_step: dict | None, result: dict) -> dict[str, dict]:
         state = result["state"]
         if state == "APPLIED":
+            self.checks["changes"] += 1
             # only files this step actually changed: refreshing others could hide the developer's edits
             applied = {i["item_id"] for i in result.get("items", []) if i.get("status") == "applied"}
             await self.refresh({t for i in items if i["item_id"] in applied for t in i.get("targets", [])})

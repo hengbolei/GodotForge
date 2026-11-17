@@ -327,6 +327,41 @@ func _unsaved(ex) -> void:
 		ce.tag_saved_version()
 
 
+## M5 step 8 (found in the live S-06): an array of points, and a new embedded resource such as a collision shape,
+## through one change group; one Undo removes them. Code-carrying resources and mismatched classes are refused.
+func _typed_values(ex) -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	var r: Dictionary = await ex.apply_group({"group_id": "grp-typed-1", "step_id": "step-typed-1", "undo_label": "AI: 方块与碰撞形状",
+		"operations": [
+			{"request_id": "t1", "tool": "node.add", "arguments": {"parent_path": ".", "type": "Polygon2D", "name": "Square"}},
+			{"request_id": "t2", "tool": "node.set_property", "arguments": {"node_path": "Square", "property": "polygon",
+				"value": {"type": "PackedVector2Array", "items": [{"x": -16, "y": -16}, {"x": 16, "y": -16}, {"x": 16, "y": 16}, {"x": -16, "y": 16}]}}},
+			{"request_id": "t3", "tool": "node.add", "arguments": {"parent_path": ".", "type": "CollisionShape2D", "name": "Hit"}},
+			{"request_id": "t4", "tool": "node.set_property", "arguments": {"node_path": "Hit", "property": "shape",
+				"value": {"type": "Resource", "class": "RectangleShape2D", "properties": {"size": {"type": "Vector2", "x": 32, "y": 32}}}}},
+		]})
+	var sq := root.get_node_or_null("Square") as Polygon2D
+	var hit := root.get_node_or_null("Hit") as CollisionShape2D
+	_check("typed values: a polygon of 4 points and a new RectangleShape2D 32×32 in one group",
+		r.get("ok", false) and sq != null and sq.polygon.size() == 4 and sq.polygon[2] == Vector2(16, 16)
+		and hit != null and hit.shape is RectangleShape2D and (hit.shape as RectangleShape2D).size == Vector2(32, 32)
+		and hit.shape.resource_path.is_empty(), r.get("message", r.get("result", {}).get("parts", "")))
+	var refused := []
+	for v in [{"type": "Resource", "class": "GDScript"}, {"type": "Resource", "class": "PackedScene"},
+			{"type": "Resource", "class": "Node2D"}, {"type": "Resource", "class": "Gradient"},
+			{"type": "Resource", "class": "RectangleShape2D", "properties": {"size": {"type": "Resource", "class": "CircleShape2D"}}}]:
+		var rr: Dictionary = await ex.apply_group({"group_id": "grp-typed-x%d" % refused.size(), "step_id": "step-typed-x",
+			"undo_label": "x", "operations": [{"request_id": "tx%d" % refused.size(), "tool": "node.set_property",
+				"arguments": {"node_path": "Hit", "property": "shape", "value": v}}]})
+		refused.append(not rr.get("ok", false))
+	_check("refused: scripts, scenes, non-resources, a resource of the wrong class, nested new resources", refused.all(func(x): return x)
+		and (hit.shape as RectangleShape2D).size == Vector2(32, 32), refused)
+	if root.has_node("Square"):
+		root.get_node("Square").free()
+	if root.has_node("Hit"):
+		root.get_node("Hit").free()
+
+
 func _restore(path: String) -> void:
 	if EditorInterface.get_edited_scene_root() == null or EditorInterface.get_edited_scene_root().scene_file_path != path:
 		EditorInterface.open_scene_from_path(path)
@@ -396,6 +431,7 @@ func run() -> Dictionary:
 	await _cross_scene(ex)
 	await _batch(ex)
 	await _unsaved(ex)
+	await _typed_values(ex)
 
 	var all_ok := true
 	for c in checks:

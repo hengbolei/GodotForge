@@ -9,8 +9,10 @@ GDScript language server (as run_suggest.py). A scripted developer plays the oth
                  -> that point's answer (an option whose text has a preferred keyword, else free text);
                  matches no point -> the recommended / first option, counted as over-asking;
   plan.proposed  -> confirmed;      step.proposed -> applied (every item).
-  exec.request   -> allow_session (M5: the model may run its own validations; the editor's unsaved text is
-                 the changed files, so validate.run sees the model's work);
+  exec.request   -> deny (M5). This editor only records scene edits: a validation copy would test the scripts
+                 without the scenes the model changed, and the model would chase changes that never reach the
+                 disk (seen in E01: a node "applied" three times, never in the file, until the turn limit).
+                 Model-run validation is measured in the real editor (live S-06, scripts/m5_s06.ps1);
   CP-REPAIR      -> the recommended direction (a repair question is part of the flow, not over-asking).
 Graded per task: completed; a plan was confirmed before any change; the text checks hold; every script
 that changed has no errors; and (M5) the changed files pass engine validation L1~L2 in a validation copy of the
@@ -160,7 +162,7 @@ async def run_task_once(ed, lsp, task: dict, pristine: dict, timeout: float) -> 
             elif m == "exec.request":
                 ed.unsaved_content = _changed(ed, pristine)
                 await ed.request("exec.grant", {"session_id": sid, "request_id": p["request_id"], "origin": UI,
-                                                "decision": "allow_session"})
+                                                "decision": "deny"})
                 exec_requests += 1
             elif m == "validation.state" and p.get("state") == "done" and p.get("session_id") == sid:
                 validations.append({"overall_status": p["report"]["overall_status"],
@@ -313,6 +315,7 @@ def summarize(spec: dict, provider_id: str, model: str, egress: bool, results: l
         "repair_questions": sum(1 for r in results for q in r.get("questions", []) if q.get("kind") == "repair"),
         "model_validations": sum(len(r.get("validations", [])) for r in results),
         "runs_with_model_validation": sum(1 for r in results if r.get("validations")),
+        "exec_requests_declined": sum(r.get("exec_requests", 0) for r in results),
         "engine_validation_failed": sum(1 for r in results if (r.get("engine_validation") or {}).get("overall_status") not in (None, "passed")),
         "results": results, "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }

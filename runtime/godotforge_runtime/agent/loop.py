@@ -48,6 +48,8 @@ MODE_PROMPTS = {
                 "② 需求有歧义，或存在多个合理的设计方案（用什么节点、数据放在哪里、怎么触发、数值取多少等）时，"
                 "用 ask_developer 提问：给出 2–4 个选项及利弊，一次只问一个决定。能从工程里读到的事不要问；不要替开发者做这类决定。"
                 "③ 用 plan.propose 提出计划：分几步、每步新建或修改哪些文件、怎样算完成。开发者确认之前，任何修改都会被拒绝；"
+                "验收条件能用按键与节点属性检查时（移动方向、速度、数值变化），在 tests 中提出声明式功能测试"
+                "（场景、按哪些键几帧、检查哪个节点的哪个属性），开发者确认后锁定，用来验证你的实现；"
                 "开发者要求调整时，按反馈修改后重新提出。"
                 "④ 计划确认后一步一步执行：每次回复只做计划中的一步，这一步的所有修改工具调用放在同一次回复里，"
                 "它们会作为一组交给开发者审查，结果在工具返回值里（已应用 / 被拒绝 / 被跳过 / 开发者自己改）。"
@@ -268,6 +270,15 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                     await conn.event(session_id, "step_state", message=f"计划还有第 {'、'.join(map(str, left))} 步没有执行，已提醒 AI 继续")
                     messages.append({"role": "user", "content": f"[GodotForge] 已确认的计划还有第 {'、'.join(map(str, left))} 步没有执行。"
                                      "继续执行下一步；如果要停下，说明原因（例如需要开发者先做什么）。"})
+                    continue
+                if collab.needs_validation() and not trace.get("validation_nudged") and "validate.run" in gateway.visible:
+                    # the plan's confirmed tests have not been run on the finished work (seen with DeepSeek, live S-06)
+                    nudges += 1
+                    trace["nudges"] = nudges
+                    trace["validation_nudged"] = True
+                    await conn.event(session_id, "step_state", message="计划中的功能测试还没有运行，已提醒 AI 先验证")
+                    messages.append({"role": "user", "content": "[GodotForge] 计划中有已确认的功能测试，但修改之后还没有运行。"
+                                     "结束之前用 validate.run 验证（L1~L4）；验证没通过时按工具结果的说明处理。"})
                     continue
             if not reply.tool_calls:
                 trace["stop"] = "done"
