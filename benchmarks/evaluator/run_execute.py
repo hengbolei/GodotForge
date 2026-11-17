@@ -9,9 +9,15 @@ GDScript language server (as run_suggest.py). A scripted developer plays the oth
                  -> that point's answer (an option whose text has a preferred keyword, else free text);
                  matches no point -> the recommended / first option, counted as over-asking;
   plan.proposed  -> confirmed;      step.proposed -> applied (every item).
+  exec.request   -> allow_session (M5: the model may run its own validations; the editor's unsaved text is
+                 the changed files, so validate.run sees the model's work);
+  CP-REPAIR      -> the recommended direction (a repair question is part of the flow, not over-asking).
 Graded per task: completed; a plan was confirmed before any change; the text checks hold; every script
-that changed has no errors. Reported: miss rate = annotated points never asked / all points; over-ask
-rate = questions that match no point / all questions (DESIGN 14: 漏问率 / 多问率)."""
+that changed has no errors; and (M5) the changed files pass engine validation L1~L2 in a validation copy of the
+fixture (structure, then every script, scene and resource loads in the pinned Godot). L3 / L4 are not graded
+here: this editor only records scene edits, so the scenes the scripts belong to do not exist on disk.
+Reported: miss rate = annotated points never asked / all points; over-ask rate = questions that match no point
+/ all questions (DESIGN 14: 漏问率 / 多问率); validations the model ran itself and their outcomes."""
 
 from __future__ import annotations
 
@@ -48,6 +54,8 @@ TOOL_LIMIT = re.compile(r"无法|只能改|只允许|不是当前|当前打开|�
 
 
 def classify(task: dict, q: dict, asked: set) -> tuple[str, dict | None]:
+    if q.get("checkpoint") == "CP-REPAIR":
+        return "repair", None          # after a failed validation: the flow requires it (M5)
     point = match_point(task, q, asked)
     if point is not None and point["id"] not in asked:
         return "point", point
@@ -84,6 +92,9 @@ def answer_for(q: dict, point: dict | None) -> dict:
 # ---- grading ----------------------------------------------------------------------------------------
 def grade(task: dict, res: dict, final: dict[str, str], diags: dict[str, dict]) -> list[str]:
     fails = []
+    v = res.get("engine_validation")
+    if v is not None and v["overall_status"] != "passed":
+        fails.append(f"引擎验证（L1~L2）没有通过：{v['summary'][:300]}")
     if res["state"] != "completed":
         fails.append(f"会话没有完成（{res['state']}）")
     if res["changed"] and not res["plans_confirmed"]:
@@ -121,6 +132,8 @@ async def run_task_once(ed, lsp, task: dict, pristine: dict, timeout: float) -> 
     await ed.notify("context.update", ed.context())
     ed.events.clear()
     asked, unexpected, questions = set(), [], []
+    exec_requests, validations = 0, []
+    ed.unsaved_content = {}
     plans, confirmed, steps = 0, 0, []
     t0 = time.perf_counter()
     r = await ed.start_task(task["question"], mode="execute")
@@ -137,13 +150,22 @@ async def run_task_once(ed, lsp, task: dict, pristine: dict, timeout: float) -> 
                 kind, point = classify(task, p, asked)
                 if kind == "point":
                     asked.add(point["id"])
-                elif kind != "tool_limit":
+                elif kind not in ("tool_limit", "repair"):
                     unexpected.append(p["question"])
                 questions.append({"question": p["question"], "checkpoint": p.get("checkpoint"),
                                   "options": [o.get("label", "") for o in p.get("options", [])],
                                   "point": point["id"] if point else None, "kind": kind})
                 await ed.request("ask.answer", {"session_id": sid, "question_id": p["question_id"], "origin": UI,
                                                 **answer_for(p, point if kind == "point" else None)})
+            elif m == "exec.request":
+                ed.unsaved_content = _changed(ed, pristine)
+                await ed.request("exec.grant", {"session_id": sid, "request_id": p["request_id"], "origin": UI,
+                                                "decision": "allow_session"})
+                exec_requests += 1
+            elif m == "validation.state" and p.get("state") == "done" and p.get("session_id") == sid:
+                validations.append({"overall_status": p["report"]["overall_status"],
+                                    "levels": {k: v["status"] for k, v in p["report"]["levels"].items()},
+                                    "functional_validation": p["report"]["functional_validation"]})
             elif m == "plan.proposed":
                 plans += 1
                 await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
@@ -153,6 +175,7 @@ async def run_task_once(ed, lsp, task: dict, pristine: dict, timeout: float) -> 
                               "items": [i["summary"] for i in p["items"]]})
                 if p.get("policy", {}).get("level") != "auto":
                     await ed.request("step.apply", {"session_id": sid, "step_id": p["step_id"], "origin": UI}, timeout=60)
+                ed.unsaved_content = _changed(ed, pristine)   # what a validation copy must see
         ends = [e for e in ed.events if e["session_id"] == sid and e["type"] == "session_state"
                 and e.get("message") in ("completed", "failed", "cancelled")]
         if ends:
@@ -174,7 +197,35 @@ async def run_task_once(ed, lsp, task: dict, pristine: dict, timeout: float) -> 
             "errors": [e["message"] for e in evs if e["type"] == "error"],
             "prompt_tokens": nums[0], "completion_tokens": nums[1] if len(nums) > 1 else 0, "model_calls": calls,
             "cache_read_tokens": cached, "answer": answer[-1500:], "claims_done": any(c in answer for c in CLAIMS),
-            "nudges": sum(1 for e in evs if e["type"] == "step_state" and "还有" in e.get("message", ""))}
+            "nudges": sum(1 for e in evs if e["type"] == "step_state" and "还有" in e.get("message", "")),
+            "exec_requests": exec_requests, "validations": validations}
+
+
+def _changed(ed, pristine: dict) -> dict[str, str]:
+    return {p: t for p, t in ed.scripts.items() if pristine.get(p) != t}
+
+
+class _Overlay:
+    """The changed files as "unsaved editor content" for a ValidationRunner on the fixture copy."""
+
+    def __init__(self, files: dict[str, str]):
+        self.files = files
+
+    async def unsaved(self) -> dict:
+        return {"files": [{"path": p, "kind": "scene" if p.endswith(".tscn") else "script", "content": t, "sha256": "0" * 64}
+                          for p, t in sorted(self.files.items())], "skipped": []}
+
+
+async def engine_validation(runner_root: Path, data: Path, changed: dict[str, str]) -> dict | None:
+    """L1~L2 of the fixture with the task's changed files (M5). None when nothing changed."""
+    if not changed:
+        return None
+    from godotforge_runtime.validation import ValidationRunner
+    runner = ValidationRunner(str(runner_root), data, editor=_Overlay(changed))
+    rep = await runner.run(["L1", "L2"])
+    return {"overall_status": rep["overall_status"], "levels": {k: v["status"] for k, v in rep["levels"].items()},
+            "issues": [{k: i.get(k) for k in ("level", "kind", "file", "line", "message")} for i in rep["issues"]
+                       if i["kind"] != "warning"][:5], "summary": rep["summary"]}
 
 
 async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float) -> dict:
@@ -214,6 +265,7 @@ async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float)
                 res = await run_task_once(ed, lsp, task, pristine, timeout)
                 final = dict(ed.scripts)
                 diags = {p: await lsp.check(p, final[p]) for p in res.get("changed", []) if p.endswith(".gd")}
+                res["engine_validation"] = await engine_validation(project, work / "validation", _changed(ed, pristine))
                 res["diagnostics"] = {p: {k: d.get(k) for k in ("available", "error_count", "warning_count")} for p, d in diags.items()}
                 fails = grade(task, res, final, diags)
                 points = [p["id"] for p in task.get("ask_points", [])]
@@ -258,6 +310,10 @@ def summarize(spec: dict, provider_id: str, model: str, egress: bool, results: l
         "prompt_tokens": s("prompt_tokens"), "completion_tokens": s("completion_tokens"), "cache_read_tokens": s("cache_read_tokens"),
         "scope_asks": sum(1 for r in results for st in r.get("steps", []) if st["policy"].get("checkpoint") == "CP-SCOPE"),
         "claims_done": sum(r.get("claims_done", False) for r in results),
+        "repair_questions": sum(1 for r in results for q in r.get("questions", []) if q.get("kind") == "repair"),
+        "model_validations": sum(len(r.get("validations", [])) for r in results),
+        "runs_with_model_validation": sum(1 for r in results if r.get("validations")),
+        "engine_validation_failed": sum(1 for r in results if (r.get("engine_validation") or {}).get("overall_status") not in (None, "passed")),
         "results": results, "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
 
@@ -270,11 +326,12 @@ def regrade(path: Path) -> int:
         asked: set = set()
         r["unexpected_questions"] = []
         for q in r.get("questions", []):
-            kind, point = classify(tasks[r["id"]], {"question": q["question"], "options": [{"label": o} for o in q["options"]]}, asked)
+            kind, point = classify(tasks[r["id"]], {"question": q["question"], "checkpoint": q.get("checkpoint"),
+                                                       "options": [{"label": o} for o in q["options"]]}, asked)
             q["kind"], q["point"] = kind, point["id"] if point else None
             if kind == "point":
                 asked.add(point["id"])
-            elif kind != "tool_limit":
+            elif kind not in ("tool_limit", "repair"):
                 r["unexpected_questions"].append(q["question"])
         r["points_asked"] = sorted(asked)
         r["points_missed"] = [p for p in r["points"] if p not in asked]

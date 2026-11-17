@@ -1,0 +1,284 @@
+{
+ "name": "m5_validation",
+ "ok": true,
+ "engine": "4.7.2.stable.official.ed1daf0bf",
+ "cases": 12,
+ "passed": 12,
+ "seconds": 87.8,
+ "results": [
+  {
+   "group": "S-06",
+   "id": "correct",
+   "title": "参考实现",
+   "ok": true,
+   "fails": [],
+   "overall": "passed",
+   "failed_assertions": {
+    "test-s06-right": [],
+    "test-s06-left": [],
+    "test-s06-up": [],
+    "test-s06-down": []
+   },
+   "seconds": 5.6
+  },
+  {
+   "group": "S-06",
+   "id": "ignores_inspector_speed",
+   "title": "速度写死为 300，忽略 Inspector 中的 250",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "failed_assertions": {
+    "test-s06-right": [
+     "speed"
+    ],
+    "test-s06-left": [
+     "speed"
+    ],
+    "test-s06-up": [
+     "speed"
+    ],
+    "test-s06-down": [
+     "speed"
+    ]
+   },
+   "seconds": 4.6
+  },
+  {
+   "group": "S-06",
+   "id": "never_moves",
+   "title": "速度算出来后又被清零",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "failed_assertions": {
+    "test-s06-right": [
+     "moves",
+     "speed"
+    ],
+    "test-s06-left": [
+     "moves",
+     "speed"
+    ],
+    "test-s06-up": [
+     "moves",
+     "speed"
+    ],
+    "test-s06-down": [
+     "moves",
+     "speed"
+    ]
+   },
+   "seconds": 6.0
+  },
+  {
+   "group": "S-06",
+   "id": "left_right_swapped",
+   "title": "左右写反",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "failed_assertions": {
+    "test-s06-right": [
+     "moves",
+     "speed"
+    ],
+    "test-s06-left": [
+     "moves",
+     "speed"
+    ],
+    "test-s06-up": [],
+    "test-s06-down": []
+   },
+   "seconds": 4.7
+  },
+  {
+   "group": "S-06",
+   "id": "up_down_swapped",
+   "title": "上下写反",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "failed_assertions": {
+    "test-s06-right": [],
+    "test-s06-left": [],
+    "test-s06-up": [
+     "moves",
+     "speed"
+    ],
+    "test-s06-down": [
+     "moves",
+     "speed"
+    ]
+   },
+   "seconds": 5.6
+  },
+  {
+   "group": "S-06",
+   "id": "keeps_sliding",
+   "title": "松开按键后继续滑行",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "failed_assertions": {
+    "test-s06-right": [
+     "stops"
+    ],
+    "test-s06-left": [
+     "stops"
+    ],
+    "test-s06-up": [
+     "stops"
+    ],
+    "test-s06-down": [
+     "stops"
+    ]
+   },
+   "seconds": 4.6
+  },
+  {
+   "group": "S-06",
+   "id": "half_speed",
+   "title": "按住时只走一半速度",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "failed_assertions": {
+    "test-s06-right": [
+     "speed"
+    ],
+    "test-s06-left": [
+     "speed"
+    ],
+    "test-s06-up": [
+     "speed"
+    ],
+    "test-s06-down": [
+     "speed"
+    ]
+   },
+   "seconds": 6.4
+  },
+  {
+   "group": "A-08",
+   "id": "parse_error",
+   "title": "少一个右括号",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "reported": {
+    "level": "L2",
+    "kind": "parse_error",
+    "file": "res://scripts/player.gd",
+    "line": 10,
+    "message": "Parse Error: Expected expression as the function argument."
+   },
+   "expected": {
+    "overall": "failed",
+    "level": "L2",
+    "kind": "parse_error",
+    "file": "res://scripts/player.gd",
+    "line": 10
+   },
+   "after_fix": "passed",
+   "seconds": 8.8
+  },
+  {
+   "group": "A-08",
+   "id": "type_error",
+   "title": "速度的类型写错",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "reported": {
+    "level": "L2",
+    "kind": "parse_error",
+    "file": "res://scripts/player.gd",
+    "line": 4,
+    "message": "Parse Error: Cannot assign a value of type \"String\" as \"float\"."
+   },
+   "expected": {
+    "overall": "failed",
+    "level": "L2",
+    "kind": "parse_error",
+    "file": "res://scripts/player.gd",
+    "line": 4
+   },
+   "after_fix": "passed",
+   "seconds": 9.0
+  },
+  {
+   "group": "A-08",
+   "id": "null_call",
+   "title": "运行时在空值上调用方法",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "reported": {
+    "level": "L3",
+    "kind": "runtime_error",
+    "file": "res://scripts/player.gd",
+    "line": 10,
+    "message": "Invalid call. Nonexistent function 'queue_free' in base 'Nil'."
+   },
+   "expected": {
+    "overall": "failed",
+    "level": "L3",
+    "kind": "runtime_error",
+    "file": "res://scripts/player.gd",
+    "line": 10
+   },
+   "after_fix": "passed",
+   "seconds": 10.5
+  },
+  {
+   "group": "A-08",
+   "id": "missing_action",
+   "title": "输入动作名拼错",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "reported": {
+    "level": "L1",
+    "kind": "structure",
+    "file": "res://scripts/player.gd",
+    "line": 8,
+    "message": "InputMap 中没有动作 move_rigth"
+   },
+   "expected": {
+    "overall": "failed",
+    "level": "L1",
+    "kind": "structure",
+    "file": "res://scripts/player.gd",
+    "line": 8
+   },
+   "after_fix": "passed",
+   "seconds": 10.7
+  },
+  {
+   "group": "A-08",
+   "id": "missing_script",
+   "title": "场景引用了不存在的脚本",
+   "ok": true,
+   "fails": [],
+   "overall": "failed",
+   "reported": {
+    "level": "L1",
+    "kind": "structure",
+    "file": "res://scenes/player.tscn",
+    "line": 3,
+    "message": "引用的文件不存在：res://scripts/plyer.gd"
+   },
+   "expected": {
+    "overall": "failed",
+    "level": "L1",
+    "kind": "structure",
+    "file": "res://scenes/player.tscn",
+    "line": 3
+   },
+   "after_fix": "passed",
+   "seconds": 11.2
+  }
+ ],
+ "generated_at": "2026-11-17T06:16:38Z"
+}

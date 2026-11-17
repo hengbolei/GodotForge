@@ -1,0 +1,607 @@
+{
+ "name": "m5_validation",
+ "description": "M5 step 7: fixed fixtures for validation, run without a model (benchmarks/evaluator/run_validation.py). S-06: the reference solution (benchmarks/fixtures/s06_solution, speed 250 set in the Inspector, 300 in the script) on the start project (benchmarks/fixtures/s06_wasd) must pass L1~L4; each wrong variant must fail exactly the listed assertions of the confirmed S-06 tests (A-07, the M5 exit criterion 'L4 tells right from wrong'). A-08: each injected error must be reported at its level, with its kind and the real file and line; after the fix (the edit undone) the validation must pass.",
+ "project": "fixtures/s06_wasd",
+ "solution": "fixtures/s06_solution",
+ "tests": [
+  {
+   "test_id": "test-s06-right",
+   "title": "按 D：向右移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 6,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "D"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves",
+     "label": "按 D 朝正确方向移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5（Inspector 中的速度）",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "straight",
+     "label": "不偏向另一个方向",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    },
+    {
+     "do": "wait",
+     "frames": 2
+    },
+    {
+     "do": "assert",
+     "id": "stops",
+     "label": "松开后停下",
+     "node": ".",
+     "property": "velocity",
+     "component": "length",
+     "op": "eq",
+     "expect": 0
+    }
+   ]
+  },
+  {
+   "test_id": "test-s06-left",
+   "title": "按 A：向左移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 6,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "A"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves",
+     "label": "按 A 朝正确方向移动",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "lt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5（Inspector 中的速度）",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": -0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "straight",
+     "label": "不偏向另一个方向",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    },
+    {
+     "do": "wait",
+     "frames": 2
+    },
+    {
+     "do": "assert",
+     "id": "stops",
+     "label": "松开后停下",
+     "node": ".",
+     "property": "velocity",
+     "component": "length",
+     "op": "eq",
+     "expect": 0
+    }
+   ]
+  },
+  {
+   "test_id": "test-s06-up",
+   "title": "按 W：向上移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 6,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "W"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves",
+     "label": "按 W 朝正确方向移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "lt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5（Inspector 中的速度）",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": -0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "straight",
+     "label": "不偏向另一个方向",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    },
+    {
+     "do": "wait",
+     "frames": 2
+    },
+    {
+     "do": "assert",
+     "id": "stops",
+     "label": "松开后停下",
+     "node": ".",
+     "property": "velocity",
+     "component": "length",
+     "op": "eq",
+     "expect": 0
+    }
+   ]
+  },
+  {
+   "test_id": "test-s06-down",
+   "title": "按 S：向下移动，速度与 Inspector 一致",
+   "scene": "res://scenes/player.tscn",
+   "physics_fps": 60,
+   "seed": 6,
+   "timeout_s": 20,
+   "steps": [
+    {
+     "do": "wait",
+     "frames": 5
+    },
+    {
+     "do": "record",
+     "name": "p0",
+     "node": ".",
+     "property": "position"
+    },
+    {
+     "do": "press",
+     "keys": [
+      "S"
+     ],
+     "frames": 30
+    },
+    {
+     "do": "assert",
+     "id": "moves",
+     "label": "按 S 朝正确方向移动",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "gt",
+     "expect": 0
+    },
+    {
+     "do": "assert",
+     "id": "speed",
+     "label": "半秒移动 speed × 0.5（Inspector 中的速度）",
+     "node": ".",
+     "property": "position",
+     "component": "y",
+     "minus": "p0",
+     "op": "approx",
+     "expect": {
+      "from": {
+       "node": ".",
+       "property": "speed"
+      },
+      "times": 0.5
+     },
+     "tolerance": 0.1,
+     "relative": true
+    },
+    {
+     "do": "assert",
+     "id": "straight",
+     "label": "不偏向另一个方向",
+     "node": ".",
+     "property": "position",
+     "component": "x",
+     "minus": "p0",
+     "op": "approx",
+     "expect": 0,
+     "tolerance": 0.5
+    },
+    {
+     "do": "wait",
+     "frames": 2
+    },
+    {
+     "do": "assert",
+     "id": "stops",
+     "label": "松开后停下",
+     "node": ".",
+     "property": "velocity",
+     "component": "length",
+     "op": "eq",
+     "expect": 0
+    }
+   ]
+  }
+ ],
+ "variants": [
+  {
+   "id": "correct",
+   "title": "参考实现",
+   "edits": [],
+   "expect": {
+    "overall": "passed",
+    "failed": {}
+   }
+  },
+  {
+   "id": "ignores_inspector_speed",
+   "title": "速度写死为 300，忽略 Inspector 中的 250",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "direction * speed",
+     "new": "direction * 300.0"
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "failed": {
+     "test-s06-right": [
+      "speed"
+     ],
+     "test-s06-left": [
+      "speed"
+     ],
+     "test-s06-up": [
+      "speed"
+     ],
+     "test-s06-down": [
+      "speed"
+     ]
+    }
+   }
+  },
+  {
+   "id": "never_moves",
+   "title": "速度算出来后又被清零",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\tmove_and_slide()",
+     "new": "\tvelocity = Vector2.ZERO\n\tmove_and_slide()"
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "failed": {
+     "test-s06-right": [
+      "moves",
+      "speed"
+     ],
+     "test-s06-left": [
+      "moves",
+      "speed"
+     ],
+     "test-s06-up": [
+      "moves",
+      "speed"
+     ],
+     "test-s06-down": [
+      "moves",
+      "speed"
+     ]
+    }
+   }
+  },
+  {
+   "id": "left_right_swapped",
+   "title": "左右写反",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\"move_left\", \"move_right\"",
+     "new": "\"move_right\", \"move_left\""
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "failed": {
+     "test-s06-right": [
+      "moves",
+      "speed"
+     ],
+     "test-s06-left": [
+      "moves",
+      "speed"
+     ]
+    }
+   }
+  },
+  {
+   "id": "up_down_swapped",
+   "title": "上下写反",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\"move_up\", \"move_down\"",
+     "new": "\"move_down\", \"move_up\""
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "failed": {
+     "test-s06-up": [
+      "moves",
+      "speed"
+     ],
+     "test-s06-down": [
+      "moves",
+      "speed"
+     ]
+    }
+   }
+  },
+  {
+   "id": "keeps_sliding",
+   "title": "松开按键后继续滑行",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\tvelocity = direction * speed\n",
+     "new": "\tif direction != Vector2.ZERO:\n\t\tvelocity = direction * speed\n"
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "failed": {
+     "test-s06-right": [
+      "stops"
+     ],
+     "test-s06-left": [
+      "stops"
+     ],
+     "test-s06-up": [
+      "stops"
+     ],
+     "test-s06-down": [
+      "stops"
+     ]
+    }
+   }
+  },
+  {
+   "id": "half_speed",
+   "title": "按住时只走一半速度",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "direction * speed",
+     "new": "direction * speed * 0.5"
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "failed": {
+     "test-s06-right": [
+      "speed"
+     ],
+     "test-s06-left": [
+      "speed"
+     ],
+     "test-s06-up": [
+      "speed"
+     ],
+     "test-s06-down": [
+      "speed"
+     ]
+    }
+   }
+  }
+ ],
+ "errors": [
+  {
+   "id": "parse_error",
+   "title": "少一个右括号",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\tmove_and_slide()",
+     "new": "\tmove_and_slide("
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "level": "L2",
+    "kind": "parse_error",
+    "file": "res://scripts/player.gd",
+    "line": 10
+   }
+  },
+  {
+   "id": "type_error",
+   "title": "速度的类型写错",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "@export var speed := 300.0",
+     "new": "@export var speed: float = \"fast\""
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "level": "L2",
+    "kind": "parse_error",
+    "file": "res://scripts/player.gd",
+    "line": 4
+   }
+  },
+  {
+   "id": "null_call",
+   "title": "运行时在空值上调用方法",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\tvelocity = direction * speed\n",
+     "new": "\tvar target = null\n\ttarget.queue_free()\n\tvelocity = direction * speed\n"
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "level": "L3",
+    "kind": "runtime_error",
+    "file": "res://scripts/player.gd",
+    "line": 10
+   }
+  },
+  {
+   "id": "missing_action",
+   "title": "输入动作名拼错",
+   "edits": [
+    {
+     "path": "res://scripts/player.gd",
+     "old": "\"move_right\"",
+     "new": "\"move_rigth\""
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "level": "L1",
+    "kind": "structure",
+    "file": "res://scripts/player.gd",
+    "line": 8
+   }
+  },
+  {
+   "id": "missing_script",
+   "title": "场景引用了不存在的脚本",
+   "edits": [
+    {
+     "path": "res://scenes/player.tscn",
+     "old": "res://scripts/player.gd",
+     "new": "res://scripts/plyer.gd"
+    }
+   ],
+   "expect": {
+    "overall": "failed",
+    "level": "L1",
+    "kind": "structure",
+    "file": "res://scenes/player.tscn",
+    "line": 3
+   }
+  }
+ ]
+}
