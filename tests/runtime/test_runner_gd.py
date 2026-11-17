@@ -247,7 +247,9 @@ def test_the_runner_has_no_way_to_run_plan_content_as_code():
     for banned in ("Expression", "str_to_var", "callv", ".call(", "call_deferred(", "OS.execute", "OS.create_process",
                    "OS.shell_open", "GDScript.new", "set_script", "load(str", "Callable("):
         assert banned not in src, banned
-    assert src.count("ResourceLoader.load(") == 1 and 'path.begins_with("res://")' in src
+    # two loads: the plan's scene, and the L2 check of a listed res:// file (never the runner's own folder)
+    assert src.count("ResourceLoader.load(") == 2 and 'path.begins_with("res://")' in src
+    assert 'path.begins_with("res://godotforge_tests/")' in src
 
 
 def test_unknown_step_kinds_are_refused_at_run_time_too(tmp_path):

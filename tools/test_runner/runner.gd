@@ -21,6 +21,10 @@ extends SceneTree
 ## and after. Engine errors raised while a test runs (script errors with their real file and line) are captured
 ## and make that test an error even when its assertions held.
 ##
+## L2 check mode (--check=<abs path to {"paths": [res://...]}> instead of --plan): load each listed script, scene
+## and resource once and record the engine errors each one raised (parse errors, missing dependencies). Nothing is
+## instantiated, so only script loading itself runs project code (static initialisers).
+##
 ## Output: the report is written to <report>.tmp and renamed into place as the very last thing, with
 ## "complete": true; then GODOTFORGE_RUNNER_DONE is printed. A report that is missing, unreadable or not complete
 ## means the run did not finish, whatever the exit code says (R-10).
@@ -110,6 +114,9 @@ func _initialize() -> void:
 		printerr("runner: --report=<path> is required")
 		_finished = true
 		quit(2)
+		return
+	if args.has("check"):
+		_check(str(args["check"]))
 		return
 	var plan_path: String = args.get("plan", "")
 	var text := FileAccess.get_file_as_string(plan_path) if not plan_path.is_empty() else ""
@@ -450,6 +457,35 @@ func _json(v: Variant) -> Variant:
 	return var_to_str(v).left(200)
 
 
+# ---- L2: load each file ------------------------------------------------------------------------------
+const CHECK_EXTENSIONS := ["gd", "tscn", "scn", "tres", "res", "gdshader"]
+
+
+func _check(list_path: String) -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(list_path))
+	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("paths")) != TYPE_ARRAY:
+		_fail_run("检查清单格式不对：需要 {\"paths\": [...]}")
+		return
+	_report["plan_sha256"] = FileAccess.get_sha256(list_path)
+	var checked: Array = []
+	for p in data["paths"]:
+		var path := str(p)
+		var entry := {"path": path, "ok": false, "errors": []}
+		if not path.begins_with("res://") or path.begins_with("res://godotforge_tests/") or ".." in path 				or not path.get_extension().to_lower() in CHECK_EXTENSIONS:
+			entry["errors"] = [{"kind": "runner_error", "message": "不检查这个路径", "file": path, "line": 0, "function": ""}]
+			checked.append(entry)
+			continue
+		var at := _log.count()
+		var res = ResourceLoader.load(path) if ResourceLoader.exists(path) else null
+		entry["errors"] = _log.since(at)
+		entry["ok"] = res != null and entry["errors"].all(func(e): return e["kind"] == "warning")
+		if res == null and entry["errors"].is_empty():
+			entry["errors"] = [{"kind": "engine_error", "message": "无法加载", "file": path, "line": 0, "function": ""}]
+		checked.append(entry)
+	_report["checked"] = checked
+	_finish()
+
+
 # ---- the run ----------------------------------------------------------------------------------------
 func _fail_run(message: String) -> void:
 	_report["errors"].append({"kind": "runner_error", "message": message, "file": "", "line": 0, "function": ""})
@@ -483,4 +519,6 @@ func _finish() -> void:
 		return
 	print(DONE_MARKER, " ", _report["plan_sha256"])
 	var all_passed: bool = not _report["tests"].is_empty() and _report["tests"].all(func(t): return t["status"] == "passed")
+	if _report.has("checked"):
+		all_passed = _report["checked"].all(func(c): return c["ok"])
 	quit(0 if all_passed else 1)

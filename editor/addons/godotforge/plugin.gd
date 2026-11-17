@@ -88,6 +88,10 @@ func _enter_tree() -> void:
 	dock.txn_card.discard_requested.connect(func(txn_id): _txn_request("txn.discard", txn_id, {}))
 	dock.txn_card.restore_requested.connect(func(txn_id, action): _txn_request("txn.restore", txn_id, {"action": action}))
 	dock.txn_card.diff_requested.connect(_show_diff)
+	dock.exec_card.decided.connect(_on_exec_decided)
+	dock.validation_card.run_requested.connect(_on_validation_run)
+	dock.validation_card.cancel_requested.connect(_on_validation_cancel)
+	dock.validation_card.issue_requested.connect(_open_issue)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	diff_panel = DiffPanel.new()
 	add_control_to_bottom_panel(diff_panel, "AI 修改")
@@ -119,6 +123,8 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m3/s03_live_test.gd", "m3/s03_report")
 	if OS.get_environment("GODOTFORGE_TEST_EXECUTE") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m3/execute_tests.gd", "m3/execute_report")
+	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
 
 
@@ -333,7 +339,7 @@ var _recent_order: Array[String] = []
 
 
 func _on_request(id: String, method: String, params: Dictionary) -> void:
-	if not method in ["tool.invoke", "edit.apply", "edit.undo", "fs.status", "fs.refresh", "candidate.scene"]:
+	if not method in ["tool.invoke", "edit.apply", "edit.undo", "fs.status", "fs.refresh", "fs.unsaved", "candidate.scene"]:
 		ipc.respond_error(id, "UNSUPPORTED_OPERATION", "unknown method: %s" % method)
 		return
 	if _queue.size() >= MAX_QUEUE:
@@ -357,7 +363,7 @@ func _drain_requests() -> void:
 
 func _handle_request(id: String, method: String, params: Dictionary) -> void:
 	# M4 batch transactions: queries and idempotent actions, answered without the de-duplication cache
-	if method in ["fs.status", "fs.refresh", "candidate.scene"]:
+	if method in ["fs.status", "fs.refresh", "fs.unsaved", "candidate.scene"]:
 		var t := Time.get_ticks_usec()
 		var res: Dictionary
 		match method:
@@ -365,6 +371,8 @@ func _handle_request(id: String, method: String, params: Dictionary) -> void:
 				res = executor.fs_status(params)
 			"fs.refresh":
 				res = executor.fs_refresh(params)
+			"fs.unsaved":
+				res = executor.fs_unsaved(params)
 			_:
 				res = executor.candidate_scene(params)
 				if res.get("ok", false):
@@ -458,6 +466,16 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			dock.plan_card.show_plan(params)
 		"plan.state":
 			dock.plan_card.update_plan(params)
+		"exec.request":
+			_adopt_waiting_session(params)
+			if dock.exec_card.state() != "WAITING" or dock.exec_card.request_id() != str(params.get("request_id", "")):
+				dock.note("AI 想运行项目代码来验证修改，请允许或拒绝（见上方的卡片）")
+			dock.exec_card.show_request(params)
+		"validation.state":
+			dock.validation_card.update(params)
+			if str(params.get("state", "")) == "done":
+				var rep: Dictionary = params.get("report", {})
+				dock.note(str(rep.get("summary", "验证结束")), "gray" if str(rep.get("overall_status", "")) == "passed" else "orange")
 		"m0.done":
 			dock.append("M0 演示结束：%s" % ("通过" if params.get("ok", false) else "失败"))
 			if _autoquit:
@@ -518,6 +536,9 @@ func _show_event(params: Dictionary) -> void:
 					dock.note("未完成", "orange")
 				elif msg == "waiting":
 					pass   # the card above says what it waits for
+				if msg != "waiting" and dock.exec_card.state() in ["WAITING", "SENDING"] \
+						and dock.exec_card.session_id() == str(params.get("session_id", "")):
+					dock.exec_card.set_state("CANCELLED")   # the session ended while the card was open
 				if mine:
 					dock.set_running(false)
 					# execute mode waits INSIDE the running task: cancel stays, sending waits for the end
@@ -698,6 +719,60 @@ func _txn_request(method: String, txn_id: String, extra: Dictionary) -> void:
 			dock.txn_card.set_busy(false)
 			dock.note("没有提交：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 	)
+
+
+## Execution authorization card (exec.grant, control plane): the developer's own decision.
+func _on_exec_decided(request_id: String, decision: String) -> void:
+	var params := {"session_id": dock.exec_card.session_id(), "request_id": request_id, "decision": decision,
+		"origin": {"kind": "ui", "widget": "exec_card", "action": decision}}
+	ipc.request("exec.grant", params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.exec_card.set_state(str(msg["result"].get("state", "")))
+		else:
+			dock.exec_card.set_state("WAITING")
+			dock.note("授权没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
+
+
+## Validation card (validation.run / validation.cancel, control plane). The developer's click is the
+## authorization for this one run; with a session, its confirmed tests are run too.
+func _on_validation_run() -> void:
+	if not ipc.is_open():
+		dock.validation_card.failed_to_start("Runtime 未连接")
+		return
+	var params := {"origin": {"kind": "ui", "widget": "validation_card", "action": "run"}}
+	if not session_id.is_empty():
+		params["session_id"] = session_id
+	ipc.request("validation.run", params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.validation_card.started(str(msg["result"].get("report_id", "")))
+		else:
+			dock.validation_card.failed_to_start("没有开始：%s" % str(msg.get("error", {}).get("message", "")))
+	)
+
+
+func _on_validation_cancel(report_id: String) -> void:
+	ipc.request("validation.cancel", {"report_id": report_id, "origin": {"kind": "ui", "widget": "validation_card", "action": "cancel"}},
+		func(msg: Dictionary) -> void:
+			if not msg.has("result"):
+				dock.note("取消没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+
+
+## A problem in the report: open its file at the engine's line (scripts in the script editor).
+func _open_issue(file: String, line: int) -> void:
+	if not file.begins_with("res://") or not FileAccess.file_exists(file):
+		dock.note("文件不存在：%s" % file, "orange")
+		return
+	if file.get_extension() == "gd":
+		var s = load(file)
+		if s is Script:
+			EditorInterface.edit_script(s, max(line, 1))
+			EditorInterface.set_main_screen_editor("Script")
+			return
+	if file.get_extension() in ["tscn", "scn"]:
+		EditorInterface.open_scene_from_path(file)
+		return
+	EditorInterface.select_file(file)
 
 
 ## Bottom panel: one item's diff. Large text diffs come by reference and are fetched in chunks.

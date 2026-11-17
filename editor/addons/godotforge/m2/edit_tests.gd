@@ -286,6 +286,47 @@ func _batch(ex) -> void:
 	DirAccess.remove_absolute(_marker())
 
 
+## M5 step 3: fs.unsaved hands the validation copy what the developer sees - the script buffer and the open
+## scene's live tree - without saving anything.
+func _unsaved(ex) -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	var scene_path := root.scene_file_path if root != null else ""
+	var probe := Node.new()
+	probe.name = "UnsavedProbe"
+	root.add_child(probe)
+	probe.owner = root
+	EditorInterface.mark_scene_as_unsaved()
+	var ce: CodeEdit = ex.editing._code_edit(SCRIPT)
+	var before_text := ce.text if ce != null else ""
+	if ce != null:
+		ce.text = before_text + "var unsaved_probe := 1
+"
+	await _frames()
+	var r: Dictionary = ex.fs_unsaved({})
+	var files := {}
+	for f in r.get("result", {}).get("files", []):
+		files[f["path"]] = f
+	var s: Dictionary = files.get(scene_path, {})
+	var c: Dictionary = files.get(SCRIPT, {})
+	var disk := FileAccess.get_file_as_string(scene_path)
+	var uid_re := RegEx.create_from_string("uid=\"uid://[a-z0-9]+\"")
+	var disk_uid := uid_re.search(disk.get_slice("
+", 0))
+	var new_uid := uid_re.search(str(s.get("content", "")).get_slice("
+", 0))
+	_check("fs.unsaved: the open scene's live tree, packed, with its own uid; nothing saved",
+		r.get("ok", false) and s.get("kind") == "scene" and str(s.get("content", "")).contains("name=\"UnsavedProbe\"")
+		and s.get("sha256") == str(s.get("content", "")).sha256_text() and not disk.contains("UnsavedProbe")
+		and (disk_uid == null or (new_uid != null and new_uid.get_string() == disk_uid.get_string())), s.keys())
+	_check("fs.unsaved: the script buffer, not the file on disk",
+		c.get("kind") == "script" and str(c.get("content", "")).contains("unsaved_probe")
+		and not FileAccess.get_file_as_string(SCRIPT).contains("unsaved_probe"), c.keys())
+	probe.free()
+	if ce != null:
+		ce.text = before_text
+		ce.tag_saved_version()
+
+
 func _restore(path: String) -> void:
 	if EditorInterface.get_edited_scene_root() == null or EditorInterface.get_edited_scene_root().scene_file_path != path:
 		EditorInterface.open_scene_from_path(path)
@@ -354,6 +395,7 @@ func run() -> Dictionary:
 	await _path_policy(ex)
 	await _cross_scene(ex)
 	await _batch(ex)
+	await _unsaved(ex)
 
 	var all_ok := true
 	for c in checks:

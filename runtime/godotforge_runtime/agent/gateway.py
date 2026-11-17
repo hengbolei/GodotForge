@@ -109,7 +109,16 @@ class ToolGateway:
             if "error" not in out:
                 self.proposals.decisions.append(self.last_decision)   # what the group's review is based on
             return out
-        if self.last_decision.outcome == "ask" and not self.ask_runs_directly:
+        if self.last_decision.outcome == "ask" and self.last_decision.checkpoint == "CP-EXEC" and self.collab is not None:
+            # running project code (M5): the developer authorizes it for the session (asked the first time only).
+            # A call that cannot run anyway (tests that were never confirmed) is refused before anyone is asked.
+            refusal = self.collab.exec_precheck(args)
+            if refusal is not None:
+                return refusal
+            if not await self.collab.authorize_exec(args):
+                self.stats.policy_denials.append({"tool": name, "code": "DEVELOPER_DECLINED", "stage": "exec", "checkpoint": "CP-EXEC"})
+                return dict(self.collab.EXEC_DECLINED)
+        elif self.last_decision.outcome == "ask" and not self.ask_runs_directly:
             # An "ask" may only proceed through a review the developer answers (a change group). With no
             # such path for this call, it is refused - never executed on the model's say-so.
             self.stats.policy_denials.append({"tool": name, "code": "POLICY_REQUIRES_APPROVAL", "stage": "ask",

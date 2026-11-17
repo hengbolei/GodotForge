@@ -1,0 +1,4 @@
+[
+  {"tool_calls": [{"name": "validate.run", "arguments": {"levels": ["L1", "L2", "L3"], "scene": "res://scenes/player.tscn", "reason": "检查玩家场景能否启动"}}]},
+  {"text": "L1~L3 通过：结构、解析与加载、启动玩家场景都没有问题。未做功能验证（没有已确认的测试）。"}
+]

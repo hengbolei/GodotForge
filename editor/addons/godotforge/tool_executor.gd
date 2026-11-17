@@ -35,6 +35,10 @@ func candidate_scene(params: Dictionary) -> Dictionary:
 	return batch.candidate_scene(params)
 
 
+func fs_unsaved(params: Dictionary) -> Dictionary:
+	return batch.fs_unsaved(params)
+
+
 func bump(_a = null) -> void:
 	epoch += 1
 

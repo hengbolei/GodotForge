@@ -13,6 +13,11 @@
     },
     "report": {
       "$ref": "../common.json#/$defs/ValidationReport"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "what to do next: ask CP-REPAIR after a failure; say 'no functional validation' when L4 did not run"
     }
   }
 }

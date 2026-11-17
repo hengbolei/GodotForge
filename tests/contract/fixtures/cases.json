@@ -5651,5 +5651,71 @@
     "summary": "L4 失败：按 D 时方块没有移动（scripts/player.gd 第 17 行把 velocity 清零）"
    }
   }
+ },
+ {
+  "name": "m5 fs.unsaved",
+  "schema": "methods/fs.unsaved.params.json",
+  "valid": true,
+  "instance": {}
+ },
+ {
+  "name": "m5 fs.unsaved result",
+  "schema": "methods/fs.unsaved.result.json",
+  "valid": true,
+  "instance": {
+   "files": [
+    {
+     "path": "res://scripts/player.gd",
+     "kind": "script",
+     "content": "extends Node\n",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+     "path": "res://scenes/main.tscn",
+     "kind": "scene",
+     "content": "[gd_scene format=3]\n",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   ],
+   "skipped": [
+    {
+     "path": "res://scenes/level.scn",
+     "reason": "二进制场景（.scn）的未保存修改不会进入验证副本"
+    }
+   ],
+   "new_epoch": 7
+  }
+ },
+ {
+  "name": "m5 fs.unsaved result outside res",
+  "schema": "methods/fs.unsaved.result.json",
+  "valid": false,
+  "instance": {
+   "files": [
+    {
+     "path": "C:/game/player.gd",
+     "kind": "script",
+     "content": "x",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   ],
+   "skipped": []
+  }
+ },
+ {
+  "name": "m5 fs.unsaved result unknown kind",
+  "schema": "methods/fs.unsaved.result.json",
+  "valid": false,
+  "instance": {
+   "files": [
+    {
+     "path": "res://a.gd",
+     "kind": "binary",
+     "content": "x",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   ],
+   "skipped": []
+  }
  }
 ]

@@ -1,9 +1,10 @@
 """Collaboration in execute mode (ROADMAP A3-1): the points where a session stops and waits for the developer.
 
-Three things can be waited for, one at a time per session:
+Four things can be waited for, one at a time per session:
   plan      - plan.propose  -> plan.proposed  -> plan.confirm / plan.revise / plan.reject      (CP-PLAN)
-  question  - ask_developer -> ask.question   -> ask.answer                                   (CP-DECISION / CP-CLARIFY)
+  question  - ask_developer -> ask.question   -> ask.answer                                   (CP-DECISION / CP-CLARIFY / CP-REPAIR)
   step      - a change group -> step.proposed -> step.apply / reject / skip / takeover
+  exec      - validate.run (first time in a session) -> exec.request -> exec.grant          (CP-EXEC, M5)
 Waiting has no timeout. What is waited for is registered on the editor link (link.waits), so the
 server can hand the developer's decision to the session and re-send the notification when the editor
 reconnects; it is also persisted (Store records / steps) for recovery after a restart (A3-3).
@@ -37,7 +38,7 @@ def _step_title(step: dict, index: int) -> str:
 
 @dataclass
 class Pending:
-    kind: str                 # plan | question | step
+    kind: str                 # plan | question | step | exec
     id: str
     session_id: str
     method: str               # the notification that asks: plan.proposed / ask.question / step.proposed
@@ -79,6 +80,16 @@ class Collaboration:
             return await self._plan_decided(decision)
         if pending.kind == "question":
             return await self._answered(pending.id, pending.params, decision)
+        if pending.kind == "exec":
+            if not await self._exec_decided(pending.id, decision):
+                return dict(self.EXEC_DECLINED)
+            from types import SimpleNamespace
+            from .runtime_tools import validate_run
+            rec = self.conn.store.record("exec", pending.id) or {}
+            try:
+                return await validate_run(self.conn, rec.get("args", {}), SimpleNamespace(collab=self, session_id=self.session_id))
+            except ToolError as e:
+                return {"error": e.gf_code, "message": e.message}
         step = self.conn.store.step(pending.id)
         plan_step = next((s for s in (self.plan or {}).get("steps", []) if s["index"] == step.get("plan_step")), None)
         return await self._reviewed(step["items"], plan_step, decision)
@@ -195,6 +206,56 @@ class Collaboration:
         self.conn.store.save_record("question", qid, self.session_id, "ANSWERED", {**params, "answer": answer})
         await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": qid, "state": "ANSWERED"})
         return {**self._epoch(), "question_id": qid, "option_id": answer.get("option_id"), "text": answer.get("text", "")}
+
+    # ---- CP-EXEC (M5): running project code needs the developer's authorization, once per session ----
+    EXEC_DECLINED = {"error": "DEVELOPER_DECLINED",
+                     "message": "开发者没有授权运行项目代码，没有运行验证。不要再次调用 validate.run，除非开发者要求；"
+                                "在总结中说明没有做引擎验证。"}
+
+    def exec_precheck(self, args: dict) -> dict | None:
+        from ..validation import resolve_tests
+        _, unknown = resolve_tests(self.plan, args.get("tests"))
+        if unknown:
+            return {"error": "INVALID_ARGUMENT",
+                    "message": f"没有已确认的测试：{'、'.join(unknown)}。只能运行开发者确认过的计划中的测试；测试不能临时编写"}
+        return None
+
+    def exec_granted(self) -> bool:
+        g = self.conn.store.record("exec_grant", self.session_id)
+        return g is not None and g["state"] == "GRANTED"
+
+    async def authorize_exec(self, args: dict) -> bool:
+        """True once the developer has allowed this session to run project code (asked the first time only).
+        There is no "always": a new session asks again."""
+        if self.exec_granted():
+            return True
+        from ..validation import resolve_tests
+        tests, _ = resolve_tests(self.plan, args.get("tests"))
+        levels = args.get("levels") or (["L1", "L2", "L3", "L4"] if tests else ["L1", "L2", "L3"])
+        rid = f"exec-{uuid.uuid4().hex[:10]}"
+        summary = ("运行验证 " + "、".join(levels) + "：在工程的副本中用无头 Godot 运行项目代码（导入、加载脚本与场景、启动场景"
+                   + ("、运行已确认的测试" if tests and "L4" in levels else "") + "），你的工程不受影响。")
+        if args.get("reason"):
+            summary += f"原因：{str(args['reason'])[:300]}"
+        params = {"session_id": self.session_id, "request_id": rid, "summary": summary[:1000], "levels": levels,
+                  **({"scene": args["scene"]} if args.get("scene") else {}),
+                  **({"tests": [t["test_id"] for t in tests][:20]} if tests and "L4" in levels else {})}
+        self.conn.store.save_record("exec", rid, self.session_id, "ASKED", {**params, "args": args})
+        decision = await self._wait("exec", rid, "exec.request", params)
+        return await self._exec_decided(rid, decision)
+
+    def _exec_state(self, rid: str, state: str) -> None:
+        rec = self.conn.store.record("exec", rid) or {}
+        rec.pop("state", None)
+        rec.pop("session_id", None)
+        self.conn.store.save_record("exec", rid, self.session_id, state, rec)
+
+    async def _exec_decided(self, rid: str, decision: dict) -> bool:
+        allowed = decision.get("decision") == "allow_session"
+        self._exec_state(rid, "GRANTED" if allowed else "DENIED")
+        if allowed:
+            self.conn.store.save_record("exec_grant", self.session_id, self.session_id, "GRANTED", {"request_id": rid})
+        return allowed
 
     # ---- steps -------------------------------------------------------------------------------------
     def _plan_step(self, builder: ChangeGroupBuilder) -> dict | None:
@@ -324,6 +385,10 @@ class Collaboration:
         if pending is not None:
             if pending.kind == "question":
                 await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": pending.id, "state": "CANCELLED"})
+            elif pending.kind == "exec":
+                rec = self.conn.store.record("exec", pending.id)
+                if rec is not None and rec["state"] == "ASKED":
+                    self._exec_state(pending.id, "CANCELLED")
             elif pending.kind == "step":
                 step = self.conn.store.step(pending.id)
                 if step is not None and step["state"] == "PROPOSED":

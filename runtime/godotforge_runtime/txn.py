@@ -117,6 +117,10 @@ class EditorFs:
     async def status(self, res_paths: list[str]) -> dict:
         return _answer(await self.conn.request("fs.status", {"paths": list(res_paths)}, timeout=self.timeout), "fs.status")
 
+    async def unsaved(self) -> dict:
+        """M5 validation: the text of unsaved scripts and scenes (fs.unsaved)."""
+        return _answer(await self.conn.request("fs.unsaved", {}, timeout=self.timeout), "fs.unsaved")
+
     async def refresh(self, res_paths: list[str]) -> dict:
         return _answer(await self.conn.request("fs.refresh", {"paths": list(res_paths), "reload_scenes": True},
                                                timeout=self.timeout), "fs.refresh")

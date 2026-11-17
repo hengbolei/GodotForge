@@ -132,6 +132,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `txn.proposed` / `txn.state` | 通知 | 批量事务已在候选区准备好、等待批准；事务状态变化与逐文件结果、需要人工恢复的文件（M4，见 5.6） |
 | `fs.status` / `fs.refresh` | 请求 | 提交前查询受影响文件是否打开、是否有未保存的修改；提交或恢复后让编辑器重新导入文件、重载没有修改的场景（M4，见 5.6） |
 | `candidate.scene` | 请求 | 批量事务：在候选区的场景上执行场景操作并返回新的场景文本。由编辑器进程执行（场景不打开、不进入撤销历史；编辑器中只有 `@tool` 脚本会运行，无头 Godot 加载场景会运行工程脚本），保留场景的 uid（M4，见 5.6） |
+| `fs.unsaved` | 请求 | 运行验证：编辑器中有未保存修改的脚本（编辑器缓冲区）与场景（打开的场景树打包为 .tscn 文本，保留 uid）的当前内容，写入验证副本；只读，不保存任何东西；无法带入的（二进制 .scn、超过大小上限）列在 `skipped` 中，验证报告会写明（M5，见 5.7） |
 | `exec.request` | 通知 | 会话要运行项目代码（在工程副本中用无头 Godot 验证），等待开发者授权（CP-EXEC，M5，见 5.7） |
 | `validation.state` | 通知 | 验证的进度（正在运行的层级）与完成后的 ValidationReport（M5，见 5.7） |
 | `notify` | 通知 | 非打断式提示（等待决策、外发确认等） |
@@ -261,7 +262,7 @@ Runtime：fs.status（受影响的文件有未保存的修改 → 阻止提交�
 ```text
 模型：validate.run {levels, scene?, tests?}           （测试只能引用已确认的测试计划，不能内联）
 Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片）→ 开发者 exec.grant allow_session / deny
-       → 复制工程 → L1 结构 → L2 解析与加载 → L3 启动场景 → L4 运行已确认的测试计划
+       → 同步工程到验证副本 + fs.unsaved（编辑器中未保存的内容）→ L1 结构 → L2 解析与加载 → L3 启动场景 → L4 运行已确认的测试计划
        → validation.state running（逐层）→ validation.state done {report}
        → 工具结果：ValidationReport
 开发者：validation.run（Dock 中的“验证”，点击即授权）/ validation.cancel（终止进程树）
@@ -269,7 +270,9 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 
 - **ValidationReport**（`common.json`，DESIGN 7.7）：总体状态只在“要求的每一层都运行并通过、收到完成标记、没有关键项被跳过 / 阻塞 / 超时”时才是 `passed`；退出码为 0 本身不算通过（R-10）。`functional_validation` 为 false 表示没有运行 L4 断言，界面与模型都必须说“未做功能验证”，不能说“已验证”。报错带引擎报告的真实文件与行号。
 - **声明式测试计划**（`TestPlan`）：场景、固定物理帧率与随机种子、步骤（`wait` 等待若干帧；`press` 按下真实按键若干帧后释放，经过工程的 InputMap；`record` 记录一个属性值；`assert` 对属性或其变化做比较，期望值可以是常量或另一个属性乘以系数，例如“半秒移动 speed × 0.5”）。测试计划是数据，由受保护的测试驱动器解释执行，**不能包含代码**；模型在 `plan.propose` 的 `tests` 中提出，开发者确认计划后锁定，模型不能修改已确认的测试。
-- **执行授权**按会话：每个会话第一次要运行验证时 `exec.request`，开发者 `allow_session` 后本会话不再询问；`deny` 时工具结果为 `DEVELOPER_DECLINED`。自主度 `run_game = never` 时直接拒绝。`exec.grant` 是控制面方法，模型没有任何途径发出。
+- **执行授权**按会话：每个会话第一次要运行验证时 `exec.request`，开发者 `allow_session` 后本会话不再询问；`deny` 时工具结果为 `DEVELOPER_DECLINED`。自主度 `run_game = never` 时直接拒绝。`exec.grant` 是控制面方法，模型没有任何途径发出。授权记录在项目数据库中，等待授权时 Runtime 重启会重新发出同一张卡片。引用了未确认测试的 `validate.run` 在询问之前就被拒绝（`INVALID_ARGUMENT`），不会让开发者授权一个跑不了的请求。
+- **开发者的验证**：`validation.run` 立即返回 `report_id`，进度与报告经 `validation.state` 送达；带 `session_id` 时运行该会话已确认计划中的测试（没有时只做 L1~L3）。同一工程同时只有一个验证（`EDITOR_BUSY`）。`validation.cancel` 对已结束的验证返回 `FINISHED`。
+- **验证副本与进程**：副本按文件大小与修改时间增量同步，不含版本库、编辑器状态与 GodotForge 自己的插件；受保护的测试驱动器只放在副本的 `res://godotforge_tests/`。每个 Godot 进程用固定的可执行文件与参数数组启动（不经 shell），放进 Windows Job Object：整次验证共享一个墙钟预算（默认 120 秒）、每个进程的输出上限（10 MB）与内存上限；超时、取消、输出超限或进程结束时，整个进程树（包括工程脚本启动的子进程）都被终止（R-09）。测试驱动器的报告只有在完整、测试计划 Hash 一致、输出中有带同一 Hash 的完成标记时才被采信（R-10）。
 - **验证失败后的修复方向（CP-REPAIR）**：模型先用 `ask_developer`（`checkpoint` 为 `CP-REPAIR`）说明原因与修复方向，开发者选择后再修改（`repair_after_failure = ask`，默认）。`CP-EXEC` 不是模型可以发起的关键点。
 
 ### 5.3 超时与取消

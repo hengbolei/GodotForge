@@ -27,6 +27,7 @@ class MockEditor:
         self.other_scenes: dict[str, dict] = {}            # scene path -> nodes: scenes other than the active one (M4)
         self.open_tabs: list[str] = [ACTIVE]               # scenes open in the editor
         self.unsaved: set[str] = set()                     # files with unsaved changes (fs.status, M4)
+        self.unsaved_content: dict[str, str] = {}          # unsaved text returned by fs.unsaved (M5)
         self.batch_requests: list[tuple[str, dict]] = []   # fs.status / fs.refresh / candidate.scene received
         self.errors: list[dict] = []
         self.current_script = None
@@ -105,7 +106,7 @@ class MockEditor:
             msg = json.loads(raw)
             if msg.get("method") in ("edit.apply", "edit.undo"):
                 await self._handle_group(msg)
-            elif msg.get("method") in ("fs.status", "fs.refresh", "candidate.scene"):
+            elif msg.get("method") in ("fs.status", "fs.refresh", "fs.unsaved", "candidate.scene"):
                 await self._handle_batch(msg)
             elif "method" in msg and "id" in msg:
                 await self._handle_request(msg)
@@ -160,6 +161,10 @@ class MockEditor:
         if method == "fs.status":
             result = {"files": [{"path": x, "open": x in self.unsaved or x in self.open_tabs, "unsaved": x in self.unsaved}
                                 for x in p["paths"]], "new_epoch": self.epoch}
+        elif method == "fs.unsaved":
+            files = [{"path": x, "kind": "scene" if x.endswith((".tscn", ".scn")) else "script", "content": c,
+                      "sha256": hashlib.sha256(c.encode()).hexdigest()} for x, c in sorted(self.unsaved_content.items())]
+            result = {"files": files, "skipped": [], "new_epoch": self.epoch}
         elif method == "fs.refresh":
             reloaded = [x for x in p["paths"] if x in self.open_tabs and x not in self.unsaved]
             skipped = [{"path": x, "reason": "unsaved"} for x in p["paths"] if x in self.open_tabs and x in self.unsaved]

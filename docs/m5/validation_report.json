@@ -1,0 +1,85 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected",
+      "ok": true
+    },
+    {
+      "detail": "验证\n验证\n取消验证",
+      "name": "validation card idle with a 验证 button",
+      "ok": true
+    },
+    {
+      "detail": "▶ AI 想运行项目代码（验证）\n运行验证 L1、L2、L3：在工程的副本中用无头 Godot 运行项目代码（导入、加载脚本与场景、启动场景），你的工程不受影响。原因：检查玩家场景能否启动\n检查：L1 结构、L2 解析与加载、L3 启动场景\n场景：res://scenes/player.tscn\n导入资源与加载脚本会运行工程中的代码（包括 @tool 脚本与插件）；只在副本中运行，可随时取消。\n本会话允许\n拒绝",
+      "name": "authorization card: what runs, where, why; 本会话允许 / 拒绝, no 'always'",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing runs before the developer decides",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "while waiting: cancel available, sending not",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "本会话允许 pressed",
+      "ok": true
+    },
+    {
+      "detail": "✔ 已允许本会话运行项目代码（验证）",
+      "name": "card collapses to the decision",
+      "ok": true
+    },
+    {
+      "detail": "⏳ 验证中 · L1：准备验证副本\n验证\n取消验证",
+      "name": "validation card shows progress while it runs",
+      "ok": true
+    },
+    {
+      "detail": "✔ 验证通过\n✔ L1 结构   ✔ L2 引擎   ✔ L3 运行\n未做功能验证：没有运行 L4 断言\n验证通过（L1 passed，L2 passed，L3 passed）；未做功能验证（没有运行 L4 断言）\n验证\n取消验证",
+      "name": "report shown: passed, each level, and 未做功能验证 (no L4)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "task ended; the model's summary says no functional validation",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "验证 pressed",
+      "ok": true
+    },
+    {
+      "detail": "⏳ 验证中 · L1：准备验证副本\n验证\n取消验证",
+      "name": "a developer run starts at once (the click is the authorization); 取消验证 offered",
+      "ok": true
+    },
+    {
+      "detail": "✖ 验证失败\n✔ L1 结构   ✖ L2 引擎   · L3 运行\n未做功能验证：没有运行 L4 断言\n验证失败（L1 passed，L2 failed，L3 not_run）；首个问题：res://m5_validation/broken.gd 第 4 行：Parse Error: Expected closing \")\" after call arguments.；未做功能验证（没有运行 L4 断言）\n验证\n取消验证\nL2 res://m5_validation/broken.gd:4 Parse Error: Expected closing \")\" after call arguments.\nL2 res://m5_validation/broken.gd Failed to load script \"res://m5_validation/broken.gd\" with error \"Parse error\".",
+      "name": "parse error reported with its real file and line",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "clicking the problem opens the script at that line",
+      "ok": true
+    },
+    {
+      "detail": [
+        "res://m5_validation/broken.gd",
+        3
+      ],
+      "name": "script editor shows broken.gd at line 4",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-17T04:45:58",
+  "ok": true
+}

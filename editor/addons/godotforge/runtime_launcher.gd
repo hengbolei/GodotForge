@@ -47,7 +47,7 @@ func ensure(ipc) -> String:
 		_schedule_retry(now)
 		return "missing"
 	pid = OS.create_process(python, [script, "--mode", "serve", "--instance", ipc.editor_instance_id,
-		"--parent-pid", str(OS.get_process_id())])
+		"--parent-pid", str(OS.get_process_id()), "--godot", OS.get_executable_path()])
 	if pid <= 0:
 		last_error = "Runtime 进程启动失败"
 		pid = -1

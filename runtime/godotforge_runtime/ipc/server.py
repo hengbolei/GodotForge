@@ -274,6 +274,9 @@ class Runtime:
             elif kind == "question":
                 q = conn.store.record("question", id_)
                 method, params = "ask.question", {k: v for k, v in q.items() if k not in ("state", "answer")}
+            elif kind == "exec":
+                x = conn.store.record("exec", id_)
+                method, params = "exec.request", {k: v for k, v in x.items() if k not in ("state", "args")}
             else:
                 s = conn.store.step(id_)
                 method = "step.proposed"
@@ -534,12 +537,71 @@ class Runtime:
             self.selected_provider[str(conn.hello.get("editor_instance_id", "default"))] = pid
             self.log.info("provider selected: %s", pid)
             await conn.respond(rid, {"selected": pid})
-        elif method in ("exec.grant", "validation.run", "validation.cancel"):
-            # defined in protocol 2.9 (M5 step 1), implemented in M5 steps 3-4: refused until then, never accepted
-            # and ignored (a grant must not look given when nothing can use it)
-            await conn.respond_error(rid, "UNSUPPORTED_OPERATION", "执行授权与运行验证尚未实现（M5 第 3、4 步）")
+        elif method == "exec.grant":
+            sid, req = str(params.get("session_id", "")), str(params.get("request_id", ""))
+            pending = conn.link.waits.get(sid)
+            if pending is None or pending.kind != "exec" or pending.id != req or pending.future.done():
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待授权的执行请求 {req}")
+                return
+            decision = str(params.get("decision", ""))
+            self.log.info("exec.grant %s -> %s", req, decision)
+            await conn.respond(rid, {"request_id": req, "state": "GRANTED" if decision == "allow_session" else "DENIED"})
+            pending.future.set_result({"decision": decision})
+        elif method == "validation.run":
+            await self._validation_run(conn, rid, params)
+        elif method == "validation.cancel":
+            from ..validation import validation_for
+            report_id = str(params.get("report_id", ""))
+            try:
+                runner = validation_for(conn.link)
+            except ValueError as e:
+                await conn.respond_error(rid, "UNSUPPORTED_OPERATION", str(e))
+                return
+            cancelled = runner.cancel(report_id)
+            self.log.info("validation.cancel %s -> %s", report_id, cancelled)
+            await conn.respond(rid, {"report_id": report_id, "state": "CANCELLED" if cancelled else "FINISHED"})
         else:
             await conn.respond_error(rid, "UNSUPPORTED_OPERATION", f"unknown method: {method}")
+
+    async def _validation_run(self, conn: EditorConnection, rid: str, params: dict) -> None:
+        """validation.run (control plane): the developer's own click. It is the authorization for this one run
+        (it does not authorize the session's model). The report comes as validation.state."""
+        from ..validation import ValidationBusy, resolve_tests, validation_for
+        try:
+            runner = validation_for(conn.link)
+        except ValueError as e:
+            await conn.respond_error(rid, "UNSUPPORTED_OPERATION", str(e))
+            return
+        if runner.current is not None:
+            await conn.respond_error(rid, "EDITOR_BUSY", "已有一个验证在运行", True)
+            return
+        sid = str(params.get("session_id") or "") or None
+        plan = None
+        if sid:
+            plans = [r for r in conn.store.records("plan", "CONFIRMED") + conn.store.records("plan", "COMPLETED") if r["session_id"] == sid]
+            plan = {**plans[-1], "state": "CONFIRMED"} if plans else None
+        tests, unknown = resolve_tests(plan, params.get("tests"))
+        if unknown:
+            await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有已确认的测试：{'、'.join(unknown)}")
+            return
+        levels = list(params.get("levels") or (["L1", "L2", "L3", "L4"] if tests else ["L1", "L2", "L3"]))
+        report_id = f"val-{uuid.uuid4().hex[:12]}"
+        await conn.respond(rid, {"report_id": report_id})
+        self.log.info("validation.run %s %s (developer)", report_id, levels)
+
+        async def go():
+            try:
+                report = await runner.run(levels, scene=params.get("scene"), tests=tests, session_id=sid, report_id=report_id)
+                conn.store.save_record("validation", report_id, sid or "", report["overall_status"],
+                                       {"report": report, "requested_by": "developer"})
+            except ValidationBusy:
+                pass
+            except Exception as e:  # noqa: BLE001 - the card must not wait forever
+                self.log.warning("validation %s failed: %s", report_id, e)
+            finally:
+                self.background.discard(asyncio.current_task())
+
+        self.background.add(asyncio.create_task(go()))
 
     async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
                            history: list[dict], resume: dict | None = None) -> None:

@@ -16,6 +16,8 @@ def main() -> int:
                     help="editor instance id; the discovery file is <data>/runtime/<instance>.json")
     ap.add_argument("--parent-pid", type=int, default=None,
                     help="editor process id; the Runtime exits when it dies or stays disconnected")
+    ap.add_argument("--godot", type=Path, default=None,
+                    help="the editor's Godot executable: validation runs project code with this fixed binary (M5)")
     ap.add_argument("--report", type=Path, default=None, help="demo/eval: write the JSON report here")
     ap.add_argument("--repeat", type=int, default=3, help="eval: runs per task")
     ap.add_argument("--project", type=Path, default=None, help="eval: Godot project root (to create eval scenes)")
@@ -29,6 +31,8 @@ def main() -> int:
         return credentials.cli(action, args.set or args.delete)
     try:
         import os
+        if args.godot:                               # this process only; validation.godot_binary() reads it
+            os.environ["GODOTFORGE_GODOT"] = str(args.godot)
         if os.environ.get("GODOTFORGE_NET_AUDIT"):   # acceptance runs only (M4 A-10): record every network attempt
             from .netaudit import install
             install(os.environ["GODOTFORGE_NET_AUDIT"])

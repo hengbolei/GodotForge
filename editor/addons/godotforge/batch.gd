@@ -5,6 +5,7 @@ extends RefCounted
 ##   fs.refresh      after a commit / restore: reimport the files, reload open scenes without unsaved
 ##                   changes (their Undo history starts over), reload open scripts
 ##   candidate.scene scene operations on a scene of the candidate workspace - see below.
+##   fs.unsaved      validation (M5): the text of unsaved scripts and scenes, for the validation copy
 ##
 ## candidate.scene runs here, in the editor process, and not in a headless Godot: loading a scene in a
 ## headless Godot runs the project's scripts (_static_init, _init) even with --editor, while in the
@@ -76,6 +77,73 @@ func fs_refresh(params: Dictionary) -> Dictionary:
 		EditorInterface.get_script_editor().reload_open_files()
 	ex.bump()
 	return ex._ok({"refreshed": n, "reloaded_scenes": reloaded, "skipped": skipped, "new_epoch": ex.epoch})
+
+
+# ---- fs.unsaved (M5) ---------------------------------------------------------------------------
+## The current text of every script and scene with unsaved changes, for the validation copy. Nothing is
+## saved and nothing open changes: scripts come from their editor buffers, scenes are packed from their
+## open trees (the same way candidate.scene packs) and keep their own uid.
+func fs_unsaved(params: Dictionary) -> Dictionary:
+	var budget := int(params.get("max_bytes", 20000000))
+	var files: Array = []
+	var skipped: Array = []
+	var used := 0
+	var scripts: Array = []
+	for p in _unsaved_scripts():
+		if not str(p) in scripts:
+			scripts.append(str(p))
+	var se := EditorInterface.get_script_editor()
+	if se != null:
+		for s in se.get_open_scripts():
+			if s != null and not s.resource_path.is_empty() and not s.resource_path in scripts:
+				var ce: CodeEdit = ex.editing._open_code_edit(s.resource_path)
+				if ce != null and ce.get_version() != ce.get_saved_version():
+					scripts.append(s.resource_path)
+	var entries: Array = []
+	for path in scripts:
+		entries.append({"path": path, "kind": "script"})
+	var roots := {}
+	for r in EditorInterface.get_open_scene_roots():
+		if r != null:
+			roots[r.scene_file_path] = r
+	for path in EditorInterface.get_unsaved_scenes():
+		entries.append({"path": str(path), "kind": "scene"})
+	for e in entries:
+		var path: String = e["path"]
+		if path.is_empty() or not path.begins_with("res://"):
+			skipped.append({"path": path if not path.is_empty() else "(未命名)", "reason": "还没有保存过的新文件，验证副本中没有它"})
+			continue
+		var why := Paths.check(path)
+		if not why.is_empty():
+			skipped.append({"path": path, "reason": why})
+			continue
+		var text := ""
+		if e["kind"] == "script":
+			var ce: CodeEdit = ex.editing._open_code_edit(path)
+			if ce == null:
+				skipped.append({"path": path, "reason": "脚本没有在脚本编辑器中打开"})
+				continue
+			text = ce.text
+		else:
+			if path.get_extension().to_lower() != "tscn":
+				skipped.append({"path": path, "reason": "二进制场景（.scn）的未保存修改不会进入验证副本"})
+				continue
+			if not roots.has(path):
+				skipped.append({"path": path, "reason": "找不到打开的场景"})
+				continue
+			text = _pack(roots[path])
+			if text.is_empty():
+				skipped.append({"path": path, "reason": "无法打包场景"})
+				continue
+			if FileAccess.file_exists(path):
+				text = _keep_uid(FileAccess.get_file_as_string(path), text)
+		var size := text.to_utf8_buffer().size()
+		if used + size > budget or files.size() >= 500:
+			skipped.append({"path": path, "reason": "超过大小上限"})
+			continue
+		used += size
+		files.append({"path": path, "kind": e["kind"], "content": text, "sha256": text.sha256_text()})
+	return ex._ok({"files": files, "skipped": skipped, "new_epoch": ex.epoch})
 
 
 # ---- candidate.scene ---------------------------------------------------------------------------

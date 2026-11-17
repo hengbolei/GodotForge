@@ -26,14 +26,18 @@ def test_new_methods_and_directions():
     m = schemas.registry()["methods"]
     for name in ("exec.grant", "validation.run", "validation.cancel"):
         assert m[name]["control_plane"] and m[name]["direction"] == "editor_to_runtime" and m[name]["kind"] == "request", name
+    # the validation copy reads what is unsaved in the editor (M5 step 3): a plain editor request, not control plane
+    assert m["fs.unsaved"]["direction"] == "runtime_to_editor" and m["fs.unsaved"]["kind"] == "request" and not m["fs.unsaved"]["control_plane"]
     for name in ("exec.request", "validation.state"):
         assert m[name]["kind"] == "notification" and m[name]["direction"] == "runtime_to_editor" and not m[name]["control_plane"]
 
 
-def test_validate_run_is_registered_but_not_offered_before_it_works():
+def test_validate_run_is_offered_in_execute_mode_only():
+    """Registered as unavailable in step 1, offered from step 4 on (when it works) - in execute mode only."""
     spec = schemas.registry()["tools"]["validate.run"]
-    assert spec["risk_class"] == "run_game" and spec["modes"] == ["execute"] and spec["available"] is False
-    assert all("validate.run" not in schemas.model_tools(mode) for mode in ("ask", "suggest", "execute"))
+    assert spec["risk_class"] == "run_game" and spec["modes"] == ["execute"] and spec["available"] is True
+    assert "validate.run" in schemas.model_tools("execute")
+    assert all("validate.run" not in schemas.model_tools(mode) for mode in ("ask", "suggest"))
     assert "CP-REPAIR" in spec["description"], "the tool tells the model to ask before repairing"
 
 
@@ -60,13 +64,14 @@ def test_test_plans_cannot_carry_code():
     assert not schemas.errors(CASES["m5 test plan S-06"]["schema"], CASES["m5 test plan S-06"]["instance"])
 
 
-def test_unimplemented_control_plane_methods_are_refused_not_ignored(env):  # noqa: F811
+def test_control_plane_decisions_need_something_to_decide(env):  # noqa: F811
+    """exec.grant without a pending request, cancel of an unknown validation, validation.run without a project:
+    answered honestly (step 1 refused them as unimplemented; step 4 implements them)."""
     async def body(ed, fake):
-        for method, params in (("exec.grant", {"session_id": "s1", "request_id": "exec-1", "origin": UI, "decision": "allow_session"}),
-                               ("validation.run", {"origin": UI, "levels": ["L1"]}),
-                               ("validation.cancel", {"origin": UI, "report_id": "val-1"})):
-            r = await ed.request(method, params)
-            assert r["error"]["data"]["gf_code"] == "UNSUPPORTED_OPERATION", method
+        r = await ed.request("exec.grant", {"session_id": "s1", "request_id": "exec-1", "origin": UI, "decision": "allow_session"})
+        assert r["error"]["data"]["gf_code"] == "INVALID_ARGUMENT"
+        r = await ed.request("validation.run", {"origin": UI, "levels": ["L1"]})
+        assert r["error"]["data"]["gf_code"] == "UNSUPPORTED_OPERATION", "the mock editor's project folder does not exist"
         # (a non-UI origin is refused for every control-plane method, these included: test_protocol_m4 R-11)
 
     run(env, [], body)

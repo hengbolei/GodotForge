@@ -1,7 +1,7 @@
 @tool
 extends VBoxContainer
 ## AgentDock (M1 G1-4, M2 G2-4, M3 G3-1 / G3-3): connection status, mode and model pickers, streamed
-## answers, cancel, the question / plan / change-group cards, and the autonomy settings.
+## answers, cancel, the question / plan / change-group / execution / validation cards, and the autonomy settings.
 ## The dock only renders and emits signals; plugin.gd talks to the Runtime.
 
 const StepCard := preload("res://addons/godotforge/step_card.gd")
@@ -9,6 +9,8 @@ const QuestionCard := preload("res://addons/godotforge/question_card.gd")
 const PlanCard := preload("res://addons/godotforge/plan_card.gd")
 const AutonomyPanel := preload("res://addons/godotforge/autonomy_panel.gd")
 const TxnCard := preload("res://addons/godotforge/txn_card.gd")
+const ExecCard := preload("res://addons/godotforge/exec_card.gd")
+const ValidationCard := preload("res://addons/godotforge/validation_card.gd")
 const MODES := ["ask", "suggest", "execute"]
 
 signal send_requested(text: String)
@@ -41,6 +43,8 @@ var _mode: OptionButton
 var card   # step_card.gd: the latest change group
 var txn_card   # txn_card.gd: the latest batch transaction (M4)
 var question_card   # question_card.gd (M3)
+var exec_card       # exec_card.gd: running project code needs the developer's authorization (M5)
+var validation_card # validation_card.gd: run / cancel a validation, its report (M5)
 var plan_card       # plan_card.gd (M3)
 var autonomy        # autonomy_panel.gd (M3)
 var _autonomy_btn: Button
@@ -171,6 +175,10 @@ func _init() -> void:
 	add_child(card)
 	txn_card = TxnCard.new()
 	add_child(txn_card)
+	exec_card = ExecCard.new()
+	add_child(exec_card)
+	validation_card = ValidationCard.new()
+	add_child(validation_card)
 
 	_log = RichTextLabel.new()
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL

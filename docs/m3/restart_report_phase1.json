@@ -6,7 +6,7 @@
       "ok": true
     },
     {
-      "detail": "q-2194d9c19a",
+      "detail": "q-2413d5d003",
       "name": "question card waiting",
       "ok": true
     },
@@ -41,7 +41,7 @@
       "ok": true
     },
     {
-      "detail": "plan-5bfc2f267c",
+      "detail": "plan-4c0a166ea1",
       "name": "the run went on: plan card waiting",
       "ok": true
     },
@@ -51,7 +51,7 @@
       "ok": true
     }
   ],
-  "generated_at": "2026-11-14T11:27:49",
+  "generated_at": "2026-11-17T04:45:43",
   "ok": true,
   "phase": "1"
 }
