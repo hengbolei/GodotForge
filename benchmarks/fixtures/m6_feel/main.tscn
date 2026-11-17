@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://m6_feel/player.tscn" id="1"]
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(2000, 40)
+
+[node name="Main" type="Node2D"]
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(400, 320)
+
+[node name="Shape" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("2")
+
+[node name="Player" parent="." instance=ExtResource("1")]
+position = Vector2(400, 283)

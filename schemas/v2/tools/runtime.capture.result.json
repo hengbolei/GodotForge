@@ -48,6 +48,11 @@
     },
     "mime": {
       "const": "image/png"
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the editor's execution time (every editor tool result)"
     }
   },
   "description": "The editor replies with the PNG (png_base64, bytes, mime); the Runtime keeps it as blob_ref for the developer's panel and gives the model width, height and delivered (image | text_only), never the PNG data in this result."

@@ -19,6 +19,11 @@
       "enum": [
         "stopped"
       ]
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the editor's execution time (every editor tool result)"
     }
   }
 }

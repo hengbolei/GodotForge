@@ -266,7 +266,8 @@ class ChangeGroupBuilder:
         scene = await self._scene(a)
         self._need(a["node_path"])
         old = await self._current(scene, a["node_path"], a["property"])
-        return {"arguments": a, "summary": f"设置 {a['node_path']}.{a['property']} = {_fmt(a['value'])}",
+        where = "" if a["node_path"] in ("", ".") else f"{a['node_path']}."      # the root: just the property
+        return {"arguments": a, "summary": f"设置 {where}{a['property']} = {_fmt(a['value'])}",
                 "proposed": {"kind": "property", "scene_path": scene, "node_path": a["node_path"],
                              "property": a["property"], "old": old, "new": a["value"]}}
 

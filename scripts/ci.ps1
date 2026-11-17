@@ -7,12 +7,13 @@
 #           contract tests again, on the traffic those runs just recorded (both sides of the protocol);
 #           M5: the authorization and validation cards (validation runs the pinned Godot on a copy);
 #           M5 validation eval: S-06 right / wrong variants and A-08 injected errors (no model);
-#           M6: the debug probe (install with confirmation, removal, export exclusion; later: real runs)
+#           M6: the debug probe and real debug runs, the runtime panel; the feel flow with the Fake Provider
 #   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1, suggest
 #           eval set v1, execute eval v2 and the M0 execute eval on DeepSeek, live S-01 (ask) and S-02
 #           (suggest) in the editor (DeepSeek, then local if configured), live S-03 / S-04 (execute, DeepSeek),
 #           M4 A-10 (egress deny under two network monitors) and the budget stop (DeepSeek), M5 live S-06
-#           (execute with functional tests, validation, CP-REPAIR; judged by the canonical S-06 tests, DeepSeek)
+#           (execute with functional tests, validation, CP-REPAIR; judged by the canonical S-06 tests, DeepSeek),
+#           M6 feel problem (curves, temporary tuning, reviewed write-back; judged by measuring the jump, DeepSeek)
 # After every layer: a secret scan of logs, recordings and reports for the real API keys.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
@@ -102,7 +103,7 @@ if ($Layer -in "fast", "all") {
 
 # ---- editor -------------------------------------------------------------------------
 if ($Layer -in "editor", "all") {
-    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime") {
+    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel") {
         Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
     }
     Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }
@@ -129,6 +130,7 @@ if ($Models) {
     Step "models: live S-02 in the editor, suggest mode ($providers)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m2_s02.ps1") -Providers $providers }
     Step "models: live S-03 / S-04 in the editor, execute mode (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m3_s03.ps1") -Provider deepseek }
     Step "models: A-10 egress deny under network monitoring, budget stop (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m4_a10.ps1") }
+    Step "models: M6 feel problem in the editor, curves and reviewed write-back (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m6_feel.ps1") -Provider deepseek }
     Step "models: live S-06 in the editor, execute with validation (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m5_s06.ps1") -Provider deepseek }
     Step "contract: model traffic" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
     SecretScan "models"

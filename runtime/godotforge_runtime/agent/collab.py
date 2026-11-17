@@ -198,10 +198,11 @@ class Collaboration:
         return out
 
     def unfinished_steps(self) -> list[int]:
-        """Steps of the confirmed plan that no change group has finished yet."""
+        """Steps of the confirmed plan that no change group has finished yet. A step that lists no files (a check, a
+        test, "already done") has nothing to apply: it is never reminded about (found in the M6 live run)."""
         if self.plan is None or self.plan["state"] != "CONFIRMED":
             return []
-        return [s["index"] for s in self.plan["steps"] if s["status"] in ("pending", "running")]
+        return [s["index"] for s in self.plan["steps"] if s["status"] in ("pending", "running") and s.get("files")]
 
     async def finish(self) -> None:
         """The run ended normally: close the plan."""

@@ -436,3 +436,20 @@ def test_work_on_a_done_step_does_not_complete_the_next_one(env):
         assert "var speed := 300" in ed.scripts[P]
 
     run(env, script, body)
+
+
+def test_a_plan_step_without_files_is_not_reminded_about(env):
+    """Found in the M6 live run: a step that lists no files (a check, "already done") has nothing to apply; reminding
+    the model that it was "not executed" only made it explain itself."""
+    script = [{"tool_calls": [{"name": "plan.propose", "arguments": {
+        "summary": "只核对", "steps": [{"title": "核对数值", "files": []}], "acceptance": ["数值正确"]}}]},
+        {"text": "核对完毕，没有需要修改的文件。"}]
+
+    async def body(ed, fake):
+        sid = await start(ed)
+        p = await note(ed, "plan.proposed")
+        await ed.request("plan.confirm", {"session_id": sid, "plan_id": p["plan_id"], "origin": UI})
+        assert await ended(ed, sid) == "completed"
+        assert len(fake.calls) == 2, "no reminder about a step with nothing to apply"
+
+    run(env, script, body)
