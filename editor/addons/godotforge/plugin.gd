@@ -14,6 +14,8 @@ const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
 const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
 const ProbeControl := preload("res://addons/godotforge/probe_control.gd")
+const DebuggerBridge := preload("res://addons/godotforge/debugger_bridge.gd")
+const GameTools := preload("res://addons/godotforge/game_tools.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
 const INDEX_DEBOUNCE := 1.0
@@ -39,6 +41,8 @@ var index_files := 0
 var _pending_text := ""       # question held back until the developer confirms egress
 var _session_mode := ""       # mode of the current task: in execute mode "waiting" happens inside the running task
 var _probe_export = null      # probe_control.gd Exclude: GodotForge never goes into an export (M6, A-12)
+var bridge = null             # debugger_bridge.gd: the channel to the probe in the running game (M6)
+var game_runs: Array = []     # game.state params sent (or that would have been sent), for the Dock and tests
 var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
 
 
@@ -66,6 +70,10 @@ func _enter_tree() -> void:
 
 	_probe_export = ProbeControl.Exclude.new()
 	add_export_plugin(_probe_export)
+	bridge = DebuggerBridge.new(self)
+	add_debugger_plugin(bridge)
+	executor.game = GameTools.new(executor, bridge)
+	bridge.run_changed.connect(_on_run_changed)
 	dock = AgentDock.new()
 	dock.send_requested.connect(_on_send)
 	dock.cancel_requested.connect(_on_cancel)
@@ -140,7 +148,8 @@ func _enter_tree() -> void:
 	if not OS.get_environment("GODOTFORGE_TEST_S06").is_empty():
 		_run_suite.call_deferred("res://addons/godotforge/m5/s06_live_test.gd", "m5/s06_report")
 	if OS.get_environment("GODOTFORGE_TEST_M6") == "1":
-		_run_suite.call_deferred("res://addons/godotforge/m6/runtime_tests.gd", "m6/runtime_report")
+		_run_suite.call_deferred("res://addons/godotforge/m6/runtime_tests.gd",
+			"m6/runtime_report_capture" if OS.get_environment("GODOTFORGE_TEST_M6_CAPTURE") == "1" else "m6/runtime_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
@@ -157,6 +166,9 @@ func _exit_tree() -> void:
 	if _probe_export != null:
 		remove_export_plugin(_probe_export)
 		_probe_export = null
+	if bridge != null:
+		remove_debugger_plugin(bridge)
+		bridge = null
 	if ipc != null:
 		# Graceful: a Runtime we started shuts itself down (and removes its discovery file).
 		# If the editor is killed instead, the Runtime's parent-pid watchdog takes over.
@@ -783,6 +795,15 @@ func _on_validation_cancel(report_id: String) -> void:
 		func(msg: Dictionary) -> void:
 			if not msg.has("result"):
 				dock.note("取消没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+
+
+## A game run started, stopped or crashed - the developer's own too (game.state, M6): the AI knows there is a game.
+func _on_run_changed(params: Dictionary) -> void:
+	game_runs.append(params)
+	if ipc != null and ipc.is_open():
+		ipc.notify("game.state", params)
+	if str(params.get("state", "")) == "running" and str(params.get("probe", "")) == "absent" and ProbeControl.installed() == false:
+		dock.note("游戏在运行；没有安装运行时探针，AI 看不到它（Dock 中可以安装）", "gray")
 
 
 ## The audit report of the current session (audit.report, read-only), in the bottom panel.

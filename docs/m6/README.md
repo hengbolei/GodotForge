@@ -43,7 +43,7 @@
 |---|---|---|---|
 | 1 | I6-1 | 协议：编辑器 ↔ 游戏探针消息（`godotforge:` 前缀）、`game.run` / `game.stop`、`runtime.*` 工具、运行状态通知；探针注入方式 ADR | 已完成（见 5.1） |
 | 2 | P6-1、P5-2 | 探针：调试会话检查、inspect / sample / inject_input / pause / step / capture / set_temp；注册与移除（CP-IMPACT）；导出排除 | 已完成（见 5.2） |
-| 3 | G6-1 | DebuggerBridge（`EditorDebuggerPlugin`）：会话、消息路由、分块；编辑器内运行与停止 | 未开始 |
+| 3 | G6-1 | DebuggerBridge（`EditorDebuggerPlugin`）：会话、消息路由、分块；编辑器内运行与停止 | 已完成（见 5.3） |
 | 4 | A6-1 | Runtime 的 `runtime.*` 与 `game.*` 工具、策略与执行授权、截图与外发策略、支持图片的模型档案 | 未开始 |
 | 5 | G6-2 | 运行时面板：属性采样曲线、截图、临时调参列表与写回确认（修改组） | 未开始 |
 | 6 | — | 手感问题的完整流程与固定夹具：采样 → 解释 → 临时调参 → 开发者确认写回；评测 | 未开始 |
@@ -91,3 +91,21 @@
 - 真实编辑器 `scripts/m6_runtime.ps1`（加入 CI 的 editor 层，运行后逐字节恢复 `editor/project.godot`）7 项：一开始没有安装；“安装探针…”先说明并请求确认；取消则什么都不装；确认后工程设置与 `project.godot` 中都有它；导出期间它不在工程设置中、导出后回来；“移除探针”与禁用插件都会移除。
 
 真实调试运行中的消息通道（编辑器 ↔ 游戏）在第 3 步与 DebuggerBridge 一起测试。
+
+### 5.3 DebuggerBridge 与编辑器内运行（2026-11-17）
+
+**DebuggerBridge**（`debugger_bridge.gd`，`EditorDebuggerPlugin`）：每个从编辑器启动的调试运行——包括开发者自己按 F5 的——都成为一次“运行”（`run-…`）。运行开始、探针打招呼（`hello`）、运行结束时，插件向 Runtime 发出 `game.state`（由谁启动、探针是否连接、仍在生效的临时修改数；AI 启动的运行带会话 ID）。没有安装探针时，运行开始就报告为“运行中、探针不存在”；安装了但 8 秒内没有 `hello` 也一样。发给探针的请求按 `id` 对应回复；截图等大数据先以分块到达，再拼接；运行停止时，未回复的请求立即失败。
+
+**编辑器执行的工具**（`game_tools.gd`，经 `tool.invoke`）：
+- `game.run`：已有运行（无论谁启动的）时拒绝，并提示直接观察；没有主场景又没指定场景、场景不存在时拒绝；启动后等运行就绪（最多 20 秒），返回运行 ID、场景与探针是否连接——没有探针时说明 `runtime.*` 无法使用。
+- `game.stop`：只能停止 AI 启动的运行；开发者的运行一律拒绝（`POLICY_DENIED`）。
+- `runtime.inspect / sample / inject_input / capture / set_temp / revert_temp`：没有运行、没有探针时如实报错；超时按采样时长与按键帧数计算；截图的 PNG 以 base64 交给 Runtime（是否发给模型由 Runtime 按外发策略决定，第 4 步）；临时调参的结果附带说明“只在这次运行中有效；要保留，用 node.set_property 或 script.edit 提出修改”。
+- 这些工具在注册表中仍是不可用（第 4 步在 Runtime 一侧接上策略、执行授权与截图外发之后开放）。Runtime 已接收 `game.state` 并记下当前运行。
+
+**测试**：真实编辑器 `scripts/m6_runtime.ps1` 增加到 25 项，**经真实的调试通道运行真实的游戏**（CI 中游戏以无头方式运行）：
+- 没有探针：`game.run` 成功但说明探针不存在；`game.state` 为 AI 启动、探针不存在、带会话 ID；`runtime.*` 如实报错；`game.stop` 后 `game.state` 为已停止；
+- 安装探针后：探针连接；再次 `game.run` 被拒绝；读取到速度 200；按右方向键半秒同时采样，移动约 100（速度 × 0.5）；单独采样时按键已松开、节点静止；临时把速度改为 400 后同样操作移动约 200，撤销后回到 200；无头运行的截图如实报错；`game.stop`；
+- 开发者自己运行：`game.state` 为开发者启动、没有会话 ID；AI 可以读取；`game.stop` 被拒绝，游戏继续运行。
+- `-Capture` 模式（游戏带窗口运行，不在 CI 中）另外检查了截图：得到 320 像素宽的 PNG。
+
+Python：`test_protocol_m6.py` 新增 1 项（`game.state` 到达 Runtime，录制的流量符合协议）。

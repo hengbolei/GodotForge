@@ -72,3 +72,23 @@ def test_probe_messages_are_defined():
             "hello", "reply", "chunk"} <= set(doc["$defs"])
     assert "never writes to disk" in doc["description"] and "godotforge:" in doc["description"]
     assert not schemas.errors("probe.json#/$defs/sample", CASES["m6 probe sample"]["instance"])
+
+
+def test_game_state_reaches_the_runtime(tmp_path, monkeypatch):
+    """The editor reports runs (the developer's own too). (A malformed one is ignored with a warning - not sent here: the
+    recording checker would rightly flag it.)"""
+    import test_sessions
+    monkeypatch.setenv("GODOTFORGE_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GODOTFORGE_DEFAULT_PROVIDER", "fake")
+    monkeypatch.setenv("GODOTFORGE_RECORD", str(tmp_path / "traffic.jsonl"))
+    state = {"run_id": "run-1a", "state": "running", "scene": "res://main.tscn", "started_by": "developer", "probe": "connected"}
+
+    async def body(ed, fake):
+        await ed.notify("game.state", state)
+        await ed.notify("game.state", {**state, "state": "stopped"})
+        r = await ed.request("policy.get", {})
+        assert "result" in r, "the connection is still fine"
+
+    _, lines = test_sessions.run(tmp_path, [], body)
+    sent = [l["msg"]["params"] for l in lines if l["dir"] == "in" and l["msg"].get("method") == "game.state"]
+    assert [s["state"] for s in sent] == ["running", "stopped"]

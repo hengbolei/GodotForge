@@ -215,6 +215,16 @@ class Runtime:
         if msg["method"] == "index.update":
             self._apply_index(conn, msg.get("params", {}))
             return
+        if msg["method"] == "game.state":
+            # M6: a run of the game (the developer's own too); runtime.* tools need one with the probe connected
+            params = msg.get("params", {})
+            errs = schemas.errors("methods/game.state.params.json", params)
+            if errs:
+                self.log.warning("game.state ignored: %s", errs[0])
+                return
+            conn.link.game = None if params["state"] in ("stopped", "crashed") else params
+            self.log.info("game %s: %s (by %s, probe %s)", params["run_id"], params["state"], params["started_by"], params["probe"])
+            return
         if msg["method"] == "context.update":
             conn.context = msg.get("params", {})
             if "epoch" in conn.context:

@@ -12,6 +12,7 @@ var epoch := 0
 var errors = null  # error_capture.gd instance, set by the plugin
 var editing
 var batch   # batch.gd: fs.status / fs.refresh / candidate.scene (M4)
+var game = null   # game_tools.gd: game.* / runtime.* through the DebuggerBridge (M6); set by the plugin
 
 const READ_EXTENSIONS := ["gd", "gdshader", "tscn", "tres", "cfg", "json", "md", "txt"]
 const MAX_READ_LINES := 400
@@ -120,6 +121,11 @@ func invoke(params: Dictionary) -> Dictionary:
 			r = await _edit(params, label)
 		"project_setting.set":
 			r = await _edit(params, label)
+		"game.run", "game.stop", "runtime.inspect", "runtime.sample", "runtime.inject_input", "runtime.capture", "runtime.set_temp", "runtime.revert_temp":
+			if game == null:
+				r = _err("UNSUPPORTED_OPERATION", "运行时通道不可用")
+			else:
+				r = await game.call_tool(tool, args, str(params.get("session_id", "")))
 		"debug.scene_open":
 			r = _scene_open(args)
 		"debug.scene_save":
