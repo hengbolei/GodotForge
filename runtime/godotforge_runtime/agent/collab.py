@@ -24,6 +24,7 @@ from . import verify
 from .suggest import ChangeGroupBuilder, StepService
 
 HIGH_LEVEL_HINT = "只能修改计划中列出的文件；每一步的修改会交给开发者审查。"
+MAX_AUTO_REPAIR_ROUNDS = 3   # DESIGN 10.5: repair_after_failure = auto repairs at most this many times, then stops
 
 
 def _step_title(step: dict, index: int) -> str:
@@ -58,16 +59,20 @@ class Collaboration:
         self.checkpoint = None   # set by the loop: called before every wait, saves the run so a restarted Runtime can resume (A3-3)
         self.current_call: str | None = None   # the model's tool call being handled (plan.propose / ask_developer wait inside it)
         self.in_step: list = []                # (message index, item id, record) of the reply under review
+        # after a failed validation (M5, DESIGN 10.5): "needed" until the developer has chosen a repair direction
+        # (CP-REPAIR); "failures" counts failed validations since the last pass (auto repair budget)
+        self.repair = {"needed": False, "failures": 0}
 
     # ---- recovery (A3-3) ------------------------------------------------------------------------
     def snapshot(self) -> dict:
-        return {"plan": self.plan, "seen": self.seen, "stats": self.stats,
+        return {"plan": self.plan, "seen": self.seen, "stats": self.stats, "repair": self.repair,
                 "plan_files": sorted(self.policy.plan_files) if self.policy.plan_files is not None else None}
 
     def restore(self, data: dict) -> None:
         self.plan = data.get("plan")
         self.seen = dict(data.get("seen") or {})
         self.stats.update(data.get("stats") or {})
+        self.repair.update(data.get("repair") or {})
         if data.get("plan_files") is not None:
             self.policy.confirm_plan(data["plan_files"])
 
@@ -124,7 +129,8 @@ class Collaboration:
     def _plan_public(self) -> dict:
         p = self.plan
         return {"session_id": self.session_id, "plan_id": p["plan_id"], "summary": p["summary"], "steps": p["steps"],
-                "acceptance": p["acceptance"], **({"revision_of": p["revision_of"]} if p.get("revision_of") else {})}
+                "acceptance": p["acceptance"], **({"tests": p["tests"]} if p.get("tests") else {}),
+                **({"revision_of": p["revision_of"]} if p.get("revision_of") else {})}
 
     async def _plan_state(self, state: str, message: str = "") -> None:
         self.plan["state"] = state
@@ -133,7 +139,18 @@ class Collaboration:
                                               "steps": self.plan["steps"], **({"message": message} if message else {})})
 
     async def propose_plan(self, args: dict) -> dict:
-        """The plan.propose tool. A new plan replaces the previous one and needs its own confirmation."""
+        """The plan.propose tool. A new plan replaces the previous one and needs its own confirmation. Its tests
+        (declarative L4 test plans, M5) are shown with it and locked once confirmed: the model has no tool that
+        changes them, and changing them means proposing a new plan the developer confirms again."""
+        tests = list(args.get("tests") or [])
+        ids = [t["test_id"] for t in tests]
+        if len(set(ids)) != len(ids):
+            return {"error": "INVALID_ARGUMENT", "message": "测试的 test_id 不能重复"}
+        from ..policy import paths as path_policy
+        for t in tests:
+            why = path_policy.check(t["scene"])
+            if why:
+                return {"error": "INVALID_ARGUMENT", "message": f"测试 {t['test_id']} 的场景不可用：{why}"}
         previous = self.plan
         self.policy.clear_plan()
         if previous is not None and previous["state"] == "CONFIRMED":
@@ -143,6 +160,8 @@ class Collaboration:
                      "steps": [{"index": i, "title": _step_title(s, i), "files": list(s.get("files", [])), "status": "pending",
                                 **({"detail": s["detail"]} if s.get("detail") else {})}
                                for i, s in enumerate(args["steps"], 1)]}
+        if tests:
+            self.plan["tests"] = tests
         if previous is not None:
             self.plan["revision_of"] = previous["plan_id"]
             self.stats["plan_revisions"] += 1
@@ -157,6 +176,9 @@ class Collaboration:
             self.policy.confirm_plan({f for s in self.plan["steps"] for f in s["files"]})
             await self._plan_state("CONFIRMED")
             out["message"] = "计划已确认，按步骤执行。" + HIGH_LEVEL_HINT
+            if self.plan.get("tests"):
+                out["tests"] = [t["test_id"] for t in self.plan["tests"]]
+                out["message"] += ("计划中的测试已确认并锁定，不能修改；全部步骤完成后用 validate.run 运行它们（L1~L4）。")
         elif decision["decision"] == "revision_requested":
             await self._plan_state("REVISION_REQUESTED")
             out["feedback"] = decision.get("feedback", "")
@@ -204,6 +226,8 @@ class Collaboration:
 
     async def _answered(self, qid: str, params: dict, answer: dict) -> dict:
         self.conn.store.save_record("question", qid, self.session_id, "ANSWERED", {**params, "answer": answer})
+        if params.get("checkpoint") == "CP-REPAIR":
+            self.repair["needed"] = False      # the developer chose the direction; the repair may go ahead
         await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": qid, "state": "ANSWERED"})
         return {**self._epoch(), "question_id": qid, "option_id": answer.get("option_id"), "text": answer.get("text", "")}
 
@@ -256,6 +280,48 @@ class Collaboration:
         if allowed:
             self.conn.store.save_record("exec_grant", self.session_id, self.session_id, "GRANTED", {"request_id": rid})
         return allowed
+
+    # ---- after a failed validation (M5, DESIGN 10.5) --------------------------------------------------
+    def validated(self, report: dict) -> str:
+        """Record a validation's outcome; returns what the model is told to do next."""
+        if report["overall_status"] == "passed":
+            self.repair = {"needed": False, "failures": 0}
+            if not report["functional_validation"]:
+                return "L1~L3 通过，但没有运行 L4 断言：总结时必须说明“未做功能验证”，不能说“已验证”。"
+            return "验证通过。对照验收条件总结。"
+        if report["overall_status"] in ("cancelled",):
+            return "验证被取消了。不要自行重试；说明情况，等开发者的指示。"
+        self.repair["failures"] += 1
+        level = self.policy.levels.get("repair_after_failure", "ask")
+        if level == "never":
+            self.repair["needed"] = True
+            return "验证没有通过。自主度设置为不修复（repair_after_failure = never）：不要修改任何文件，向开发者报告失败的原因后结束。"
+        if level == "auto":
+            if self.repair["failures"] > MAX_AUTO_REPAIR_ROUNDS:
+                return (f"验证没有通过，自动修复已用完 {MAX_AUTO_REPAIR_ROUNDS} 轮：停止修改，向开发者报告失败的断言、"
+                        "原因与建议的修复方向，然后结束。")
+            return (f"验证没有通过。自主度允许自动修复（第 {self.repair['failures']} / {MAX_AUTO_REPAIR_ROUNDS} 轮）："
+                    "只修改实现，不能修改已确认的测试与验收条件；修复后重新 validate.run。")
+        self.repair["needed"] = True
+        return ("验证没有通过。先用 ask_developer（checkpoint 为 CP-REPAIR）向开发者说明失败的原因（引用报告中的文件与行号、"
+                "未通过的断言）并给出 2–4 个修复方向，等开发者选择后再修改；不能修改已确认的测试与验收条件。修复后重新 validate.run。")
+
+    def repair_gate(self) -> dict | None:
+        """Edits after a failed validation: allowed only once the developer has chosen a direction (ask), within
+        the auto-repair budget (auto), never with repair_after_failure = never."""
+        if self.repair["failures"] == 0:
+            return None
+        level = self.policy.levels.get("repair_after_failure", "ask")
+        if level == "never":
+            return {"error": "POLICY_DENIED", "message": "验证失败后不修复（repair_after_failure = never）：不要修改文件，向开发者报告后结束。"}
+        if level == "auto":
+            if self.repair["failures"] > MAX_AUTO_REPAIR_ROUNDS:
+                return {"error": "BUDGET_EXCEEDED", "message": f"自动修复已达 {MAX_AUTO_REPAIR_ROUNDS} 轮上限：停止修改，向开发者报告后结束。"}
+            return None
+        if self.repair["needed"]:
+            return {"error": "POLICY_REQUIRES_APPROVAL", "checkpoint": "CP-REPAIR",
+                    "message": "验证失败后，修改之前必须先用 ask_developer（checkpoint 为 CP-REPAIR）说明原因与修复方向，由开发者选择。"}
+        return None
 
     # ---- steps -------------------------------------------------------------------------------------
     def _plan_step(self, builder: ChangeGroupBuilder) -> dict | None:

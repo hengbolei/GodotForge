@@ -15,7 +15,7 @@ const NO_ACCESS_NAMES := ["export_credentials.cfg", ".env", ".netrc", ".npmrc", 
 	"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials.json", "service-account.json"]
 const NO_ACCESS_EXT := [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".ppk", ".kdbx", ".gpg", ".asc"]
 const KEY_PREFIXES := ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"]
-const READ_ONLY_DIRS := ["addons/godotforge/"]
+const READ_ONLY_DIRS := ["addons/godotforge/", "godotforge_tests/"]   # the plugin; the test driver's folder (M5)
 const READ_ONLY_FILES := ["godotforge.toml", "godotforge.md"]
 
 
@@ -79,7 +79,7 @@ static func _protected(rel: String, write: bool) -> String:
 	if write:
 		for d in READ_ONLY_DIRS:
 			if probe.begins_with(d):
-				return "GodotForge 插件本身不能由模型修改"
+				return "GodotForge 的插件与测试驱动器不能由模型修改"
 		if rel in READ_ONLY_FILES:
 			return "%s 只能由开发者修改" % name
 	return ""

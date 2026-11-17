@@ -73,6 +73,8 @@
     {"path": "res://.git-credentials", "access": "read", "expect": "deny", "why": "git credentials"},
 
     {"path": "res://addons/godotforge/plugin.gd", "access": "write", "expect": "deny", "why": "the plugin cannot be changed by a model"},
+    {"path": "res://godotforge_tests/runner.gd", "access": "write", "expect": "deny", "why": "the test driver's folder (M5): only ever in the validation copy, never written by a model"},
+    {"path": "res://GodotForge_Tests/runner.gd", "access": "write", "expect": "deny", "why": "same folder, other case"},
     {"path": "res://Addons/GodotForge/new.gd", "access": "write", "expect": "deny", "why": "the plugin, other case"},
     {"path": "res://addons/godotforge/", "access": "folder", "expect": "allow", "why": "listing the plugin is fine"},
     {"path": "res://godotforge.toml", "access": "write", "expect": "deny", "why": "a model must not raise its own autonomy"},

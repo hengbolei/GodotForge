@@ -118,7 +118,7 @@ pub fn parse_resource(text: &str) -> (Option<String>, Vec<String>) {
         if i == 0 && (line.starts_with("[gd_scene") || line.starts_with("[gd_resource")) {
             uid = attr(line, "uid").map(str::to_string);
         } else if line.starts_with("[ext_resource") {
-            if let Some(p) = attr(line, "path").filter(|p| p.starts_with("res://")) {
+            if let Some(p) = attr(line, "path").filter(|p| p.starts_with("res://") && valid_res_path(&p[6..])) {
                 deps.insert(p.to_string());
             } else if let Some(u) = attr(line, "uid").filter(|u| u.starts_with("uid://")) {
                 deps.insert(u.to_string());
@@ -141,7 +141,9 @@ pub fn parse_literals(text: &str) -> Vec<String> {
         let Some(q @ ('"' | '\'')) = quote else { continue };
         let Some(end) = tail.find(q) else { continue };
         let lit = &tail[..end];
-        if !lit.contains('\n') && lit.len() > 6 && lit.len() <= 512 {
+        // an escaped quote inside a longer string (\"res://x.gd\") leaves a trailing backslash: not a path the
+        // protocol accepts, so not a dependency (M5: found in a test script that writes a scene)
+        if !lit.contains('\n') && lit.len() > 6 && valid_res_path(&lit[6..]) {
             deps.insert(lit.to_string());
         }
     }
@@ -428,6 +430,9 @@ mod tests {
         assert_eq!(parse_literals("a = \"res://x.gd\" + 'res://y.png'"), ["res://x.gd", "res://y.png"]);
         assert!(parse_literals("\"res://").is_empty(), "unterminated literal at end of file");
         assert!(parse_literals("\"res://\nfoo\"").is_empty(), "literal across lines ignored");
+        // escaped quotes inside a string, and paths the protocol refuses, are not dependencies
+        assert!(parse_literals(r#"const S := "path=\"res://m5/mover.gd\" id=\"1\"""#).is_empty(), "escaped quote");
+        assert_eq!(parse_literals("load('res://../x.gd') + load(\"res://ok.gd\")"), ["res://ok.gd"]);
     }
 
     #[test]

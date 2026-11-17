@@ -7,7 +7,8 @@ extends PanelContainer
 
 signal answered(question_id: String, option_id, text: String)
 
-const CHECKPOINT_TEXT := {"CP-DECISION": "需要你做一个决定", "CP-CLARIFY": "需要你澄清需求"}
+const CHECKPOINT_TEXT := {"CP-DECISION": "需要你做一个决定", "CP-CLARIFY": "需要你澄清需求",
+	"CP-REPAIR": "验证没有通过：请选择修复方向"}
 
 var question: Dictionary = {}     # ask.question params
 var _state := ""                  # WAITING | SENDING | ANSWERED | CANCELLED

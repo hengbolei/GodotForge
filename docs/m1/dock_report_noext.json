@@ -46,7 +46,7 @@
       "ok": true
     },
     {
-      "detail": "sess-13019ac5",
+      "detail": "sess-cc86b225",
       "name": "conversation id kept for follow-ups",
       "ok": true
     },
@@ -61,7 +61,7 @@
       "ok": true
     },
     {
-      "detail": "sess-13019ac5",
+      "detail": "sess-cc86b225",
       "name": "follow-up used the same conversation",
       "ok": true
     },
@@ -127,6 +127,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-17T04:46:07",
+  "generated_at": "2026-11-17T05:35:11",
   "ok": true
 }

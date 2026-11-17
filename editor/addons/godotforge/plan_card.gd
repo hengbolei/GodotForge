@@ -124,6 +124,15 @@ func _render() -> void:
 	var acc: Array = plan.get("acceptance", [])
 	if full and not acc.is_empty():
 		box.add_child(_label("验收：\n" + "\n".join(acc.map(func(a): return "  · " + str(a))), Color(0.75, 0.75, 0.75)))
+	var tests: Array = plan.get("tests", [])
+	if not tests.is_empty():
+		if full:
+			box.add_child(_label("功能测试（确认计划后锁定，AI 不能修改；验证时在工程副本中运行）：", Color(0.75, 0.75, 0.75)))
+			for t in tests:
+				box.add_child(_label(describe_test(t), Color(0.65, 0.65, 0.65)))
+		else:
+			box.add_child(_label("🔒 %d 个功能测试已锁定：%s" % [tests.size(), "、".join(tests.map(func(t): return str(t.get("title", t.get("test_id", "")))))],
+				Color(0.65, 0.65, 0.65)))
 	if str(plan.get("message", "")) != "":
 		box.add_child(_label(str(plan["message"]), Color(0.7, 0.7, 0.7)))
 
@@ -161,6 +170,40 @@ func _render() -> void:
 			_render()
 			reject_requested.emit(plan_id()))
 	box.add_child(row)
+
+
+## A declarative test in the developer's words: what is pressed, for how long, and what must hold.
+static func describe_test(t: Dictionary) -> String:
+	var fps := int(t.get("physics_fps", 60))
+	var lines: PackedStringArray = ["  ▸ %s（%s）" % [str(t.get("title", "")), str(t.get("scene", ""))]]
+	for s in t.get("steps", []):
+		match str(s.get("do", "")):
+			"wait":
+				lines.append("      等 %d 帧" % int(s.get("frames", 0)))
+			"press":
+				lines.append("      按住 %s %d 帧（%.2f 秒）" % ["+".join(PackedStringArray(s.get("keys", []))), int(s.get("frames", 0)),
+					float(s.get("frames", 0)) / fps])
+			"record":
+				lines.append("      记下 %s" % _ref(s))
+			"assert":
+				var e = s.get("expect")
+				var expect := ""
+				if e is Dictionary:
+					expect = "%s × %s" % [_ref(e.get("from", {})), str(e.get("times", 1))]
+				elif str(s.get("op", "")) != "exists":
+					expect = str(e)
+				var op := {"eq": "=", "ne": "≠", "lt": "<", "le": "≤", "gt": ">", "ge": "≥", "approx": "≈", "exists": "存在"}.get(str(s.get("op", "")), "?")
+				var tol := ""
+				if str(s.get("op", "")) == "approx" and s.has("tolerance"):
+					tol = "（误差 %s%s）" % [str(float(s["tolerance"]) * 100.0) + "%" if s.get("relative", false) else str(s["tolerance"]), ""]
+				var what := _ref(s) + ("的变化（相对 %s）" % str(s["minus"]) if s.has("minus") else "")
+				lines.append("      检查「%s」：%s %s %s%s" % [str(s.get("label", "")), what, op, expect, tol])
+	return "\n".join(lines)
+
+
+static func _ref(r: Dictionary) -> String:
+	var node := str(r.get("node", "."))
+	return ("" if node in ["", "."] else node + ".") + str(r.get("property", "")) + ("." + str(r["component"]) if r.has("component") else "")
 
 
 func _button(row: HBoxContainer, action: String, text: String, on_press: Callable) -> void:

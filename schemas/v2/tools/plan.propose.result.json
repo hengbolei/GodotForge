@@ -32,6 +32,14 @@
     "message": {
       "type": "string",
       "maxLength": 1000
+    },
+    "tests": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "../common.json#/$defs/TestId"
+      },
+      "description": "M5: the confirmed (now locked) tests, to run with validate.run"
     }
   },
   "unevaluatedProperties": false

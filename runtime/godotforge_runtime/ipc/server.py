@@ -270,7 +270,8 @@ class Runtime:
             if kind == "plan":
                 p = conn.store.record("plan", id_)
                 method, params = "plan.proposed", {"session_id": sid, "plan_id": id_, "summary": p["summary"], "steps": p["steps"],
-                                                   "acceptance": p["acceptance"], **({"revision_of": p["revision_of"]} if p.get("revision_of") else {})}
+                                                   "acceptance": p["acceptance"], **({"tests": p["tests"]} if p.get("tests") else {}),
+                                                   **({"revision_of": p["revision_of"]} if p.get("revision_of") else {})}
             elif kind == "question":
                 q = conn.store.record("question", id_)
                 method, params = "ask.question", {k: v for k, v in q.items() if k not in ("state", "answer")}

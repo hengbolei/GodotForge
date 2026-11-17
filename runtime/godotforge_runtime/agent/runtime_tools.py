@@ -78,9 +78,10 @@ async def validate_run(conn, args: dict, gateway=None) -> dict:
     conn.store.save_record("validation", report["report_id"], sid or "", report["overall_status"],
                            {"report": report, "requested_by": "model", **({"reason": str(args["reason"])[:300]} if args.get("reason") else {})})
     out = {**_epoch(conn), "report": report}
-    if report["overall_status"] != "passed":
-        out["message"] = ("验证没有通过。先用 ask_developer（checkpoint 为 CP-REPAIR）向开发者说明失败的原因与修复方向，"
-                          "等开发者选择后再修改；不能修改已确认的测试。")
+    if collab is not None:
+        out["message"] = collab.validated(report)
+    elif report["overall_status"] != "passed":
+        out["message"] = "验证没有通过。"
     elif not report["functional_validation"]:
         out["message"] = "L1~L3 通过，但没有运行 L4 断言：总结时必须说明“未做功能验证”，不能说“已验证”。"
     return out

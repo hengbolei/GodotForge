@@ -9,6 +9,10 @@ extends RefCounted
 const DIR := "res://m5_validation"
 const BROKEN := "res://m5_validation/broken.gd"
 const BROKEN_TEXT := "extends Node\n\nfunc _ready() -> void:\n\tprint(\"x\"\n"
+const MOVER := "res://m5_validation/mover.gd"
+const MOVER_TEXT := "extends Node2D\n\n@export var speed := 200.0\n\nfunc _physics_process(delta: float) -> void:\n\tposition.x += Input.get_axis(\"ui_left\", \"ui_right\") * 100.0 * delta\n"
+const MOVER_SCENE := "res://m5_validation/mover.tscn"
+const MOVER_SCENE_TEXT := "[gd_scene load_steps=2 format=3]\n\n[ext_resource type=\"Script\" path=\"res://m5_validation/mover.gd\" id=\"1\"]\n\n[node name=\"Mover\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n"
 
 var plugin
 var checks: Array = []
@@ -36,6 +40,11 @@ func run() -> Dictionary:
 	var dock = plugin.dock
 	var xc = dock.exec_card
 	var vc = dock.validation_card
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	for pair in [[MOVER, MOVER_TEXT], [MOVER_SCENE, MOVER_SCENE_TEXT]]:
+		var w := FileAccess.open(pair[0], FileAccess.WRITE)
+		w.store_string(pair[1])
+		w.close()
 	var ok: bool = await _wait(func(): return plugin.ipc.is_open() and dock.provider_count() > 0, 30.0)
 	_check("connected", ok)
 	_check("validation card idle with a 验证 button", vc.state() == "idle" and vc.text().contains("验证"), vc.text())
@@ -62,8 +71,37 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return not dock.is_running() and not dock.is_waiting() and dock.is_send_enabled(), 20.0)
 	_check("task ended; the model's summary says no functional validation", ok and dock.log_text().contains("未做功能验证"))
 
+	# ---- step 5: a plan with a test; the test fails; CP-REPAIR ---------------------------------------
+	var pc = dock.plan_card
+	var qc = dock.question_card
+	dock._on_new_conversation()
+	dock.submit("用方向键移动这个节点")
+	ok = await _wait(func(): return pc.visible and pc.state() == "PROPOSED", 20.0)
+	t = pc.text()
+	_check("plan card shows the test in words, and that it is locked once confirmed", ok and t.contains("功能测试（确认计划后锁定")
+		and t.contains("按右方向键，速度与 Inspector 一致") and t.contains("按住 Right 30 帧（0.50 秒）")
+		and t.contains("检查「半秒移动 speed × 0.5」") and t.contains("speed × 0.5"), t.left(700))
+	_check("确认计划 pressed", pc.press("confirm"))
+	ok = await _wait(func(): return pc.state() == "CONFIRMED", 10.0)
+	_check("confirmed plan: the test shown as locked", ok and pc.text().contains("🔒 1 个功能测试已锁定"), pc.text())
+	ok = await _wait(func(): return xc.state() == "WAITING" and xc.session_id() == plugin.session_id, 20.0)
+	_check("a new session asks again, now with L4 and the confirmed test", ok and xc.text().contains("L4 功能测试")
+		and xc.text().contains("test-mover-right"), xc.text().left(400))
+	xc.press_allow()
+	ok = await _wait(func(): return qc.visible and qc.state() == "WAITING", 120.0)
+	t = vc.text()
+	_check("L4 failed: the card names the failed assertion; functional validation was done", ok and t.contains("验证失败")
+		and t.contains("✖ L4 功能") and t.contains("半秒移动 speed × 0.5") and not t.contains("未做功能验证"), t.left(600))
+	_check("then the repair question: 验证没有通过：请选择修复方向", qc.text().contains("验证没有通过：请选择修复方向")
+		and qc.text().contains("改为 * speed"), qc.text().left(300))
+	qc.choose("stop")
+	_check("回答 pressed", qc.press_send())
+	ok = await _wait(func(): return not dock.is_running() and not dock.is_waiting() and dock.is_send_enabled(), 20.0)
+	_check("the model stops as asked and says why", ok and dock.log_text().contains("写死了速度 100"))
+	_check("nothing was changed", FileAccess.get_file_as_string(MOVER) == MOVER_TEXT)
+
 	# ---- the developer's own 验证, with an injected parse error ------------------------------------
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	dock._on_new_conversation()
 	var f := FileAccess.open(BROKEN, FileAccess.WRITE)
 	f.store_string(BROKEN_TEXT)
 	f.close()

@@ -1,4 +1,125 @@
 [
-  {"tool_calls": [{"name": "validate.run", "arguments": {"levels": ["L1", "L2", "L3"], "scene": "res://scenes/player.tscn", "reason": "检查玩家场景能否启动"}}]},
-  {"text": "L1~L3 通过：结构、解析与加载、启动玩家场景都没有问题。未做功能验证（没有已确认的测试）。"}
+ {
+  "tool_calls": [
+   {
+    "name": "validate.run",
+    "arguments": {
+     "levels": [
+      "L1",
+      "L2",
+      "L3"
+     ],
+     "scene": "res://scenes/player.tscn",
+     "reason": "检查玩家场景能否启动"
+    }
+   }
+  ]
+ },
+ {
+  "text": "L1~L3 通过：结构、解析与加载、启动玩家场景都没有问题。未做功能验证（没有已确认的测试）。"
+ },
+ {
+  "tool_calls": [
+   {
+    "name": "plan.propose",
+    "arguments": {
+     "summary": "方向键移动",
+     "steps": [
+      {
+       "title": "移动脚本",
+       "files": [
+        "res://m5_validation/mover.gd"
+       ]
+      }
+     ],
+     "acceptance": [
+      "按右方向键半秒移动 speed × 0.5"
+     ],
+     "tests": [
+      {
+       "test_id": "test-mover-right",
+       "title": "按右方向键，速度与 Inspector 一致",
+       "scene": "res://m5_validation/mover.tscn",
+       "physics_fps": 60,
+       "seed": 1,
+       "timeout_s": 20,
+       "steps": [
+        {
+         "do": "wait",
+         "frames": 2
+        },
+        {
+         "do": "record",
+         "name": "p0",
+         "node": ".",
+         "property": "position"
+        },
+        {
+         "do": "press",
+         "keys": [
+          "Right"
+         ],
+         "frames": 30
+        },
+        {
+         "do": "assert",
+         "id": "speed",
+         "label": "半秒移动 speed × 0.5",
+         "node": ".",
+         "property": "position",
+         "component": "x",
+         "minus": "p0",
+         "op": "approx",
+         "expect": {
+          "from": {
+           "node": ".",
+           "property": "speed"
+          },
+          "times": 0.5
+         },
+         "tolerance": 0.1,
+         "relative": true
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "tool_calls": [
+   {
+    "name": "validate.run",
+    "arguments": {
+     "reason": "按计划验证"
+    }
+   }
+  ]
+ },
+ {
+  "tool_calls": [
+   {
+    "name": "ask_developer",
+    "arguments": {
+     "question": "验证失败：移动没有用 Inspector 的 speed（mover.gd 写死了 100）。怎么修？",
+     "checkpoint": "CP-REPAIR",
+     "options": [
+      {
+       "id": "fix",
+       "label": "改为 * speed"
+      },
+      {
+       "id": "stop",
+       "label": "先停下，我自己看"
+      }
+     ],
+     "recommended": "fix"
+    }
+   }
+  ]
+ },
+ {
+  "text": "好的，先停下。验证失败的原因：mover.gd 第 6 行写死了速度 100。"
+ }
 ]

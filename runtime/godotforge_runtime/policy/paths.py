@@ -44,7 +44,7 @@ NO_ACCESS_NAMES = ("export_credentials.cfg", ".env", ".netrc", ".npmrc", ".pypir
                    "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials.json", "service-account.json")
 NO_ACCESS_PREFIX = (".env.",)
 NO_ACCESS_EXT = (".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".ppk", ".kdbx", ".gpg", ".asc")
-READ_ONLY_DIRS = ("addons/godotforge/",)
+READ_ONLY_DIRS = ("addons/godotforge/", "godotforge_tests/")   # the plugin; the test driver's folder (M5)
 READ_ONLY_FILES = ("godotforge.toml", "godotforge.md")
 
 
@@ -93,7 +93,7 @@ def _protected(rel: str, write: bool) -> str | None:
             return f"{name} 可能含有凭据或私钥，不能读取或修改"
     if write:
         if any(probe.startswith(d) for d in READ_ONLY_DIRS):
-            return "GodotForge 插件本身不能由模型修改"
+            return "GodotForge 的插件与测试驱动器不能由模型修改"
         if rel in READ_ONLY_FILES:
             return f"{name} 只能由开发者修改"
     return None

@@ -105,6 +105,12 @@ class ToolGateway:
         if on_start is not None:
             await on_start()
         if self.proposals is not None and is_edit_tool(name):
+            if self.collab is not None:
+                blocked = self.collab.repair_gate()     # after a failed validation (M5): CP-REPAIR first
+                if blocked is not None:
+                    self.stats.policy_denials.append({"tool": name, "code": blocked["error"], "stage": "repair",
+                                                      "checkpoint": "CP-REPAIR"})
+                    return blocked
             out = await self.proposals.propose(name, args)
             if "error" not in out:
                 self.proposals.decisions.append(self.last_decision)   # what the group's review is based on
