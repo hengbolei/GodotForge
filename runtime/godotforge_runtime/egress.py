@@ -33,6 +33,7 @@ from . import logs
 PLACEHOLDER = "[已脱敏:{}]"
 _KEY_VALUE = re.compile(r"(?i)\b((?:api[_-]?key|secret|token|password|passwd|access[_-]?key)\w*)(\s*[:=]\s*[\"']?)"
                         r"([A-Za-z0-9_\-./+=]{8,})")
+_CJK_PUNCT = "，。；：、！？（）【】「」《》“”‘’　"
 BUILTIN: list[tuple[str, re.Pattern]] = [
     ("secret", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")),
     ("secret", re.compile(r"\b(?:sk|pk|rk)-(?:[A-Za-z0-9]+-)*[A-Za-z0-9_\-]{16,}")),
@@ -41,8 +42,10 @@ BUILTIN: list[tuple[str, re.Pattern]] = [
     ("secret", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
     ("secret", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
     ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
-    ("local_path", re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/](?:[^\s\"'<>|*?\n]*)")),
-    ("local_path", re.compile(r"(?<![A-Za-z0-9:/])/(?:Users|home)/[^\s\"'<>|*?\n/]+(?:/[^\s\"'<>|*?\n]*)?")),
+    # a path ends at whitespace, a quote, or full-width punctuation (Chinese text has no space after a path, M5)
+    ("local_path", re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/](?:[^\s\"'<>|*?\n" + _CJK_PUNCT + r"]*)")),
+    ("local_path", re.compile(r"(?<![A-Za-z0-9:/])/(?:Users|home)/[^\s\"'<>|*?\n/" + _CJK_PUNCT + r"]+(?:/[^\s\"'<>|*?\n"
+                              + _CJK_PUNCT + r"]*)?")),
 ]
 MAX_PROJECT_RULES = 32
 MAX_TEXT = 20000

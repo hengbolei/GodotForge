@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/audit.report.params.json",
+  "title": "audit.report params",
+  "description": "M5 (A-11): the audit report of one session - requirement, plans with their tests, questions and answers, steps with their diffs, execution authorizations, validations, the developer's decisions, tool calls, providers and cost. Read-only; built from what the Runtime already records; redacted (keys, e-mail addresses, local paths); never the model's reasoning.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  }
+}

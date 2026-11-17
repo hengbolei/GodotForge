@@ -71,7 +71,7 @@
       "ok": true
     },
     {
-      "detail": "✖ 验证失败\n✔ L1 结构   ✔ L2 引擎   ⚠ L3 运行   ✖ L4 功能\n✖ 半秒移动 speed × 0.5：..position.x 相对 p0 的变化：实际 50.0，期望 ≈ 100 ± 10.0%\n验证失败（L1 passed，L2 passed，L3 error，L4 failed）；首个问题：没有指定场景，工程也没有主场景；未通过的断言：半秒移动 speed × 0.5\n验证\n取消验证\nL3  没有指定场景，工程也没有主场景",
+      "detail": "✖ 验证失败\n✔ L1 结构   ✔ L2 引擎   ✔ L3 运行   ✖ L4 功能\n✖ 半秒移动 speed × 0.5：position.x 相对 p0 的变化：实际 50.0，期望 ≈ 100 ± 10.0%\n验证失败（L1 passed，L2 passed，L3 passed，L4 failed）；未通过的断言：半秒移动 speed × 0.5\n验证\n取消验证",
       "name": "L4 failed: the card names the failed assertion; functional validation was done",
       "ok": true
     },
@@ -96,12 +96,17 @@
       "ok": true
     },
     {
+      "detail": [],
+      "name": "📄 shows the session's audit report: requirement, plan with the test, the repair question and answer, validation, cost",
+      "ok": true
+    },
+    {
       "detail": null,
       "name": "验证 pressed",
       "ok": true
     },
     {
-      "detail": "⏳ 验证中 · L1：准备验证副本\n验证\n取消验证",
+      "detail": "⏳ 验证中 · 正在开始验证…\n验证\n取消验证",
       "name": "a developer run starts at once (the click is the authorization); 取消验证 offered",
       "ok": true
     },
@@ -125,6 +130,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-17T05:35:02",
+  "generated_at": "2026-11-17T05:56:37",
   "ok": true
 }

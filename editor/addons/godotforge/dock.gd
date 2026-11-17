@@ -17,6 +17,7 @@ signal send_requested(text: String)
 signal cancel_requested()
 signal provider_selected(provider_id: String)
 signal new_conversation_requested()
+signal audit_requested()                       # the current session's audit report (M5, A-11)
 signal egress_allowed()
 signal egress_declined()
 signal egress_mode_changed(mode: String)     # confirm / redact / deny (M4)
@@ -42,6 +43,7 @@ var _explain_btn: Button
 var _mode: OptionButton
 var card   # step_card.gd: the latest change group
 var txn_card   # txn_card.gd: the latest batch transaction (M4)
+var _audit_btn: Button
 var question_card   # question_card.gd (M3)
 var exec_card       # exec_card.gd: running project code needs the developer's authorization (M5)
 var validation_card # validation_card.gd: run / cancel a validation, its report (M5)
@@ -88,6 +90,11 @@ func _init() -> void:
 	_new_btn.tooltip_text = "开始新的对话（之前的对话不再作为上下文）"
 	_new_btn.pressed.connect(_on_new_conversation)
 	top.add_child(_new_btn)
+	_audit_btn = Button.new()
+	_audit_btn.text = "📄"
+	_audit_btn.tooltip_text = "本会话的审计报告：需求、计划、问答、修改、验证、模型与费用"
+	_audit_btn.pressed.connect(func(): audit_requested.emit())
+	top.add_child(_audit_btn)
 	_autonomy_btn = Button.new()
 	_autonomy_btn.text = "⚙"
 	_autonomy_btn.toggle_mode = true
@@ -427,6 +434,11 @@ static func escape(text: String) -> String:
 
 
 # ---- input ------------------------------------------------------------------------
+## Test helper: the same path as a click on 📄.
+func press_audit() -> void:
+	_audit_btn.pressed.emit()
+
+
 func submit(text: String) -> void:
 	_on_submit(text)
 

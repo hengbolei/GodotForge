@@ -658,7 +658,8 @@ class ValidationRunner:
 
         info = parse_project_godot((self.proj / "project.godot").read_text(encoding="utf-8", errors="replace")) \
             if (self.proj / "project.godot").exists() else {"main_scene": None}
-        boot_scene = scene or info.get("main_scene")
+        # L3 starts the scene asked for, else the main scene, else (a project without one) the first test's scene
+        boot_scene = scene or info.get("main_scene") or (tests[0]["scene"] if tests and "L4" in levels else None)
         needed = ([boot_scene] if "L3" in levels and boot_scene else []) + ([t["scene"] for t in tests] if "L4" in levels else [])
 
         # ---- L1 ----

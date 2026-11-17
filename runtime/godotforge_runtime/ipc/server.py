@@ -381,7 +381,8 @@ class Runtime:
             # audit (A4-3): the developer's decisions - ids and choices; free text only as a short summary
             from .. import egress
             keep = {k: params[k] for k in ("session_id", "step_id", "plan_id", "txn_id", "question_id", "option_id", "action",
-                                           "exclude", "provider_id", "mode", "egress", "autonomy", "budget") if k in params}
+                                           "exclude", "provider_id", "mode", "egress", "autonomy", "budget",
+                                           "request_id", "decision", "report_id", "levels", "tests") if k in params}
             for k in ("text", "reason", "feedback"):
                 if params.get(k):
                     keep[k] = str(params[k])[:200]
@@ -453,6 +454,24 @@ class Runtime:
             if budget is not None:
                 self.log.info("budget limits updated: %s", conn.store.set_budget_limits(budget))
             await conn.respond(rid, self._policy(conn))
+        elif method == "audit.report":
+            from .. import audit_report
+            from ..txn import TxnError, service_for
+            root = self._root(conn)
+
+            def load_txn(txn_id):
+                try:
+                    return service_for(conn.link).load(txn_id)
+                except (TxnError, ValueError, OSError):
+                    return None
+
+            sid = str(params.get("session_id", ""))
+            # built on this thread: the project database connection belongs to it (it is quick: one session's records)
+            report = audit_report.build(conn.store, project_dir(root) if root else None, sid, blobs=self.blobs, load_txn=load_txn)
+            if report is None:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个会话：{sid}")
+                return
+            await conn.respond(rid, {"session_id": sid, "report": report, "markdown": audit_report.markdown(report)})
         elif method == "egress.last":
             from .. import egress
             from ..config import data_dir

@@ -28,6 +28,8 @@ def test_new_methods_and_directions():
         assert m[name]["control_plane"] and m[name]["direction"] == "editor_to_runtime" and m[name]["kind"] == "request", name
     # the validation copy reads what is unsaved in the editor (M5 step 3): a plain editor request, not control plane
     assert m["fs.unsaved"]["direction"] == "runtime_to_editor" and m["fs.unsaved"]["kind"] == "request" and not m["fs.unsaved"]["control_plane"]
+    # the audit report (M5 step 6) is read-only: not control plane, like egress.last
+    assert m["audit.report"]["direction"] == "editor_to_runtime" and m["audit.report"]["kind"] == "request" and not m["audit.report"]["control_plane"]
     for name in ("exec.request", "validation.state"):
         assert m[name]["kind"] == "notification" and m[name]["direction"] == "runtime_to_editor" and not m[name]["control_plane"]
 

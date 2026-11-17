@@ -89,6 +89,7 @@ func _enter_tree() -> void:
 	dock.txn_card.restore_requested.connect(func(txn_id, action): _txn_request("txn.restore", txn_id, {"action": action}))
 	dock.txn_card.diff_requested.connect(_show_diff)
 	dock.exec_card.decided.connect(_on_exec_decided)
+	dock.audit_requested.connect(_on_audit)
 	dock.validation_card.run_requested.connect(_on_validation_run)
 	dock.validation_card.cancel_requested.connect(_on_validation_cancel)
 	dock.validation_card.issue_requested.connect(_open_issue)
@@ -756,6 +757,23 @@ func _on_validation_cancel(report_id: String) -> void:
 		func(msg: Dictionary) -> void:
 			if not msg.has("result"):
 				dock.note("取消没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+
+
+## The audit report of the current session (audit.report, read-only), in the bottom panel.
+func _on_audit() -> void:
+	if session_id.is_empty():
+		dock.note("还没有会话：开始一个任务之后才有审计报告", "orange")
+		return
+	if not ipc.is_open():
+		dock.note("Runtime 未连接，无法生成审计报告", "orange")
+		return
+	ipc.request("audit.report", {"session_id": session_id}, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			make_bottom_panel_item_visible(diff_panel)
+			diff_panel.show_text("审计报告 · %s" % str(msg["result"].get("session_id", "")), str(msg["result"].get("markdown", "")))
+		else:
+			dock.note("没有生成审计报告：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+	)
 
 
 ## A problem in the report: open its file at the engine's line (scripts in the script editor).

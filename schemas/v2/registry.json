@@ -79,6 +79,8 @@
                          "params": "methods/validation.state.params.json" },
     "egress.last":     { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
                          "params": "methods/egress.last.params.json", "result": "methods/egress.last.result.json" },
+    "audit.report":    { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
+                         "params": "methods/audit.report.params.json", "result": "methods/audit.report.result.json" },
     "blob.get":        { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
                          "params": "methods/blob.get.params.json", "result": "methods/blob.get.result.json" },
     "policy.get":      { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,

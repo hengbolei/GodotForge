@@ -5717,5 +5717,28 @@
    ],
    "skipped": []
   }
+ },
+ {
+  "name": "m5 audit.report",
+  "schema": "methods/audit.report.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "sess-1a2b3c4d"
+  }
+ },
+ {
+  "name": "m5 audit.report without session",
+  "schema": "methods/audit.report.params.json",
+  "valid": false,
+  "instance": {}
+ },
+ {
+  "name": "m5 audit.report result missing markdown",
+  "schema": "methods/audit.report.result.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "report": {}
+  }
  }
 ]

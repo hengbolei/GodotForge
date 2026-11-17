@@ -100,6 +100,16 @@ func run() -> Dictionary:
 	_check("the model stops as asked and says why", ok and dock.log_text().contains("写死了速度 100"))
 	_check("nothing was changed", FileAccess.get_file_as_string(MOVER) == MOVER_TEXT)
 
+	# ---- step 6: the session's audit report (A-11) -----------------------------------------------
+	dock.press_audit()
+	ok = await _wait(func(): return plugin.diff_panel.text().contains("审计报告"), 10.0)
+	t = plugin.diff_panel.text()
+	var want := ["用方向键移动这个节点", "功能测试 test-mover-right", "[CP-REPAIR]", "回答：先停下，我自己看",
+		"**失败**（L1 通过，L2 通过，L3 通过，L4 失败）", "执行授权", "## Provider 与费用", "不含模型的推理过程"]
+	var missing := want.filter(func(w): return not t.contains(w))
+	_check("📄 shows the session's audit report: requirement, plan with the test, the repair question and answer, validation, cost",
+		ok and missing.is_empty() and not t.contains("追问：[GodotForge]"), missing)
+
 	# ---- the developer's own 验证, with an injected parse error ------------------------------------
 	dock._on_new_conversation()
 	var f := FileAccess.open(BROKEN, FileAccess.WRITE)

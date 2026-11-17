@@ -385,7 +385,8 @@ func _assert(s: Dictionary) -> void:
 			return
 	if not ok:
 		a["status"] = "failed"
-		a["message"] = "%s.%s%s%s：实际 %s，期望 %s" % [str(s.get("node", ".")), str(s.get("property", "")),
+		var np := str(s.get("node", "."))
+		a["message"] = "%s%s%s%s：实际 %s，期望 %s" % ["" if np in ["", "."] else np + ".", str(s.get("property", "")),
 			("." + str(s["component"])) if s.has("component") else "", (" 相对 " + str(s["minus"]) + " 的变化") if s.has("minus") else "",
 			str(a["actual"]), a["expected"]]
 	_result["assertions"].append(a)

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/audit.report.result.json",
+  "title": "audit.report result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "report",
+    "markdown"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "requirement",
+        "plans",
+        "questions",
+        "steps",
+        "exec_authorizations",
+        "validations",
+        "decisions",
+        "tools",
+        "providers",
+        "final_answer",
+        "generated_at",
+        "notes"
+      ],
+      "properties": {
+        "session": {
+          "type": "object",
+          "required": [
+            "session_id",
+            "mode",
+            "state"
+          ]
+        },
+        "requirement": {
+          "type": "object",
+          "required": [
+            "text"
+          ]
+        },
+        "plans": {
+          "type": "array"
+        },
+        "questions": {
+          "type": "array"
+        },
+        "exec_authorizations": {
+          "type": "array"
+        },
+        "decisions": {
+          "type": "array"
+        },
+        "tools": {
+          "type": "array"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "step_id",
+              "title",
+              "state",
+              "items"
+            ]
+          }
+        },
+        "validations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "report_id",
+              "overall_status",
+              "functional_validation",
+              "levels"
+            ]
+          }
+        },
+        "providers": {
+          "type": "object",
+          "required": [
+            "models",
+            "cost"
+          ]
+        },
+        "final_answer": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "markdown": {
+      "type": "string",
+      "maxLength": 2000000,
+      "description": "the same report for reading"
+    }
+  }
+}

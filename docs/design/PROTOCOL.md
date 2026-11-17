@@ -112,6 +112,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `egress.grant` | 请求 | 外发授权（CP-EGRESS，每个云端模型首次） | 是 |
 | `exec.grant` | 请求 | 执行授权（CP-EXEC）：回答 `exec.request`，`allow_session`（本会话内运行验证不再询问）或 `deny`（M5，见 5.7） | 是 |
 | `validation.run` / `validation.cancel` | 请求 | 开发者在 Dock 中运行验证（点击本身就是授权）/ 取消正在进行的验证（M5，见 5.7） | 是 |
+| `audit.report` | 请求 | 一个会话的审计报告（A-11）：需求、计划与其中的测试、问答、步骤与 diff、执行授权、验证、开发者的决定、工具调用、Provider 与费用；JSON 与 Markdown；只读，经内置规则脱敏，不含模型的推理过程（M5） | 否 |
 | `egress.last` | 请求 | 查看最近一次实际发往云端模型的内容（脱敏后）与脱敏统计（M4） | — |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
 | `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
