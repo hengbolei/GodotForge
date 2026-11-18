@@ -1,8 +1,8 @@
 # Local CI (ROADMAP P1-1). The same script is meant to run on a hosted CI once there is a remote.
 #
 # Layers (DESIGN 12 / PERIPHERALS P2):
-#   fast    no model, no editor: Python unit + contract tests, Rust unit tests, GDScript static check,
-#           GDExtension build
+#   fast    no model, no editor: Rust unit tests and the GDExtension build (first: some Python tests load
+#           the installed library), Python unit + contract tests, GDScript static check
 #   editor  pinned Godot 4.7.2, headless: round trip, lifecycle, editor behaviour, Dock; then the
 #           contract tests again, on the traffic those runs just recorded (both sides of the protocol);
 #           M5: the authorization and validation cards (validation runs the pinned Godot on a copy);
@@ -70,9 +70,11 @@ function SecretScan([string]$label) {
 
 # ---- fast ---------------------------------------------------------------------------
 if ($Layer -in "fast", "all") {
-    Step "python: unit + contract tests" { & $py -m pytest (Join-Path $root "tests") -q -p no:cacheprovider }
+    # EditorHost is built and installed first: Python tests that open real Godot with the plugin (the export
+    # check) copy the installed library, so testing before the build would test the previous one.
     Step "rust: EditorHost unit tests" { Push-Location (Join-Path $root "editor_host"); cargo test --release -q; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
     Step "rust: build EditorHost and install into the dev project" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\build_editor_host.ps1") }
+    Step "python: unit + contract tests" { & $py -m pytest (Join-Path $root "tests") -q -p no:cacheprovider }
     # --check-only parses each file with the project's class names; it does not load autoloads,
     # which the plugin does not use. It catches the type-inference error that once stopped the
     # whole plugin from loading (M1 step 7).
