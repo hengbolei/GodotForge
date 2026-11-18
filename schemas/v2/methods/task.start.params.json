@@ -10,6 +10,7 @@
     "mode": { "enum": ["ask", "suggest", "execute"], "description": "ask = read-only Q&A (M1); suggest / execute arrive in M2 / M3." },
     "origin": { "$ref": "../common.json#/$defs/UiOrigin" },
     "context": { "$ref": "context.update.params.json" },
-    "session_id": { "type": "string", "description": "Continue an existing conversation (follow-up question)." }
+    "session_id": { "type": "string", "description": "Continue an existing conversation (follow-up question)." },
+    "touchpoint": { "$ref": "../common.json#/$defs/Touchpoint", "description": "Added in 2.11 (M7): the task was started from a touchpoint outside the Dock (scene tree, FileSystem, code editor, Inspector, error entry, shortcut); its target is selected first as context." }
   }
 }

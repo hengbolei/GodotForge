@@ -86,6 +86,12 @@ def _explain(e) -> list[tuple[str, str]]:
         for k in {str(c.relative_path[0]) for c in errs if _discriminator_miss(c)}:
             misses[k] = misses.get(k, 0) + 1
     if not misses:
+        # no tag: if every alternative only lacks fields, say which combinations would do
+        # (e.g. an Inspector touchpoint needs scene + node, or resource)
+        if all(c.validator == "required" for errs in branches.values() for c in errs):
+            combos = [" + ".join(dict.fromkeys(v for c in errs for v in c.validator_value))
+                      for _, errs in sorted(branches.items())]
+            return [(_where(e), f"需要以下字段组合之一：{' / '.join(combos)}")]
         return [(_where(e), e.message)]
     tag = max(misses, key=misses.get)
     rejects = lambda c: _discriminator_miss(c) and str(c.relative_path[0]) == tag

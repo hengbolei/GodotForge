@@ -106,7 +106,7 @@
       "ok": true
     },
     {
-      "detail": "⏳ 验证中 · 正在开始验证…\n验证\n取消验证",
+      "detail": "⏳ 验证中 · L1：准备验证副本\n验证\n取消验证",
       "name": "a developer run starts at once (the click is the authorization); 取消验证 offered",
       "ok": true
     },
@@ -130,6 +130,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-18T05:11:07",
+  "generated_at": "2026-11-18T10:00:10",
   "ok": true
 }

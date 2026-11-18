@@ -6328,5 +6328,509 @@
    "count": 2,
    "data_base64": "iVBORw0KGgo="
   }
+ },
+ {
+  "name": "m7 task.start from the scene tree",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "scene_tree.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "scene_tree",
+    "action": "explain",
+    "scene": "res://scenes/player.tscn",
+    "nodes": [
+     "Player",
+     "Player/Hurtbox"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m7 task.start from the FileSystem dock",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "filesystem.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "filesystem",
+    "action": "explain",
+    "paths": [
+     "res://scripts/player.gd"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m7 task.start from a code selection, fix",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "修复这段代码",
+   "mode": "suggest",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "script_code.fix"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "script_code",
+    "action": "fix",
+    "path": "res://scripts/player.gd",
+    "from_line": 10,
+    "to_line": 14,
+    "text": "func _physics_process(delta):\n\tjump()\n"
+   }
+  }
+ },
+ {
+  "name": "m7 task.start from an Inspector property of a node, change",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "跳得再高一点",
+   "mode": "suggest",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "inspector_property.change"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "inspector_property",
+    "action": "change",
+    "note": "跳得再高一点",
+    "scene": "res://scenes/player.tscn",
+    "node": "Player",
+    "property": "jump_velocity",
+    "value": "-320.0"
+   }
+  }
+ },
+ {
+  "name": "m7 task.start from an Inspector property of a resource",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "inspector_property.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "inspector_property",
+    "action": "explain",
+    "resource": "res://materials/glow.tres",
+    "property": "emission_energy",
+    "value": "2.5"
+   }
+  }
+ },
+ {
+  "name": "m7 task.start from the error entry",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "修复这条报错",
+   "mode": "suggest",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "error.fix"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "error",
+    "action": "fix",
+    "error": {
+     "kind": "script",
+     "message": "Invalid call. Nonexistent function 'jump'",
+     "file": "res://scripts/player.gd",
+     "line": 12,
+     "function": "_physics_process",
+     "script_backtrace": [
+      {
+       "file": "res://scripts/player.gd",
+       "line": 12,
+       "function": "_physics_process"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "m7 task.start from a shortcut",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "把这段改成用信号",
+   "mode": "suggest",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "shortcut.change"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "shortcut",
+    "action": "change",
+    "note": "把这段改成用信号"
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint change without the developer's words",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "scene_tree.change"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "scene_tree",
+    "action": "change",
+    "scene": "res://scenes/player.tscn",
+    "nodes": [
+     "Player"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint unknown kind",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "viewport.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "viewport",
+    "action": "explain"
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint unknown action",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "shortcut.delete"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "shortcut",
+    "action": "delete"
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint scene tree without nodes",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "scene_tree.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "scene_tree",
+    "action": "explain",
+    "scene": "res://scenes/player.tscn",
+    "nodes": []
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint file outside res",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "filesystem.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "filesystem",
+    "action": "explain",
+    "paths": [
+     "C:/secrets/key.txt"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint Inspector property with neither node nor resource",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "inspector_property.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "inspector_property",
+    "action": "explain",
+    "property": "speed",
+    "value": "200"
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint code selection too long",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "script_code.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "script_code",
+    "action": "explain",
+    "path": "res://scripts/player.gd",
+    "from_line": 1,
+    "to_line": 900,
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint field from another kind",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "ui",
+    "widget": "touchpoint",
+    "action": "filesystem.explain"
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "filesystem",
+    "action": "explain",
+    "paths": [
+     "res://a.gd"
+    ],
+    "nodes": [
+     "Player"
+    ]
+   }
+  }
+ },
+ {
+  "name": "m7 touchpoint task.start still needs a UI origin",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "解释这个",
+   "mode": "ask",
+   "origin": {
+    "kind": "model",
+    "widget": "",
+    "action": ""
+   },
+   "context": {
+    "epoch": 7,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "Player"
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "touchpoint": {
+    "kind": "shortcut",
+    "action": "explain"
+   }
+  }
  }
 ]

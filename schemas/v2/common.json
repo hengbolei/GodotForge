@@ -320,7 +320,8 @@
         "DIRTY_RESOURCE", "EDITOR_STATE_CHANGED", "REVISION_CONFLICT", "UNSUPPORTED_OPERATION",
         "POLICY_DENIED", "POLICY_REQUIRES_APPROVAL", "DEVELOPER_DECLINED", "EGRESS_DENIED",
         "EDITOR_DISCONNECTED", "TIMEOUT", "ENGINE_ERROR", "PROVIDER_ERROR", "MODEL_UNAVAILABLE",
-        "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED", "EDITOR_BUSY", "IO_ERROR"
+        "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED", "EDITOR_BUSY", "IO_ERROR",
+        "SESSION_BUSY"
       ]
     },
     "TypedScalarIn": {
@@ -401,6 +402,89 @@
       "additionalProperties": false,
       "required": ["kind", "widget", "action"],
       "properties": { "kind": { "const": "ui" }, "widget": { "type": "string" }, "action": { "type": "string" } }
+    },
+    "TouchpointAction": {
+      "description": "A touchpoint's preset action (M7): explain -> ask mode; fix / change -> suggest mode (or execute when the Dock is already in execute mode). change carries the developer's words in note.",
+      "enum": ["explain", "fix", "change"]
+    },
+    "Touchpoint": {
+      "description": "Where a task started outside the Dock (M7, I7-1) and what it is about. The target is part of the task's context and is selected first (A7-1). One shape per kind, told apart by kind.",
+      "oneOf": [
+        {
+          "description": "Scene tree: right-click on one or more nodes of the edited scene.",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "scene", "nodes"],
+          "properties": {
+            "kind": { "const": "scene_tree" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "scene": { "$ref": "#/$defs/ResPath" },
+            "nodes": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/NodePath" } }
+          }
+        },
+        {
+          "description": "FileSystem dock: right-click on one or more files or folders.",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "paths"],
+          "properties": {
+            "kind": { "const": "filesystem" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "paths": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/ResPath" } }
+          }
+        },
+        {
+          "description": "Code editor: right-click in a script, on the selected lines (or the line under the caret).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "path", "from_line", "to_line", "text"],
+          "properties": {
+            "kind": { "const": "script_code" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "path": { "$ref": "#/$defs/ResPath" },
+            "from_line": { "type": "integer", "minimum": 1 },
+            "to_line": { "type": "integer", "minimum": 1 },
+            "text": { "type": "string", "maxLength": 4000, "description": "The selected text as the script editor holds it (possibly unsaved)" }
+          }
+        },
+        {
+          "description": "Inspector: right-click on a property of the edited node (scene + node) or resource (resource).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "property", "value"],
+          "properties": {
+            "kind": { "const": "inspector_property" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "scene": { "$ref": "#/$defs/ResPath" },
+            "node": { "$ref": "#/$defs/NodePath" },
+            "resource": { "$ref": "#/$defs/ResPath" },
+            "property": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "value": { "type": "string", "maxLength": 1000, "description": "The current value as text (for display and context; edits still go through node.set_property)" }
+          },
+          "anyOf": [ { "required": ["scene", "node"] }, { "required": ["resource"] } ]
+        },
+        {
+          "description": "An engine error picked outside the Dock (error entry).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "error"],
+          "properties": {
+            "kind": { "const": "error" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "error": { "$ref": "#/$defs/ErrorRecord" }
+          }
+        },
+        {
+          "description": "Keyboard shortcut: the target is whatever the editor context already says (current script and selection, selected nodes).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action"],
+          "properties": {
+            "kind": { "const": "shortcut" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" }
+          }
+        }
+      ],
+      "if": { "type": "object", "properties": { "action": { "const": "change" } }, "required": ["action"] },
+      "then": { "required": ["note"] }
+    },
+    "TouchpointNote": {
+      "description": "What the developer typed into the touchpoint's small prompt. Required for action change.",
+      "type": "string", "minLength": 1, "maxLength": 2000
     },
     "ScriptCursor": {
       "description": "The script open in the script editor and where the developer is.",

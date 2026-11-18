@@ -396,6 +396,8 @@ class Runtime:
             for k in ("text", "reason", "feedback"):
                 if params.get(k):
                     keep[k] = str(params[k])[:200]
+            if isinstance(params.get("touchpoint"), dict):   # M7: where the task was started (kind.action)
+                keep["touchpoint"] = f"{params['touchpoint'].get('kind')}.{params['touchpoint'].get('action')}"
             egress.audit(project_dir(self._root(conn)), "decision", method=method, **keep)
         if method == "task.start":
             mode = str(params.get("mode", "ask"))
@@ -408,7 +410,8 @@ class Runtime:
                 return
             session_id = params.get("session_id") or f"sess-{uuid.uuid4().hex[:8]}"
             if session_id in self.tasks and not self.tasks[session_id].done():
-                await conn.respond_error(rid, "POLICY_DENIED", "this session is still running")
+                # retryable (M7): a touchpoint that targets the Dock's conversation while it runs says "busy"
+                await conn.respond_error(rid, "SESSION_BUSY", "当前对话还有任务在运行，请等它结束或取消后再发起", True)
                 return
             exists = conn.store.session(session_id) is not None
             history = conn.store.messages(session_id) if exists else []

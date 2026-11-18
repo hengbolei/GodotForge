@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | 已实现至协议 2.10.0（M6）；各版本新增内容见第 9 节 |
+| 状态 | 已实现至协议 2.10.0（M6）；2.11.0（M7 触点）定义中；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
@@ -297,6 +297,20 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 - **上下文**：有游戏在运行时（包括开发者自己的运行），模型的编辑器上下文里有 `game`：运行 ID、由谁启动、场景、探针状态，以及能否观察（`observable`）。
 - **探针消息**：`schemas/v2/probe.json`。编辑器 → 游戏：`inspect`、`sample`、`inject_input`、`capture`、`set_temp`、`revert_temp`、`pause`、`step`；游戏 → 编辑器：`hello`（探针在调试会话中启动）、`reply`、`chunk`。探针从不写磁盘。
 
+### 5.9 从触点发起的任务（M7）
+
+开发者在 Dock 之外发起任务：场景树、文件系统、代码编辑器、Inspector 属性的右键菜单，报错入口，快捷键。触点不引入新方法——它们发出的仍是 `task.start`（控制面，`origin` 是真实的界面操作，例如 `{widget: "touchpoint", action: "scene_tree.explain"}`），只多带一个 `touchpoint`：
+
+```text
+task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
+            touchpoint: {kind, action, note?, ...目标}}
+```
+
+- **动作**（`TouchpointAction`）：`explain`（解释，问答模式）、`fix`（修复，建议模式）、`change`（改这个，建议模式；Dock 已在执行模式时沿用执行模式）。`change` 必须带 `note`——开发者在小输入框里写的话。
+- **目标**按 `kind` 区分（`common.json` 的 `Touchpoint`，每种一个形状）：`scene_tree`（场景 + 节点路径，最多 20 个）、`filesystem`（`res://` 路径，最多 20 个）、`script_code`（脚本、行范围与选中的文本，按脚本编辑器持有的样子，最多 4000 字符）、`inspector_property`（场景 + 节点，或资源；属性名与当前值的文本）、`error`（一条 `ErrorRecord`）、`shortcut`（没有单独的目标，用编辑器上下文中的当前脚本、选区与选中节点）。不同种类的字段不能混用。
+- **同一套规则**：Runtime 对触点任务不开任何旁路——策略、自主度、执行授权、外发、预算、修改组与 Undo 都与从 Dock 发起时相同；问题、计划、修改组与授权卡片仍出现在 Dock 中。目标作为上下文优先选入（A7-1）。审计记录 `touchpoint`（`kind.action`）。
+- **忙**：接着的对话还有任务在运行（包括等待开发者的卡片）时，`task.start` 返回 `SESSION_BUSY`（可重试）；触点据此提示“正在忙”，不排队。
+
 ### 5.3 超时与取消
 
 - 每个请求带 `deadline_ms`；超时返回 `TIMEOUT`，结果未知时标注 `outcome: "unknown"`，Runtime 必须先对账（重新读取状态）再继续。
@@ -343,6 +357,7 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 | `BUDGET_EXCEEDED` | 超出预算 | 否 |
 | `RECOVERY_REQUIRED` | 需要人工恢复 | 否 |
 | `IO_ERROR` | 文件系统错误：磁盘已满、文件被占用、无权限（M4，R-12）；写入停止，进入恢复 | 否 |
+| `SESSION_BUSY` | `task.start` 接着的对话还有任务在运行（M7；此前为 `POLICY_DENIED`） | 是，等任务结束或取消后重试 |
 
 错误码集合以 `common.json` 的 `ErrorCode` 为准（M4 定稿），本表与之逐项对应（合同测试检查）。“可重试”指同一请求原样重发可能成功；其余错误需要改变输入或由开发者处理。错误的 `data.details` 可带补充信息（如修改组中出错的 `operation_index`）。
 
@@ -376,6 +391,7 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 | 2.8.0 | M4 | 批量事务（5.6）、编辑器协调 `fs.status` / `fs.refresh`、外发脱敏与查看、预算、错误码定稿 |
 | 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
+| 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
 
 ## 10. 合同测试与 mock 对端
 
