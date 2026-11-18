@@ -165,6 +165,9 @@ Python：`test_protocol_m6.py` 新增 1 项（`game.state` 到达 Runtime，录�
 - 跳过了 `.gdextension` 文件，导出的扩展列表里却仍有它：导出的游戏启动时报三条“无法加载 GDExtension”的错误。
 - 改为：插件启动时在每个导出预设的排除过滤器中加入 `addons/godotforge/*`（逐行编辑 `export_presets.cfg`，保留开发者原有的过滤项与文件其余部分——用 `ConfigFile` 保存会丢掉空的 `[preset.0.options]` 段，编辑器随即报错，测试中发现）；导出开始时检查当前预设，缺少排除项时明确报错并说明重启编辑器后重新导出；导出期间仍把探针自动加载项从工程设置中拿掉。ADR-0006 已补充。
 
-**结果**（5 项通过）：插件把排除项加到开发者的过滤器之后、文件其余部分不变；导出包中没有任何 GodotForge 文件、没有 `.gdextension` / `.dll`、扩展列表中没有它、导出的工程设置中没有探针自动加载项，游戏本身在；导出的游戏用标准 Godot 启动没有错误；工程仍注册着探针时用标准 Godot 运行（不是编辑器调试运行），没有错误；禁用插件后（没有编辑器插件与探针自动加载项，插件文件还在）工程正常运行。
+**结果**（6 项通过，第 6 项见下文的修复）：插件把排除项加到开发者的过滤器之后、文件其余部分不变；导出包中没有任何 GodotForge 文件、没有 `.gdextension` / `.dll`、扩展列表中没有它、导出的工程设置中没有探针自动加载项，游戏本身在；导出的游戏用标准 Godot 启动没有错误；工程仍注册着探针时用标准 Godot 运行（不是编辑器调试运行），没有错误；禁用插件后（没有编辑器插件与探针自动加载项，插件文件还在）工程正常运行。
 
-**发现的已知问题（不影响游戏）**：插件被禁用、但 EditorHost 的库仍在时，**第一次**用编辑器打开或导入这个工程（还没有 `.godot` 目录），编辑器在退出时崩溃（访问冲突）；第二次打开正常，插件启用时正常，游戏运行不受影响，与 `reloadable` 设置无关，去掉库就不会发生。看起来是 godot-rust 在首次扫描中途加载的扩展被卸载时的问题，属于 EditorHost（M1）。记录为一项 `xfail(strict)` 测试——问题修好后它会明确失败，提醒去掉标记。
+**发现并修复的问题（不影响游戏）**：插件被禁用、但 EditorHost 的库仍在时，**第一次**用编辑器打开或导入这个工程（还没有 `.godot` 目录），编辑器在退出时崩溃（访问冲突，`--import` 每次都发生）；第二次打开正常，游戏运行不受影响。
+- **原因**（Godot 4.7.2 自身的竞争，不是 godot-rust 的卸载问题）：首次扫描中途加载扩展后，编辑器发出 `extensions_reloaded`，`EditorHelp::generate_doc` 在工作线程上加载文档缓存，完成后用 `call_deferred` 安排 `_gen_extensions_docs`。编辑器很快退出时（如 `--import`），`SceneTree::finalize` 先销毁 `EditorNode`，其析构函数 `EditorHelp::cleanup_doc()` 等待该线程结束后释放文档数据；之后 `Main::cleanup` 最后一次刷新消息队列时才执行这个延迟调用，`DocTools::generate` 对空指针写入。只要存在任何扩展类就会触发（不含类的空扩展不会）；插件启用时编辑器多运行几帧，延迟调用在正常帧中执行，所以碰不到。定位方法：调试运行（需 `_NO_DEBUG_HEAP=1`，否则调试堆掩盖了问题）得到崩溃地址与调用栈，结合 4.7.2 源码中的字符串常量确认函数。
+- **修复**（`editor_host/src/lib.rs`，`settle_editor_docs`）：扩展在编辑器中启动（`InitStage::MainLoop`）时延迟一帧调用 `ScriptEditor.clear_docs_from_script`（参数是一个临时 GDScript，其文档名为 `""`，不会删除任何文档）；它经由 `EditorHelp::get_doc_data()` 等待文档线程结束，使 `_gen_extensions_docs` 在编辑器仍存在时执行。在扩展的关闭回调里做不行——那时 `EditorNode` 已被销毁。
+- 原来的 `xfail(strict)` 测试已去掉标记，现在通过（共 6 项）。

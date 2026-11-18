@@ -16,14 +16,43 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-use godot::classes::{EditorInterface, ProjectSettings};
+use godot::classes::{EditorInterface, GDScript, ProjectSettings};
+use godot::init::InitStage;
 use godot::prelude::*;
 use sha2::{Digest, Sha256};
 
 struct EditorHostExtension;
 
 #[gdextension]
-unsafe impl ExtensionLibrary for EditorHostExtension {}
+unsafe impl ExtensionLibrary for EditorHostExtension {
+    fn on_stage_init(stage: InitStage) {
+        if stage == InitStage::MainLoop && godot::init::is_editor_hint() {
+            Callable::from_fn("gf_settle_editor_docs", |_| settle_editor_docs()).call_deferred(&[]);
+        }
+    }
+}
+
+/// Works around a Godot 4.7.2 exit crash (M6 step 7, see docs/m6/README.md section 5.7).
+///
+/// When this library is loaded mid-session (first editor open of a project, no `.godot` yet),
+/// the editor regenerates its help docs on a worker thread, which `call_deferred`s
+/// `EditorHelp::_gen_extensions_docs`. If the editor quits before that deferred call runs (e.g.
+/// `--import`), `~EditorNode` frees the doc data first and the last `MessageQueue::flush()` runs
+/// `DocTools::generate` on a null pointer as soon as any extension class exists (ours do).
+/// `ScriptEditor.clear_docs_from_script` goes through `EditorHelp::get_doc_data()`, which joins
+/// that worker; done one frame after load, the deferred doc generation then runs while the editor
+/// is alive. The throwaway script's doc is named `""`, so nothing is removed.
+fn settle_editor_docs() {
+    if !godot::init::is_singleton_available::<EditorInterface>() {
+        return;
+    }
+    let Some(mut script_editor) = EditorInterface::singleton().get_script_editor() else { return };
+    let mut script = GDScript::new_gd();
+    script.set_source_code("extends RefCounted\n");
+    if script.reload() == godot::global::Error::OK {
+        script_editor.clear_docs_from_script(&script);
+    }
+}
 
 #[derive(GodotClass)]
 #[class(tool, init, base = RefCounted)]
