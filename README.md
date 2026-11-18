@@ -1,6 +1,6 @@
 # GodotForge AI Engine 设计交付包
 
-版本：DESIGN v0.3.0 · ROADMAP v0.2.2 · 日期：2026-11-12
+版本：DESIGN v0.3.0 · ROADMAP v0.2.11 · 日期：2026-11-18
 
 GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型无关（云端 API 与本地模型均可），在开发过程中随时提供帮助，并在关键点询问开发者，而不是自作主张生成整个游戏。
 
@@ -17,9 +17,16 @@ GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型�
 
 文档使用 UTF-8 编码；架构图使用 Mermaid，不支持 Mermaid 的编辑器中仍可读取图中的文字结构。
 
-## 当前进度：M1 已完成，下一步 M2
+## 当前进度：M6 已完成，下一步 M7
 
-M1“行走骨架：只读问答”已端到端跑通：在 Godot 编辑器的 Dock 中选中一条报错并问“为什么”，Agent 读取代码、报错与工程索引，引用正确的文件与行号作答；可在云端模型（DeepSeek；Anthropic 适配器已离线测试）与本地模型（llama.cpp + Qwen3.5-4B）之间切换；首次向云端发送工程内容前需要开发者确认。评测集 v1：DeepSeek 12/12，本地 4B 模型 14/24。验收证据见 [docs/m1/README.md](docs/m1/README.md)；M1 遗留项（LSP 客户端、上下文选择 v1、`blob.get`、`debug.*` 限制）已转入 M2，M0 结论见 [DESIGN 第 2.3 节](docs/DESIGN.md#23-m0-实测结论)。
+M0–M6 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m6` 的 README 中，进度汇总见 [ROADMAP 第 6 节](docs/ROADMAP.md#6-里程碑记录)）：
+
+- **问答、建议与执行**（M1–M3）：Dock 中提问、解释报错；建议模式提出修改组，开发者审查后应用、一次 Undo；执行模式先问设计问题、确认计划、逐步审查。
+- **安全与一致性**（M4）：外发策略（`deny` / 脱敏 / 确认）、费用预算、候选区与跨场景事务、控制面隔离。
+- **验证闭环**（M5）：在验证副本中做 L1~L4 验证（结构、导入、启动、声明式测试计划，真实按键），执行授权，失败后由开发者决定修复方向，审计报告。
+- **运行时感知**（M6）：调试探针、编辑器内运行、运行时工具（读取节点、采样属性曲线、注入输入、截图、临时调参）、运行时面板与写回确认；导出产物不含 GodotForge。
+
+模型：云端 DeepSeek（实测）与 Anthropic（适配器离线测试），本地 llama.cpp。A-09（S-05 在第二个云端模型与本地模型上完成）移到 M8。已知问题：插件被禁用时第一次用编辑器打开工程，退出时 EditorHost 崩溃（不影响游戏，另行修复，见 [docs/m6/README.md](docs/m6/README.md) 5.7）。
 
 | 目录 | 内容 |
 |---|---|
@@ -27,10 +34,11 @@ M1“行走骨架：只读问答”已端到端跑通：在 Godot 编辑器的 D
 | `editor_host/` | GDExtension EditorHost（Rust / gdext）：工程索引扫描 |
 | `runtime/` | Agent Runtime（Python）：会话、Agent 循环、Provider 层、外发策略、工程索引 |
 | `engine/` | 锁定版本的 Godot 二进制（不入库，见 `toolchain.lock.json`） |
-| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.3.0） |
+| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.10.0） |
+| `tools/test_runner/` | 验证用的测试驱动器（只存在于验证副本中） |
 | `tests/` | 合同测试与录制流量、Runtime 测试、Mock Editor |
 | `benchmarks/` | 评测任务集、fixture 工程、评估器与报告 |
 | `models/manifests/` | 本地模型 manifest |
 | `scripts/` | 本地 CI（`ci.ps1`）、编辑器集成测试、评测与构建脚本 |
 
-运行全部测试：`powershell -ExecutionPolicy Bypass -File scripts/ci.ps1`（加 `-Models` 运行真实模型评测，需要 Key 或本地模型）。尚未包含 M2 的建议模式、M3 的策略引擎与 `ask_developer`；不包含模型权重。
+运行全部测试：`powershell -ExecutionPolicy Bypass -File scripts/ci.ps1`（加 `-Models` 运行真实模型评测与编辑器内实测，需要 Key 或本地模型，会产生少量费用）。不包含模型权重。

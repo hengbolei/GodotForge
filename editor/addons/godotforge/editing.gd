@@ -239,7 +239,7 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 			if not FileAccess.file_exists(path) and _open_code_edit(path) == null:
 				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s" % path)
 			var ce := _open_code_edit(path)
-			var text: String = ce.text if ce != null else FileAccess.get_file_as_string(path)
+			var text: String = ce.text if ce != null else as_edited(FileAccess.get_file_as_string(path))
 			return _check_edit_text(text, a)
 		"script.create", "scene.create":
 			var path := str(a.get("path", ""))
@@ -285,6 +285,14 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 			if cur != null and typeof(cur) != typeof(d["value"]) and not (typeof(cur) in numeric and typeof(d["value"]) in numeric):
 				return ex._err("INVALID_ARGUMENT", "%s 的类型是 %s，给的是 %s" % [name, type_string(typeof(cur)), type_string(typeof(d["value"]))])
 	return {"ok": true}
+
+
+## A file's text as the script editor holds it once opened: the CodeEdit drops "\r", so a script saved with
+## Windows line endings (CRLF) is read, hashed and matched with "\n" - otherwise the model's old_text (copied
+## without the invisible "\r") never matches, and the hash would not match the buffer the edit is applied to.
+## Found in the M6 models CI: a CRLF script made every script.edit fail.
+static func as_edited(disk_text: String) -> String:
+	return disk_text.replace("\r\n", "\n")
 
 
 func _check_edit_text(text: String, a: Dictionary) -> Dictionary:

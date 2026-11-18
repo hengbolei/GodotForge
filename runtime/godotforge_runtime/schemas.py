@@ -56,9 +56,49 @@ def errors(rel_path: str, instance) -> list[str]:
     """Human-readable validation errors (empty list = valid)."""
     out = []
     for e in sorted(validator(rel_path).iter_errors(instance), key=lambda e: list(e.path)):
-        where = "/".join(str(p) for p in e.path) or "(root)"
-        out.append(f"{where}: {e.message}")
-    return out
+        for where, message in _explain(e):
+            out.append(f"{where}: {message}")
+    return list(dict.fromkeys(out))
+
+
+def _where(e) -> str:
+    return "/".join(str(p) for p in e.absolute_path) or "(root)"
+
+
+def _discriminator_miss(c) -> bool:
+    """A branch rejected only because its tag field (a const / enum such as "do": "press") does not match."""
+    return c.validator in ("const", "enum") and len(c.relative_path) == 1
+
+
+def _explain(e) -> list[tuple[str, str]]:
+    """A oneOf / anyOf failure says only "not valid under any of the given schemas" - no hint at what is wrong.
+    Report the errors of the branch the value was meant for (its tag matches, e.g. the "assert" step), or the
+    tag values that are allowed. Found in the M6 models CI: a model proposed a plan 23 times with the same
+    mistake in a test step and could not tell what it was."""
+    if e.validator not in ("oneOf", "anyOf") or not e.context:
+        return [(_where(e), e.message)]
+    branches: dict = {}
+    for c in e.context:
+        branches.setdefault(c.relative_schema_path[0], []).append(c)
+    # the tag is the field most branches reject ("do"); a wrong value elsewhere ("op") is an ordinary error
+    misses: dict[str, int] = {}
+    for errs in branches.values():
+        for k in {str(c.relative_path[0]) for c in errs if _discriminator_miss(c)}:
+            misses[k] = misses.get(k, 0) + 1
+    if not misses:
+        return [(_where(e), e.message)]
+    tag = max(misses, key=misses.get)
+    rejects = lambda c: _discriminator_miss(c) and str(c.relative_path[0]) == tag
+    meant = [errs for _, errs in sorted(branches.items()) if not any(rejects(c) for c in errs)]
+    if len(meant) == 1:
+        return [x for c in meant[0] for x in _explain(c)]
+    if meant:
+        return [(_where(e), e.message)]
+    allowed = [v for errs in branches.values() for c in errs if rejects(c)
+               for v in ([c.validator_value] if c.validator == "const" else c.validator_value)]
+    actual = e.instance.get(tag) if isinstance(e.instance, dict) else None
+    return [(_where(e), f"{tag} 只能是 {' / '.join(dict.fromkeys(json.dumps(v, ensure_ascii=False) for v in allowed))} 之一"
+             f"（实际 {json.dumps(actual, ensure_ascii=False)}）")]
 
 
 def tool_args_errors(tool: str, args) -> list[str]:

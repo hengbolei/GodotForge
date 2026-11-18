@@ -63,7 +63,9 @@ async def main(a) -> dict:
         t1 = time.time()
         await ed.request("policy.update", {"origin": UI, "egress": {"mode": "confirm"}})
         await ed.request("egress.grant", {"provider_id": "deepseek", "origin": UI})
-        sid = (await ed.start_task("只回答两个字母：OK", mode="ask"))["result"]["session_id"]
+        # a sentence, not "OK": a one-token answer can open and close its connection between two samples of
+        # the operating-system monitor (100 ms apart, each sample itself slow) - seen once in the M6 models CI
+        sid = (await ed.start_task("用三句话介绍 Godot 引擎，不要调用任何工具。", mode="ask"))["result"]["session_id"]
         state = await done(sid)
         check("control: one question answered by DeepSeek", state == "completed", state)
         cost = [e for e in ed.events if e["session_id"] == sid and e["type"] == "budget"]

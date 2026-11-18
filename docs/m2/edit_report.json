@@ -262,7 +262,7 @@
                 },
                 "file_ops": [
                   {
-                    "after_sha256": "a737f69e31245c663c2c6e681c5a79fa46dd489c58e510837f575d0884bfeb11",
+                    "after_sha256": "598028a0dd8c0fdef57f0251eeb73acf79574b93e18c73aacc916cc2c08ec997",
                     "before_sha256": null,
                     "op": "create",
                     "path": "res://scenes/m4_fresh.tscn"
@@ -270,7 +270,7 @@
                 ],
                 "new_epoch": 21,
                 "path": "res://scenes/m4_fresh.tscn",
-                "sha256": "a737f69e31245c663c2c6e681c5a79fa46dd489c58e510837f575d0884bfeb11"
+                "sha256": "598028a0dd8c0fdef57f0251eeb73acf79574b93e18c73aacc916cc2c08ec997"
               },
               "tool": "scene.create"
             },
@@ -293,7 +293,7 @@
           "undo": {
             "file_ops": [
               {
-                "after_sha256": "a737f69e31245c663c2c6e681c5a79fa46dd489c58e510837f575d0884bfeb11",
+                "after_sha256": "598028a0dd8c0fdef57f0251eeb73acf79574b93e18c73aacc916cc2c08ec997",
                 "before_sha256": null,
                 "op": "create",
                 "path": "res://scenes/m4_fresh.tscn"
@@ -316,7 +316,7 @@
       "detail": {
         "ok": true,
         "result": {
-          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_tk164\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=2042235207]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1610174295]\nscript = ExtResource(\"1_tk164\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1409324922]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
+          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_0x76t\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=1955533815]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1077892648]\nscript = ExtResource(\"1_0x76t\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1407090828]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
           "results": [
             {
               "result": {
@@ -363,7 +363,7 @@
               "tool": "node.set_property"
             }
           ],
-          "sha256": "ce228429ff0d9d5325ac072cca4c8245eb8cd74c79e1cfaf9f3246c9bf1d4c6a"
+          "sha256": "19a687799825af96ed94d2b1963a7c42ead2d83fa894c7af1ca4ec00b9902bd7"
         }
       },
       "name": "candidate.scene changes the scene text: new node and property, the original child and its script kept",
@@ -395,7 +395,7 @@
         {
           "ok": true,
           "result": {
-            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1835609768]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=1398012180]\nlayout_mode = 0\n",
+            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=193690192]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=885355991]\nlayout_mode = 0\n",
             "results": [
               {
                 "result": {
@@ -407,7 +407,7 @@
                   },
                   "file_ops": [],
                   "path": "res://scenes/m4_new.tscn",
-                  "sha256": "6b5093f0ebd41608aaca4f355f397daa677f9661a98c5cc66157816118a0dddb"
+                  "sha256": "c49f934a856e7a8e746e2d12b045e08650952488441b5a6766e72320bacb5cda"
                 },
                 "tool": "scene.create"
               },
@@ -424,7 +424,7 @@
                 "tool": "node.add"
               }
             ],
-            "sha256": "6b5093f0ebd41608aaca4f355f397daa677f9661a98c5cc66157816118a0dddb"
+            "sha256": "c49f934a856e7a8e746e2d12b045e08650952488441b5a6766e72320bacb5cda"
           }
         }
       ],
@@ -501,9 +501,28 @@
       ],
       "name": "refused: scripts, scenes, non-resources, a resource of the wrong class, nested new resources",
       "ok": true
+    },
+    {
+      "detail": {
+        "from_buffer": false,
+        "from_line": 1,
+        "line_count": 3,
+        "path": "res://scripts/m6_crlf.gd",
+        "sha256": "418f08bd20e1c8bef24fb8583edc5cc07336a4605747f0853016156aa4b19dc8",
+        "text": "1\textends Node\n2\t\n3\tvar speed := 200.0",
+        "to_line": 3,
+        "truncated": false
+      },
+      "name": "script.read of a CRLF script: no \\r, hashed as the editor holds it",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "script.edit with \\n old_text applies to the CRLF script",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-18T04:33:50",
+  "generated_at": "2026-11-18T05:10:21",
   "ok": true
 }

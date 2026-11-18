@@ -21,7 +21,7 @@ $ed = Start-Process -FilePath $godot -ArgumentList $edArgs -PassThru `
     -RedirectStandardOutput (Join-Path $work "edit_stdout.log") -RedirectStandardError (Join-Path $work "edit_stderr.log")
 $null = $ed.Handle
 if (-not $ed.WaitForExit(120000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }
-foreach ($f in "scenes\m2_undo.tscn", "scripts\m2_undo_probe.gd", "scenes\m4_other.tscn", "scenes\m4_other2.tscn", "scenes\m4_fresh.tscn", "scenes\m4_batch.tscn", "scripts\m4_evil.gd") { Remove-Item (Join-Path $root "editor\$f*") -ErrorAction SilentlyContinue }
+foreach ($f in "scenes\m2_undo.tscn", "scripts\m2_undo_probe.gd", "scenes\m4_other.tscn", "scenes\m4_other2.tscn", "scenes\m4_fresh.tscn", "scenes\m4_batch.tscn", "scripts\m4_evil.gd", "scripts\m6_crlf.gd") { Remove-Item (Join-Path $root "editor\$f*") -ErrorAction SilentlyContinue }
 # the path-policy check's junction (removes the link only, never what it points to)
 $link = Join-Path $root "editor\m4_link"
 if (Test-Path $link) { cmd /c rmdir "$link" | Out-Null }

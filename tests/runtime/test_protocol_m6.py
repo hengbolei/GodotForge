@@ -94,3 +94,30 @@ def test_game_state_reaches_the_runtime(tmp_path, monkeypatch):
     _, lines = test_sessions.run(tmp_path, [], body)
     sent = [l["msg"]["params"] for l in lines if l["dir"] == "in" and l["msg"].get("method") == "game.state"]
     assert [s["state"] for s in sent] == ["running", "stopped"]
+
+
+# ---- M6 step 8 (models CI): a test step with a mistake says what the mistake is ---------------------------
+def _plan_with(step: dict) -> dict:
+    return {"summary": "s", "acceptance": ["a"], "steps": [{"title": "t", "files": ["res://player.gd"]}],
+            "tests": [{"test_id": "test-x", "title": "x", "scene": "res://player.tscn", "steps": [step]}]}
+
+
+def test_a_wrong_test_step_names_its_mistake_not_any_of_the_given_schemas():
+    """A model proposed a plan 23 times with the same mistake in a test step: the only message was "... is not
+    valid under any of the given schemas". The errors of the step kind it meant are reported instead."""
+    cases = {
+        "press with an action": ({"do": "press", "action": "dash", "frames": 3}, ["'action' was unexpected", "'keys' is a required property"]),
+        "wait in seconds": ({"do": "wait", "seconds": 0.2}, ["'seconds' was unexpected", "'frames' is a required property"]),
+        "a wrong op": ({"do": "assert", "id": "a", "label": "l", "node": ".", "property": "velocity", "op": "gte", "expect": 1},
+                       ["steps/0/op: 'gte' is not one of"]),
+        "no label": ({"do": "assert", "id": "a", "node": ".", "property": "velocity", "op": "eq", "expect": 1},
+                     ["'label' is a required property"]),
+        "an unknown kind": ({"do": "click", "frames": 1}, ['do 只能是 "wait" / "press" / "record" / "assert" 之一（实际 "click"）']),
+    }
+    for name, (step, wanted) in cases.items():
+        errs = schemas.tool_args_errors("plan.propose", _plan_with(step))
+        text = "\n".join(errs)
+        assert errs and "not valid under any of the given schemas" not in text, (name, errs)
+        for w in wanted:
+            assert w in text, (name, errs)
+    assert schemas.tool_args_errors("plan.propose", _plan_with({"do": "wait", "frames": 2})) == []

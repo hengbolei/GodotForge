@@ -71,7 +71,7 @@
       "ok": true
     },
     {
-      "detail": "✖ 验证失败\n✔ L1 结构   ✔ L2 引擎   ✔ L3 运行   ✖ L4 功能\n✖ 半秒移动 speed × 0.5：position.x 相对 p0 的变化：实际 50.0，期望 ≈ 100 ± 10.0%\n验证失败（L1 passed，L2 passed，L3 passed，L4 failed）；未通过的断言：半秒移动 speed × 0.5\n验证\n取消验证",
+      "detail": "✖ 验证失败\n✔ L1 结构   ✔ L2 引擎   ✔ L3 运行   ✖ L4 功能\n✖ 半秒移动 speed × 0.5：position.x 相对 p0 的变化：实际 50.0，期望 ≈ 100 ± 10.0%（断言在第 33 帧；测试过程中相对 p0 的变化最小 0（第 1 帧），最大 50.0（第 33 帧））\n验证失败（L1 passed，L2 passed，L3 passed，L4 failed）；未通过的断言：半秒移动 speed × 0.5\n验证\n取消验证",
       "name": "L4 failed: the card names the failed assertion; functional validation was done",
       "ok": true
     },
@@ -106,7 +106,7 @@
       "ok": true
     },
     {
-      "detail": "⏳ 验证中 · L1：准备验证副本\n验证\n取消验证",
+      "detail": "⏳ 验证中 · 正在开始验证…\n验证\n取消验证",
       "name": "a developer run starts at once (the click is the authorization); 取消验证 offered",
       "ok": true
     },
@@ -130,6 +130,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-18T04:34:28",
+  "generated_at": "2026-11-18T05:11:07",
   "ok": true
 }

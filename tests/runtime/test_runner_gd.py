@@ -103,6 +103,28 @@ def test_s06_wrong_implementations_fail_the_right_assertions(tmp_path, name, bod
     assert {a["id"] for a in t["assertions"] if a["status"] == "failed"} == failing, (name, t["assertions"])
 
 
+def test_a_failed_assertion_says_what_the_value_did_during_the_test(tmp_path):
+    """M6 step 8 (models CI): a jump test asserted after the player had landed; the message only said "actual
+    -0.03", and the model concluded the key never reached the game. Now the message carries the range the value
+    had (and when), next to the frame the assertion read it."""
+    test = {"test_id": "test-late", "title": "断言太晚", "scene": "res://scenes/player.tscn", "physics_fps": 60,
+            "timeout_s": 20, "steps": [
+                {"do": "wait", "frames": 5},
+                {"do": "record", "name": "p0", "node": ".", "property": "position"},
+                {"do": "press", "keys": ["D"], "frames": 10},
+                {"do": "wait", "frames": 20},
+                {"do": "assert", "id": "still_moving", "label": "还在移动", "node": ".", "property": "velocity",
+                 "component": "x", "op": "gt", "expect": 0},
+                {"do": "assert", "id": "went_left", "label": "向左", "node": ".", "property": "position",
+                 "component": "x", "minus": "p0", "op": "lt", "expect": 0}]}
+    report, _, _ = run(tmp_path, [test])
+    a = by_id(report["tests"][0])
+    late, left = a["still_moving"], a["went_left"]
+    assert late["status"] == "failed" and left["status"] == "failed", report["tests"][0]
+    assert "断言在第 36 帧" in late["message"] and "最大 300" in late["message"], late["message"]
+    assert "相对 p0 的变化最小 0" in left["message"] and "最大 50" in left["message"], left["message"]
+
+
 def test_the_project_inputmap_is_what_is_tested(tmp_path):
     """Keys go through the real InputMap: rebinding move_right to the arrow key makes the D test fail, even though
     the movement code is unchanged."""

@@ -327,6 +327,32 @@ func _unsaved(ex) -> void:
 		ce.tag_saved_version()
 
 
+## M6 step 8 (found in the models CI): a script saved with Windows line endings is read and edited as the script
+## editor holds it - "\n", the hash of that text - so an old_text copied from script.read matches.
+const CRLF_SCRIPT := "res://scripts/m6_crlf.gd"
+
+
+func _crlf(ex) -> void:
+	var f := FileAccess.open(CRLF_SCRIPT, FileAccess.WRITE)
+	f.store_string("extends Node\r\n\r\nvar speed := 200.0\r\n")
+	f.close()
+	var lf := "extends Node\n\nvar speed := 200.0\n"
+	var read: Dictionary = ex._script_read({"path": CRLF_SCRIPT})
+	var res: Dictionary = read.get("result", {})
+	_check("script.read of a CRLF script: no \\r, hashed as the editor holds it",
+		read.get("ok", false) and not str(res.get("text", "")).contains("\r") and res.get("sha256") == lf.sha256_text(), res)
+	var r: Dictionary = await ex.apply_group({"group_id": "grp-crlf-1", "step_id": "step-crlf-1", "undo_label": "AI: 改速度",
+		"operations": [{"request_id": "r-crlf", "tool": "script.edit", "arguments": {"path": CRLF_SCRIPT,
+			"old_text": "var speed := 200.0\n", "new_text": "var speed := 300.0\n", "expected_sha256": lf.sha256_text()}}]})
+	var ce: CodeEdit = ex.editing._open_code_edit(CRLF_SCRIPT)
+	_check("script.edit with \\n old_text applies to the CRLF script", r.get("ok", false) and ce != null
+		and ce.text.contains("var speed := 300.0"), r.get("message"))
+	if ce != null:
+		while ce.has_undo():
+			ce.undo()
+		ce.tag_saved_version()
+
+
 ## M5 step 8 (found in the live S-06): an array of points, and a new embedded resource such as a collision shape,
 ## through one change group; one Undo removes them. Code-carrying resources and mismatched classes are refused.
 func _typed_values(ex) -> void:
@@ -432,6 +458,7 @@ func run() -> Dictionary:
 	await _batch(ex)
 	await _unsaved(ex)
 	await _typed_values(ex)
+	await _crlf(ex)
 
 	var all_ok := true
 	for c in checks:

@@ -203,7 +203,7 @@ func _script_read(args: Dictionary) -> Dictionary:
 	if not from_buffer:
 		if not FileAccess.file_exists(path):
 			return _err("INVALID_ARGUMENT", "file not found: %s" % path)
-		text = FileAccess.get_file_as_string(path)
+		text = Editing.as_edited(FileAccess.get_file_as_string(path))
 	var lines: PackedStringArray = text.split("\n")
 	if text.ends_with("\n"):
 		lines.resize(lines.size() - 1)

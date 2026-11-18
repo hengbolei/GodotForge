@@ -92,6 +92,8 @@ var _si := 0                  # current step
 var _left := 0                # ticks left in the current timed step (-1: not started)
 var _held: Array = []         # keycodes held by the current press step
 var _recorded := {}
+var _watch := {}              # numeric values the test asserts on: their range over the test, for failure messages
+var _frame := 0               # ticks the current test's scene has processed
 var _result := {}
 var _errors_at := 0
 var _started_ms := 0
@@ -162,6 +164,8 @@ func _finalize() -> void:
 func _begin_test(t) -> void:
 	_release_all()
 	_recorded = {}
+	_watch = {}
+	_frame = 0
 	_steps = []
 	_si = 0
 	_left = -1
@@ -205,6 +209,7 @@ func _instantiate() -> void:
 
 
 func _run_steps() -> void:
+	_observe()
 	while _si < _steps.size():
 		var s = _steps[_si]
 		var kind := str(s.get("do", "")) if typeof(s) == TYPE_DICTIONARY else ""
@@ -386,10 +391,52 @@ func _assert(s: Dictionary) -> void:
 	if not ok:
 		a["status"] = "failed"
 		var np := str(s.get("node", "."))
-		a["message"] = "%s%s%s%s：实际 %s，期望 %s" % ["" if np in ["", "."] else np + ".", str(s.get("property", "")),
+		a["message"] = "%s%s%s%s：实际 %s，期望 %s%s" % ["" if np in ["", "."] else np + ".", str(s.get("property", "")),
 			("." + str(s["component"])) if s.has("component") else "", (" 相对 " + str(s["minus"]) + " 的变化") if s.has("minus") else "",
-			str(a["actual"]), a["expected"]]
+			str(a["actual"]), a["expected"], _range_note(s) if numeric else ""]
 	_result["assertions"].append(a)
+
+
+## Every tick of the steps phase, before the driver acts: the numeric values the test asserts on are read, and
+## their lowest and highest value (with the frame) kept. Only used to explain a failed assertion: "the value was
+## -112 at frame 31, the assertion read it at frame 58" tells a test asserting too late from a feature that
+## never worked (found in the M6 models CI: a jump test read the height after the player had landed, and the
+## model concluded the key press never reached the game).
+func _observe() -> void:
+	_frame += 1
+	if _frame == 1:
+		for s in _steps:
+			if typeof(s) == TYPE_DICTIONARY and s.get("do") == "assert" and s.has("property"):
+				_watch[_watch_key(s)] = {"ref": s, "min": null, "max": null, "min_frame": 0, "max_frame": 0}
+	for w in _watch.values():
+		var v = _component(_read(w["ref"]), str(w["ref"].get("component", "")))
+		if not typeof(v) in [TYPE_INT, TYPE_FLOAT]:
+			continue
+		if w["min"] == null or v < w["min"]:
+			w["min"] = v
+			w["min_frame"] = _frame
+		if w["max"] == null or v > w["max"]:
+			w["max"] = v
+			w["max_frame"] = _frame
+
+
+func _watch_key(s: Dictionary) -> String:
+	return "%s|%s|%s" % [str(s.get("node", ".")), str(s.get("property", "")), str(s.get("component", ""))]
+
+
+func _range_note(s: Dictionary) -> String:
+	var w = _watch.get(_watch_key(s))
+	if w == null or w["min"] == null:
+		return ""
+	var base := 0.0
+	if s.has("minus"):
+		var rec = _component(_recorded.get(str(s["minus"])), str(s.get("component", "")))
+		if not typeof(rec) in [TYPE_INT, TYPE_FLOAT]:
+			return ""
+		base = float(rec)
+	return "（断言在第 %d 帧；测试过程中%s最小 %s（第 %d 帧），最大 %s（第 %d 帧））" % [_frame,
+		"相对 %s 的变化" % str(s["minus"]) if s.has("minus") else "这个值", str(_json(float(w["min"]) - base)),
+		w["min_frame"], str(_json(float(w["max"]) - base)), w["max_frame"]]
 
 
 func _actual(s: Dictionary, raw: Variant) -> Variant:
