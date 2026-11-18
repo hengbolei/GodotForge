@@ -262,7 +262,7 @@
                 },
                 "file_ops": [
                   {
-                    "after_sha256": "d29386dc03440086b17c1768942c12b29df0078ddaa8dc0981c981875a76360b",
+                    "after_sha256": "a737f69e31245c663c2c6e681c5a79fa46dd489c58e510837f575d0884bfeb11",
                     "before_sha256": null,
                     "op": "create",
                     "path": "res://scenes/m4_fresh.tscn"
@@ -270,7 +270,7 @@
                 ],
                 "new_epoch": 21,
                 "path": "res://scenes/m4_fresh.tscn",
-                "sha256": "d29386dc03440086b17c1768942c12b29df0078ddaa8dc0981c981875a76360b"
+                "sha256": "a737f69e31245c663c2c6e681c5a79fa46dd489c58e510837f575d0884bfeb11"
               },
               "tool": "scene.create"
             },
@@ -293,7 +293,7 @@
           "undo": {
             "file_ops": [
               {
-                "after_sha256": "d29386dc03440086b17c1768942c12b29df0078ddaa8dc0981c981875a76360b",
+                "after_sha256": "a737f69e31245c663c2c6e681c5a79fa46dd489c58e510837f575d0884bfeb11",
                 "before_sha256": null,
                 "op": "create",
                 "path": "res://scenes/m4_fresh.tscn"
@@ -316,7 +316,7 @@
       "detail": {
         "ok": true,
         "result": {
-          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_43s1n\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=1715290148]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1888060247]\nscript = ExtResource(\"1_43s1n\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=103876760]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
+          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_tk164\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=2042235207]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1610174295]\nscript = ExtResource(\"1_tk164\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1409324922]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
           "results": [
             {
               "result": {
@@ -363,7 +363,7 @@
               "tool": "node.set_property"
             }
           ],
-          "sha256": "de9a8f12d7e7f85af37d479d94cd76c81d1f88fd0c2b607f606c906a418a5f6a"
+          "sha256": "ce228429ff0d9d5325ac072cca4c8245eb8cd74c79e1cfaf9f3246c9bf1d4c6a"
         }
       },
       "name": "candidate.scene changes the scene text: new node and property, the original child and its script kept",
@@ -395,7 +395,7 @@
         {
           "ok": true,
           "result": {
-            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1213688234]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=8977997]\nlayout_mode = 0\n",
+            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1835609768]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=1398012180]\nlayout_mode = 0\n",
             "results": [
               {
                 "result": {
@@ -407,7 +407,7 @@
                   },
                   "file_ops": [],
                   "path": "res://scenes/m4_new.tscn",
-                  "sha256": "2e87aff20734e510d4cb78eb8a0210e3fd0c277c91cbafb06117741a5d847bbe"
+                  "sha256": "6b5093f0ebd41608aaca4f355f397daa677f9661a98c5cc66157816118a0dddb"
                 },
                 "tool": "scene.create"
               },
@@ -424,7 +424,7 @@
                 "tool": "node.add"
               }
             ],
-            "sha256": "2e87aff20734e510d4cb78eb8a0210e3fd0c277c91cbafb06117741a5d847bbe"
+            "sha256": "6b5093f0ebd41608aaca4f355f397daa677f9661a98c5cc66157816118a0dddb"
           }
         }
       ],
@@ -504,6 +504,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-17T12:02:55",
+  "generated_at": "2026-11-18T04:33:50",
   "ok": true
 }

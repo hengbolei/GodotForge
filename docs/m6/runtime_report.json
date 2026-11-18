@@ -47,7 +47,7 @@
           "message": "游戏在运行，但没有 GodotForge 探针（开发者没有安装），runtime.* 工具无法使用",
           "new_epoch": 0,
           "probe": false,
-          "run_id": "run-4248337",
+          "run_id": "run-2491996",
           "scene": "res://m6_runtime/mover.tscn",
           "state": "running"
         }
@@ -59,7 +59,7 @@
       "detail": [
         {
           "probe": "absent",
-          "run_id": "run-4248337",
+          "run_id": "run-2491996",
           "scene": "",
           "session_id": "sess-m6",
           "started_by": "ai",
@@ -82,7 +82,7 @@
     {
       "detail": {
         "probe": "absent",
-        "run_id": "run-4248337",
+        "run_id": "run-2491996",
         "scene": "",
         "session_id": "sess-m6",
         "started_by": "ai",
@@ -98,7 +98,7 @@
         "result": {
           "new_epoch": 0,
           "probe": true,
-          "run_id": "run-4421874",
+          "run_id": "run-2577341",
           "scene": "res://m6_runtime/mover.tscn",
           "state": "running"
         }
@@ -109,7 +109,7 @@
     {
       "detail": {
         "probe": "connected",
-        "run_id": "run-4421874",
+        "run_id": "run-2577341",
         "scene": "res://m6_runtime/mover.tscn",
         "session_id": "sess-m6",
         "started_by": "ai",
@@ -120,7 +120,7 @@
       "ok": true
     },
     {
-      "detail": "游戏已经在运行（run-4421874，AI 启动）：直接用 runtime.* 观察",
+      "detail": "游戏已经在运行（run-2577341，AI 启动）：直接用 runtime.* 观察",
       "name": "a second game.run while one runs is refused",
       "ok": true
     },
@@ -165,7 +165,7 @@
             "script": "res://m6_runtime/mover.gd",
             "type": "Node2D"
           },
-          "run_id": "run-4421874"
+          "run_id": "run-2577341"
         }
       },
       "name": "runtime.inspect through the real debugger channel: speed 200",
@@ -181,7 +181,7 @@
         "frames": 18,
         "hz": 30.0,
         "new_epoch": 0,
-        "run_id": "run-4421874",
+        "run_id": "run-2577341",
         "seconds": 0.3,
         "series": [
           {
@@ -227,7 +227,7 @@
             "value": 200.0
           },
           "property": "speed",
-          "run_id": "run-4421874",
+          "run_id": "run-2577341",
           "temp_id": "temp-1"
         }
       },
@@ -244,7 +244,7 @@
         "ok": true,
         "result": {
           "children": [],
-          "frame": 98,
+          "frame": 96,
           "new_epoch": 0,
           "node": {
             "path": ".",
@@ -257,7 +257,7 @@
             "script": "res://m6_runtime/mover.gd",
             "type": "Node2D"
           },
-          "run_id": "run-4421874"
+          "run_id": "run-2577341"
         }
       },
       "name": "runtime.revert_temp: back to 200",
@@ -280,7 +280,7 @@
     {
       "detail": {
         "probe": "connected",
-        "run_id": "run-6378545",
+        "run_id": "run-4386373",
         "scene": "res://m6_runtime/mover.tscn",
         "started_by": "developer",
         "state": "running",
@@ -294,7 +294,7 @@
         "ok": true,
         "result": {
           "children": [],
-          "frame": 4,
+          "frame": 3,
           "new_epoch": 0,
           "node": {
             "path": ".",
@@ -307,7 +307,7 @@
             "script": "res://m6_runtime/mover.gd",
             "type": "Node2D"
           },
-          "run_id": "run-6378545"
+          "run_id": "run-4386373"
         }
       },
       "name": "the AI can read the developer's run",
@@ -335,7 +335,7 @@
     {
       "detail": {
         "charts": 2,
-        "title": "AI 按键并采样 · 20:04:16"
+        "title": "AI 按键并采样 · 12:34:34"
       },
       "name": "panel: the AI's sampling is drawn, one chart per property",
       "ok": true
@@ -370,12 +370,12 @@
       "ok": true
     },
     {
-      "detail": "没有正在运行的游戏\nAI 按键并采样 · 20:04:16\nspeed：200.0 → 400.0（已撤销）\nspeed：200.0 → 350.0（已写回）\n把 res://m6_runtime/mover.tscn 中 . 的 speed 从 200.0 改为 350.0？\n这是一次普通的编辑器修改，可以用 Ctrl+Z 撤销；保存场景后才写入文件。\n截图\n撤销\n保留（写回场景）\n撤销\n保留（",
+      "detail": "没有正在运行的游戏\nAI 按键并采样 · 12:34:34\nspeed：200.0 → 400.0（已撤销）\nspeed：200.0 → 350.0（已写回）\n把 res://m6_runtime/mover.tscn 中 . 的 speed 从 200.0 改为 350.0？\n这是一次普通的编辑器修改，可以用 Ctrl+Z 撤销；保存场景后才写入文件。\n截图\n撤销\n保留（写回场景）\n撤销\n保留（",
       "name": "the run ended: the panel says so; the temporary change in effect is marked ended",
       "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-17T12:04:17",
+  "generated_at": "2026-11-18T04:34:34",
   "ok": true
 }

@@ -72,6 +72,9 @@ func _enter_tree() -> void:
 
 	_probe_export = ProbeControl.Exclude.new()
 	add_export_plugin(_probe_export)
+	var fixed: Array = ProbeControl.ensure_export_exclusion()
+	if not fixed.is_empty():
+		print("GodotForge: export presets now exclude addons/godotforge/: ", fixed)
 	bridge = DebuggerBridge.new(self)
 	add_debugger_plugin(bridge)
 	executor.game = GameTools.new(executor, bridge)
