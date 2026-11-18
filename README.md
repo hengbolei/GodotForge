@@ -1,6 +1,6 @@
 # GodotForge AI Engine 设计交付包
 
-版本：DESIGN v0.3.0 · ROADMAP v0.2.11 · 日期：2026-11-18
+版本：DESIGN v0.4.0 · ROADMAP v0.2.11 · 日期：2026-11-18
 
 GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型无关（云端 API 与本地模型均可），在开发过程中随时提供帮助，并在关键点询问开发者，而不是自作主张生成整个游戏。
 

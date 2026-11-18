@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.1.0 |
-| 编制日期 | 2026-11-11 |
-| 状态 | 待评审；拟定协议，未实现 |
+| 文档版本 | v0.2.0 |
+| 编制日期 | 2026-11-11；最近修订 2026-11-18 |
+| 状态 | 已实现至协议 2.10.0（M6）；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
@@ -365,9 +365,23 @@ Runtime：策略 CP-EXEC → 本会话已授权？否 → exec.request（卡片�
 - 删除或改变字段含义：提升主版本。
 - Alpha（M8）之后，同一主版本内不得有破坏性变更；1.0（M10）冻结 `schemas/v2`。
 
+版本记录（注册表 `protocol_version`；开发期间带里程碑后缀，如 `2.10.0-m6`）：
+
+| 版本 | 里程碑 | 新增 |
+|---|---|---|
+| 2.0.0 | M0 | 握手、`tool.invoke`、上下文、事件流的子集；6 个方法、9 个工具 |
+| 2.1.0 ~ 2.3.0 | M1 | 运行时骨架与生命周期、按编辑器实例的发现文件、问答模式、最低外发控制 |
+| 2.4.0 / 2.5.0 | M2 | 建议模式：修改组 `edit.apply` / `edit.undo`（5.4）、修改类工具、步骤消息、`blob.get`；`lsp.diagnostics` 与应用后验证 |
+| 2.6.0 / 2.7.0 | M3 | 执行模式：计划、提问与等待（5.5）、自主度；开发者修改检测（S-04）、`input.configure` / `project_setting.set` |
+| 2.8.0 | M4 | 批量事务（5.6）、编辑器协调 `fs.status` / `fs.refresh`、外发脱敏与查看、预算、错误码定稿 |
+| 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
+| 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
+
 ## 10. 合同测试与 mock 对端
 
 > **M0 现状（2026-11-12）：** `schemas/v2/` 已包含 M0 子集（6 个方法、9 个工具、注册表 `registry.json`）。合同测试 `tests/contract/test_contract.py` 已覆盖：Schema 自检、注册表一致性、29 个夹具用例、Runtime 工具清单与 GDScript 执行器是否与注册表一致，以及**录制的真实流量**逐条校验（`tests/contract/recordings/`，由 `GODOTFORGE_RECORD` 开启，token 与本地路径已脱敏），另有 5 个故意破坏流量的变异测试，用来证明检查器确实有效。Mock Runtime / Mock Editor 尚未实现（I1-2）。
+>
+> **M6 现状（2026-11-18）：** 协议 2.10.0。Mock Editor（`tests/support/mock_editor.py`）与 Mock LSP 在 M1 起实现，Runtime 的集成测试对它们运行；Godot 侧不另建 Mock Runtime，而是在真实编辑器中对真实 Runtime 运行（Fake Provider 代替模型）。合同测试除夹具外，逐条校验 CI 中每次新录制的双方真实流量（编辑器套件、真实模型实测），并检查 GDScript 执行器处理的工具与注册表一致。
 
 为了让两侧并行开发，协议轨道（I 轨道）同时交付：
 

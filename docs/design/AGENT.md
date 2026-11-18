@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.1.0 |
-| 编制日期 | 2026-11-11 |
-| 状态 | 待评审；目标设计，未实现 |
+| 文档版本 | v0.2.0 |
+| 编制日期 | 2026-11-11；最近修订 2026-11-18 |
+| 状态 | M0–M6 已实现（实际模块见第 2.1 节）；McpServer（M9）仍是目标设计 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [GODOT.md](GODOT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（A 轨道） |
 
@@ -19,7 +19,7 @@ Agent 侧是 GodotForge 的“大脑和闸门”，作为独立进程（Agent Ru
 | Provider 层：对接各家模型 | 运行游戏内探针 |
 | 语义层：依赖图、上下文选择 | |
 | 批量事务、文件操作账本、恢复 | |
-| 验证调度（headless Godot） | |
+| 验证调度（验证副本中的无头 Godot） | |
 | 持久化、审计、费用统计 | |
 
 ## 2. 进程结构
@@ -55,6 +55,24 @@ flowchart TB
 ```
 
 运行模型：单进程、异步事件循环；CPU 密集或阻塞操作（Hash、文件复制、进程管理）放到工作线程池。每个项目同一时间只允许一个活动执行会话（问答会话可以并存）。
+
+### 2.1 实现（截至 M6）
+
+Python 包 `runtime/godotforge_runtime/`（ADR-0002）：
+
+| 设计中的组件 | 实现 |
+|---|---|
+| IpcServer / ControlPlane / ContextStore | `ipc/server.py`（握手、会话、控制面方法、`game.state` 等通知）、`ipc/connection.py`（`EditorLink` 镜像编辑器状态、`invoke`）、`ipc/discovery.py`（每个编辑器实例一个发现文件） |
+| AgentLoop / PromptBuilder | `agent/loop.py`；执行模式的协作点（计划、提问、执行授权、修复门）在 `agent/collab.py`；建议模式的提案与修改组在 `agent/suggest.py` |
+| PolicyEngine | `policy/engine.py`（判定流水线）、`policy/config.py`（自主度三层合并与硬性规则）、`policy/paths.py`（路径策略） |
+| ToolGateway | `agent/gateway.py`；Runtime 执行的工具在 `agent/runtime_tools.py`；运行中的游戏的工具在 `agent/game.py`（M6） |
+| Provider 层 | `providers/`：`openai_compat.py`（DeepSeek、通义、llama.cpp / Ollama）、`anthropic.py`、`fake.py`（按脚本回放，用于确定性测试）、`profiles.py`（能力档案）、`registry.py` |
+| SemanticService / LspClient / ContextSelector | `storage/index.py`（IndexScanner 的清单与依赖）、`lsp.py` 与 `agent/verify.py`、`agent/context.py` |
+| TransactionService | `txn.py`（轨道 B：候选区、journal、提交与恢复） |
+| ValidationRunner | `validation.py`（M5） |
+| SessionStore / AuditLog / BudgetMeter | `storage/db.py`（每个工程一个 SQLite）、`audit_report.py`（A-11）、`budget.py` |
+| 外发与凭据 | `egress.py`（外发策略与脱敏，记录实际发送的内容）、`credentials.py`、`logs.py`（日志脱敏）、`blobs.py`（`blob_ref`） |
+| McpServer | 未实现（M9） |
 
 ## 3. AgentLoop
 
@@ -102,9 +120,9 @@ loop:
 |---|---|
 | 问答 | 只读工具 |
 | 建议 | 只读工具 + 编辑工具（全部以提案形式呈现，强制 ask） |
-| 执行 | 只读 + 编辑 + `plan.propose` + `ask_developer` + 运行 / 验证 + `batch.prepare` |
+| 执行 | 只读 + 编辑 + `plan.propose` + `ask_developer` + 运行 / 验证（`validate.run`、`game.*`、作用于游戏的 `runtime.*`） |
 
-模型看不到当前模式之外的工具；即使模型臆造出工具调用，ToolGateway 也会以 `POLICY_DENIED` 拒绝。
+观察运行中游戏的 `runtime.inspect` / `runtime.sample` / `runtime.capture` 属于只读工具，三种模式都有（M6）。批量轨道没有模型工具：Runtime 按修改范围自动选择（DESIGN 9.1）。模型看不到当前模式之外的工具；即使模型臆造出工具调用，ToolGateway 也会以 `POLICY_DENIED` 拒绝。
 
 ### 3.4 PromptBuilder
 
@@ -120,7 +138,7 @@ loop:
 
 | 顺序 | 检查 | 结果 |
 |---|---|---|
-| 1 | Schema 校验 | 不合法 → `INVALID_ARGUMENT` |
+| 1 | Schema 校验 | 不合法 → `INVALID_ARGUMENT`；错误信息要能让模型改正：`oneOf` / `anyOf` 报告模型想写的那一种（标记字段如 `do` 匹配的分支）的具体错误，标记本身写错时列出允许的值（M6） |
 | 2 | 模式允许 | 不在当前模式工具清单 → `POLICY_DENIED` |
 | 3 | 权限（Read / Edit / StageWrite / Execute） | 无权限 → `POLICY_DENIED` |
 | 4 | 路径策略 | 越界 / 排除目录 → `PATH_OUTSIDE_PROJECT` |
@@ -130,6 +148,8 @@ loop:
 | 8 | 预算 | 超限 → `BUDGET_EXCEEDED` |
 
 外发检查（CP-EGRESS）在 Provider 调用之前进行，不在工具流水线中。
+
+**实现补充**：执行授权（第 6 步）按会话授予，覆盖验证、编辑器内运行、注入输入与临时调参（M5 / M6）；验证失败后、开发者回答 CP-REPAIR 之前，修改类工具被拒绝（`POLICY_REQUIRES_APPROVAL`，M5）。`validate.run` 引用未确认的测试时在询问执行授权之前就被拒绝。
 
 ### 4.2 配置合并
 
@@ -164,7 +184,10 @@ Provider.count_tokens(messages) -> int
 |---|---|
 | AnthropicProvider | Anthropic Messages API |
 | OpenAICompatProvider | OpenAI 兼容接口：DeepSeek、通义、其他兼容服务，以及 llama.cpp / Ollama 的兼容端点 |
+| FakeProvider | 按脚本回放模型的回合，用于不调用真实模型的确定性测试（包括真实编辑器中的流程） |
 | （后续）其他原生 API | 按需求增加 |
+
+**图片（M6）**：模型得到的工具结果里永远没有图片数据；截图允许发送时（外发策略 `confirm`、模型档案支持图片），作为紧随工具结果的一条用户消息（文字 + 图片）附上，由适配器转换为各自的格式（OpenAI 兼容：`image_url` 的 data URL；Anthropic：base64 图片块）。
 
 ### 6.2 归一化
 
@@ -185,7 +208,7 @@ Provider.count_tokens(messages) -> int
 
 ### 6.4 其他要求
 
-- **凭据：** API Key 存储在操作系统凭据库（Windows 凭据管理器等），Runtime 运行时读取，不写入任何文件或日志。
+- **凭据：** API Key 存储在操作系统凭据库（Windows 凭据管理器等），Runtime 运行时读取，不写入任何文件或日志。实现（`credentials.py`）：先读环境变量，再读凭据管理器；日志在写出前统一脱敏（`logs.py`）。
 - **重试：** 网络错误、限流（429）、5xx 按指数退避重试；超过重试上限报告 `PROVIDER_ERROR`。
 - **不自动切换付费 Provider：** 主 Provider 失败时报告并让开发者选择，不静默改用其他付费服务。
 - **取消：** 取消时中断流式连接；不支持取消的服务，丢弃后续输出并记录。
@@ -213,8 +236,8 @@ Provider.count_tokens(messages) -> int
 
 生命周期、提交算法与恢复规则见 DESIGN 第 9.3–9.5 节。实现要点：
 
-- **候选区：** 项目是 Git 仓库时用 `git worktree add`（基于当前 HEAD，并把未提交的相关文件复制进去）；否则复制源文件到 `workspaces/<transaction_id>/`。不使用可写硬链接。
-- **候选区内的场景操作：** 调用 headless Godot 执行受信工具脚本（PERIPHERALS 第 4 节）。
+- **候选区：** 复制涉及的源文件到 Runtime 数据目录下的候选区，不依赖 Git（M4 决定；`git worktree` 以后按需要再加）。不使用可写硬链接。
+- **候选区内的场景操作：** 在**编辑器进程**中执行（M4 实测：无头 Godot 加载场景就会运行工程脚本，原设计的无头工具脚本等于未经授权运行项目代码）。
 - **原子替换（Windows）：** 同卷临时文件 + `ReplaceFileW` 或 `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`；具体选择与持久化语义在 M4 通过故障注入验证。
 - **journal：** 每个事务一个 JSONL 文件，记录 intent、每个文件的 before / after / applied Hash、进度；每条记录写入后刷盘。
 - **启动恢复：** Runtime 启动时扫描未完成的 journal；恢复完成前，相关项目只允许只读。
@@ -227,12 +250,20 @@ Provider.count_tokens(messages) -> int
 - 测试驱动器把断言结果写入报告文件；Runner 解析报告，结合退出码、完成标记与错误日志生成 `ValidationReport`。
 - 编辑器内运行（`game.run`）的验证由 Godot 侧执行，结果经探针回传，Runner 只负责汇总。
 
+**实现（M5，`validation.py`）**：
+- **验证副本**：工程按文件大小与修改时间增量同步到数据目录下的验证目录，编辑器中未保存的脚本与场景（`fs.unsaved`）以当前内容写入；不含版本库、编辑器状态与 GodotForge 自己的插件；测试驱动器只放在副本的 `res://godotforge_tests/`。开发者的工程不受影响。
+- **层级**：L1 结构在 Python 中检查（主场景、自动加载、引用的文件、脚本用到的输入动作）；L2 导入 + 测试驱动器的 `--check` 模式逐个加载并记录错误；L3 启动场景；L4 运行已确认的声明式测试计划。
+- **进程**：先以挂起状态创建、放进 Job Object 再恢复；整次验证共享一个 120 秒预算。
+- **采信**：只采信完整、带测试计划 Hash、输出中有同一 Hash 完成标记的报告（R-10）。
+- **编辑器内运行不用于验证**（与上面原设计的最后一条不同）：M6 的 `game.run` 与探针用于观察与调参，验证一律在验证副本中进行。
+
 ## 10. 存储、会话与审计
 
 - **SQLite 表：** `projects`、`sessions`、`steps`、`questions`、`plans`、`transactions`、`approvals`、`tool_executions`、`file_ops`、`test_runs`、`model_runs`、`events`、`usage`、`audit`。
 - **迁移：** schema 有独立版本号；迁移前备份数据库。
 - **会话持久化：** 每次状态变化落盘；Runtime 重启后，`WAITING_FOR_DEVELOPER` 的会话保持等待，`RUNNING_TOOL` 的会话先对账。
 - **审计：** 控制面请求、策略判定、工具调用与结果、外发记录、费用。不保存模型内部推理；token、密钥、个人路径脱敏。
+- **实现（M6）**：每个工程一个 SQLite（`storage/db.py`），表为 `sessions`、`events`（按序，用于断线续读）、`messages`（对话）、`steps`、`tool_requests`（幂等）、`records`（计划、提问、执行授权、批量事务、验证报告等按类型保存的记录）、`index_files` / `index_deps`（文件索引）、`meta`；上面列出的表是目标设计，实际合并为这几张。审计报告（`audit.report`，A-11）由已有记录生成，不为报告单独记录任何内容。
 
 ## 11. 语言选型考量（M0 决定）
 
@@ -246,6 +277,8 @@ Provider.count_tokens(messages) -> int
 
 建议：以开发速度优先时选 Python 或 TypeScript；如果 EditorHost 选 Rust 且团队熟悉 Rust，Runtime 也用 Rust 可以共享协议类型并简化分发。
 
+**结论（M0）**：Python 3.12（[ADR-0002](../adr/ADR-0002-runtime-python.md)）。协议类型不共享，由 `schemas/v2/` 与合同测试保证一致。
+
 ## 12. 测试
 
 | 层级 | 内容 |
@@ -257,3 +290,5 @@ Provider.count_tokens(messages) -> int
 | 模型评测 | 真实 Provider 在评测任务集上运行（里程碑或按需） |
 
 模型不稳定不能成为跳过策略、事务与故障注入测试的理由。
+
+实现：`tests/runtime/`（pytest；部分测试用锁定版本的真实 Godot，例如测试驱动器与导出检查）、`tests/contract/`（合同测试与录制流量）；`scripts/ci.ps1` 的 fast 层运行它们，`-Models` 运行真实模型评测与编辑器内实测。

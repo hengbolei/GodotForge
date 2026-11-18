@@ -4,9 +4,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.3.0 |
-| 编制日期 | 2026-11-12（Asia/Shanghai） |
-| 状态 | 待评审；M0 技术验证已完成，选型已确定。除 M0 原型外，其余内容仍是目标设计，未实现 |
+| 文档版本 | v0.4.0 |
+| 编制日期 | 2026-11-12（Asia/Shanghai）；最近修订 2026-11-18 |
+| 状态 | M0–M6 已实现（验收证据见 `docs/m0` ~ `docs/m6`；实现与原设计的差异汇总在第 2.4 节）；M7 起的内容仍是目标设计 |
 | 面向读者 | 项目负责人、Godot / GDExtension 开发者、Agent Runtime 开发者、测试与安全评审人员 |
 | 产品形态 | 嵌入 Godot 编辑器的协作式 AI 开发助手 |
 | 基础路线 | Godot 4.x → EditorPlugin + GDExtension → 协作式 Agent → 编辑器深度融合 → 按需引擎增强 |
@@ -14,10 +14,10 @@
 | 优先平台 | Windows；后续 Linux / macOS |
 | 关联文档 | [ROADMAP.md](ROADMAP.md)（里程碑与四轨道路线） |
 | 分册 | [GODOT.md](design/GODOT.md)（Godot 侧）· [AGENT.md](design/AGENT.md)（Agent 侧）· [PROTOCOL.md](design/PROTOCOL.md)（接口协议）· [PERIPHERALS.md](design/PERIPHERALS.md)（外围组件） |
-| M0 记录 | [docs/m0/README.md](m0/README.md)；选型记录见 [docs/adr/](adr/) |
+| 实现记录 | 各里程碑：[m0](m0/README.md) · [m1](m1/README.md) · [m2](m2/README.md) · [m3](m3/README.md) · [m4](m4/README.md) · [m5](m5/README.md) · [m6](m6/README.md)；选型记录见 [docs/adr/](adr/) |
 | 权威位置 | 仓库内 `docs/DESIGN.md` |
 
-本文描述 GodotForge 的目标架构、模块、协议、数据结构与约束；排期和里程碑见 [ROADMAP.md](ROADMAP.md)。文中的 MUST 表示实现与发布的强制要求，SHOULD 表示允许在记录原因后调整的建议。各版本的主要变化见第 19 节；M0 实测结论汇总在第 2.3 节。
+本文描述 GodotForge 的目标架构、模块、协议、数据结构与约束；排期和里程碑见 [ROADMAP.md](ROADMAP.md)。文中的 MUST 表示实现与发布的强制要求，SHOULD 表示允许在记录原因后调整的建议。各版本的主要变化见第 19 节；M0 实测结论汇总在第 2.3 节，M1–M6 实现中对设计的修正汇总在第 2.4 节。
 
 ## 目录
 
@@ -97,8 +97,8 @@ GodotForge 是深度嵌入 Godot 编辑器的**协作式 AI 开发助手**。它
 | Agent Runtime | 独立 sidecar 进程：**Python 3.12**，asyncio；依赖 `websockets`、`httpx`、`jsonschema` | 已确定（ADR-0002）；依赖锁定在 `runtime/requirements.txt` |
 | 编辑器 ↔ Runtime | **本机 loopback WebSocket + JSON-RPC 2.0** | 已确定（ADR-0003）；M0 实测单次工具往返平均约 8ms |
 | 协议定义 | JSON Schema Draft 2020-12，`schemas/v2/`，注册表 `registry.json` | 单一来源；合同测试 `tests/contract/` |
-| 模型 Provider | Anthropic API、OpenAI 兼容 API（含 DeepSeek、通义等）、本地推理服务（llama.cpp / Ollama 等） | 每个 Provider 记录实测能力档案；**M0 已验证 DeepSeek（`deepseek-chat`）**；本地 Provider 留到 M1 |
-| 本地模型样本 | 本机已有 `Qwen3.5-4B-Q4_K_M`、`Qwen3.6-35B-A3B-UD-Q4_K_M`，以及 llama-server 与 Ollama | M1 实测；来源、Hash、模板、许可写入模型 manifest |
+| 模型 Provider | Anthropic API、OpenAI 兼容 API（含 DeepSeek、通义等）、本地推理服务（llama.cpp / Ollama 等） | 每个 Provider 记录实测能力档案；DeepSeek（`deepseek-chat`）在 M0–M6 全程实测；Anthropic 适配器用离线夹具测试；本地 llama.cpp 在 M1 实测。第二个云端与本地模型上的完整场景（A-09）在 M8 |
+| 本地模型样本 | 本机已有 `Qwen3.5-4B-Q4_K_M`、`Qwen3.6-35B-A3B-UD-Q4_K_M`，以及 llama-server 与 Ollama | M1 实测 Qwen3.5-4B（只读评测集 v1：14/24）；来源、Hash、模板、许可写入 `models/manifests/` |
 | 外部 Agent 框架 | DeepSeek Harness 等 | 非必需；仅作为可选适配器（ADR-003） |
 | 存储 | SQLite + 内容寻址对象存储 | SQLite 记录元数据；文件事务由独立 journal 协调 |
 | 开发环境 | Windows 11、RTX 4060 Laptop 8GB、32GB 内存、Rust 1.99.1、Python 3.12.10 | M0 实测环境；仅本地 Provider 的性能与此相关 |
@@ -113,15 +113,15 @@ GodotForge 是深度嵌入 Godot 编辑器的**协作式 AI 开发助手**。它
 | ADR-002 | 模型无关的 Provider 层 + 能力档案 | 用户可自由选择云端或本地；需要适配各家工具调用格式 | **新增**，取代“本地 Qwen 为主” |
 | ADR-003 | Agent 循环由 Runtime 自有；外部 Harness 仅作可选适配器 | 避免被单一框架或厂商绑定；需要自行实现 agent 循环（规模可控） | **改变**，v0.1 以 DeepSeek Harness 为核心 |
 | ADR-004 | 协作优先：关键点由策略引擎强制，不完全依赖模型自觉 | 保证开发者主导；代价是交互次数增加，需控制询问疲劳 | **新增** |
-| ADR-005 | 编辑器即工具服务器：EditorHost 执行编辑器工具，Runtime 调用 | 编辑器状态只在编辑器进程内操作，符合线程约束 | 改变通信方向 |
+| ADR-005 | 编辑器即工具服务器：编辑器进程执行编辑器工具，Runtime 调用 | 编辑器状态只在编辑器进程内操作，符合线程约束。**实现**：通信与工具执行目前都在 GDScript 插件层（ADR-0004、ADR-0005），EditorHost 只做工程索引；按性能数据再评估 | 改变通信方向 |
 | ADR-006 | Agent Runtime 作为独立进程 | 网络、模型 SDK、长会话的故障不会拖垮编辑器、丢失未保存场景 | 保留 Bridge 独立进程思路 |
 | ADR-007 | 双轨修改：小步修改走 `EditorUndoRedoManager`；批量 / 跨场景 / 需运行验证的修改走候选工作区事务 | 小步体验原生且快；批量修改仍可恢复；代价是两套机制 | **改变**，v0.1 一律走候选工作区 |
 | ADR-008 | 控制面在模型之外：批准、提交、恢复、策略修改、外发授权不暴露为模型工具 | 防止提示注入与模型自批 | 保留 |
 | ADR-009 | 协议独立：JSON Schema 为单一来源，可映射为 MCP | 外部 agent 可接入；多语言绑定需合同测试 | 增加 MCP |
-| ADR-010 | 游戏产物无 AI 依赖；调试探针仅在编辑器调试运行时注入 | 保证原生兼容与导出纯净 | 增加探针约束 |
+| ADR-010 | 游戏产物无 AI 依赖；调试探针仅在编辑器调试运行时工作 | 保证原生兼容与导出纯净。**实现**：探针在插件启用期间注册为自动加载项，调试会话外立即停用；导出预设排除 GodotForge（ADR-0006，A-12） | 增加探针约束 |
 | ADR-011 | 语义层采用增量索引 + 依赖图，首版不引入向量库 | 可从工程重建；大项目性能在 M9 优化 | 保留 |
 
-本表的 ADR-0xx（三位编号）是架构原则；[docs/adr/](adr/) 中的 ADR-00xx（四位编号）是具体选型记录：[ADR-0001](adr/ADR-0001-gdextension-rust-gdext.md) EditorHost 用 Rust/gdext，[ADR-0002](adr/ADR-0002-runtime-python.md) Runtime 用 Python，[ADR-0003](adr/ADR-0003-transport-websocket.md) 通信用 loopback WebSocket。
+本表的 ADR-0xx（三位编号）是架构原则；[docs/adr/](adr/) 中的 ADR-00xx（四位编号）是具体选型记录：[ADR-0001](adr/ADR-0001-gdextension-rust-gdext.md) EditorHost 用 Rust/gdext，[ADR-0002](adr/ADR-0002-runtime-python.md) Runtime 用 Python，[ADR-0003](adr/ADR-0003-transport-websocket.md) 通信用 loopback WebSocket，[ADR-0004](adr/ADR-0004-ipc-stays-in-gdscript-m1.md) 通信模块留在 GDScript，[ADR-0005](adr/ADR-0005-editor-execution-stays-in-gdscript-m2.md) 编辑器侧执行留在 GDScript，[ADR-0006](adr/ADR-0006-probe-autoload.md) 调试探针在插件启用期间作为自动加载项。
 
 ### 2.3 M0 实测结论
 
@@ -147,6 +147,21 @@ M0 同时得出几条对设计有约束力的教训，已分别写入相关章�
 4. **编辑器中实例化的脚本必须是 `@tool`**，否则 `can_instantiate()` 静默返回 false（GODOT.md）。
 5. **新写入的文件不会立即被编辑器识别**（无头模式下尤其如此），文件级操作需要等待扫描或重试（第 9.2 节）。
 6. **Schema 生成的工具清单使提示词变长**（每任务输入 token 约 3.5k → 6.6k），需要在给模型看的清单与完整校验之间分层（第 15 节）。
+
+### 2.4 M1–M6 实现中对设计的修正
+
+M1–M6（2026-11-12 至 11-18）按本设计实现，下列各处在实现中经实验或开发者决定做了调整；本文相应章节已同步，细节与证据见各里程碑记录。
+
+| 设计 | 实现 | 原因 | 记录 |
+|---|---|---|---|
+| EditorHost（GDExtension）承担通信与工具执行（5.2） | 通信、工具执行、Undo 集成都在 GDScript 插件层；EditorHost 只做工程索引扫描 | 编辑器 API 调用在 GDScript 中同样可靠，跨语言边界没有收益；性能数据不需要 | ADR-0004、ADR-0005 |
+| 候选区可用 `git worktree`；场景操作由无头 Godot 工具脚本执行（9.3） | 候选区一律复制到 Runtime 数据目录；候选区的场景操作在编辑器进程中执行 | 不依赖 Git；无头 Godot 加载场景会运行工程脚本，属于运行项目代码 | m4 5.5 |
+| 轨道由 Runtime 依据工具与范围选择（9.1） | 修改 3 个及以上场景或共 6 个及以上文件走轨道 B；批量事务总是等待开发者批准 | 定出可测的阈值 | m4 5.6 |
+| 验证在候选区与编辑器内运行，经探针收集断言（10.3） | 验证一律在**验证副本**（含编辑器中未保存的内容）中无头运行；L4 是开发者确认的**声明式测试计划**（数据，不是代码），由受保护的测试驱动器解释执行 | 不碰开发者的工程；可终止整棵进程树；模型不能写测试代码 | m5 |
+| 外发策略 `deny` / `redact` / `allow`（11.3） | 三档名为 `deny` / `redact` / `confirm`（`confirm` 即原设计的 `allow`：照原样发送，每个云端模型首次需确认）；截图在 `deny` 与 `redact` 下都不发送 | 名称说明它仍需确认；图片无法脱敏 | m4 5.1、m6 |
+| 调试探针仅在编辑器调试运行时注入（ADR-010） | 插件启用期间注册为自动加载项（开发者确认），调试会话外立即停用；导出预设排除整个插件目录 | 开发者自己按 F5 的运行也要能观察；导出插件看不到已编译的脚本与 GDExtension | ADR-0006、m6 5.7 |
+| 磁盘上的脚本按原样读取（6.2） | `script.read` 与修改前检查按脚本编辑器持有的样子读取（CRLF → LF） | CodeEdit 会去掉 `\r`；否则 CRLF 脚本的 `old_text` 永远不匹配 | m6 5.8 |
+| Schema 错误原样返回 | `oneOf` / `anyOf` 的错误报告模型想写的那一种的具体错误 | “不符合任何一种”让模型无法改正，同一错误重复 23 次 | m6 5.8 |
 
 ## 3. 总体架构与端到端流程
 
@@ -246,7 +261,7 @@ flowchart TB
 | CP-CLARIFY | 需求歧义 | 模型主动 | 不确定时先问，不猜 |
 | CP-SCOPE | 修改超出已确认计划的文件或范围 | 策略引擎（强制） | 暂停并说明原因 |
 | CP-IMPACT | 高影响操作：`project.godot`、Autoload、删除、批量修改 | 策略引擎（按自主度） | 默认询问 |
-| CP-EXEC | 运行项目代码（播放场景、headless 验证） | 策略引擎（按执行授权） | 首次询问，可授予会话级授权 |
+| CP-EXEC | 运行项目代码（验证、编辑器内运行游戏、注入输入、临时调参） | 策略引擎（按执行授权） | 每个会话首次询问，同意后授权整个会话（M5 / M6 实现） |
 | CP-REPAIR | 验证失败后的修复方向 | 策略引擎（按自主度） | 默认先报告并询问 |
 | CP-EGRESS | 首次向某云端 Provider 外发项目内容 | 策略引擎（强制） | 展示外发范围，开发者确认 |
 
@@ -315,7 +330,7 @@ repair_after_failure  = "ask"
 ### 5.2 Godot 侧概要
 
 - **GDScript 插件层：** AgentDock、StepPanel、QuestionCard、Touchpoints、SettingsPage；所有注册内容成对清理。
-- **GDExtension EditorHost：** IpcClient、RuntimeLauncher、ContextCollector（含 `editor_epoch`）、ToolExecutor（主线程队列，每帧时间预算）、UndoIntegration、ScriptBufferBridge、FileOps、DiffModel、IndexScanner、DebuggerBridge。
+- **GDExtension EditorHost：** IpcClient、RuntimeLauncher、ContextCollector（含 `editor_epoch`）、ToolExecutor（主线程队列，每帧时间预算）、UndoIntegration、ScriptBufferBridge、FileOps、DiffModel、IndexScanner、DebuggerBridge。**实现（M1–M6）**：除 IndexScanner 外，这些模块都在 GDScript 插件层实现（ADR-0004、ADR-0005）；DebuggerBridge 是 `EditorDebuggerPlugin`，另有运行时面板与探针注册（M6）。
 - 依赖的编辑器 API 及其验证状态见 GODOT.md 第 5 节（API 可用性矩阵，M0 交付）。
 
 ### 5.3 Agent 侧概要
@@ -332,7 +347,7 @@ repair_after_failure  = "ask"
 |---|---|
 | 模型服务 | 云端由开发者自备 Key；本地经 OpenAI 兼容端点接入；模型 manifest；能力探测脚本 |
 | 开发与评测基础设施 | 三层 CI、Fake Provider、Mock 对端、评测任务集（含应询问点标注）与评估器 |
-| 调试探针 | 游戏侧经 `EngineDebugger` 消息通道与编辑器通信；仅调试运行时生效；导出时排除 |
+| 调试探针 | 游戏侧经 `EngineDebugger` 消息通道与编辑器通信；插件启用期间作为自动加载项，仅调试会话中生效；导出时排除（ADR-0006） |
 | 工具脚本与测试驱动器 | 候选区场景操作只接受版本化操作列表；测试驱动器注入真实输入、受保护 |
 | 安装器与启动器 | 插件 + Runtime 分发；首次运行向导；不自动下载模型权重 |
 | MCP 与外部框架 | 外部 agent 经同一策略引擎接入；控制面不映射 |
@@ -360,23 +375,25 @@ repair_after_failure  = "ask"
 - 参数与结果都拒绝未知字段；结果至少包含 `new_epoch`。
 - 名称中的 `.` 在 OpenAI 风格接口里不合法，由 Provider 层映射为 `__`。
 
-M0 已实现的工具：`editor.context`、`scene.inspect`、`node.inspect`、`node.add`、`node.set_property`，以及仅供测试的 `debug.*`。下表其余工具为目标设计。
+- 参数错误要说清错在哪里：`oneOf` / `anyOf` 的校验错误报告模型想写的那一种的具体错误（M6 实测：只说“不符合任何一种”时，模型把同一个错误重复了 23 次）。
+
+截至 M6（协议 2.10.0），下表中除 `node.remove`（未实现，删除类操作默认 `never`）外都已实现；`project.inspect` 由 Runtime 的 `project.index`（工程索引）代替；批量轨道不是模型工具，由 Runtime 按修改范围自动选择（第 9.1 节）。另有仅供测试的 `debug.*`（模型不可见）。
 
 | 工具 | 主要参数 | 风险类别 | 执行位置 | 说明 |
 |---|---|---|---|---|
-| `project.inspect` | 上下文级别 | read_project | Godot | 项目概览、版本、脏状态 |
+| `project.index` | — | read_project | Agent | 工程索引：文件、场景、脚本、依赖（原设计的 `project.inspect`） |
 | `scene.inspect` | `scene_path` | read_project | Godot | 节点树、资源引用、实例边界 |
 | `node.inspect` | 场景、节点路径 | read_project | Godot | 属性、信号连接、脚本 |
-| `script.read` | `path`、行区间 | read_project | Godot | 文本、Hash、符号摘要 |
+| `script.read` | `path`、行区间 | read_project | Godot | 带行号的文本与 Hash；打开的脚本读缓冲区（含未保存内容），其余读磁盘，按脚本编辑器持有的样子（CRLF → LF） |
 | `editor.context` | — | read_project | Godot | 选中对象、当前脚本与光标、选区 |
 | `errors.read` | 来源、数量 | read_project | Godot | 输出面板与调试器报错 |
 | `lsp.diagnostics` | `path` | read_project | Agent | 内置 GDScript LSP 诊断 |
-| `plan.propose` | 步骤、文件、验收条件 | — | Agent | 触发 CP-PLAN |
-| `ask_developer` | 见 4.3 | — | Agent | 触发 CP-DECISION / CP-CLARIFY |
+| `plan.propose` | 步骤、文件、验收条件、声明式测试计划（可选） | plan | Agent | 触发 CP-PLAN；确认后测试锁定（M5） |
+| `ask_developer` | 见 4.3 | ask | Agent | 触发 CP-DECISION / CP-CLARIFY / CP-REPAIR |
 | `node.add` | 场景、父节点、类型、名称 | scene_edit | Godot | 设置 owner；进入 Undo |
 | `node.set_property` | 节点、属性、带类型值 | scene_edit | Godot | 检查 Godot 类型 |
 | `node.reparent` | 节点、新父节点 | scene_edit | Godot | 检查 owner 与实例边界 |
-| `node.remove` | 节点 | delete | Godot | 默认 never |
+| `node.remove` | 节点 | delete | Godot | 默认 never；**未实现** |
 | `signal.connect` | 源、信号、目标、方法 | scene_edit | Godot | 检查方法存在 |
 | `script.edit` | `path`、`old_text`（须恰好出现一次）、`new_text`；`expected_sha256` 由 Runtime 填写 | edit_script（按是否当前脚本细分为 edit_current_script / edit_other_script） | Godot | 打开脚本并修改缓冲区（M2 起） |
 | `script.create` | `path`、基类、内容 | create_file | Godot | 记入文件操作账本 |
@@ -385,10 +402,10 @@ M0 已实现的工具：`editor.context`、`scene.inspect`、`node.inspect`、`n
 | `resource.assign` | 节点、属性、资源路径 | scene_edit | Godot | 检查资源类型 |
 | `input.configure` | 动作、映射 | modify_project_godot | Godot | 受控修改 InputMap |
 | `project_setting.set` | 白名单键、值 | modify_project_godot | Godot | 仅白名单键 |
-| `batch.prepare` | 操作列表 | 视内容而定 | Agent | 进入候选工作区事务轨道 |
-| `game.run` / `game.stop` | 场景 | run_game | Godot | 需执行授权 |
-| `runtime.inspect` / `runtime.inject_input` / `runtime.capture` | 节点、属性、输入、截图 | run_game | Godot（经探针） | M6 |
-| `validate.run` | 目标、测试计划 | run_game | Agent | 运行部分需执行授权 |
+| `game.run` / `game.stop` | 场景 | run_game | Godot | 执行模式；需执行授权；只能停止 AI 启动的运行（M6） |
+| `runtime.inspect` / `runtime.sample` / `runtime.capture` | 节点、属性与采样频率、截图 | read_project | Godot（经探针） | 观察运行中的游戏，三种模式都可用；截图按外发策略（M6） |
+| `runtime.inject_input` / `runtime.set_temp` / `runtime.revert_temp` | 输入步骤、属性与临时值 | run_game | Godot（经探针） | 作用于游戏，执行模式，需执行授权；临时值不写磁盘（M6） |
+| `validate.run` | 层级、场景、已确认的测试 | run_game | Agent | 在验证副本中运行，需执行授权（M5） |
 
 **不暴露为模型工具：** 步骤的应用 / 撤销控制、批量事务的批准 / 提交 / 恢复、策略与自主度修改、外发与执行授权、任意 shell、任意目录删除、导出。
 
@@ -585,7 +602,7 @@ SQLite 实体：`projects`、`sessions`、`steps`、`questions`、`plans`、`tra
 | 需要在应用前运行验证 | B |
 | 涉及未打开的场景且无法安全在编辑器中打开 | B |
 
-轨道由 Runtime 依据工具与范围选择，并在步骤上标注；开发者可以要求某一步改走 B。
+轨道由 Runtime 依据工具与范围选择，并在步骤上标注；开发者可以要求某一步改走 B。**实现（M4）**：一组修改涉及 3 个及以上场景或共 6 个及以上文件时走轨道 B；批量事务总是等待开发者批准，即使这类操作的自主度为 `auto`。“需要在应用前运行验证”没有单独走 B：M5 的验证在验证副本中运行，同样包括编辑器中尚未保存的修改。
 
 ### 9.2 轨道 A：编辑器内 Undo
 
@@ -616,7 +633,7 @@ PREPARED → STAGED → VALIDATING → PREVIEWED → APPROVED
 版本变化：CONFLICTED → 重新读取与规划
 ```
 
-候选构建：项目为 Git 仓库时 SHOULD 使用 `git worktree` 建立候选区；否则复制源文件到独立工作区（排除缓存与私密目录，不使用可写硬链接）。场景操作在候选区由受信的 Godot 工具脚本执行；最终 diff 以实际字节为准。
+候选构建：复制涉及的源文件到 Runtime 数据目录下的独立候选区（排除缓存与私密目录，不使用可写硬链接）；最终 diff 以实际字节为准。**实现（M4）**：不依赖 Git（工程不是 Git 仓库也能用），`git worktree` 以后按需要再加；候选区的场景操作在**编辑器进程**中执行——实验表明无头 Godot 加载场景就会运行工程脚本，用无头工具脚本执行等于未经授权运行项目代码。
 
 提交算法：
 
@@ -664,21 +681,22 @@ Git 只作为额外检查点：不依赖工作树干净，不执行 `reset --har
 ### 10.2 验收条件的来源
 
 - 验收条件在 CP-PLAN 中由 agent 提出、开发者确认或编辑；确认后的条件受保护，模型不能修改。
-- 模型生成的测试代码标注为“待确认”；开发者确认后才作为受保护测试使用。
+- 模型生成的测试代码标注为“待确认”；开发者确认后才作为受保护测试使用。**实现（M5）**：模型不写测试代码，只在 `plan.propose` 中提出声明式测试计划；开发者确认计划后测试锁定，模型没有修改它们的工具，要改只能提出新计划并重新确认。
 - 没有 L4 断言的任务，报告中 MUST 明确说明“未做功能验证”，不能笼统称为“已验证”。
 
 ### 10.3 执行方式
 
-- 编辑器内：通过 `EditorInterface` 的播放接口运行场景，经调试探针注入输入与收集断言结果。
-- 候选区：使用固定可执行路径与参数数组启动 headless Godot，不经 shell 字符串拼接；参数支持需用锁定二进制验证，Godot 可能忽略未知参数 [R3]。
+**实现（M5）**：所有验证在**验证副本**中进行——Runtime 把工程增量同步到数据目录下的验证目录，编辑器中未保存的脚本与场景以当前内容写入（`fs.unsaved`），不含版本库、编辑器状态与 GodotForge 自己的插件；开发者的工程不受影响。使用固定可执行路径与参数数组启动无头 Godot，不经 shell 字符串拼接；每个进程放进 Windows Job Object，整次验证共享墙钟预算（默认 120 秒）、每进程输出上限 10 MB；超时、取消或输出超限时终止整个进程树（R-09）。
 
 ```text
-godot --headless --path <candidate> --editor --import
-godot --headless --path <candidate> --check-only --script res://scripts/player.gd
-godot --headless --path <candidate> --script res://godotforge_tests/runner.gd -- --report=<report-path>
+godot --headless --path <副本> --import                                         （L2：导入）
+godot --headless --path <副本> --script res://godotforge_tests/runner.gd -- --check=<列表> --report=<报告>   （L2：逐个加载脚本、场景、资源并记录错误）
+godot --headless --fixed-fps <fps> --path <副本> --script res://godotforge_tests/runner.gd -- --plan=<计划> --report=<报告>   （L4）
 ```
 
-以上为命令形态示例，不是已执行证据。`runner.gd` 是本项目需开发的测试入口。导入与资源加载可能执行 `@tool`、插件或扩展代码，同样受执行授权约束。Runner 设置墙钟超时、输出上限与进程树终止机制。
+L1（结构）在 Runtime 中检查，不启动引擎；L3 启动主场景（没有主场景时用第一个测试的场景）。导入与资源加载可能执行 `@tool`、插件或扩展代码，所以任何验证都受执行授权（CP-EXEC）约束。报告只有在完整、带测试计划 Hash、输出中有带同一 Hash 的完成标记时才被采信（R-10）。
+
+编辑器内运行（M6）不用于验证，用于观察：开发者或 AI（经执行授权）在编辑器中运行游戏，调试探针读取节点、采样属性曲线、注入输入、截图与临时调参（第 6.2 节 `game.*` / `runtime.*`）；临时调参的写回是普通的修改组。
 
 ### 10.4 测试驱动器要求
 
@@ -687,12 +705,15 @@ godot --headless --path <candidate> --script res://godotforge_tests/runner.gd --
 - 每次输入后释放事件并重置状态。
 - 测试驱动器仅注入验证运行，不成为游戏正式依赖。
 
+**实现（M5）**：测试驱动器 `tools/test_runner/runner.gd` 只放进验证副本的 `res://godotforge_tests/`（对模型只读）。它解释声明式测试计划（`TestPlan`：场景、帧率、种子、步骤 `wait` / `press` / `record` / `assert`），计划是数据，没有任何步骤能运行代码。测试中出现的引擎错误带真实文件与行号，即使断言都成立也使测试为错误。数值断言失败时附上该值在测试过程中的范围及出现的帧（M6 补充：区分“断言时机不对”与“功能没生效”）。
+
 ### 10.5 修复流程与预算
 
 1. 验证失败后，agent 汇总失败断言、最小相关日志与当前 diff，给出原因分析与修复方向。
 2. 按 `repair_after_failure` 策略：`ask` 时等待开发者选择方向（CP-REPAIR）；`auto` 时在预算内自动修复。
 3. 模型只能修改许可范围内的实现；受保护测试、验收条件、预算与策略不可改。
-4. 预算默认起点（可配置，待 M0 实测调整）：每任务工具调用 50 次、自动修复 3 轮、单次引擎验证 120 秒、单次模型请求 180 秒、每进程日志 10MB；云端另设每任务费用上限。超限时停止、保留现场、报告，不自动扩大预算。
+4. **实现（M5）**：`ask`（默认）时，验证失败后、开发者回答 CP-REPAIR 问题之前，任何修改都被 Runtime 拒绝；`auto` 时最多自动修复 3 轮；`never` 时验证失败后不再修改。
+5. 预算默认起点（可配置）：每任务工具调用 50 次、自动修复 3 轮、单次引擎验证 120 秒、单次模型请求 180 秒、每进程日志 10MB；云端另设每任务费用上限。超限时停止、保留现场、报告，不自动扩大预算。
 
 ## 11. 权限、执行边界与隐私
 
@@ -717,7 +738,7 @@ godot --headless --path <candidate> --script res://godotforge_tests/runner.gd --
 
 ### 11.3 数据外发与凭据
 
-- **外发策略**按项目配置：`deny`（禁止任何项目内容发往云端）、`redact`（按规则脱敏后发送）、`allow`。
+- **外发策略**按项目配置：`deny`（禁止任何项目内容发往云端）、`redact`（按规则脱敏后发送）、`allow`。**实现（M4）**：第三档名为 `confirm`（照原样发送，每个云端模型首次需确认），默认档。截图（M6）在 `deny` 与 `redact` 下都不发送（图片无法脱敏，模型得到文字说明），`confirm` 下只发给支持图片的模型。
 - 对每个云端 Provider，首次外发前 MUST 展示将发送的内容类别与范围（CP-EGRESS），开发者确认后生效。
 - 敏感文件（密钥、`.env`、证书、凭据配置等）默认不读取、不外发；脱敏规则可配置。
 - UI 中可查看最近一次请求实际发送的内容。
@@ -796,18 +817,23 @@ godotforge-ai/
 └── THIRD_PARTY_NOTICES.md
 ```
 
-该目录树为目标结构。M0 结束时实际存在的部分与差异：
+该目录树为目标结构。M6 结束时实际存在的部分与差异：
 
 | 路径 | 现状 |
 |---|---|
-| `editor/` | 开发用 Godot 项目（含 `project.godot`），插件在 `editor/addons/godotforge/`（M0 原型，纯 GDScript） |
-| `editor_host/` | Rust crate（gdext 原型），构建后复制到 `editor/addons/godotforge/bin/`；`src/` 尚未按模块拆分 |
-| `runtime/` | Python 包 `godotforge_runtime/`（M0 原型：连接、demo、评测、DeepSeek Provider、Schema 校验），尚未按 agent / policy / transactions 拆分 |
-| `schemas/v2/` | M0 协议子集与注册表 |
-| `tests/contract/` | 合同测试、夹具、录制流量 `recordings/` |
-| `scripts/` | M0 往返、评测、行为测试、EditorHost 构建脚本 |
+| `editor/` | 开发用 Godot 项目（含 `project.godot`），插件在 `editor/addons/godotforge/`（纯 GDScript：Dock 与各种卡片、工具执行、修改组与 Undo、批量事务协调、DebuggerBridge、运行时面板；`probe/` 是调试探针；`m0/` ~ `m6/` 是真实编辑器中的测试套件） |
+| `editor_host/` | Rust crate（gdext），只做工程索引扫描（`src/scan.rs`），构建后复制到 `editor/addons/godotforge/bin/` |
+| `runtime/` | Python 包 `godotforge_runtime/`：`agent/`（循环、协作、提案、网关、游戏工具）、`policy/`、`providers/`、`storage/`、`ipc/`，以及验证、外发、索引、LSP、审计报告等模块 |
+| `tools/test_runner/` | 受保护的测试驱动器 `runner.gd`（只复制进验证副本）；原设计的 `tools/godot_executor/` 没有建立（候选区场景操作改在编辑器进程中执行） |
+| `schemas/v2/` | 协议 Schema 与注册表（2.10.0），含探针消息 `probe.json` |
+| `tests/` | `contract/`（合同测试、夹具、录制流量）、`runtime/`（Runtime 单元与集成测试，部分用真实 Godot）、`support/`（Mock Editor）、`fixtures/` |
+| `benchmarks/` | 评测任务集、夹具工程、评估器与报告 |
+| `scripts/` | 本地 CI `ci.ps1`（fast / editor / models 三层）、各里程碑的编辑器测试与实测脚本、构建脚本 |
+| `models/manifests/` | 本地模型 manifest |
 | `engine/bin/` | 锁定版本的 Godot 二进制（不入库） |
-| `docs/adr/`、`docs/m0/` | 选型记录、M0 记录与报告 |
+| `docs/adr/`、`docs/m0/` ~ `docs/m6/` | 选型记录、各里程碑记录与报告 |
+
+尚无远程仓库与托管 CI（`.github/workflows/`），`scripts/ci.ps1` 是本地 CI，接入托管 CI 时复用。
 
 ### 12.2 工程约束
 
@@ -855,6 +881,8 @@ MVP 对应 ROADMAP 的 M1–M5。
 | A-11 | 审计报告 | 含需求、计划、问答、步骤、diff、验证、Provider 与费用 |
 | A-12 | 无 AI 运行依赖 | 禁用插件、停止 Runtime 后工程用标准 Godot 正常运行；导出产物不含探针 |
 
+**状态（M6 结束时）**：A-01~A-08、A-10~A-12 已通过（证据见各里程碑记录；A-12 见 m6 5.7）；A-09 经开发者决定移到 M8（需要第二个云端模型的密钥与本地模型路径）。R-01~R-12 已有确定性夹具并通过（M4 / M5）。
+
 ### 14.2 可靠性与边界验收
 
 | 编号 | 场景 | 必须满足 |
@@ -892,7 +920,7 @@ MVP 对应 ROADMAP 的 M1–M5。
 - 结果从编辑器的实际状态核对，不依据模型的自述。
 - 录制每次评测的协议流量，用于合同测试与失败分析。
 
-评测任务集固定版本；同一任务在各 Provider 上使用相同工具、预算与测试；保留原始输出与评估器版本。不能只统计成功的运行；超时、取消、环境错误单独分类并报告总样本数。当前未开展测试，无达标数据。
+评测任务集固定版本；同一任务在各 Provider 上使用相同工具、预算与测试；保留原始输出与评估器版本。不能只统计成功的运行；超时、取消、环境错误单独分类并报告总样本数。已有的评测结果（问答 v1、建议 v1、执行 v2 与 M0 任务，按 Provider）在 `benchmarks/reports/` 与各里程碑记录中；1.0 的达标门槛在 M8 后确定。
 
 ## 15. 风险与应对
 
@@ -958,14 +986,14 @@ Fork ADR 必须列出：无法满足的用户场景、候选实现、改动范�
 | O-02 | GDExtension 语言：godot-cpp 或 gdext | **已关闭**：Rust + gdext（ADR-0001；未做 godot-cpp 对比原型） | M0 |
 | O-03 | Runtime 语言 | **已关闭**：Python 3.12（ADR-0002） | M0 |
 | O-04 | IPC：WebSocket 或命名管道 | **已关闭**：loopback WebSocket（ADR-0003） | M0 |
-| O-05 | 首批 Provider 清单 | 部分关闭：DeepSeek 已验证；M1 补齐至少 1 个其他云端（如 Anthropic）与 1 个本地 | M1 |
-| O-06 | 本地模型文件、服务地址、模板、许可 | 推迟：本机已有 Qwen 模型、llama-server、Ollama，M1 实测并写 manifest | M1 |
+| O-05 | 首批 Provider 清单 | 部分关闭：DeepSeek 实测；Anthropic 适配器离线测试；本地 llama.cpp 在 M1 实测。第二个云端的实测随 A-09 在 M8 | M8 |
+| O-06 | 本地模型文件、服务地址、模板、许可 | **已关闭**：M1 实测 llama-server + Qwen3.5-4B（只监听 127.0.0.1），manifest 在 `models/manifests/` | M1 |
 | O-07 | 编辑器 API 可用性矩阵（GODOT.md 第 5 节） | **已关闭**：存在性全部通过，核心行为已验证；右键菜单实际点击待手动检查 | M0 |
 | O-14 | 发布构建使用 GNU 还是 MSVC 工具链 | M0 原型用 GNU；比较体积、调试符号与兼容性后决定 | M8 前 |
-| O-15 | 给模型看的工具清单如何精简 | 去掉只用于校验的约束，校验仍在 Runtime 完整执行 | M1 |
-| O-08 | 默认自主度配置 | 采用 4.4 节示例 | M3 |
-| O-09 | 外发脱敏规则 | 默认排除敏感文件类型 | M4 |
-| O-10 | Windows 原子替换与进程树终止实现 | 平台适配 + 故障注入 | M4 |
+| O-15 | 给模型看的工具清单如何精简 | **已关闭**：给模型的清单去掉只用于校验的约束（正则、长度、`additionalProperties` 等），校验仍在 Runtime 完整执行 | M1 |
+| O-08 | 默认自主度配置 | **已关闭**：采用 4.4 节示例（计划内修改默认每步确认） | M3 |
+| O-09 | 外发脱敏规则 | **已关闭**：默认排除敏感文件；可配置的脱敏规则（密钥形样字符串、邮箱、本机路径等）；可查看最近一次发送的内容 | M4 |
+| O-10 | Windows 原子替换与进程树终止实现 | **已关闭**：逐文件原子替换与故障注入（M4，R-04）；Job Object 终止进程树（M5，R-09） | M5 |
 | O-11 | 是否适配 DeepSeek Harness 等外部框架 | 非 MVP 必需，按需评估 | M8 后 |
 | O-12 | 项目许可证与品牌 | 负责人决策 | M10 前 |
 | O-13 | 不可信工程的操作系统隔离 | 不在 MVP 范围 | 扩大执行范围前 |
@@ -980,7 +1008,7 @@ Fork ADR 必须列出：无法满足的用户场景、候选实现、改动范�
 - 验收条件是否经开发者确认、测试是否验证真实需求；
 - 引擎修改是否有可复现的必要性。
 
-本稿（v0.3）可用于启动 M1。M1 完成后更新为 v0.4，补充本地 Provider 实测、精简后的工具清单、Mock 对端与 RuntimeLauncher 的设计调整。M0 原型与测试结果见 `docs/m0/`；除此之外，本文不附带已实现系统、已运行基准或发布承诺。
+本稿（v0.4）反映 M6 结束时的实现：M0–M6 的内容已实现并有验收证据（`docs/m0` ~ `docs/m6`），实现中的修正见第 2.4 节；M7 起的内容（全面编辑器触点、Alpha 发布、MCP 等）仍是目标设计。本文不附带发布承诺。
 
 ## 18. 参考依据
 
@@ -1009,3 +1037,4 @@ v0.1 引用的核验日期为 2026-11-11。R9–R10 所述的 API 已在 M0 中�
 | 2026-11-11 | v0.2.0 | 产品定位改为协作式开发助手，不以一句话生成游戏为目标；模型改为模型无关（新增 Provider 层与能力档案，ADR-002）；Agent 循环由 Runtime 自有，Harness 降为可选适配（ADR-003）；新增第 4 章交互模型与自主度（三种模式、关键点、`ask_developer`、自主度策略、项目记忆）；架构改为 GDScript 插件层 + GDExtension EditorHost + Runtime sidecar + 调试探针；通信由 HTTP 短轮询改为双向 IPC；修改执行改为双轨（编辑器 Undo / 候选工作区事务，ADR-007）；新增外发策略与费用预算；验收条件改由开发者确认；黄金任务扩展为黄金场景 S-01~S-06；验收新增询问质量指标与 R-13~R-15；演进路线改为引用 ROADMAP，Fork 方式改为 `custom_modules` 优先 |
 | 2026-11-11 | v0.2.1 | 文档拆分为总体设计 + 四个分册（Godot 侧、Agent 侧、接口协议、外围组件）；第 5 章改为系统分解概要，第 6 章改为接口协议概要并保留工具注册表（新增执行位置列）；原模块细节与协议细节移入分册 |
 | 2026-11-12 | v0.3.0 | 写入 M0 结论：基线改为已确定的选型（Godot 4.7.2、Rust/gdext、Python Runtime、loopback WebSocket、`schemas/v2`）；新增第 2.3 节 M0 实测结论与 6 条教训；第 6 章增加消息 ID 约定与工具设计原则；第 8 章补充 LSP 实测、`unique_id` 与会话恢复对上下文选择的影响；第 9.2 节补充 Ctrl+Z 与脚本缓冲区实测、新文件识别延迟；第 14.3 节增加评测设计要求；第 15 章新增两项风险；第 17 章关闭 O-01~O-04、O-07，新增 O-14、O-15；第 12 章记录 M0 实际目录结构 |
+| 2026-11-18 | v0.4.0 | 同步 M1–M6 的实现：新增第 2.4 节（实现中对设计的修正）；ADR-005 / ADR-010 注明实际做法（GDScript 执行、探针自动加载项，ADR-0004~0006）；CP-EXEC 覆盖编辑器内运行与临时调参；第 6.2 节工具表与注册表（2.10.0）一致（`project.index`、`game.*` / `runtime.*`、`validate.run`；`node.remove` 未实现；批量轨道自动选择），补充参数错误信息原则；第 9 章写入轨道 B 阈值与候选区在编辑器进程中执行；第 10 章写入验证副本、声明式测试计划、测试驱动器与 CP-REPAIR 的实际规则；第 11.3 节外发三档为 `deny` / `redact` / `confirm`、截图策略；第 14 章记录验收状态（A-09 移到 M8）；第 12 章更新实际目录；第 17 章关闭 O-06、O-08~O-10、O-15 |
