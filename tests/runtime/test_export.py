@@ -141,9 +141,6 @@ def test_the_project_runs_with_the_plugin_disabled(project, tmp_path):
     assert code == 0 and _errors(out) == [], out[-2000:]
 
 
-@pytest.mark.xfail(strict=True, reason="known bug (M6 step 7): the first editor open of a project with the plugin disabled "
-                                       "but the EditorHost library present crashes on exit (godot-rust teardown); the game "
-                                       "itself is not affected. strict: this test fails loudly once the bug is fixed")
 def test_first_editor_open_with_the_plugin_disabled_does_not_crash(project, tmp_path):
     copy = _disabled_copy(project, tmp_path)
     code, out = _godot(["--headless", "--path", str(copy), "--import"], tmp_path)
