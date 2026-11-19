@@ -96,6 +96,12 @@ func apply(ops: Array, label: String) -> Dictionary:
 		var r: Dictionary = done[i]["result"]
 		r["new_epoch"] = ex.epoch
 		results.append({"request_id": str(ops[i]["request_id"]), "tool": str(ops[i]["tool"]), "result": r})
+	# M7 (G7-2): the lines an AI script edit wrote are coloured in the script editor until the text changes again
+	if ex.plugin.has_method("ai_wrote_lines"):
+		for i in ops.size():
+			if str(ops[i]["tool"]) == "script.edit" and done[i]["result"].get("in_buffer", false):
+				var r: Dictionary = done[i]["result"]
+				ex.plugin.ai_wrote_lines(str(r["path"]), int(r["from_line"]), int(r["to_line"]))
 	var out := {"results": results, "undo": undo}
 	if not scenes["opened"].is_empty():
 		out["opened_scenes"] = scenes["opened"]

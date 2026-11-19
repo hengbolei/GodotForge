@@ -672,6 +672,12 @@ func _on_touchpoint(tp: Dictionary, text: String) -> void:
 	toast("GodotForge 正在处理：%s（结果在 GodotForge 面板中）" % text.left(60))
 
 
+## An applied change group wrote these lines of an open script (M7, G7-2): colour them until the text changes.
+func ai_wrote_lines(path: String, from_line: int, to_line: int) -> void:
+	if touch != null and to_line >= from_line:
+		touch.mark_lines(executor.editing._open_code_edit(path), from_line, to_line)
+
+
 ## A non-blocking notification (EditorToaster). Recorded for tests.
 func toast(message: String, severity := EditorToaster.SEVERITY_INFO) -> void:
 	toasts.append([message, severity])

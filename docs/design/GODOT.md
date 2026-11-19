@@ -67,7 +67,7 @@ flowchart TB
 | IndexScanner | EditorHost：`editor_host/src/scan.rs` |
 | DebuggerBridge | `debugger_bridge.gd`（`EditorDebuggerPlugin`）；探针本身在 `probe/godotforge_probe.gd`，注册与导出排除在 `probe_control.gd`（ADR-0006） |
 | AgentDock / StepPanel / QuestionCard / SettingsPage | `dock.gd`；Dock 内的卡片：`plan_card.gd`、`step_card.gd`（修改组）、`question_card.gd`、`exec_card.gd`（执行授权）、`validation_card.gd`、`txn_card.gd`（批量事务）；`autonomy_panel.gd`（自主度与预算）；底部面板：`diff_panel.gd`（完整 diff）、`runtime_panel.gd`（运行时面板，M6） |
-| Touchpoints | `touchpoints.gd`（M7）：场景树、文件系统、Inspector 属性的右键菜单（`EditorContextMenuPlugin`），预设动作与“改这个…”的小输入框；任务经 `plugin.gd` 的同一个 `_start_task` 进入 Dock 的对话，通知用 `EditorToaster`。代码编辑器、报错入口、快捷键随后补上 |
+| Touchpoints | `touchpoints.gd`（M7）：场景树、文件系统、Inspector 属性的右键菜单（`EditorContextMenuPlugin`），预设动作与“改这个…”的小输入框；任务经 `plugin.gd` 的同一个 `_start_task` 进入 Dock 的对话，通知用 `EditorToaster`；代码编辑器的选区动作与报错入口（右键处有捕获到的报错时“修复这里的报错”）；AI 写入的行在我们自己的 gutter 中标记，文本再变化即清除。快捷键随后补上 |
 
 真实编辑器中的测试套件在 `m0/` ~ `m6/`，由 `scripts/` 下的脚本启动（第 8 节）。
 
@@ -200,7 +200,8 @@ M2 实现（`editing.gd`）：修改组先校验全部、再按顺序执行（�
 | `EditorSelection` | 选中对象 | 低 | 存在 |
 | `ScriptEditor` / `CodeEdit` | 当前脚本、光标、缓冲区修改 | 缓冲区与磁盘同步行为 | 已验证：`edit_script` 打开后取得 `CodeEdit`；`begin/end_complex_operation` 包裹的修改只改缓冲区、不写盘，标记为未保存，一次 undo 完整恢复，redo 可重做 |
 | `EditorInspectorPlugin` | Inspector 触点 | 低 | 存在 |
-| `EditorContextMenuPlugin` | 右键菜单触点 | 各槽位给出的参数不同，文档没有写 | 已验证（M7，真实编辑器中打开真实的右键菜单）：场景树——菜单得到相对场景根的节点路径，回调得到 Node 数组；文件系统——菜单与回调都得到 `res://` 路径的 `PackedStringArray`；Inspector 属性（`CONTEXT_SLOT_INSPECTOR_PROPERTY`）——菜单得到 `[对象实例 ID, 属性名]`，回调得到 `EditorProperty` 控件本身（不是数组），用 `get_edited_object()` / `get_edited_property()` 取目标 |
+| `EditorContextMenuPlugin` | 右键菜单触点 | 各槽位给出的参数不同，文档没有写 | 已验证（M7，真实编辑器中打开真实的右键菜单）：场景树——菜单得到相对场景根的节点路径，回调得到 Node 数组；文件系统——菜单与回调都得到 `res://` 路径的 `PackedStringArray`；Inspector 属性（`CONTEXT_SLOT_INSPECTOR_PROPERTY`）——菜单得到 `[对象实例 ID, 属性名]`，回调得到 `EditorProperty` 控件本身（不是数组），用 `get_edited_object()` / `get_edited_property()` 取目标；代码编辑器（`CONTEXT_SLOT_SCRIPT_EDITOR_CODE`）——目标从 `ScriptEditor.get_current_script()` 与当前编辑器的 `CodeEdit`（选区或光标行）取得 |
+| `TextEdit.set_line_background_color` | 标记 AI 写入的行 | 高 | **不可用于此目的**（M7 实测）：脚本编辑器在文本变化约 1.5 秒后重新校验脚本时，重置所有行的背景色，标记随即消失。改用插件自己的 gutter（`add_gutter`，`GUTTER_TYPE_STRING`）：脚本编辑器不动它，标记随行移动，移除 gutter 即清除全部标记 |
 | `EditorToaster` | 非打断式通知 | 低 | 已验证（M7）：`push_toast(message, severity, tooltip)`，`SEVERITY_INFO / WARNING / ERROR` |
 | `EditorFileSystem` | 文件变化、刷新 | 事件可能合并或丢失 | 部分验证：有界面编辑器中 `update_file` 后立即识别新脚本；**无头模式下立即查询类型为空**（需等待扫描） |
 | `EditorDebuggerPlugin` | 运行时消息通道 | 自定义消息协议 | 已验证（M6）：带前缀的消息（`godotforge:`）双向收发，大数据分块；`EngineDebugger.is_active()` 区分编辑器调试会话 |

@@ -16,6 +16,11 @@ signal refused(message: String)   # the pick cannot become a task (unsaved scene
 
 const PREFIX := "GodotForge："
 const ACTIONS := [["explain", "解释"], ["fix", "修复"], ["change", "改这个…"]]
+const CODE_ACTIONS := [["explain", "解释这段"], ["fix", "修复这段"], ["change", "改这段…"]]
+const MAX_CODE := 4000
+const AI_LINE := Color(0.35, 0.6, 1.0, 0.9)    # colour of the mark beside lines an AI change group wrote (G7-2)
+const MARK := "▎"
+const GUTTER := "godotforge_ai"
 const VERB := {"explain": "解释", "fix": "修复", "change": "修改"}
 const WHERE := {"scene_tree": "场景树", "filesystem": "文件系统", "script_code": "代码编辑器",
 	"inspector_property": "Inspector", "error": "报错", "shortcut": "快捷键"}
@@ -25,6 +30,7 @@ var plugin: EditorPlugin
 var menus: Array = []
 var prompt: Prompt = null
 var _pending: Dictionary = {}     # the touchpoint waiting for the prompt (改这个…)
+var marks := {}                   # CodeEdit -> [0-based lines] highlighted as written by AI
 
 
 class Menu extends EditorContextMenuPlugin:
@@ -32,6 +38,14 @@ class Menu extends EditorContextMenuPlugin:
 	var slot: int
 
 	func _popup_menu(_paths: PackedStringArray) -> void:
+		if slot == CONTEXT_SLOT_SCRIPT_EDITOR_CODE:
+			for a in CODE_ACTIONS:
+				var action: String = a[0]
+				add_context_menu_item(PREFIX + a[1], func(_arg): owner_ref.picked(slot, action, null))
+			# error entry (G7-2): an engine error reported on these lines can be fixed from here
+			if not owner_ref.code_error().is_empty():
+				add_context_menu_item(PREFIX + "修复这里的报错", func(_arg): owner_ref.picked_error())
+			return
 		for a in ACTIONS:
 			var action: String = a[0]
 			add_context_menu_item(PREFIX + a[1], func(arg): owner_ref.picked(slot, action, arg))
@@ -90,7 +104,7 @@ func _init(p: EditorPlugin) -> void:
 
 func register() -> void:
 	for slot in [EditorContextMenuPlugin.CONTEXT_SLOT_SCENE_TREE, EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM,
-			EditorContextMenuPlugin.CONTEXT_SLOT_INSPECTOR_PROPERTY]:
+			EditorContextMenuPlugin.CONTEXT_SLOT_INSPECTOR_PROPERTY, EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE]:
 		var m := Menu.new()
 		m.owner_ref = self
 		m.slot = slot
@@ -105,6 +119,8 @@ func unregister() -> void:
 	for m in menus:
 		plugin.remove_context_menu_plugin(m)
 	menus.clear()
+	for ce in marks.keys():
+		clear_marks(ce)   # the plugin goes: no GodotForge colour stays in the script editor
 	if prompt != null:
 		prompt.queue_free()
 		prompt = null
@@ -120,6 +136,8 @@ func picked(slot: int, action: String, arg) -> void:
 			t = filesystem_target(arg)
 		EditorContextMenuPlugin.CONTEXT_SLOT_INSPECTOR_PROPERTY:
 			t = inspector_target(arg)
+		EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE:
+			t = code_target()
 		_:
 			t = {"error": "不支持的位置"}
 	if t.has("error"):
@@ -131,6 +149,16 @@ func picked(slot: int, action: String, arg) -> void:
 		prompt.ask(describe(t))
 		return
 	start_requested.emit(t, "%s%s" % [VERB[action], describe(t)])
+
+
+## 修复这里的报错: the newest captured engine error on the lines the developer right-clicked.
+func picked_error() -> void:
+	var e := code_error()
+	if e.is_empty():
+		refused.emit("这几行上没有记录到报错")
+		return
+	var t := {"kind": "error", "action": "fix", "error": e}
+	start_requested.emit(t, "修复报错：%s（%s:%d）" % [str(e["message"]).left(80), e["file"], int(e["line"])])
 
 
 func _on_prompt(note: String) -> void:
@@ -189,6 +217,117 @@ static func inspector_target(prop) -> Dictionary:
 	return t
 
 
+## The code the developer right-clicked in the script editor: the selected lines (whole lines, as the buffer
+## holds them - possibly unsaved), or the caret's line. Line numbers are 1-based like script.read.
+static func code_target() -> Dictionary:
+	var se := EditorInterface.get_script_editor()
+	var script: Script = se.get_current_script()
+	var editor = se.get_current_editor()
+	var ce: CodeEdit = editor.get_base_editor() as CodeEdit if editor != null else null
+	if script == null or ce == null:
+		return {"error": "没有打开的脚本"}
+	var path := script.resource_path
+	if not path.begins_with("res://") or "::" in path:
+		return {"error": "这是内置脚本：先把它保存为文件，GodotForge 才能指向它"}
+	var span := code_span(ce)
+	var lines: Array = []
+	for i in range(span[0], span[1] + 1):
+		lines.append(ce.get_line(i))
+	var text := "\n".join(lines) + "\n"
+	if text.length() > MAX_CODE:
+		return {"error": "选中的代码太长（超过 %d 字符）：请选一小段" % MAX_CODE}
+	return {"kind": "script_code", "path": path, "from_line": span[0] + 1, "to_line": span[1] + 1, "text": text}
+
+
+## [first, last] 0-based lines: the selection (a selection ending at column 0 does not take that line), or the caret.
+static func code_span(ce: CodeEdit) -> Array:
+	if not ce.has_selection():
+		return [ce.get_caret_line(), ce.get_caret_line()]
+	var a := ce.get_selection_from_line()
+	var b := ce.get_selection_to_line()
+	if b > a and ce.get_selection_to_column() == 0:
+		b -= 1
+	return [a, b]
+
+
+## The newest captured engine error on the right-clicked lines of the current script, or {}.
+func code_error() -> Dictionary:
+	var se := EditorInterface.get_script_editor()
+	var script: Script = se.get_current_script()
+	var editor = se.get_current_editor()
+	var ce: CodeEdit = editor.get_base_editor() as CodeEdit if editor != null else null
+	if script == null or ce == null or plugin.get("errors") == null:
+		return {}
+	var span := code_span(ce)
+	var found := {}
+	for e in plugin.errors.recent(50):
+		if str(e.get("file")) == script.resource_path and int(e.get("line", 0)) >= span[0] + 1 and int(e.get("line", 0)) <= span[1] + 1:
+			found = e   # newest last
+	return found
+
+
+# ---- lines written by AI (G7-2) ----------------------------------------------------------------------
+## Mark the lines an applied change group wrote in an open script, in a narrow gutter of our own beside the line
+## numbers. Not the line background: the script editor resets every line's background when it re-validates the
+## script (about 1.5 s after a change; measured, M7 step 4), so a background mark would vanish at once. A gutter
+## is ours alone, and its marks move with the lines. The marks go away as soon as the text changes again - the
+## developer edits, or the change is undone (Ctrl+Z or 撤销这组修改): the gutter is removed with them.
+func mark_lines(ce: CodeEdit, from_line: int, to_line: int) -> void:
+	if ce == null:
+		return
+	var g := _gutter(ce, true)
+	var lines: Array = marks.get(ce, [])
+	for l in range(from_line - 1, mini(to_line, ce.get_line_count())):
+		ce.set_line_gutter_text(l, g, MARK)
+		ce.set_line_gutter_item_color(l, g, AI_LINE)
+		lines.append(l)
+	marks[ce] = lines
+	# the edit's own text_changed is emitted at the end of this frame: start listening after it
+	await plugin.get_tree().process_frame
+	await plugin.get_tree().process_frame
+	var clear := clear_marks.bind(ce)
+	if marks.has(ce) and not ce.text_changed.is_connected(clear):
+		ce.text_changed.connect(clear, CONNECT_ONE_SHOT)
+
+
+func clear_marks(ce: CodeEdit) -> void:
+	if not marks.has(ce):
+		return
+	marks.erase(ce)
+	if is_instance_valid(ce):
+		var g := _gutter(ce, false)
+		if g >= 0:
+			ce.remove_gutter(g)   # every mark goes with it, wherever its line has moved
+
+
+## Our gutter's index in this CodeEdit (created when asked to), or -1.
+func _gutter(ce: CodeEdit, create: bool) -> int:
+	for i in ce.get_gutter_count():
+		if ce.get_gutter_name(i) == GUTTER:
+			return i
+	if not create:
+		return -1
+	ce.add_gutter()
+	var g := ce.get_gutter_count() - 1
+	ce.set_gutter_name(g, GUTTER)
+	ce.set_gutter_type(g, TextEdit.GUTTER_TYPE_STRING)
+	ce.set_gutter_width(g, 6)
+	ce.set_gutter_clickable(g, false)
+	ce.set_gutter_overwritable(g, false)
+	ce.set_gutter_draw(g, true)
+	return g
+
+
+## Test helper: the gutter text of a line ("" when not marked).
+func gutter_mark(ce: CodeEdit, line: int) -> String:
+	var g := _gutter(ce, false)
+	return ce.get_line_gutter_text(line, g) if g >= 0 else ""
+
+
+func marked_lines(ce: CodeEdit) -> Array:
+	return marks.get(ce, [])
+
+
 static func value_text(v) -> String:
 	if v is Resource:
 		return (v.resource_path if not v.resource_path.is_empty() else "<%s>" % v.get_class()).left(1000)
@@ -209,4 +348,7 @@ static func describe(t: Dictionary) -> String:
 		"inspector_property":
 			var owner := str(t.get("node", t.get("resource", "")))
 			return "属性 %s.%s（Inspector）" % [owner, t["property"]]
+		"script_code":
+			var span := "第 %d 行" % t["from_line"] if t["from_line"] == t["to_line"] else "第 %d–%d 行" % [t["from_line"], t["to_line"]]
+			return "%s %s（代码编辑器）" % [t["path"], span]
 	return "（%s）" % WHERE.get(str(t.get("kind")), "编辑器")

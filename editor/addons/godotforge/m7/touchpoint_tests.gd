@@ -10,6 +10,9 @@ const DIR := "res://m7_touch"
 const SCENE := "res://m7_touch/main.tscn"
 const SCENE_TEXT := "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node2D\"]\n\n[node name=\"Player\" type=\"Sprite2D\" parent=\".\"]\nposition = Vector2(5, 6)\n"
 const NOTE := "res://m7_touch/note.gd"
+const MOVER := "res://m7_touch/mover.gd"
+const MOVER_TEXT := "extends Node2D\n\nvar speed := 200.0\n\n\nfunc _process(delta: float) -> void:\n\tposition.x += speed * delta\n"
+const S01 := preload("res://addons/godotforge/m1/s01.gd")
 
 var plugin
 var checks: Array = []
@@ -122,6 +125,38 @@ func _open_inspector_menu(node: Node, property: String) -> bool:
 	return false
 
 
+## Opens a script, selects lines from..to (1-based; one line = caret only) and right-clicks inside them.
+func _open_code_menu(path: String, from_line: int, to_line: int) -> CodeEdit:
+	EditorInterface.set_main_screen_editor("Script")
+	EditorInterface.edit_script(load(path), from_line)
+	await _frames(8)
+	var ed = EditorInterface.get_script_editor().get_current_editor()
+	var ce: CodeEdit = ed.get_base_editor() as CodeEdit if ed != null else null
+	if ce == null:
+		return null
+	ce.deselect()
+	ce.set_caret_line(from_line - 1)
+	ce.set_caret_column(1)
+	if to_line > from_line:
+		ce.select(from_line - 1, 0, to_line - 1, ce.get_line(to_line - 1).length())
+	await _frames(2)
+	var r: Rect2i = ce.get_rect_at_line_column(from_line - 1, 1)
+	var at: Vector2 = ce.get_global_position() + Vector2(r.position) + Vector2(r.size) / 2.0
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	Input.parse_input_event(mv)
+	await _frames(2)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.pressed = true
+	ev.position = at
+	ev.global_position = at
+	Input.parse_input_event(ev)
+	await _frames(3)
+	return ce
+
+
 func _ended() -> bool:
 	return not plugin.dock.is_running()
 
@@ -129,7 +164,7 @@ func _ended() -> bool:
 func run() -> Dictionary:
 	var dock = plugin.dock
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
-	for f in [[SCENE, SCENE_TEXT], [NOTE, "extends Node\n"]]:
+	for f in [[SCENE, SCENE_TEXT], [NOTE, "extends Node\n"], [MOVER, MOVER_TEXT]]:
 		var w := FileAccess.open(f[0], FileAccess.WRITE)
 		w.store_string(f[1])
 		w.close()
@@ -143,7 +178,7 @@ func run() -> Dictionary:
 	_check("setup: the editor knows the test files", known)
 	var ok: bool = await _wait(func(): return plugin.ipc.is_open() and dock.provider_count() > 0, 30.0)
 	_check("setup: connected to the Runtime (Fake model)", ok)
-	_check("three touchpoint menus registered (scene tree, FileSystem, Inspector)", plugin.touch != null and plugin.touch.menus.size() == 3)
+	_check("four touchpoint menus registered (scene tree, FileSystem, Inspector, code editor)", plugin.touch != null and plugin.touch.menus.size() == 4)
 	EditorInterface.open_scene_from_path(SCENE)
 	await _wait(func(): return EditorInterface.get_edited_scene_root() != null and EditorInterface.get_edited_scene_root().scene_file_path == SCENE, 10.0)
 	var root := EditorInterface.get_edited_scene_root()
@@ -225,6 +260,56 @@ func run() -> Dictionary:
 	_check("one undo restores the property", player.position == Vector2(5, 6), player.position)
 	await _wait(func(): return _ended(), 10.0)
 
+	# ---- code editor: error entry (G7-2) --------------------------------------------------------------
+	S01.trigger_error()   # a genuine script error, captured with its file and line
+	await _frames(3)
+	var ce: CodeEdit = await _open_code_menu(S01.PROBE_PATH, S01.ERROR_LINE, S01.ERROR_LINE)
+	items = _shown_items()
+	_check("code editor: right-click on a line with a captured error offers 解释这段 / 修复这段 / 改这段… and 修复这里的报错",
+		ce != null and items == ["GodotForge：解释这段", "GodotForge：修复这段", "GodotForge：改这段…", "GodotForge：修复这里的报错"], items)
+	_pick("GodotForge：修复这里的报错")
+	t = plugin.last_task
+	tp = t.get("touchpoint", {})
+	_check("error entry: a fix task with the captured error (file, line, message), suggest mode", t.get("mode") == "suggest"
+		and tp.get("kind") == "error" and tp.get("action") == "fix" and tp.get("error", {}).get("file") == S01.PROBE_PATH
+		and int(tp.get("error", {}).get("line", 0)) == S01.ERROR_LINE and str(tp["error"].get("message", "")).contains("take_damage"), tp)
+	ok = await _wait(func(): return _ended() and dock.log_text().contains("节点名写成了 Plyer"), 20.0)
+	_check("error entry: the answer arrives in the same conversation", ok and plugin.session_id == first_session)
+
+	# ---- code editor: a selection, fixed, and the lines AI wrote are coloured --------------------------
+	ce = await _open_code_menu(MOVER, 6, 7)
+	items = _shown_items()
+	_check("code editor: a line without an error offers only the three code actions",
+		items == ["GodotForge：解释这段", "GodotForge：修复这段", "GodotForge：改这段…"], items)
+	_pick("GodotForge：修复这段")
+	tp = plugin.last_task.get("touchpoint", {})
+	_check("code editor: 修复这段 targets the selected whole lines as the buffer holds them",
+		tp == {"kind": "script_code", "action": "fix", "path": MOVER, "from_line": 6, "to_line": 7,
+			"text": "func _process(delta: float) -> void:\n\tposition.x += speed * delta\n"}, tp)
+	ok = await _wait(func(): return card.visible and card.state() == "PROPOSED", 20.0)
+	_check("code editor: the fix is the usual change-group card; the buffer is unchanged before review",
+		ok and ce.text == MOVER_TEXT)
+	card.press("apply")
+	ok = await _wait(func(): return ce.text.contains("speed * delta * 2.0"), 10.0)
+	await _frames(4)
+	_check("applied: the line AI wrote (7) is marked beside the line numbers, others are not",
+		ok and plugin.touch.marked_lines(ce) == [6] and plugin.touch.gutter_mark(ce, 6) == plugin.touch.MARK
+		and plugin.touch.gutter_mark(ce, 5) == "", plugin.touch.marked_lines(ce))
+	# the script editor re-validates about 1.5 s after a change and resets line backgrounds; the mark must stay
+	await plugin.get_tree().create_timer(3.0).timeout
+	_check("the mark is still there after the script editor re-validated the script (3 s later)",
+		plugin.touch.gutter_mark(ce, 6) == plugin.touch.MARK)
+	ce.set_caret_line(2)
+	ce.set_caret_column(0)
+	ce.insert_text_at_caret("# 开发者自己的修改\n")
+	await _frames(3)
+	_check("the mark goes away as soon as the developer edits (or the change is undone); no GodotForge gutter is left",
+		plugin.touch.marked_lines(ce).is_empty() and plugin.touch._gutter(ce, false) == -1)
+	while ce.has_undo():
+		ce.undo()
+	ce.tag_saved_version()
+	await _wait(func(): return _ended(), 10.0)
+
 	# ---- refusals -----------------------------------------------------------------------------------
 	toasts_before = plugin.toasts.size()
 	plugin.touch.picked(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, "explain", PackedStringArray(["C:/outside.txt"]))
@@ -234,6 +319,7 @@ func run() -> Dictionary:
 		plugin.session_id == first_session)
 
 	_close_menus()
+	S01.remove_probe()
 	var all_ok := true
 	for c in checks:
 		all_ok = all_ok and c["ok"]
