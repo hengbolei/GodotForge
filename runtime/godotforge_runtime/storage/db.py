@@ -171,6 +171,11 @@ class Store:
         return {"step_id": row[0], "session_id": row[1], "state": row[2], "title": row[3], "items": json.loads(row[4]),
                 "undo": json.loads(row[5]) if row[5] else None, **(json.loads(row[6]) if row[6] else {})}
 
+    def proposed_steps(self, session_id: str) -> list[str]:
+        """Change groups of a session still waiting for the developer's review (M7: such a session is busy)."""
+        return [r[0] for r in self.conn.execute("SELECT step_id FROM steps WHERE session_id=? AND state='PROPOSED'",
+                                                (session_id,))]
+
     # plans and questions (M3): what a session is waiting for, and what was decided
     def save_record(self, kind: str, id_: str, session_id: str, state: str, data: dict) -> None:
         with self.conn:

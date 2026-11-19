@@ -21,6 +21,7 @@ from ..providers import to_fn_name
 from . import context as ctxsel
 from .collab import Collaboration
 from . import game as game_ctx
+from . import touchpoint as tp_mod
 from .gateway import ToolGateway
 from .suggest import ChangeGroupBuilder
 
@@ -77,7 +78,8 @@ def tool_manifest(mode: str = "execute") -> list[dict]:
 
 async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: str = "execute",
                    provider=None, history: list[dict] | None = None, stream: bool = True,
-                   trace: dict | None = None, legacy_execute: bool = False, resume: dict | None = None) -> dict:
+                   trace: dict | None = None, legacy_execute: bool = False, resume: dict | None = None,
+                   touchpoint: dict | None = None) -> dict:
     """Run one turn of a session. Returns a trace (used by tests and evaluations).
 
     legacy_execute: the pre-M3 execute path of the M0 evaluation - tools run directly, no plan, no
@@ -87,7 +89,10 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     returned in trace["new_messages"] for the caller to persist.
 
     resume: a checkpoint saved at a wait (execute mode), after the Runtime was restarted: the run goes on
-    from there once the developer has answered (the server re-registered the wait and re-sent the card)."""
+    from there once the developer has answered (the server re-registered the wait and re-sent the card).
+
+    touchpoint: the task came from a touchpoint outside the Dock (M7, agent/touchpoint.py): its target opens the
+    question, ahead of the editor context, and is never cut to fit the budget."""
     trace = trace if trace is not None else {}
     trace.update({"turns": 0, "tool_calls": [], "tool_errors": 0, "schema_rejections": 0,
                    "mode_rejections": 0, "result_schema_violations": [], "final_text": "", "stop": "",
@@ -137,7 +142,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         trace["context_selection"] = "off"
     by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode)}
     all_tools = [t for t in tool_manifest(mode) if collab is not None or by_fn[t["function"]["name"]] not in COLLAB_TOOLS]
-    offered, omitted = ctxsel.select_tools([by_fn[t["function"]["name"]] for t in all_tools], mode, hints, text)
+    touch = tp_mod.describe(touchpoint)
+    if touch:
+        trace["touchpoint"] = f"{touchpoint.get('kind')}.{touchpoint.get('action')}"
+    offered, omitted = ctxsel.select_tools([by_fn[t["function"]["name"]] for t in all_tools], mode, hints,
+                                           f"{touch}\n{text}" if touch else text)
     tools = [t for t in all_tools if by_fn[t["function"]["name"]] in offered]
     mode_prompt = LEGACY_EXECUTE_PROMPT if mode == "execute" and collab is None else MODE_PROMPTS.get(mode, "")
     system = SYSTEM + mode_prompt + (ctxsel.OMITTED_NOTE.format(names="、".join(omitted)) if omitted else "")
@@ -149,7 +158,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     run_note = game_ctx.context_note(getattr(conn, "game", None) if not isinstance(conn, dict) else None)
     if run_note is not None:
         context = {**context, "game": run_note}   # M6: a game is running (the developer's own too) - runtime.* can look
-    user_msg = {"role": "user", "content": f"编辑器上下文：{json.dumps(context, ensure_ascii=False)}\n\n{text}"}
+    user_msg = {"role": "user", "content": (f"{touch}\n\n" if touch else "")
+                + f"编辑器上下文：{json.dumps(context, ensure_ascii=False)}\n\n{text}"}
     budget = int(hints.get("context_budget", 32000))
     fixed = ctxsel.estimate_tokens(tools) + ctxsel.estimate_tokens(system) + ctxsel.estimate_tokens(user_msg["content"])
     past, hstats = ctxsel.fit_history(list(history or []), max(1000, budget - fixed))

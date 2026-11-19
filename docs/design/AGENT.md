@@ -63,7 +63,7 @@ Python 包 `runtime/godotforge_runtime/`（ADR-0002）：
 | 设计中的组件 | 实现 |
 |---|---|
 | IpcServer / ControlPlane / ContextStore | `ipc/server.py`（握手、会话、控制面方法、`game.state` 等通知）、`ipc/connection.py`（`EditorLink` 镜像编辑器状态、`invoke`）、`ipc/discovery.py`（每个编辑器实例一个发现文件） |
-| AgentLoop / PromptBuilder | `agent/loop.py`；执行模式的协作点（计划、提问、执行授权、修复门）在 `agent/collab.py`；建议模式的提案与修改组在 `agent/suggest.py` |
+| AgentLoop / PromptBuilder | `agent/loop.py`；执行模式的协作点（计划、提问、执行授权、修复门）在 `agent/collab.py`；建议模式的提案与修改组在 `agent/suggest.py`；从触点发起的任务（目标写在问题开头、动作与模式的对应，M7）在 `agent/touchpoint.py` |
 | PolicyEngine | `policy/engine.py`（判定流水线）、`policy/config.py`（自主度三层合并与硬性规则）、`policy/paths.py`（路径策略） |
 | ToolGateway | `agent/gateway.py`；Runtime 执行的工具在 `agent/runtime_tools.py`；运行中的游戏的工具在 `agent/game.py`（M6） |
 | Provider 层 | `providers/`：`openai_compat.py`（DeepSeek、通义、llama.cpp / Ollama）、`anthropic.py`、`fake.py`（按脚本回放，用于确定性测试）、`profiles.py`（能力档案）、`registry.py` |

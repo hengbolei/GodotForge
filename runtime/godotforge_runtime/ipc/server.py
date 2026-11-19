@@ -404,14 +404,25 @@ class Runtime:
             if mode not in ("ask", "suggest", "execute"):
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown mode {mode!r}")
                 return
+            from ..agent import touchpoint as tp_mod
+            touchpoint = params.get("touchpoint") if isinstance(params.get("touchpoint"), dict) else None
+            why = tp_mod.mode_error(touchpoint, mode)
+            if why is not None:   # M7: explain never edits, fix / change never skip review
+                await conn.respond_error(rid, "INVALID_ARGUMENT", why)
+                return
             refusal = self._egress_refusal(conn)
             if refusal is not None:
                 await conn.respond_error(rid, *refusal)
                 return
             session_id = params.get("session_id") or f"sess-{uuid.uuid4().hex[:8]}"
-            if session_id in self.tasks and not self.tasks[session_id].done():
-                # retryable (M7): a touchpoint that targets the Dock's conversation while it runs says "busy"
-                await conn.respond_error(rid, "SESSION_BUSY", "当前对话还有任务在运行，请等它结束或取消后再发起", True)
+            running = session_id in self.tasks and not self.tasks[session_id].done()
+            reviewing = touchpoint is not None and bool(params.get("session_id")) and bool(conn.store.proposed_steps(session_id))
+            if running or reviewing:
+                # retryable (M7): a task that continues a conversation while it runs says "busy" instead of queuing;
+                # a touchpoint (which cannot see the Dock) is also refused while a change group waits for review -
+                # the Dock itself may still send a follow-up then, as before
+                what = "还有任务在运行" if running else "还有修改组在等待审查"
+                await conn.respond_error(rid, "SESSION_BUSY", f"当前对话{what}，请先处理完再发起", True)
                 return
             exists = conn.store.session(session_id) is not None
             history = conn.store.messages(session_id) if exists else []
@@ -424,7 +435,7 @@ class Runtime:
                 conn.epoch = int(ctx["epoch"])
             # The session talks to the editor through its link, so it survives reconnects.
             self.tasks[session_id] = asyncio.create_task(
-                self._run_session(conn.link, session_id, str(params.get("text", "")), mode, history))
+                self._run_session(conn.link, session_id, str(params.get("text", "")), mode, history, touchpoint=touchpoint))
         elif method == "task.cancel":
             await conn.respond(rid, await self._cancel(conn, str(params.get("session_id", ""))))
         elif method == "provider.list":
@@ -637,13 +648,14 @@ class Runtime:
         self.background.add(asyncio.create_task(go()))
 
     async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
-                           history: list[dict], resume: dict | None = None) -> None:
+                           history: list[dict], resume: dict | None = None, touchpoint: dict | None = None) -> None:
         from ..agent import run_task
         if resume is None:
             await conn.event(session_id, "session_state", message="running")
         trace: dict = {}
         try:
-            await run_task(conn, session_id, text, mode=mode, history=history, trace=trace, resume=resume)
+            await run_task(conn, session_id, text, mode=mode, history=history, trace=trace, resume=resume,
+                           touchpoint=touchpoint)
         except asyncio.CancelledError:
             if trace.get("stop") == "shutdown":
                 return   # the checkpoint keeps the session; the next Runtime resumes it

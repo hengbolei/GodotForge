@@ -309,7 +309,8 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 - **动作**（`TouchpointAction`）：`explain`（解释，问答模式）、`fix`（修复，建议模式）、`change`（改这个，建议模式；Dock 已在执行模式时沿用执行模式）。`change` 必须带 `note`——开发者在小输入框里写的话。
 - **目标**按 `kind` 区分（`common.json` 的 `Touchpoint`，每种一个形状）：`scene_tree`（场景 + 节点路径，最多 20 个）、`filesystem`（`res://` 路径，最多 20 个）、`script_code`（脚本、行范围与选中的文本，按脚本编辑器持有的样子，最多 4000 字符）、`inspector_property`（场景 + 节点，或资源；属性名与当前值的文本）、`error`（一条 `ErrorRecord`）、`shortcut`（没有单独的目标，用编辑器上下文中的当前脚本、选区与选中节点）。不同种类的字段不能混用。
 - **同一套规则**：Runtime 对触点任务不开任何旁路——策略、自主度、执行授权、外发、预算、修改组与 Undo 都与从 Dock 发起时相同；问题、计划、修改组与授权卡片仍出现在 Dock 中。目标作为上下文优先选入（A7-1）。审计记录 `touchpoint`（`kind.action`）。
-- **忙**：接着的对话还有任务在运行（包括等待开发者的卡片）时，`task.start` 返回 `SESSION_BUSY`（可重试）；触点据此提示“正在忙”，不排队。
+- **模式要合动作**：`explain` 只能是 `ask`；`fix` / `change` 只能是 `suggest` 或 `execute`。不合时 `task.start` 返回 `INVALID_ARGUMENT`，不调用模型——解释不会改东西，修改不会跳过审查。
+- **忙**：接着的对话还有任务在运行（执行模式中等待开发者的问题、计划、修改组卡片也算）时，`task.start` 返回 `SESSION_BUSY`（可重试）；带 `touchpoint` 的任务另外在该对话还有建议模式的修改组等待审查时也被拒绝（触点看不到 Dock）。Dock 自己在修改组等待时仍可追问，与 M2 起的行为相同。触点据此提示“正在忙”，不排队。
 
 ### 5.3 超时与取消
 
