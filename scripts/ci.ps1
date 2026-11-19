@@ -15,7 +15,8 @@
 #           (suggest) in the editor (DeepSeek, then local if configured), live S-03 / S-04 (execute, DeepSeek),
 #           M4 A-10 (egress deny under two network monitors) and the budget stop (DeepSeek), M5 live S-06
 #           (execute with functional tests, validation, CP-REPAIR; judged by the canonical S-06 tests, DeepSeek),
-#           M6 feel problem (curves, temporary tuning, reviewed write-back; judged by measuring the jump, DeepSeek)
+#           M6 feel problem (curves, temporary tuning, reviewed write-back; judged by measuring the jump, DeepSeek),
+#           M7 tasks started only from touchpoints (scene tree explain, code fix reviewed and undone, DeepSeek)
 # After every layer: a secret scan of logs, recordings and reports for the real API keys.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
@@ -136,6 +137,7 @@ if ($Models) {
     Step "models: A-10 egress deny under network monitoring, budget stop (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m4_a10.ps1") }
     Step "models: M6 feel problem in the editor, curves and reviewed write-back (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m6_feel.ps1") -Provider deepseek }
     Step "models: live S-06 in the editor, execute with validation (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m5_s06.ps1") -Provider deepseek }
+    Step "models: M7 tasks from touchpoints in the editor (deepseek)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m7_live.ps1") -Provider deepseek }
     Step "contract: model traffic" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
     SecretScan "models"
 }

@@ -204,7 +204,8 @@ func picked(slot: int, action: String, arg) -> void:
 		_pending = t
 		_ensure_prompt().ask(describe(t))
 		return
-	start_requested.emit(t, "%s%s" % [VERB[action], describe(t)])
+	var what := describe(t)
+	start_requested.emit(t, "%s%s%s" % [VERB[action], " " if what.begins_with("res://") else "", what])
 
 
 ## 修复这里的报错: the newest captured engine error on the lines the developer right-clicked.

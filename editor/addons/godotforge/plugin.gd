@@ -41,6 +41,7 @@ var _index_dirty := false
 var _index_due := 0.0
 var index_files := 0
 var _pending_text := ""       # question held back until the developer confirms egress
+var _pending_task: Dictionary = {}  # the whole task held back with it: text, mode, origin, touchpoint (M7)
 var _session_mode := ""       # mode of the current task: in execute mode "waiting" happens inside the running task
 var _probe_export = null      # probe_control.gd Exclude: GodotForge never goes into an export (M6, A-12)
 var bridge = null             # debugger_bridge.gd: the channel to the probe in the running game (M6)
@@ -172,6 +173,8 @@ func _enter_tree() -> void:
 	if OS.get_environment("GODOTFORGE_TEST_M6") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m6/runtime_tests.gd",
 			"m6/runtime_report_capture" if OS.get_environment("GODOTFORGE_TEST_M6_CAPTURE") == "1" else "m6/runtime_report")
+	if not OS.get_environment("GODOTFORGE_TEST_M7_LIVE").is_empty():
+		_run_suite.call_deferred("res://addons/godotforge/m7/touch_live_test.gd", "m7/live_report_" + OS.get_environment("GODOTFORGE_TEST_M7_LIVE"))
 	if OS.get_environment("GODOTFORGE_TEST_M7") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m7/touchpoint_tests.gd", "m7/touchpoint_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
@@ -655,7 +658,9 @@ func _start_task(text: String, mode: String, origin: Dictionary, touchpoint: Dic
 		var code := str(err.get("data", {}).get("gf_code", ""))
 		if code == "POLICY_REQUIRES_APPROVAL":
 			_pending_text = text
+			_pending_task = {"text": text, "mode": mode, "origin": origin, "touchpoint": touchpoint}
 			dock.show_egress_confirm(_provider_label(dock.selected_provider()))
+			_card_waiting("egress:" + dock.selected_provider(), "确认向 %s 发送内容" % _provider_label(dock.selected_provider()))
 		elif code == "SESSION_BUSY":
 			dock.note("GodotForge 正在忙：%s" % str(err.get("message", "")), "orange")
 			toast("GodotForge 正在忙：%s" % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
@@ -726,8 +731,13 @@ func _on_egress_allowed() -> void:
 			dock.note("已允许本项目向 %s 发送内容" % _provider_label(provider_id))
 			refresh_providers()
 			var text := _pending_text
+			var task := _pending_task
 			_pending_text = ""
-			if not text.is_empty():
+			_pending_task = {}
+			# the held task goes out as it was (M7: a touchpoint keeps its target, mode and origin)
+			if not task.is_empty():
+				_start_task(task["text"], task["mode"], task["origin"], task["touchpoint"])
+			elif not text.is_empty():
 				_on_send(text)
 		else:
 			dock.note("未能允许外发：%s" % str(msg.get("error", {}).get("message", "")), "orange")
@@ -736,6 +746,7 @@ func _on_egress_allowed() -> void:
 
 func _on_egress_declined() -> void:
 	_pending_text = ""
+	_pending_task = {}
 	dock.note("未发送。可以切换到本地模型后再问。", "orange")
 
 

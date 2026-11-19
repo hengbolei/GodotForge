@@ -51,7 +51,7 @@
                                                                                    "task_tokens":  null
                                                                                },
                                                                     "today":  {
-                                                                                  "date":  "2026-11-18",
+                                                                                  "date":  "2026-11-19",
                                                                                   "spent":  null,
                                                                                   "tokens":  0
                                                                               }
@@ -156,20 +156,20 @@
                        "name":  "control: the call was priced",
                        "ok":  true,
                        "detail":  {
-                                      "session_id":  "sess-1a083aa8",
+                                      "session_id":  "sess-55b4c753",
                                       "sequence":  13,
                                       "type":  "budget",
-                                      "message":  "tokens 输入 1941 / 输出 95（缓存命中 1792） · 模型调用 1 次 · 约 0.0001 USD（本项目今天 0.0001）",
+                                      "message":  "tokens 输入 1941 / 输出 100（缓存命中 1792） · 模型调用 1 次 · 约 0.0001 USD（本项目今天 0.0001）",
                                       "cost":  {
                                                    "tokens_in":  1941,
-                                                   "tokens_out":  95,
+                                                   "tokens_out":  100,
                                                    "cached_in":  1792,
                                                    "amount":  {
-                                                                  "amount":  0.000132,
+                                                                  "amount":  0.000134,
                                                                   "currency":  "USD"
                                                               },
                                                    "today":  {
-                                                                 "amount":  0.000132,
+                                                                 "amount":  0.000134,
                                                                  "currency":  "USD"
                                                              }
                                                }
@@ -221,13 +221,13 @@
                                                      "budget":  {
                                                                     "limits":  {
                                                                                    "task":  null,
-                                                                                   "day":  "@{amount=6.6E-05; currency=USD}",
+                                                                                   "day":  "@{amount=6.7E-05; currency=USD}",
                                                                                    "task_tokens":  null
                                                                                },
                                                                     "today":  {
-                                                                                  "date":  "2026-11-18",
-                                                                                  "spent":  "@{amount=0.000132; currency=USD}",
-                                                                                  "tokens":  2036
+                                                                                  "date":  "2026-11-19",
+                                                                                  "spent":  "@{amount=0.000134; currency=USD}",
+                                                                                  "tokens":  2041
                                                                               }
                                                                 }
                                                  }
@@ -239,7 +239,7 @@
                        "detail":  {
                                       "state":  "failed",
                                       "errors":  [
-                                                     "已停止：本项目今天的费用已达到上限 6.6e-05 USD（已用 0.0001 USD）。可以在 Dock 的设置中调整预算后继续。"
+                                                     "已停止：本项目今天的费用已达到上限 6.7e-05 USD（已用 0.0001 USD）。可以在 Dock 的设置中调整预算后继续。"
                                                  ]
                                   }
                    },
@@ -308,5 +308,5 @@
                                     "audit_events":  0
                                 }
                  },
-    "generated_at":  "2026-11-18T05:15:10"
+    "generated_at":  "2026-11-19T06:55:03"
 }

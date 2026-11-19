@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | M0–M6 已实现（实际模块与文件见第 2.1 节）；M7 的触点仍是目标设计 |
+| 状态 | M0–M7 已实现（实际模块与文件见第 2.1 节） |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（G 轨道） |
 

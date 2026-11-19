@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | 已实现至协议 2.10.0（M6）；2.11.0（M7 触点）定义中；各版本新增内容见第 9 节 |
+| 状态 | 已实现至协议 2.11.0（M7）；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
