@@ -678,6 +678,11 @@ func _on_touchpoint(tp: Dictionary, text: String) -> void:
 	if not ipc.is_open():
 		toast("GodotForge：Runtime 未连接", EditorToaster.SEVERITY_WARNING)
 		return
+	if not ipc.has_feature("touchpoints"):
+		# M8 (PROTOCOL 9): an older Runtime would refuse the touchpoint field - say so instead of failing
+		toast("GodotForge：连接的 Runtime 版本较旧，不支持从这里发起任务；请在 GodotForge 面板中提问，或更新 Runtime",
+			EditorToaster.SEVERITY_WARNING)
+		return
 	if dock.is_running() or dock.is_waiting():
 		toast("GodotForge 正在处理上一项任务：完成或取消后再试", EditorToaster.SEVERITY_WARNING)
 		return

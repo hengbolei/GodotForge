@@ -71,9 +71,18 @@ MAX_TRUNCATION_RETRIES = 1   # a reply cut off by the output limit: its calls ar
 MAX_NUDGES = 2   # execute mode: reminders when the model stops with confirmed plan steps not done
 
 
-def tool_manifest(mode: str = "execute") -> list[dict]:
-    """Model-visible tools for a mode, generated from schemas/v2/registry.json."""
-    return schemas.tool_manifest(to_fn_name, mode)
+def tool_manifest(mode: str = "execute", features: set[str] | None = None) -> list[dict]:
+    """Model-visible tools for a mode, generated from schemas/v2/registry.json; with features, only those the
+    connected editor supports (M8)."""
+    return schemas.tool_manifest(to_fn_name, mode, features=features)
+
+
+def editor_features(conn) -> set[str] | None:
+    """The protocol features this session's editor supports (M8, PROTOCOL 9), or None (all) when unknown."""
+    try:
+        return getattr(conn, "features", None)
+    except ToolError:
+        return None
 
 
 async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: str = "execute",
@@ -140,8 +149,9 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     if os.environ.get("GODOTFORGE_CONTEXT_SELECTION", "on") == "off":
         hints = {**hints, "plan_granularity": "coarse", "context_budget": 10**9}
         trace["context_selection"] = "off"
-    by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode)}
-    all_tools = [t for t in tool_manifest(mode) if collab is not None or by_fn[t["function"]["name"]] not in COLLAB_TOOLS]
+    feats = editor_features(conn)   # M8: an older editor is not offered tools it cannot run
+    by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode, feats)}
+    all_tools = [t for t in tool_manifest(mode, feats) if collab is not None or by_fn[t["function"]["name"]] not in COLLAB_TOOLS]
     touch = tp_mod.describe(touchpoint)
     if touch:
         trace["touchpoint"] = f"{touchpoint.get('kind')}.{touchpoint.get('action')}"

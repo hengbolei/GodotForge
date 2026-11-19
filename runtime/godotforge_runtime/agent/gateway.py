@@ -78,6 +78,21 @@ class ToolGateway:
         self.pending_image = None  # M6: a screenshot the loop attaches after the tool result
 
     # ---- 1. check ---------------------------------------------------------------------
+    def feature_check(self, name: str) -> dict | None:
+        """M8 (PROTOCOL 9): a tool of a protocol feature the connected editor does not support is refused (the
+        model is not offered it; this covers a call made anyway). None if it may proceed."""
+        spec = schemas.registry()["tools"].get(name, {})
+        feature = spec.get("feature")
+        try:
+            feats = getattr(self.conn, "features", None)
+        except ToolError:
+            feats = None
+        if feature is None or feats is None or feature in feats:
+            return None
+        return {"error": "UNSUPPORTED_OPERATION",
+                "message": f"{name} 需要协议功能 {feature}（协议 {schemas.features().get(feature, {}).get('since', '?')} 起），"
+                           "连接的编辑器插件版本较旧，不支持；请换一种做法，或请开发者更新插件"}
+
     def check(self, name: str, args) -> dict | None:
         """None if the call may proceed (allowed, or to be shown to the developer), else the error
         content for the model. The decision is the PolicyEngine's (AGENT.md 4.1); it is kept in
@@ -102,6 +117,9 @@ class ToolGateway:
     async def call(self, call_id: str, name: str, args: dict, *, undo_label: str | None = None, on_start=None) -> dict:
         """Result content for the model. on_start() is awaited once the call has passed the checks."""
         refused = self.check(name, args)
+        if refused is not None:
+            return refused
+        refused = self.feature_check(name)
         if refused is not None:
             return refused
         if on_start is not None:

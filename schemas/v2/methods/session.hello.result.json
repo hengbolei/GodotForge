@@ -24,6 +24,11 @@
         "type": "string"
       }
     },
+    "features": {
+      "description": "Added in 2.12 (M8): the protocol features both sides support - those introduced at or below the lower of the two minor versions (registry.json features). Older Runtimes do not send it; the editor then reads their version.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "connection_id": {
       "type": "string"
     },

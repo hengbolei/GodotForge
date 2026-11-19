@@ -394,6 +394,23 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return _ended() and dock.log_text().contains("不必改代码"), 20.0)
 	_check("Ctrl+Alt+A: the answer arrives", ok)
 
+	# ---- protocol features (M8, PROTOCOL 9) ------------------------------------------------------------
+	var feats: PackedStringArray = plugin.ipc.runtime_features
+	_check("M8: the Runtime shares every feature with this editor (touchpoints, negotiation)",
+		plugin.ipc.has_feature("touchpoints") and "negotiation" in feats, feats)
+	var IpcClient: Script = plugin.ipc.get_script()   # (not by path: the M0 index check counts who references it)
+	var inferred: PackedStringArray = IpcClient.features_from_hello({"protocol_version": "2.10.0-m6"})
+	_check("M8: a Runtime older than 2.12 (no feature list) is read from its version: 2.10 has the running game, not touchpoints",
+		"running_game" in inferred and not "touchpoints" in inferred and IpcClient.features_from_hello({"protocol_version": "3.0.0"}).is_empty(), inferred)
+	plugin.ipc.runtime_features = PackedStringArray(["suggest", "execute", "validation", "running_game"])   # as if the Runtime were 2.10
+	var before_old: Dictionary = plugin.last_task
+	var toasts_old: int = plugin.toasts.size()
+	plugin.touch.picked(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, "explain", PackedStringArray([NOTE]))
+	_check("M8: with an older Runtime a touchpoint is not sent; a toast says the Runtime is too old",
+		plugin.last_task == before_old and plugin.toasts.size() == toasts_old + 1 and str(plugin.toasts[-1][0]).contains("版本较旧"),
+		plugin.toasts.slice(toasts_old))
+	plugin.ipc.runtime_features = feats
+
 	# ---- refusals -----------------------------------------------------------------------------------
 	toasts_before = plugin.toasts.size()
 	plugin.touch.picked(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, "explain", PackedStringArray(["C:/outside.txt"]))

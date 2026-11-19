@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | 已实现至协议 2.11.0（M7）；各版本新增内容见第 9 节 |
+| 状态 | 已实现至协议 2.12.0（M8：Alpha 兼容承诺与功能协商）；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
@@ -381,6 +381,13 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 - 删除或改变字段含义：提升主版本。
 - Alpha（M8）之后，同一主版本内不得有破坏性变更；1.0（M10）冻结 `schemas/v2`。
 
+**Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
+- **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
+- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
+- **Runtime 一侧**：握手结果带 `features`（共同功能）；模型只会看到连接的编辑器支持的工具（工具在注册表中标明所需的 `feature`）；即使模型调用了也被拒绝（`UNSUPPORTED_OPERATION`，说明需要哪个功能、从哪个版本起），请求不会到达编辑器；编辑器不支持的模式（`task.start` 的 `mode`）被拒绝；编辑器不支持批量事务时修改组留在编辑器中应用。
+- **编辑器一侧**：使用握手结果中的 `features`；旧 Runtime 没有这一项时，按其协议版本与编辑器内的功能表副本（`ipc_client.gd` 的 `FEATURE_SINCE`，合同测试保证与注册表一致）推算；Runtime 不支持的功能（例如触点）不发出，改为提示更新。
+- 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
+
 版本记录（注册表 `protocol_version`；开发期间带里程碑后缀，如 `2.10.0-m6`）：
 
 | 版本 | 里程碑 | 新增 |
@@ -393,6 +400,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
 | 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
+| 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features` |
 
 ## 10. 合同测试与 mock 对端
 

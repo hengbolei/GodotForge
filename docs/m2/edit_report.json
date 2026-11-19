@@ -262,7 +262,7 @@
                 },
                 "file_ops": [
                   {
-                    "after_sha256": "611ef6489656fad01fd3c71a5f48a6cdd94f07b7e635408336bfdd18612e3c44",
+                    "after_sha256": "6befc4669f6d27d169cb4f6a034630a16a86b8ee0da2a7396bc8e966e84df32f",
                     "before_sha256": null,
                     "op": "create",
                     "path": "res://scenes/m4_fresh.tscn"
@@ -270,7 +270,7 @@
                 ],
                 "new_epoch": 21,
                 "path": "res://scenes/m4_fresh.tscn",
-                "sha256": "611ef6489656fad01fd3c71a5f48a6cdd94f07b7e635408336bfdd18612e3c44"
+                "sha256": "6befc4669f6d27d169cb4f6a034630a16a86b8ee0da2a7396bc8e966e84df32f"
               },
               "tool": "scene.create"
             },
@@ -293,7 +293,7 @@
           "undo": {
             "file_ops": [
               {
-                "after_sha256": "611ef6489656fad01fd3c71a5f48a6cdd94f07b7e635408336bfdd18612e3c44",
+                "after_sha256": "6befc4669f6d27d169cb4f6a034630a16a86b8ee0da2a7396bc8e966e84df32f",
                 "before_sha256": null,
                 "op": "create",
                 "path": "res://scenes/m4_fresh.tscn"
@@ -316,7 +316,7 @@
       "detail": {
         "ok": true,
         "result": {
-          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_pu046\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=1126455147]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1784309511]\nscript = ExtResource(\"1_pu046\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1364815544]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
+          "content": "[gd_scene format=3 uid=\"uid://dj7j8wq4cbiin\"]\n\n[ext_resource type=\"Script\" uid=\"uid://c4w6i2pq7yxjm\" path=\"res://scripts/m4_evil.gd\" id=\"1_ayuoh\"]\n\n[node name=\"Batch\" type=\"Node2D\" unique_id=362703602]\n\n[node name=\"Logic\" type=\"Node\" parent=\".\" unique_id=1604950024]\nscript = ExtResource(\"1_ayuoh\")\n\n[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1700602513]\noffset_left = 4.0\noffset_top = 2.0\noffset_right = 4.0\noffset_bottom = 2.0\n",
           "results": [
             {
               "result": {
@@ -363,7 +363,7 @@
               "tool": "node.set_property"
             }
           ],
-          "sha256": "59f12919d125bd8b3f3b2d9302632f895a26b5c186bc99f6b4a90b6026884c28"
+          "sha256": "12fe9b7d0ed919ff50b37bee76713f546f318c7207625df91789da3f282e2b68"
         }
       },
       "name": "candidate.scene changes the scene text: new node and property, the original child and its script kept",
@@ -395,7 +395,7 @@
         {
           "ok": true,
           "result": {
-            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1780687166]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=853461608]\nlayout_mode = 0\n",
+            "content": "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Control\" unique_id=1404383209]\nlayout_mode = 3\nanchors_preset = 0\n\n[node name=\"Start\" type=\"Button\" parent=\".\" unique_id=1630684975]\nlayout_mode = 0\n",
             "results": [
               {
                 "result": {
@@ -407,7 +407,7 @@
                   },
                   "file_ops": [],
                   "path": "res://scenes/m4_new.tscn",
-                  "sha256": "79c0fd26a55575d3577406f5b06bb415903e6e331d91b04ea48542654681bbf4"
+                  "sha256": "13a99b249074d1d26739dcec0e7919095cb3fcb0fe593aa1543722ce4fbfc4a6"
                 },
                 "tool": "scene.create"
               },
@@ -424,7 +424,7 @@
                 "tool": "node.add"
               }
             ],
-            "sha256": "79c0fd26a55575d3577406f5b06bb415903e6e331d91b04ea48542654681bbf4"
+            "sha256": "13a99b249074d1d26739dcec0e7919095cb3fcb0fe593aa1543722ce4fbfc4a6"
           }
         }
       ],
@@ -523,6 +523,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-19T06:39:54",
+  "generated_at": "2026-11-19T07:45:47",
   "ok": true
 }

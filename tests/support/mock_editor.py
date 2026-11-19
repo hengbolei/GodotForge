@@ -13,6 +13,7 @@ from pathlib import Path
 
 from websockets.asyncio.client import connect
 
+from godotforge_runtime import PROTOCOL_VERSION
 from godotforge_runtime.agent.suggest import PROJECT_GODOT, event_text, setting_text
 
 ACTIVE = "res://scenes/player.tscn"
@@ -20,8 +21,11 @@ MOCK_PROJECT_GODOT = 'config_version=5\n\n[application]\n\nconfig/name="Mock"\n\
 
 
 class MockEditor:
-    def __init__(self, data_dir: Path, instance: str, project_root: str = "C:/mock/project"):
+    def __init__(self, data_dir: Path, instance: str, project_root: str = "C:/mock/project", protocol_version: str | None = None):
         self.data_dir, self.instance, self.project_root = data_dir, instance, project_root
+        # the editor's protocol version: the Runtime's own by default; an older one to test negotiation (M8)
+        self.protocol_version = protocol_version or PROTOCOL_VERSION
+        self.hello_result: dict = {}
         self.nodes = {".": {"name": "Player", "type": "CharacterBody2D", "props": {"position": {"type": "Vector2", "x": 0, "y": 0}}}}
         self.scripts: dict[str, str] = {PROJECT_GODOT: MOCK_PROJECT_GODOT}
         self.other_scenes: dict[str, dict] = {}            # scene path -> nodes: scenes other than the active one (M4)
@@ -62,13 +66,14 @@ class MockEditor:
         self.ws = await connect(f"ws://127.0.0.1:{info['port']}")
         self._reader = asyncio.create_task(self._read_loop())
         params = {
-            "protocol_version": "2.9.0-m5", "token": info["token"], "editor_instance_id": self.instance,
+            "protocol_version": self.protocol_version, "token": info["token"], "editor_instance_id": self.instance,
             "godot_version": "mock", "project": {"root": self.project_root, "project_id": "mock"},
             "capabilities": [], "resume": {"session_id": self.resume_session,
                                            "last_sequence": self.resume_seq if self.resume_session else None}}
         if self.lsp_port:
             params["language_server"] = {"port": self.lsp_port}
         hello = await self.request("session.hello", params)
+        self.hello_result = hello.get("result", {})
         await self.notify("context.update", self.context())
         return hello
 

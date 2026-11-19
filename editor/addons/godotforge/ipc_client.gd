@@ -9,7 +9,11 @@ signal disconnected()
 signal request_received(id: String, method: String, params: Dictionary)
 signal notification_received(method: String, params: Dictionary)
 
-const PROTOCOL_VERSION := "2.11.0-m7"
+const PROTOCOL_VERSION := "2.12.0-m8"
+## Protocol features and the minor version that introduced each (schemas/v2/registry.json "features"; a contract
+## test keeps the two equal). Used when a Runtime older than 2.12 does not list the features it shares (M8).
+const FEATURE_SINCE := {"suggest": 4, "execute": 6, "project_settings": 7, "batch": 8, "validation": 9,
+	"running_game": 10, "touchpoints": 11, "negotiation": 12}
 const BUFFER_SIZE := 4 * 1024 * 1024
 const RETRY_SECONDS := 3.0
 
@@ -22,6 +26,7 @@ var resume_session_id = null
 var resume_sequence := 0
 
 var _ws: WebSocketPeer = null
+var runtime_features := PackedStringArray()   # what the connected Runtime supports (M8)
 var _state := "idle" # idle | connecting | handshaking | open
 var _next_id := 0
 var _pending := {} # id -> Callable
@@ -150,6 +155,26 @@ func _try_connect() -> void:
 	_state = "connecting"
 
 
+## What the connected Runtime supports (M8, PROTOCOL 9): the features it says both sides share, or - a Runtime
+## older than 2.12 - those its version implies.
+static func features_from_hello(result: Dictionary) -> PackedStringArray:
+	if result.has("features"):
+		return PackedStringArray(result["features"])
+	var parts := str(result.get("protocol_version", "")).split(".")
+	var out := PackedStringArray()
+	if parts.size() < 2 or parts[0] != PROTOCOL_VERSION.split(".")[0]:
+		return out
+	var minor := mini(int(parts[1]), int(PROTOCOL_VERSION.split(".")[1]))
+	for name in FEATURE_SINCE:
+		if FEATURE_SINCE[name] <= minor:
+			out.append(name)
+	return out
+
+
+func has_feature(name: String) -> bool:
+	return name in runtime_features
+
+
 func _send_hello() -> void:
 	request("session.hello", {
 		"protocol_version": PROTOCOL_VERSION,
@@ -167,6 +192,7 @@ func _send_hello() -> void:
 func _on_hello(msg: Dictionary) -> void:
 	if msg.has("result"):
 		_state = "open"
+		runtime_features = features_from_hello(msg["result"])
 		connected.emit(msg["result"])
 	else:
 		push_warning("GodotForge: handshake rejected: %s" % str(msg.get("error", {})))

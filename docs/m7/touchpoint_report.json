@@ -109,6 +109,10 @@
           0
         ],
         [
+          "GodotForge：连接的 Runtime 版本较旧，不支持从这里发起任务；请在 GodotForge 面板中提问，或更新 Runtime",
+          1
+        ],
+        [
           "GodotForge：没有选中工程中的文件",
           1
         ]
@@ -192,7 +196,7 @@
           "kind": "ui",
           "widget": "touchpoint"
         },
-        "session_id": "sess-b6c9a9f0",
+        "session_id": "sess-26064713",
         "text": "往右挪到 50",
         "touchpoint": {
           "action": "change",
@@ -443,7 +447,7 @@
           "kind": "ui",
           "widget": "touchpoint"
         },
-        "session_id": "sess-b6c9a9f0",
+        "session_id": "sess-26064713",
         "text": "加一行注释说明速度单位",
         "touchpoint": {
           "action": "change",
@@ -457,6 +461,42 @@
     {
       "detail": null,
       "name": "Ctrl+Alt+A: the answer arrives",
+      "ok": true
+    },
+    {
+      "detail": [
+        "batch",
+        "execute",
+        "negotiation",
+        "project_settings",
+        "running_game",
+        "suggest",
+        "touchpoints",
+        "validation"
+      ],
+      "name": "M8: the Runtime shares every feature with this editor (touchpoints, negotiation)",
+      "ok": true
+    },
+    {
+      "detail": [
+        "suggest",
+        "execute",
+        "project_settings",
+        "batch",
+        "validation",
+        "running_game"
+      ],
+      "name": "M8: a Runtime older than 2.12 (no feature list) is read from its version: 2.10 has the running game, not touchpoints",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "GodotForge：连接的 Runtime 版本较旧，不支持从这里发起任务；请在 GodotForge 面板中提问，或更新 Runtime",
+          1
+        ]
+      ],
+      "name": "M8: with an older Runtime a touchpoint is not sent; a toast says the Runtime is too old",
       "ok": true
     },
     {
@@ -476,6 +516,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-19T06:41:38",
+  "generated_at": "2026-11-19T07:47:33",
   "ok": true
 }

@@ -1,6 +1,6 @@
 # GodotForge AI Engine 设计交付包
 
-版本：DESIGN v0.4.0 · ROADMAP v0.2.13 · 日期：2026-11-19
+版本：DESIGN v0.4.0 · ROADMAP v0.2.14 · 日期：2026-11-19
 
 GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型无关（云端 API 与本地模型均可），在开发过程中随时提供帮助，并在关键点询问开发者，而不是自作主张生成整个游戏。
 
@@ -17,7 +17,7 @@ GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型�
 
 文档使用 UTF-8 编码；架构图使用 Mermaid，不支持 Mermaid 的编辑器中仍可读取图中的文字结构。
 
-## 当前进度：M7 已完成，下一步 M8
+## 当前进度：M7 已完成，M8 进行中
 
 M0–M7 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m7` 的 README 中，进度汇总见 [ROADMAP 第 6 节](docs/ROADMAP.md#6-里程碑记录)）：
 

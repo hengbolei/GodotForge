@@ -99,38 +99,38 @@
     },
     {
       "detail": {
-        "candidate_sha256": "f1f146ba6b595f81c9e116a6dd5708a60820fa8021beb965db0e6367de96e75f",
+        "candidate_sha256": "48dc3a898636572e3e3d86b5c09396df0989e9a246cd5216f586f9476944b9d0",
         "files": [
           {
-            "after_sha256": "ea4ee71cf1809f34edb820c32e1f98b8f2d6dad7ace1eb3447dc57fc02473330",
-            "before_sha256": "7a2a2b3fbfddfb8c531358adb9f31f1833931b3ca7ff90c14785c27ec16322d3",
+            "after_sha256": "27350d429d0df6c7ea9ad9d7bbae9302b544e03a64b3d43534a6e8ec00bb3640",
+            "before_sha256": "5d4e8409084f81d9f187b5d657df74b5818daf3777c8d9a2ab640f27bbd06781",
             "diff": {
               "added": 2.0,
-              "after_sha256": "ea4ee71cf1809f34edb820c32e1f98b8f2d6dad7ace1eb3447dc57fc02473330",
-              "before_sha256": "7a2a2b3fbfddfb8c531358adb9f31f1833931b3ca7ff90c14785c27ec16322d3",
+              "after_sha256": "27350d429d0df6c7ea9ad9d7bbae9302b544e03a64b3d43534a6e8ec00bb3640",
+              "before_sha256": "5d4e8409084f81d9f187b5d657df74b5818daf3777c8d9a2ab640f27bbd06781",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_a.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=828103344]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1051275187]\n"
+              "unified": "--- res://m2_review/batch_a.tscn\n+++ res://m2_review/batch_a.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://crlj3o6soewqn\"]\n \n [node name=\"BatchA\" type=\"Node2D\" unique_id=1705626787]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1508944631]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_a.tscn",
-            "size": 168.0,
+            "size": 169.0,
             "status": "applied"
           },
           {
-            "after_sha256": "cd509abac124c2cbe08b60ec71c4304aa21e021112818707c5ac4e8088fb43c8",
-            "before_sha256": "23aadbcc282bb15b7bc0add98d00ae2e6c310f18ea47063ba09b4ad903579b0a",
+            "after_sha256": "603e87d64e7c8286a5692b61b72532880dcede2fd8ff67947f0df4c28205c581",
+            "before_sha256": "3868c8ac37cde0dadb5af86445fe8fea8434cedd8e2146ad80c34499448bee22",
             "diff": {
               "added": 2.0,
-              "after_sha256": "cd509abac124c2cbe08b60ec71c4304aa21e021112818707c5ac4e8088fb43c8",
-              "before_sha256": "23aadbcc282bb15b7bc0add98d00ae2e6c310f18ea47063ba09b4ad903579b0a",
+              "after_sha256": "603e87d64e7c8286a5692b61b72532880dcede2fd8ff67947f0df4c28205c581",
+              "before_sha256": "3868c8ac37cde0dadb5af86445fe8fea8434cedd8e2146ad80c34499448bee22",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_b.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=1632584367]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=559344511]\n"
+              "unified": "--- res://m2_review/batch_b.tscn\n+++ res://m2_review/batch_b.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://dvfgjxnyik13x\"]\n \n [node name=\"BatchB\" type=\"Node2D\" unique_id=2079033895]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=428452179]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_b.tscn",
@@ -138,17 +138,17 @@
             "status": "applied"
           },
           {
-            "after_sha256": "b3f8e4d1121478e38f181e358d86379394f208d14129dee8601ae6e67aa69627",
-            "before_sha256": "c60cb3bfaf1c5f8fe380975c9c94784cb9289162e92a77f322e6efb72f503afe",
+            "after_sha256": "597f64f5cd521c77e0fa2f6c3635bfdaee2ea8bb10b07f4ed8d362012b10874a",
+            "before_sha256": "12263079ef0d0ade6804215e66047447787705641a1230e980cf6f8d69426685",
             "diff": {
               "added": 2.0,
-              "after_sha256": "b3f8e4d1121478e38f181e358d86379394f208d14129dee8601ae6e67aa69627",
-              "before_sha256": "c60cb3bfaf1c5f8fe380975c9c94784cb9289162e92a77f322e6efb72f503afe",
+              "after_sha256": "597f64f5cd521c77e0fa2f6c3635bfdaee2ea8bb10b07f4ed8d362012b10874a",
+              "before_sha256": "12263079ef0d0ade6804215e66047447787705641a1230e980cf6f8d69426685",
               "kind": "text",
               "new_file": false,
               "path": "res://m2_review/batch_c.tscn",
               "removed": 0.0,
-              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=1880385017]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1117730196]\n"
+              "unified": "--- res://m2_review/batch_c.tscn\n+++ res://m2_review/batch_c.tscn\n@@ -1,3 +1,5 @@\n [gd_scene format=3 uid=\"uid://pfscseyssyh\"]\n \n [node name=\"BatchC\" type=\"Node2D\" unique_id=1303649287]\n+\n+[node name=\"Score\" type=\"Label\" parent=\".\" unique_id=1798593313]\n"
             },
             "op": "modify",
             "path": "res://m2_review/batch_c.tscn",
@@ -157,10 +157,10 @@
           }
         ],
         "message": "已提交 3 个文件",
-        "session_id": "sess-c3155550",
+        "session_id": "sess-fdb4cc61",
         "state": "COMMITTED",
         "title": "给三个场景都加一个 Score 标签",
-        "txn_id": "txn-ed2208813f62473e"
+        "txn_id": "txn-19ee21fdbc1548b5"
       },
       "name": "a change to three scenes is shown as one batch transaction (not a change group)",
       "ok": true
@@ -241,6 +241,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-19T06:40:05",
+  "generated_at": "2026-11-19T07:45:58",
   "ok": true
 }

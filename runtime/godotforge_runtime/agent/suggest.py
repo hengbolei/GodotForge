@@ -353,6 +353,12 @@ class ChangeGroupBuilder:
         """Prepare the transaction for a large group; None (and the group stays in the editor) when it cannot."""
         from ..txn import TxnError, service_for
         try:
+            feats = getattr(self.conn, "features", None)
+        except ToolError:
+            feats = None
+        if feats is not None and "batch" not in feats:
+            return None   # M8: an editor without batch transactions (protocol < 2.8) applies the group itself
+        try:
             service = service_for(self.conn)
             files = await self._candidate_files(service)
             return await service.prepare(self.session_id, step["title"], files, plan_id=extra.get("plan_id"),

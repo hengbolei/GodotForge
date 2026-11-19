@@ -123,6 +123,8 @@ class Runtime:
                 await ws.close()
                 return
             conn.hello = {k: v for k, v in params.items() if k != "token"}
+            # M8 (I8-1): an editor of another minor version is welcome; both sides use what they both support
+            conn.features = schemas.common_features(str(params.get("protocol_version", "")))
             store = self.store_for(conn.hello.get("project", {}).get("root", "."))
             conn.store = store
             conn.event_store = store.append_event
@@ -138,6 +140,7 @@ class Runtime:
                 "protocol_version": PROTOCOL_VERSION,
                 "runtime_version": __version__,
                 "capabilities": ["sessions", "resume"],
+                "features": sorted(conn.features),
                 "connection_id": f"conn-{uuid.uuid4().hex[:8]}",
                 "resumed": bool(resume.get("session_id")) and store.session(resume["session_id"]) is not None,
             })
@@ -403,6 +406,10 @@ class Runtime:
             mode = str(params.get("mode", "ask"))
             if mode not in ("ask", "suggest", "execute"):
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown mode {mode!r}")
+                return
+            needs = {"suggest": "suggest", "execute": "execute"}.get(mode)
+            if needs and conn.features is not None and needs not in conn.features:
+                await conn.respond_error(rid, "UNSUPPORTED_OPERATION", f"这个版本的编辑器插件不支持 {mode} 模式（协议功能 {needs}）")
                 return
             from ..agent import touchpoint as tp_mod
             touchpoint = params.get("touchpoint") if isinstance(params.get("touchpoint"), dict) else None

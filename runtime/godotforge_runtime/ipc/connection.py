@@ -27,6 +27,7 @@ class EditorConnection:
         self.provider_id: str | None = None
         self.link = None  # EditorLink for this editor instance, set after the handshake
         self.hello: dict[str, Any] = {}
+        self.features: set[str] | None = None   # protocol features both sides support (M8; None = all, before the handshake)
         self.context: dict[str, Any] = {}
         self.epoch: int | None = None
         self._next = 0

@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urldefrag, urljoin
@@ -121,10 +122,37 @@ def tool_result_errors(tool: str, result) -> list[str]:
     return errors(spec["result"], result)
 
 
-def model_tools(mode: str | None = None) -> dict[str, dict]:
-    """Model-visible tools, optionally only those available in a mode (ask / suggest / execute)."""
+def model_tools(mode: str | None = None, features: set[str] | None = None) -> dict[str, dict]:
+    """Model-visible tools, optionally only those available in a mode (ask / suggest / execute) and - with
+    features - only those the connected editor supports (M8, protocol negotiation)."""
     return {n: s for n, s in registry()["tools"].items()
-            if s.get("model_visible") and s.get("available", True) and (mode is None or mode in s.get("modes", []))}
+            if s.get("model_visible") and s.get("available", True) and (mode is None or mode in s.get("modes", []))
+            and (features is None or s.get("feature") is None or s["feature"] in features)}
+
+
+# ---- protocol versions and features (M8, I8-1; PROTOCOL 9) ------------------------------------------
+def version_tuple(version: str) -> tuple[int, int]:
+    """(major, minor) of "2.11.0-m7"; (-1, -1) when it cannot be read."""
+    m = re.match(r"^(\d+)\.(\d+)", str(version or ""))
+    return (int(m.group(1)), int(m.group(2))) if m else (-1, -1)
+
+
+def features() -> dict[str, dict]:
+    """Protocol features: name -> {"since": "2.N", "description"} (registry.json)."""
+    return registry().get("features", {})
+
+
+def common_features(editor_version: str, runtime_version: str | None = None) -> set[str]:
+    """What both sides of a connection support: every feature introduced at or below the lower of the two minor
+    versions (same major - a different major is refused at the handshake). Works with editors from before the
+    negotiation existed: their version alone says what they support."""
+    from . import PROTOCOL_VERSION
+    em, en = version_tuple(editor_version)
+    rm, rn = version_tuple(runtime_version or PROTOCOL_VERSION)
+    if em != rm or em < 0:
+        return set()
+    low = min(en, rn)
+    return {name for name, spec in features().items() if version_tuple(spec["since"])[1] <= low}
 
 
 # ---- inlining for model-facing function schemas --------------------------------
@@ -173,11 +201,11 @@ def compact(schema):
     return {k: compact(v) for k, v in schema.items() if k not in _VALIDATION_ONLY}
 
 
-def tool_manifest(fn_name, mode: str = "execute", compact_schemas: bool = True) -> list[dict]:
+def tool_manifest(fn_name, mode: str = "execute", compact_schemas: bool = True, features: set[str] | None = None) -> list[dict]:
     """OpenAI-style function list for the model-visible tools of a mode."""
     _, docs, _ = _load()
     manifest = []
-    for name, spec in model_tools(mode).items():
+    for name, spec in model_tools(mode, features).items():
         uri = BASE_URI + spec["args"]
         params = inline(docs[uri], uri)
         if compact_schemas:
