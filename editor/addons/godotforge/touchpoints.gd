@@ -140,6 +140,9 @@ func unregister() -> void:
 	for path in SHORTCUTS:
 		if es.has_shortcut(path):
 			es.remove_shortcut(path)
+	if prompt != null and is_instance_valid(prompt):
+		prompt.queue_free()   # the small prompt goes with the plugin (checked by scripts/m7_lifecycle.ps1)
+	prompt = null
 
 
 ## A key press (EditorPlugin._shortcut_input): one of our shortcuts? Then it starts the task (or the prompt).
@@ -171,6 +174,8 @@ func shortcut(action: String) -> void:
 ## turn 改这个… into an error.
 func _ensure_prompt() -> Prompt:
 	if prompt == null or not is_instance_valid(prompt) or not prompt.is_inside_tree():
+		if prompt != null and is_instance_valid(prompt):
+			prompt.queue_free()   # the one the editor took out of the tree: do not leave it behind
 		prompt = Prompt.new()
 		prompt.submitted.connect(_on_prompt)
 		EditorInterface.get_base_control().add_child(prompt)

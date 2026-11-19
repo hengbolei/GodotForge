@@ -87,7 +87,7 @@ flowchart TB
 ### 3.2 生命周期规则
 
 - `_enter_tree` 中注册的所有内容 MUST 在 `_exit_tree` 中成对清理：Dock、面板、菜单项、Inspector 插件、调试器插件、信号连接、计时器。
-- 插件禁用后编辑器界面恢复原样，不残留菜单、面板或自动加载项。调试探针的自动加载项（开发者确认后注册，ADR-0006）在插件禁用时由 `_disable_plugin` 移除。
+- 插件禁用后编辑器界面恢复原样，不残留菜单、面板或自动加载项。调试探针的自动加载项（开发者确认后注册，ADR-0006）在插件禁用时由 `_disable_plugin` 移除。M7 起还有：四个右键菜单插件、两个编辑器快捷键、“改这个…”的小输入框、AI 写入行的 gutter，都在 `touchpoints.gd` 的 `unregister()` 中移除。`scripts/m7_lifecycle.ps1` 在真实编辑器中检查：禁用后没有任何 GodotForge 节点、菜单项、快捷键、gutter 或探针自动加载项，再次启用时每项只注册一次（检查器是一个只在测试时放进工程的独立插件，GodotForge 被禁用时它仍在运行）。
 - 插件启动时在每个导出预设的排除过滤器中加入 `addons/godotforge/*`（逐行编辑 `export_presets.cfg`，保留开发者的过滤项）；Godot 自带的导出步骤先处理脚本与 GDExtension，导出插件看不到它们，只有预设的排除过滤器能把 GodotForge 挡在导出产物之外（A-12，M6 5.7）。
 - EditorHost 加载失败（平台不匹配、版本不兼容）时，插件显示错误说明并保持编辑器可用，不抛出未处理异常。
 

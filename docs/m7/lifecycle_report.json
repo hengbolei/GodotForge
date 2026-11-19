@@ -1,0 +1,116 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "setup: test scene and script known to the editor",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "before: GodotForge is off and leaves no trace",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "enable GodotForge",
+      "ok": true
+    },
+    {
+      "detail": {
+        "gutters": [
+          "main_gutter",
+          "connection_gutter",
+          "line_numbers",
+          "fold_gutter",
+          "godotforge_ai"
+        ],
+        "menus": {
+          "code": 3,
+          "filesystem": 3,
+          "inspector": 3,
+          "scene_tree": 3
+        },
+        "nodes": 12,
+        "probe": true,
+        "shortcuts": [
+          "godotforge/explain_selection",
+          "godotforge/change_selection"
+        ]
+      },
+      "name": "with GodotForge: the snapshot sees every trace (nodes, 4 menus, shortcuts, line gutter, probe autoload)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "disable GodotForge",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "after disabling: no GodotForge node, menu item, shortcut, line gutter or probe autoload is left",
+      "ok": true
+    },
+    {
+      "detail": {
+        "after": [
+          "main_gutter",
+          "connection_gutter",
+          "line_numbers",
+          "fold_gutter"
+        ],
+        "before": [
+          "main_gutter",
+          "connection_gutter",
+          "line_numbers",
+          "fold_gutter"
+        ]
+      },
+      "name": "after disabling: the editor's own menus, shortcuts and gutters are as they were before",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "enable GodotForge again",
+      "ok": true
+    },
+    {
+      "detail": {
+        "code": [
+          "GodotForge：解释这段",
+          "GodotForge：修复这段",
+          "GodotForge：改这段…"
+        ],
+        "filesystem": [
+          "GodotForge：解释",
+          "GodotForge：修复",
+          "GodotForge：改这个…"
+        ],
+        "inspector": [
+          "GodotForge：解释",
+          "GodotForge：修复",
+          "GodotForge：改这个…"
+        ],
+        "scene_tree": [
+          "GodotForge：解释",
+          "GodotForge：修复",
+          "GodotForge：改这个…"
+        ]
+      },
+      "name": "enabled again: every menu has its GodotForge items once (no duplicates), shortcuts registered once",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "disable again",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "after the second disable: still nothing left",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-19T05:56:22",
+  "ok": true
+}
