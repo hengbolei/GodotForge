@@ -17,6 +17,7 @@ const ProbeControl := preload("res://addons/godotforge/probe_control.gd")
 const DebuggerBridge := preload("res://addons/godotforge/debugger_bridge.gd")
 const GameTools := preload("res://addons/godotforge/game_tools.gd")
 const RuntimePanel := preload("res://addons/godotforge/runtime_panel.gd")
+const Touchpoints := preload("res://addons/godotforge/touchpoints.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
 const INDEX_DEBOUNCE := 1.0
@@ -46,6 +47,9 @@ var bridge = null             # debugger_bridge.gd: the channel to the probe in 
 var game_runs: Array = []     # game.state params sent (or that would have been sent), for the Dock and tests
 var runtime_panel = null      # runtime_panel.gd: bottom panel "运行时" (M6, G6-2)
 var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
+var touch = null              # touchpoints.gd: GodotForge in the editor's right-click menus (M7)
+var toasts: Array = []        # [message, severity] of every toast shown, for tests
+var last_task: Dictionary = {} # params of the last task.start sent, for tests
 
 
 func _enter_tree() -> void:
@@ -128,6 +132,10 @@ func _enter_tree() -> void:
 	runtime_panel.capture_requested.connect(_on_dev_capture)
 	runtime_panel.revert_requested.connect(_on_dev_revert)
 	runtime_panel.keep_requested.connect(_on_keep_temp)
+	touch = Touchpoints.new(self)
+	touch.register()
+	touch.start_requested.connect(_on_touchpoint)
+	touch.refused.connect(func(message): toast("GodotForge：" + message, EditorToaster.SEVERITY_WARNING))
 
 	scene_changed.connect(executor.bump)
 	var ur := get_undo_redo()
@@ -163,6 +171,8 @@ func _enter_tree() -> void:
 	if OS.get_environment("GODOTFORGE_TEST_M6") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m6/runtime_tests.gd",
 			"m6/runtime_report_capture" if OS.get_environment("GODOTFORGE_TEST_M6_CAPTURE") == "1" else "m6/runtime_report")
+	if OS.get_environment("GODOTFORGE_TEST_M7") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m7/touchpoint_tests.gd", "m7/touchpoint_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
@@ -176,6 +186,9 @@ func _disable_plugin() -> void:
 
 func _exit_tree() -> void:
 	set_process(false)
+	if touch != null:
+		touch.unregister()
+		touch = null
 	if _probe_export != null:
 		remove_export_plugin(_probe_export)
 		_probe_export = null
@@ -607,15 +620,19 @@ func _on_send(text: String) -> void:
 	if not ipc.is_open():
 		dock.note("Runtime 未连接", "orange")
 		return
-	var params := {
-		"text": text,
-		"mode": dock.mode(),
-		"origin": {"kind": "ui", "widget": "dock", "action": "send"},
-		"context": executor.context(),
-	}
+	_start_task(text, dock.mode(), {"kind": "ui", "widget": "dock", "action": "send"})
+
+
+## Every task starts here - from the Dock or from a touchpoint (M7): the same task.start into the Dock's current
+## conversation, so the same policy, review and Undo apply.
+func _start_task(text: String, mode: String, origin: Dictionary, touchpoint: Dictionary = {}) -> void:
+	var params := {"text": text, "mode": mode, "origin": origin, "context": executor.context()}
+	if not touchpoint.is_empty():
+		params["touchpoint"] = touchpoint
 	if not session_id.is_empty():
 		params["session_id"] = session_id  # follow-up in the same conversation
-	_session_mode = dock.mode()
+	last_task = params
+	_session_mode = mode
 	dock.set_running(true)
 	ipc.request("task.start", params, func(msg: Dictionary) -> void:
 		if msg.has("result"):
@@ -623,12 +640,42 @@ func _on_send(text: String) -> void:
 			return
 		dock.set_running(false)
 		var err: Dictionary = msg.get("error", {})
-		if str(err.get("data", {}).get("gf_code", "")) == "POLICY_REQUIRES_APPROVAL":
+		var code := str(err.get("data", {}).get("gf_code", ""))
+		if code == "POLICY_REQUIRES_APPROVAL":
 			_pending_text = text
 			dock.show_egress_confirm(_provider_label(dock.selected_provider()))
+		elif code == "SESSION_BUSY":
+			dock.note("GodotForge 正在忙：%s" % str(err.get("message", "")), "orange")
+			toast("GodotForge 正在忙：%s" % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
 		else:
 			dock.note("无法开始：%s" % str(err.get("message", "")), "orange")
+			if not touchpoint.is_empty():
+				toast("GodotForge 无法开始：%s" % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
 	)
+
+
+## A touchpoint was picked (M7, PROTOCOL 5.9). The mode follows the action: explain is a question; fix and change
+## are proposals for review (execute when the Dock is already in execute mode). The task goes into the Dock's
+## conversation; the developer does not have to open the Dock - a toast says where the answer is.
+func _on_touchpoint(tp: Dictionary, text: String) -> void:
+	if not ipc.is_open():
+		toast("GodotForge：Runtime 未连接", EditorToaster.SEVERITY_WARNING)
+		return
+	if dock.is_running() or dock.is_waiting():
+		toast("GodotForge 正在处理上一项任务：完成或取消后再试", EditorToaster.SEVERITY_WARNING)
+		return
+	var action := str(tp.get("action"))
+	var mode := "ask" if action == "explain" else ("execute" if dock.mode() == "execute" else "suggest")
+	var where: String = Touchpoints.WHERE.get(str(tp.get("kind")), "编辑器")
+	dock.append("[b]你（%s）：[/b]%s" % [where, dock.escape(text)])
+	_start_task(text, mode, {"kind": "ui", "widget": "touchpoint", "action": "%s.%s" % [tp.get("kind"), action]}, tp)
+	toast("GodotForge 正在处理：%s（结果在 GodotForge 面板中）" % text.left(60))
+
+
+## A non-blocking notification (EditorToaster). Recorded for tests.
+func toast(message: String, severity := EditorToaster.SEVERITY_INFO) -> void:
+	toasts.append([message, severity])
+	EditorInterface.get_editor_toaster().push_toast(message, severity)
 
 
 func _provider_label(provider_id: String) -> String:

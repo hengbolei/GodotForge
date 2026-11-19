@@ -1,0 +1,238 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "setup: the editor knows the test files",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "setup: connected to the Runtime (Fake model)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "three touchpoint menus registered (scene tree, FileSystem, Inspector)",
+      "ok": true
+    },
+    {
+      "detail": [
+        "GodotForge：解释",
+        "GodotForge：修复",
+        "GodotForge：改这个…"
+      ],
+      "name": "scene tree: the right-click menu offers 解释 / 修复 / 改这个…",
+      "ok": true
+    },
+    {
+      "detail": {
+        "context": {
+          "active_scene": "res://m7_touch/main.tscn",
+          "current_script": null,
+          "epoch": 1,
+          "open_scenes": [
+            "res://m7_touch/main.tscn"
+          ],
+          "recent_errors": [],
+          "selection": [
+            "Player"
+          ]
+        },
+        "mode": "ask",
+        "origin": {
+          "action": "scene_tree.explain",
+          "kind": "ui",
+          "widget": "touchpoint"
+        },
+        "text": "解释节点 Player（场景树）",
+        "touchpoint": {
+          "action": "explain",
+          "kind": "scene_tree",
+          "nodes": [
+            "Player"
+          ],
+          "scene": "res://m7_touch/main.tscn"
+        }
+      },
+      "name": "scene tree: 解释 starts a question about the node (ask mode, from the touchpoint)",
+      "ok": true
+    },
+    {
+      "detail": "你（场景树）：解释节点 Player（场景树）\nGodotForge：Player 是这个场景里的 Sprite2D，位置在 (5, 6)。\ntokens 输入 0 / 输出 0 · 模型调用 1 次\n",
+      "name": "scene tree: the answer arrives in the GodotForge conversation",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "GodotForge 正在处理：解释节点 Player（场景树）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在处理：解释res://m7_touch/note.gd（文件系统）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在处理：解释属性 Player.position（Inspector）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在处理：往右挪到 50（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在处理：解释res://m7_touch/note.gd（文件系统）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在忙：当前对话还有修改组在等待审查，请先处理完再发起",
+          1
+        ],
+        [
+          "GodotForge：没有选中工程中的文件",
+          1
+        ]
+      ],
+      "name": "a toast says the task started and where the answer is",
+      "ok": true
+    },
+    {
+      "detail": [
+        "GodotForge：解释",
+        "GodotForge：修复",
+        "GodotForge：改这个…"
+      ],
+      "name": "FileSystem: the right-click menu offers the same three actions",
+      "ok": true
+    },
+    {
+      "detail": {
+        "action": "explain",
+        "kind": "filesystem",
+        "paths": [
+          "res://m7_touch/note.gd"
+        ]
+      },
+      "name": "FileSystem: 解释 targets the file",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "FileSystem: same conversation as the scene-tree question (one unified session)",
+      "ok": true
+    },
+    {
+      "detail": [
+        "GodotForge：解释",
+        "GodotForge：修复",
+        "GodotForge：改这个…"
+      ],
+      "name": "Inspector: right-clicking a property offers the three actions",
+      "ok": true
+    },
+    {
+      "detail": {
+        "action": "explain",
+        "kind": "inspector_property",
+        "node": "Player",
+        "property": "position",
+        "scene": "res://m7_touch/main.tscn",
+        "value": "Vector2(5, 6)"
+      },
+      "name": "Inspector: 解释 targets the node's property with its current value",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Inspector: the answer arrives",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "改这个… asks for the developer's words in a small prompt first (nothing sent yet)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "context": {
+          "active_scene": "res://m7_touch/main.tscn",
+          "current_script": null,
+          "epoch": 1,
+          "open_scenes": [
+            "res://m7_touch/main.tscn"
+          ],
+          "recent_errors": [],
+          "selection": [
+            "Player"
+          ]
+        },
+        "mode": "suggest",
+        "origin": {
+          "action": "inspector_property.change",
+          "kind": "ui",
+          "widget": "touchpoint"
+        },
+        "session_id": "sess-4ee064d1",
+        "text": "往右挪到 50",
+        "touchpoint": {
+          "action": "change",
+          "kind": "inspector_property",
+          "node": "Player",
+          "note": "往右挪到 50",
+          "property": "position",
+          "scene": "res://m7_touch/main.tscn",
+          "value": "Vector2(5, 6)"
+        }
+      },
+      "name": "改这个…: a proposal task with the developer's words (suggest mode, note)",
+      "ok": true
+    },
+    {
+      "detail": "(5.0, 6.0)",
+      "name": "改这个…: the change comes as the usual change-group card; nothing changed before review",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "GodotForge 正在处理：解释res://m7_touch/note.gd（文件系统）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在忙：当前对话还有修改组在等待审查，请先处理完再发起",
+          1
+        ]
+      ],
+      "name": "busy: while the card waits, another touchpoint is told the conversation is busy (no new task)",
+      "ok": true
+    },
+    {
+      "detail": "AI: 往右挪到 50",
+      "name": "applied through the same review: one AI: Undo entry",
+      "ok": true
+    },
+    {
+      "detail": "(5.0, 6.0)",
+      "name": "one undo restores the property",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "GodotForge：没有选中工程中的文件",
+          1
+        ]
+      ],
+      "name": "a target outside the project is refused with a toast, no task",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the Dock was never brought to the front by the test; the conversation stayed one",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-19T04:26:08",
+  "ok": true
+}

@@ -7,7 +7,8 @@
 #           contract tests again, on the traffic those runs just recorded (both sides of the protocol);
 #           M5: the authorization and validation cards (validation runs the pinned Godot on a copy);
 #           M5 validation eval: S-06 right / wrong variants and A-08 injected errors (no model);
-#           M6: the debug probe and real debug runs, the runtime panel; the feel flow with the Fake Provider
+#           M6: the debug probe and real debug runs, the runtime panel; the feel flow with the Fake Provider;
+#           M7: GodotForge in the scene tree / FileSystem / Inspector right-click menus (Fake Provider)
 #   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1, suggest
 #           eval set v1, execute eval v2 and the M0 execute eval on DeepSeek, live S-01 (ask) and S-02
 #           (suggest) in the editor (DeepSeek, then local if configured), live S-03 / S-04 (execute, DeepSeek),
@@ -105,7 +106,7 @@ if ($Layer -in "fast", "all") {
 
 # ---- editor -------------------------------------------------------------------------
 if ($Layer -in "editor", "all") {
-    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel") {
+    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel", "m7_touchpoints") {
         Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
     }
     Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }
