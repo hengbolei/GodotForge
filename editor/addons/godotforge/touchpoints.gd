@@ -25,6 +25,12 @@ const VERB := {"explain": "解释", "fix": "修复", "change": "修改"}
 const WHERE := {"scene_tree": "场景树", "filesystem": "文件系统", "script_code": "代码编辑器",
 	"inspector_property": "Inspector", "error": "报错", "shortcut": "快捷键"}
 const MAX_PATHS := 20
+## Editor shortcuts (G7-3), listed in Editor Settings > Shortcuts where the developer can rebind them. The target
+## is what the editor context already says: the selected code in the script editor, the selected nodes.
+const SHORTCUTS := {
+	"godotforge/explain_selection": {"action": "explain", "key": KEY_Q, "label": "GodotForge：解释当前选中的内容"},
+	"godotforge/change_selection": {"action": "change", "key": KEY_A, "label": "GodotForge：改当前选中的内容…"},
+}
 
 var plugin: EditorPlugin
 var menus: Array = []
@@ -110,9 +116,18 @@ func register() -> void:
 		m.slot = slot
 		plugin.add_context_menu_plugin(slot, m)
 		menus.append(m)
-	prompt = Prompt.new()
-	prompt.submitted.connect(_on_prompt)
-	EditorInterface.get_base_control().add_child(prompt)
+	_ensure_prompt()
+	var es := EditorInterface.get_editor_settings()
+	for path in SHORTCUTS:
+		if not es.has_shortcut(path):
+			var ev := InputEventKey.new()
+			ev.keycode = SHORTCUTS[path]["key"]
+			ev.ctrl_pressed = true
+			ev.alt_pressed = true
+			var sc := Shortcut.new()
+			sc.resource_name = SHORTCUTS[path]["label"]
+			sc.events = [ev]
+			es.add_shortcut(path, sc)
 
 
 func unregister() -> void:
@@ -121,9 +136,45 @@ func unregister() -> void:
 	menus.clear()
 	for ce in marks.keys():
 		clear_marks(ce)   # the plugin goes: no GodotForge colour stays in the script editor
+	var es := EditorInterface.get_editor_settings()
+	for path in SHORTCUTS:
+		if es.has_shortcut(path):
+			es.remove_shortcut(path)
+
+
+## A key press (EditorPlugin._shortcut_input): one of our shortcuts? Then it starts the task (or the prompt).
+func handle_shortcut(event: InputEvent) -> bool:
+	if not (event is InputEventKey) or not event.is_pressed() or event.is_echo():
+		return false
+	var es := EditorInterface.get_editor_settings()
+	for path in SHORTCUTS:
+		if es.has_shortcut(path) and es.is_shortcut(path, event):
+			shortcut(SHORTCUTS[path]["action"])
+			return true
+	return false
+
+
+func shortcut(action: String) -> void:
+	var t := {"kind": "shortcut", "action": action}
+	if action == "change":
+		_pending = t
+		_ensure_prompt().ask("当前选中的内容")
+		return
+	start_requested.emit(t, "%s当前选中的内容（快捷键）" % VERB[action])
 	if prompt != null:
 		prompt.queue_free()
 		prompt = null
+
+
+## The small prompt, created again if it is gone: the editor can take a hidden popup out of the tree (seen in the
+## M7 tests after an editor shortcut; the trigger is inside the engine), and a prompt that is not there must not
+## turn 改这个… into an error.
+func _ensure_prompt() -> Prompt:
+	if prompt == null or not is_instance_valid(prompt) or not prompt.is_inside_tree():
+		prompt = Prompt.new()
+		prompt.submitted.connect(_on_prompt)
+		EditorInterface.get_base_control().add_child(prompt)
+	return prompt
 
 
 ## A menu item was picked: build the target, then ask for words (改这个…) or start right away.
@@ -146,7 +197,7 @@ func picked(slot: int, action: String, arg) -> void:
 	t["action"] = action
 	if action == "change":
 		_pending = t
-		prompt.ask(describe(t))
+		_ensure_prompt().ask(describe(t))
 		return
 	start_requested.emit(t, "%s%s" % [VERB[action], describe(t)])
 

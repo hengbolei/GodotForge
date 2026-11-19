@@ -57,7 +57,7 @@ try {
     }
     $env:GODOTFORGE_INSTANCE = $instance
     $env:GODOTFORGE_TEST_S02 = ($list -join ",")
-    $ed = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
+    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "editor_stdout.log") -RedirectStandardError (Join-Path $work "editor_stderr.log")
     $null = $ed.Handle
     if (-not $ed.WaitForExit(900000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

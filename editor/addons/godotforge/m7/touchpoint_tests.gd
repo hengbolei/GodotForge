@@ -157,6 +157,45 @@ func _open_code_menu(path: String, from_line: int, to_line: int) -> CodeEdit:
 	return ce
 
 
+## A real Ctrl+Alt+<key> press and release, through the editor's input like a keyboard.
+func _key(code: int) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.ctrl_pressed = true
+		ev.alt_pressed = true
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await _frames(2)
+
+
+## Puts another tab of the same dock in front of the GodotForge panel (as clicking that tab would).
+func _back_dock() -> bool:
+	var tabs: Node = plugin.dock.get_parent()
+	while tabs != null and not (tabs is TabContainer):
+		tabs = tabs.get_parent()
+	if not (tabs is TabContainer) or tabs.get_tab_count() < 2:
+		return false
+	var n: Node = plugin.dock
+	while n.get_parent() != tabs:
+		n = n.get_parent()
+	tabs.current_tab = 0 if n.get_index() != 0 else 1
+	return true
+
+
+## Brings the GodotForge panel to the front of its dock tabs (as clicking its tab would).
+func _front_dock() -> void:
+	var tabs: Node = plugin.dock.get_parent()
+	while tabs != null and not (tabs is TabContainer):
+		tabs = tabs.get_parent()
+	if tabs is TabContainer:
+		var n: Node = plugin.dock
+		while n.get_parent() != tabs:
+			n = n.get_parent()
+		tabs.current_tab = n.get_index()
+
+
 func _ended() -> bool:
 	return not plugin.dock.is_running()
 
@@ -227,6 +266,7 @@ func run() -> Dictionary:
 	_check("Inspector: the answer arrives", ok)
 
 	await _open_inspector_menu(player, "position")
+	var behind := _back_dock()   # another tab of the dock in front: the developer is not looking at GodotForge
 	_pick("GodotForge：改这个…")
 	await _frames(2)
 	_check("改这个… asks for the developer's words in a small prompt first (nothing sent yet)",
@@ -241,6 +281,9 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return card.visible and card.state() == "PROPOSED", 20.0)
 	_check("改这个…: the change comes as the usual change-group card; nothing changed before review",
 		ok and player.position == Vector2(5, 6), player.position)
+	_check("with another tab in front of the GodotForge panel, a toast says a card waits for the developer",
+		behind and not dock.is_visible_in_tree() and plugin.toasts.any(func(x): return str(x[0]) == "GodotForge 需要你：审查 1 处修改（在 GodotForge 面板中）"),
+		[behind, dock.is_visible_in_tree(), plugin.toasts.map(func(x): return x[0])])
 
 	# busy: the change group waits for review - another touchpoint in this conversation is refused
 	var toasts_before: int = plugin.toasts.size()
@@ -281,6 +324,9 @@ func run() -> Dictionary:
 	items = _shown_items()
 	_check("code editor: a line without an error offers only the three code actions",
 		items == ["GodotForge：解释这段", "GodotForge：修复这段", "GodotForge：改这段…"], items)
+	_front_dock()
+	await _frames(2)
+	var toasts_at_fix: int = plugin.toasts.size()
 	_pick("GodotForge：修复这段")
 	tp = plugin.last_task.get("touchpoint", {})
 	_check("code editor: 修复这段 targets the selected whole lines as the buffer holds them",
@@ -289,6 +335,9 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return card.visible and card.state() == "PROPOSED", 20.0)
 	_check("code editor: the fix is the usual change-group card; the buffer is unchanged before review",
 		ok and ce.text == MOVER_TEXT)
+	_check("with the GodotForge panel in front, the waiting card needs no toast",
+		dock.is_visible_in_tree() and not plugin.toasts.slice(toasts_at_fix).any(func(x): return str(x[0]).begins_with("GodotForge 需要你")),
+		plugin.toasts.slice(toasts_at_fix).map(func(x): return x[0]))
 	card.press("apply")
 	ok = await _wait(func(): return ce.text.contains("speed * delta * 2.0"), 10.0)
 	await _frames(4)
@@ -309,6 +358,41 @@ func run() -> Dictionary:
 		ce.undo()
 	ce.tag_saved_version()
 	await _wait(func(): return _ended(), 10.0)
+
+	# ---- shortcuts (G7-3) ----------------------------------------------------------------------------
+	var es := EditorInterface.get_editor_settings()
+	var ours := ["godotforge/explain_selection", "godotforge/change_selection"]
+	var clashes: Array = []
+	for path in es.get_shortcut_list():
+		if path in ours:
+			continue
+		var sc: Shortcut = es.get_shortcut(path)
+		for e in (sc.events if sc != null else []):
+			if e is InputEventKey and e.ctrl_pressed and e.alt_pressed and not e.shift_pressed and not e.meta_pressed \
+					and (e.keycode in [KEY_Q, KEY_A] or e.physical_keycode in [KEY_Q, KEY_A]):
+				clashes.append(path)
+	_check("shortcuts registered in Editor Settings (Ctrl+Alt+Q / Ctrl+Alt+A) and no built-in shortcut uses those keys",
+		ours.all(func(p): return es.has_shortcut(p)) and clashes.is_empty(), clashes)
+	ce = await _open_code_menu(MOVER, 6, 7)   # a selection in the script editor ...
+	_close_menus()
+	await _frames(2)
+	await _key(KEY_Q)                          # ... and Ctrl+Alt+Q
+	t = plugin.last_task
+	_check("Ctrl+Alt+Q explains what is selected: a shortcut touchpoint, ask mode, the selection in the editor context",
+		t.get("touchpoint", {}) == {"kind": "shortcut", "action": "explain"} and t.get("mode") == "ask"
+		and t.get("context", {}).get("current_script", {}).get("path") == MOVER
+		and t.get("context", {}).get("current_script", {}).get("selection") != null, t.get("context", {}).get("current_script"))
+	ok = await _wait(func(): return _ended() and dock.log_text().contains("每一帧把位置往右移"), 20.0)
+	_check("Ctrl+Alt+Q: the answer arrives in the same conversation", ok and plugin.session_id == first_session)
+	await _key(KEY_A)
+	await _frames(2)
+	_check("Ctrl+Alt+A asks for the developer's words first", plugin.touch.prompt.visible)
+	plugin.touch.prompt.type_and_send("加一行注释说明速度单位")
+	t = plugin.last_task
+	_check("Ctrl+Alt+A: a change task with the words, suggest mode",
+		t.get("touchpoint", {}) == {"kind": "shortcut", "action": "change", "note": "加一行注释说明速度单位"} and t.get("mode") == "suggest", t)
+	ok = await _wait(func(): return _ended() and dock.log_text().contains("不必改代码"), 20.0)
+	_check("Ctrl+Alt+A: the answer arrives", ok)
 
 	# ---- refusals -----------------------------------------------------------------------------------
 	toasts_before = plugin.toasts.size()

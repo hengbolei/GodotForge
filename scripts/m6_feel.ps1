@@ -46,7 +46,7 @@ try {
     $env:GODOTFORGE_INSTANCE = $instance
     $env:GODOTFORGE_TEST_M6_FEEL = $Provider
     if ($Window) { $env:GODOTFORGE_TEST_M6_WINDOW = "1" } else { Remove-Item Env:GODOTFORGE_TEST_M6_WINDOW -ErrorAction SilentlyContinue }
-    $ed = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
+    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "editor_stdout.log") -RedirectStandardError (Join-Path $work "editor_stderr.log")
     $null = $ed.Handle
     if (-not $ed.WaitForExit(1800000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

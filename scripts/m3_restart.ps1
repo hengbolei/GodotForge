@@ -41,7 +41,7 @@ function Start-Runtime([string]$tag) {
 
 function Start-Editor([string]$phase) {
     $env:GODOTFORGE_TEST_RESTART_PHASE = $phase
-    $p = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
+    $p = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "editor_$phase.out.log") -RedirectStandardError (Join-Path $work "editor_$phase.err.log")
     $null = $p.Handle
     return $p

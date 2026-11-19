@@ -37,7 +37,7 @@ $env:GODOTFORGE_INSTANCE = $instance
 $env:GODOTFORGE_TEST_VALIDATION = "1"
 $edArgs = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
 if (-not $Gui) { $edArgs = @("--headless") + $edArgs }
-$ed = Start-Process -FilePath $godot -ArgumentList $edArgs -PassThru `
+$ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList $edArgs -PassThru `
     -RedirectStandardOutput (Join-Path $work "validation_stdout.log") -RedirectStandardError (Join-Path $work "validation_stderr.log")
 $null = $ed.Handle
 if (-not $ed.WaitForExit(120000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

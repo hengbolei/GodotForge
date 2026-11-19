@@ -17,7 +17,7 @@ $env:GODOTFORGE_INSTANCE = "edittest"      # an external Runtime that never come
 $env:GODOTFORGE_TEST_EDIT = "1"
 $edArgs = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
 if (-not $Gui) { $edArgs = @("--headless") + $edArgs }
-$ed = Start-Process -FilePath $godot -ArgumentList $edArgs -PassThru `
+$ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList $edArgs -PassThru `
     -RedirectStandardOutput (Join-Path $work "edit_stdout.log") -RedirectStandardError (Join-Path $work "edit_stderr.log")
 $null = $ed.Handle
 if (-not $ed.WaitForExit(120000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

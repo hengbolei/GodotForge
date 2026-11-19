@@ -6,5 +6,7 @@
   {"text": "把 Player 的 position 改为 (50, 6)，请审查后应用。"},
   {"text": "第 8 行的 player 是 null：节点名写成了 Plyer，应该是 Player。"},
   {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m7_touch/mover.gd", "old_text": "\tposition.x += speed * delta\n", "new_text": "\tposition.x += speed * delta * 2.0\n"}}]},
-  {"text": "把第 7 行的移动速度翻倍，请审查后应用。"}
+  {"text": "把第 7 行的移动速度翻倍，请审查后应用。"},
+  {"text": "选中的是 _process：每一帧把位置往右移 speed × delta。"},
+  {"text": "这一段只需要加一行注释说明速度单位，不必改代码。"}
 ]

@@ -81,6 +81,10 @@
           0
         ],
         [
+          "GodotForge 需要你：审查 1 处修改（在 GodotForge 面板中）",
+          0
+        ],
+        [
           "GodotForge 正在处理：解释res://m7_touch/note.gd（文件系统）（结果在 GodotForge 面板中）",
           0
         ],
@@ -94,6 +98,14 @@
         ],
         [
           "GodotForge 正在处理：修复res://m7_touch/mover.gd 第 6–7 行（代码编辑器）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在处理：解释当前选中的内容（快捷键）（结果在 GodotForge 面板中）",
+          0
+        ],
+        [
+          "GodotForge 正在处理：加一行注释说明速度单位（结果在 GodotForge 面板中）",
           0
         ],
         [
@@ -180,7 +192,7 @@
           "kind": "ui",
           "widget": "touchpoint"
         },
-        "session_id": "sess-05fe60ac",
+        "session_id": "sess-3dd52520",
         "text": "往右挪到 50",
         "touchpoint": {
           "action": "change",
@@ -198,6 +210,21 @@
     {
       "detail": "(5.0, 6.0)",
       "name": "改这个…: the change comes as the usual change-group card; nothing changed before review",
+      "ok": true
+    },
+    {
+      "detail": [
+        true,
+        false,
+        [
+          "GodotForge 正在处理：解释节点 Player（场景树）（结果在 GodotForge 面板中）",
+          "GodotForge 正在处理：解释res://m7_touch/note.gd（文件系统）（结果在 GodotForge 面板中）",
+          "GodotForge 正在处理：解释属性 Player.position（Inspector）（结果在 GodotForge 面板中）",
+          "GodotForge 正在处理：往右挪到 50（结果在 GodotForge 面板中）",
+          "GodotForge 需要你：审查 1 处修改（在 GodotForge 面板中）"
+        ]
+      ],
+      "name": "with another tab in front of the GodotForge panel, a toast says a card waits for the developer",
       "ok": true
     },
     {
@@ -257,7 +284,7 @@
             {
               "file": "res://addons/godotforge/m7/touchpoint_tests.gd",
               "function": "run",
-              "line": 264
+              "line": 307
             },
             {
               "file": "res://addons/godotforge/m7/touchpoint_tests.gd",
@@ -304,6 +331,13 @@
     },
     {
       "detail": [
+        "GodotForge 正在处理：修复res://m7_touch/mover.gd 第 6–7 行（代码编辑器）（结果在 GodotForge 面板中）"
+      ],
+      "name": "with the GodotForge panel in front, the waiting card needs no toast",
+      "ok": true
+    },
+    {
+      "detail": [
         6
       ],
       "name": "applied: the line AI wrote (7) is marked beside the line numbers, others are not",
@@ -317,6 +351,112 @@
     {
       "detail": null,
       "name": "the mark goes away as soon as the developer edits (or the change is undone); no GodotForge gutter is left",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "shortcuts registered in Editor Settings (Ctrl+Alt+Q / Ctrl+Alt+A) and no built-in shortcut uses those keys",
+      "ok": true
+    },
+    {
+      "detail": {
+        "cursor_column": 29,
+        "cursor_line": 7,
+        "path": "res://m7_touch/mover.gd",
+        "selection": {
+          "from_line": 6,
+          "text": "func _process(delta: float) -> void:\n\tposition.x += speed * delta",
+          "to_line": 7
+        },
+        "unsaved": false
+      },
+      "name": "Ctrl+Alt+Q explains what is selected: a shortcut touchpoint, ask mode, the selection in the editor context",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Ctrl+Alt+Q: the answer arrives in the same conversation",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Ctrl+Alt+A asks for the developer's words first",
+      "ok": true
+    },
+    {
+      "detail": {
+        "context": {
+          "active_scene": "res://m7_touch/main.tscn",
+          "current_script": {
+            "cursor_column": 29,
+            "cursor_line": 7,
+            "path": "res://m7_touch/mover.gd",
+            "selection": {
+              "from_line": 6,
+              "text": "func _process(delta: float) -> void:\n\tposition.x += speed * delta",
+              "to_line": 7
+            },
+            "unsaved": false
+          },
+          "epoch": 3,
+          "open_scenes": [
+            "res://m7_touch/main.tscn"
+          ],
+          "recent_errors": [
+            {
+              "file": "res://scripts/m1_s01_probe.gd",
+              "function": "hit_player",
+              "kind": "script",
+              "line": 8,
+              "message": "Attempt to call function 'take_damage' in base 'null instance' on a null instance.",
+              "script_backtrace": [
+                {
+                  "file": "res://scripts/m1_s01_probe.gd",
+                  "function": "hit_player",
+                  "line": 8
+                },
+                {
+                  "file": "res://addons/godotforge/m1/s01.gd",
+                  "function": "trigger_error",
+                  "line": 31
+                },
+                {
+                  "file": "res://addons/godotforge/m7/touchpoint_tests.gd",
+                  "function": "run",
+                  "line": 307
+                },
+                {
+                  "file": "res://addons/godotforge/m7/touchpoint_tests.gd",
+                  "function": "_wait",
+                  "line": 31
+                }
+              ]
+            }
+          ],
+          "selection": [
+            "Player"
+          ]
+        },
+        "mode": "suggest",
+        "origin": {
+          "action": "shortcut.change",
+          "kind": "ui",
+          "widget": "touchpoint"
+        },
+        "session_id": "sess-3dd52520",
+        "text": "加一行注释说明速度单位",
+        "touchpoint": {
+          "action": "change",
+          "kind": "shortcut",
+          "note": "加一行注释说明速度单位"
+        }
+      },
+      "name": "Ctrl+Alt+A: a change task with the words, suggest mode",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Ctrl+Alt+A: the answer arrives",
       "ok": true
     },
     {
@@ -336,6 +476,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-19T05:00:18",
+  "generated_at": "2026-11-19T05:41:08",
   "ok": true
 }

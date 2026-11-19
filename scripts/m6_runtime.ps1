@@ -22,7 +22,7 @@ try {
     if ($Capture) { $env:GODOTFORGE_TEST_M6_CAPTURE = "1" } else { Remove-Item Env:GODOTFORGE_TEST_M6_CAPTURE -ErrorAction SilentlyContinue }
     $edArgs = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
     if (-not $Gui) { $edArgs = @("--headless") + $edArgs }
-    $ed = Start-Process -FilePath $godot -ArgumentList $edArgs -PassThru `
+    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList $edArgs -PassThru `
         -RedirectStandardOutput (Join-Path $work "m6_stdout.log") -RedirectStandardError (Join-Path $work "m6_stderr.log")
     $null = $ed.Handle
     if (-not $ed.WaitForExit(180000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

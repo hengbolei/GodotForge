@@ -13,7 +13,7 @@ Remove-Item Env:GODOTFORGE_M0_AUTOQUIT -ErrorAction SilentlyContinue
 
 function Start-Editor([int]$quitAfter, [string]$stdout = "") {
     $env:GODOTFORGE_TEST_QUIT_AFTER_CONNECTS = "$quitAfter"
-    $a = @{ FilePath = $godot; ArgumentList = @("--headless", "--editor", "--path", "`"$(Join-Path $root 'editor')`""); PassThru = $true }
+    $a = @{ FilePath = $godot; ArgumentList = @("--headless", "--editor", "--path", "`"$(Join-Path $root 'editor')`""); PassThru = $true; NoNewWindow = $true }
     if ($stdout) { $a.RedirectStandardOutput = $stdout }
     $p = Start-Process @a
     $null = $p.Handle   # keep a handle so ExitCode is still readable after the process exits

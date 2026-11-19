@@ -50,6 +50,7 @@ var _shown_errors: Array = [] # what the Dock's error picker lists, newest first
 var touch = null              # touchpoints.gd: GodotForge in the editor's right-click menus (M7)
 var toasts: Array = []        # [message, severity] of every toast shown, for tests
 var last_task: Dictionary = {} # params of the last task.start sent, for tests
+var _toasted_cards: Array = [] # cards already announced with a toast (G7-3)
 
 
 func _enter_tree() -> void:
@@ -176,6 +177,12 @@ func _enter_tree() -> void:
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
+
+
+## GodotForge's editor shortcuts (M7, G7-3): explain / change what is selected.
+func _shortcut_input(event: InputEvent) -> void:
+	if touch != null and touch.handle_shortcut(event):
+		get_viewport().set_input_as_handled()
 
 
 ## The plugin is being disabled: the probe autoload goes with it (ADR-0006). (Not on _exit_tree: closing the editor
@@ -509,6 +516,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 					dock.note("按自主度设置自动应用 %d 处修改（计划内）" % params.get("items", []).size())
 				else:
 					dock.note("提出了 %d 处修改，请在上方的修改组中审查；点“查看”看完整的 diff" % params.get("items", []).size())
+					_card_waiting("step:" + str(params.get("step_id", "")), "审查 %d 处修改" % params.get("items", []).size())
 		"step.state":
 			dock.card.update_step(params)
 		"txn.proposed":
@@ -516,6 +524,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				_adopt_waiting_session(params)
 			if dock.txn_card.show_txn(params):
 				dock.note("提出了 %d 个文件的批量修改，请在上方的批量修改中查看并批准" % params.get("files", []).size())
+				_card_waiting("txn:" + str(params.get("txn_id", "")), "批准 %d 个文件的批量修改" % params.get("files", []).size())
 		"txn.state":
 			dock.txn_card.update_txn(params)
 			if str(params.get("state", "")) == "RECOVERY_REQUIRED":
@@ -524,6 +533,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			_adopt_waiting_session(params)
 			if dock.question_card.state() != "WAITING" or dock.question_card.question_id() != str(params.get("question_id", "")):
 				dock.note("有一个问题需要你回答（见上方的问题卡片）")
+				_card_waiting("question:" + str(params.get("question_id", "")), "回答一个问题")
 			dock.question_card.show_question(params)
 		"ask.state":
 			if str(params.get("question_id", "")) == dock.question_card.question_id():
@@ -532,6 +542,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			_adopt_waiting_session(params)
 			if dock.plan_card.state() != "PROPOSED" or dock.plan_card.plan_id() != str(params.get("plan_id", "")):
 				dock.note("计划已提出，请确认、要求调整或拒绝（见上方的计划）")
+				_card_waiting("plan:" + str(params.get("plan_id", "")), "确认计划")
 			dock.plan_card.show_plan(params)
 		"plan.state":
 			dock.plan_card.update_plan(params)
@@ -539,6 +550,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			_adopt_waiting_session(params)
 			if dock.exec_card.state() != "WAITING" or dock.exec_card.request_id() != str(params.get("request_id", "")):
 				dock.note("AI 想运行项目代码来验证修改，请允许或拒绝（见上方的卡片）")
+				_card_waiting("exec:" + str(params.get("request_id", "")), "允许或拒绝运行项目代码")
 			dock.exec_card.show_request(params)
 		"validation.state":
 			dock.validation_card.update(params)
@@ -676,6 +688,20 @@ func _on_touchpoint(tp: Dictionary, text: String) -> void:
 func ai_wrote_lines(path: String, from_line: int, to_line: int) -> void:
 	if touch != null and to_line >= from_line:
 		touch.mark_lines(executor.editing._open_code_edit(path), from_line, to_line)
+
+
+## A card now waits for the developer (G7-3). When the GodotForge panel is not on screen - another dock tab is in
+## front, or a touchpoint started the task - a toast says what is waiting; once per card (a card re-sent after a
+## reconnect does not toast again).
+func _card_waiting(key: String, what: String) -> void:
+	if key in _toasted_cards:
+		return
+	_toasted_cards.append(key)
+	if _toasted_cards.size() > 50:
+		_toasted_cards.pop_front()
+	if dock.is_visible_in_tree():
+		return
+	toast("GodotForge 需要你：%s（在 GodotForge 面板中）" % what)
 
 
 ## A non-blocking notification (EditorToaster). Recorded for tests.
