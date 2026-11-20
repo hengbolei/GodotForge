@@ -19,10 +19,10 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 from .. import logs
-from ..config import data_dir
+from ..config import data_dir, resource_path
 
 TOOL_CALLING = ("native", "json_constrained", "none")
-MANIFESTS = Path(__file__).resolve().parents[3] / "models" / "manifests"
+MANIFESTS = resource_path("models", "manifests")   # in a release, next to the Runtime package (M8)
 _SAFE_NAME = re.compile(r"[a-z0-9][a-z0-9._\-]{0,63}")
 
 

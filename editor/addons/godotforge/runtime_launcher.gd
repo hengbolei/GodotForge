@@ -7,6 +7,8 @@ extends RefCounted
 const SETTING_PYTHON := "godotforge/runtime/python"
 const SETTING_SCRIPT := "godotforge/runtime/script"
 const BACKOFF := [2.0, 5.0, 10.0, 30.0]
+const BUNDLED_PYTHON := "res://addons/godotforge/runtime/python/python.exe"   # a release's own Python (M8)
+const BUNDLED_SCRIPT := "res://addons/godotforge/runtime/run.py"
 
 var pid := -1
 var last_error := ""
@@ -42,6 +44,13 @@ func ensure(ipc) -> String:
 	var es := EditorInterface.get_editor_settings()
 	var python := str(es.get_setting(SETTING_PYTHON))
 	var script := str(es.get_setting(SETTING_SCRIPT))
+	# A release (M8) carries its own Python and Runtime inside the plugin: that one is used, from this project's own
+	# plugin folder (editor settings are shared by every project, so they keep the developer's setup instead)
+	var bundled_python := ProjectSettings.globalize_path(BUNDLED_PYTHON)
+	var bundled_script := ProjectSettings.globalize_path(BUNDLED_SCRIPT)
+	if FileAccess.file_exists(bundled_python) and FileAccess.file_exists(bundled_script):
+		python = bundled_python
+		script = bundled_script
 	if not FileAccess.file_exists(python) or not FileAccess.file_exists(script):
 		last_error = "找不到 Runtime（编辑器设置 %s / %s）" % [SETTING_PYTHON, SETTING_SCRIPT]
 		_schedule_retry(now)

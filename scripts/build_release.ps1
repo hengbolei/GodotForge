@@ -1,7 +1,10 @@
-# M8 release build (G8-1): the plugin as it goes into a release - EditorHost built with the "dist" profile (symbols
-# stripped), the plugin's own files only (no test suites m0/ ... m7/), a manifest with every file's SHA-256 - and a
-# check that it loads in a brand-new project: plugin enabled, EditorHost loaded, no script error.
-# Output: dist/godotforge-<version>/addons/godotforge/ and dist/godotforge-<version>/release_manifest.json
+# M8 release build (G8-1, P8-1): the plugin as it goes into a release - EditorHost built with the "dist" profile
+# (symbols stripped), the plugin's own files only (no test suites m0/ ... m7/), and the Runtime with its own Python:
+# the official Windows embeddable Python 3.12 (dist/cache, downloaded once with the developer's consent, SHA-256 in
+# toolchain.lock.json) plus the Runtime's dependencies copied from runtime/.venv (scripts/bundle_deps.py). A manifest
+# lists every file's SHA-256; the zip is dist/godotforge-<version>.zip.
+# Then a check in a brand-new project with no Python on PATH: plugin enabled, EditorHost loaded, no script error,
+# and the plugin starts the bundled Runtime itself and connects to it.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/build_release.ps1 [-SkipBuild]
 param([switch]$SkipBuild)
 $ErrorActionPreference = "Stop"
@@ -41,18 +44,57 @@ foreach ($f in $files) {
 New-Item -ItemType Directory -Force (Join-Path $out "bin") | Out-Null
 Copy-Item $dll (Join-Path $out "bin\editor_host.dll")
 
+# 2b. the Runtime with its own Python (P8-1), in addons/godotforge/runtime/ - .gdignore: Godot does not scan it
+$embed = Join-Path $root "dist\cache\python-3.12.10-embed-amd64.zip"
+$embedSha = "4ACBED6DD1C744B0376E3B1CF57CE906F9DC9E95E68824584C8099A63025A3C3"   # also in toolchain.lock.json
+if (-not (Test-Path $embed)) { throw "missing $embed (python.org, python-3.12.10-embed-amd64.zip; see docs/m8 5.3)" }
+if ((Get-FileHash $embed -Algorithm SHA256).Hash -ne $embedSha) { throw "embeddable Python: SHA-256 differs from toolchain.lock.json" }
+$rt = Join-Path $out "runtime"
+New-Item -ItemType Directory -Force $rt | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $rt ".gdignore"), "", (New-Object System.Text.UTF8Encoding $false))
+Expand-Archive -Path $embed -DestinationPath (Join-Path $rt "python") -Force
+# the embeddable Python reads its module path from python312._pth only (PYTHONPATH and the registry are ignored)
+[System.IO.File]::WriteAllText((Join-Path $rt "python\python312._pth"), "python312.zip`r`n.`r`n..\lib`r`n..`r`n", (New-Object System.Text.UTF8Encoding $false))
+$py = Join-Path $root "runtime\.venv\Scripts\python.exe"
+$depsJson = & $py (Join-Path $root "scripts\bundle_deps.py") (Join-Path $root "runtime\requirements.txt") (Join-Path $rt "lib")
+if ($LASTEXITCODE -ne 0) { throw "bundle_deps.py failed" }
+$deps = $depsJson | ConvertFrom-Json
+$pkg = Join-Path $root "runtime\godotforge_runtime"
+# (godotforge_runtime/m0/ is left out: the demo and eval modes of the dev scripts only)
+Get-ChildItem $pkg -Recurse -File | Where-Object { $_.FullName -notmatch '\\__pycache__\\' -and $_.Extension -ne ".pyc" -and $_.FullName.Substring($pkg.Length) -notmatch '^\\m0\\' } | ForEach-Object {
+    $dest = Join-Path (Join-Path $rt "godotforge_runtime") $_.FullName.Substring($pkg.Length + 1)
+    New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+    Copy-Item $_.FullName $dest
+}
+Copy-Item (Join-Path $root "runtime\run.py") $rt
+New-Item -ItemType Directory -Force (Join-Path $rt "schemas"), (Join-Path $rt "tools\test_runner"), (Join-Path $rt "models") | Out-Null
+Copy-Item (Join-Path $root "schemas\v2") (Join-Path $rt "schemas") -Recurse
+Copy-Item (Join-Path $root "tools\test_runner\runner.gd") (Join-Path $rt "tools\test_runner")
+Copy-Item (Join-Path $root "models\manifests") (Join-Path $rt "models") -Recurse
+# byte code compiled here, by the bundled Python itself: the first start on a tester's machine does not compile
+# 25 packages (it took over a minute in a fresh folder). unchecked-hash: valid whatever the files' timestamps
+# become when the zip is unpacked.
+& (Join-Path $rt "python\python.exe") -m compileall -q -j 0 --invalidation-mode unchecked-hash (Join-Path $rt "lib") (Join-Path $rt "godotforge_runtime") | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "compileall failed" }
+
 # 3. manifest
 $entries = Get-ChildItem $out -Recurse -File | Sort-Object FullName | ForEach-Object {
     [pscustomobject][ordered]@{ path = "addons/godotforge/" + $_.FullName.Substring($out.Length + 1).Replace("\", "/"); size = $_.Length;
                 sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
 }
-$manifest = [ordered]@{ name = "GodotForge"; version = $version; godot = "4.7.2"; files = @($entries) }
+$manifest = [ordered]@{ name = "GodotForge"; version = $version; godot = "4.7.2"; python = "3.12.10 (embeddable, amd64)";
+              python_packages = @($deps); files = @($entries) }
 [System.IO.File]::WriteAllText((Join-Path $stage "release_manifest.json"), ($manifest | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))
 $total = ($entries | Measure-Object -Property size -Sum).Sum
-Write-Host ("{0} files, {1:N1} MB (EditorHost {2:N1} MB)" -f $entries.Count, ($total / 1MB), ((Get-Item $dll).Length / 1MB))
+Write-Host ("{0} files, {1:N1} MB (EditorHost {2:N1} MB, Runtime with Python {3:N1} MB, {4} packages)" -f $entries.Count, ($total / 1MB),
+    ((Get-Item $dll).Length / 1MB), ((Get-ChildItem $rt -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), $deps.Count)
+$zip = Join-Path $root "dist\godotforge-$version.zip"
+Remove-Item $zip -ErrorAction SilentlyContinue
+Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -CompressionLevel Optimal
+Write-Host ("zip: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
 
 # 4. check: no test suite, and the plugin loads in a brand-new project
-$bad = @($entries | Where-Object { $_.path -match '/m\d+/' -or $_.path -match '_tests?\.gd$' -or $_.path -match 'live_test' })
+$bad = @($entries | Where-Object { ($_.path -match '/m\d+/' -or $_.path -match '_tests?\.gd$' -or $_.path -match 'live_test') -and $_.path -notmatch '/runtime/lib/' })
 if ($bad.Count -gt 0) { throw "test files in the release: $($bad.path -join ', ')" }
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $check = Join-Path $env:TEMP ("gf_release_check_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
@@ -61,21 +103,58 @@ Copy-Item $out (Join-Path $check "addons") -Recurse
 [System.IO.File]::WriteAllText((Join-Path $check "project.godot"),
     "config_version=5`n`n[application]`n`nconfig/name=`"ReleaseCheck`"`n`n[editor_plugins]`n`nenabled=PackedStringArray(`"res://addons/godotforge/plugin.cfg`")`n",
     (New-Object System.Text.UTF8Encoding $false))
-$env:GODOTFORGE_INSTANCE = "releasecheck"     # an external Runtime that never comes: the plugin does not launch one
+# as on a tester's machine: no Python on PATH, no Python variables; the plugin launches the bundled Runtime itself
+Remove-Item Env:GODOTFORGE_INSTANCE, Env:PYTHONPATH, Env:PYTHONHOME, Env:VIRTUAL_ENV -ErrorAction SilentlyContinue
+$savedPath = $env:PATH
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+$data = Join-Path $check "gfdata"
+$env:GODOTFORGE_DATA_DIR = $data
 $log = Join-Path $check "editor.log"
 $p = Start-Process -FilePath $godot -NoNewWindow -PassThru -ArgumentList "--headless", "--path", "`"$check`"", "--import" `
     -RedirectStandardOutput (Join-Path $check "import.log") -RedirectStandardError (Join-Path $check "import_err.log")
 $null = $p.Handle; $p.WaitForExit(180000) | Out-Null
 $importCode = $p.ExitCode
-$p = Start-Process -FilePath $godot -NoNewWindow -PassThru -ArgumentList "--headless", "--editor", "--path", "`"$check`"", "--quit-after", "600" `
+$started = Get-Date
+$p = Start-Process -FilePath $godot -NoNewWindow -PassThru -ArgumentList "--headless", "--editor", "--path", "`"$check`"" `
     -RedirectStandardOutput $log -RedirectStandardError (Join-Path $check "editor_err.log")
-$null = $p.Handle; $p.WaitForExit(180000) | Out-Null
-$editorCode = $p.ExitCode
+$null = $p.Handle
+# wait for the bundled Runtime to report the editor connected (its own log in the data directory)
+$connected = $false; $bundledPython = $false
+$deadline = (Get-Date).AddSeconds(180)
+while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
+    # every Runtime log: the --import pass above also started one (it never connected)
+    $rlogs = @(Get-ChildItem (Join-Path $data "logs") -Filter "runtime-*.log" -ErrorAction SilentlyContinue)
+    if ($rlogs.Count -gt 0 -and (Select-String -Path $rlogs.FullName -Pattern "editor connected" -Quiet)) {
+        $connected = $true
+        $connectSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+        $procs = Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*$check*runtime*python*python.exe*" -or $_.ExecutablePath -like "$check*" }
+        $bundledPython = @($procs).Count -gt 0
+        break
+    }
+    Start-Sleep -Milliseconds 500
+}
+if (-not $connected) {
+    # diagnostics: what the plugin and the Runtime said
+    Write-Host "  [diag] python processes from the check project:"
+    Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -like "$check*" } | ForEach-Object { Write-Host "    $($_.ProcessId) $($_.CommandLine)" }
+    Get-ChildItem (Join-Path $data "logs") -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  [diag] $($_.Name):"; Get-Content $_.FullName -Tail 15 | ForEach-Object { Write-Host "    $_" } }
+    Get-Content $log, (Join-Path $check "editor_err.log") -ErrorAction SilentlyContinue | Select-String -Pattern "GodotForge|Runtime|python" | Select-Object -Last 15 | ForEach-Object { Write-Host "  [diag] editor: $($_.Line)" }
+}# the console wrapper started the editor, which started the Runtime: end the whole tree
+& "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $p.Id 2>&1 | Out-Null; $p.WaitForExit(10000) | Out-Null
+Start-Sleep -Seconds 2   # the Runtime's parent watchdog notices the editor is gone
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -like "$check*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# the project index leaves the bundled Runtime out (.gdignore): a one-file project stays small
+$indexed = -1
+$scanLine = Select-String -Path (Join-Path $data "logs\runtime-*.log") -Pattern "index full scan done: (\d+) files" -ErrorAction SilentlyContinue | Select-Object -Last 1
+if ($scanLine) { $indexed = [int]$scanLine.Matches[0].Groups[1].Value }$env:PATH = $savedPath
+Remove-Item Env:GODOTFORGE_DATA_DIR -ErrorAction SilentlyContinue
+$editorCode = 0
 $text = (Get-Content (Join-Path $check "import.log"), (Join-Path $check "import_err.log"), $log, (Join-Path $check "editor_err.log") -Raw -ErrorAction SilentlyContinue) -join "`n"
 $problems = @($text -split "`n" | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|Failed to load|Can''t open dynamic library|EditorHost extension not loaded|ERROR:.*(GDExtension|extension)' -and $_ -notmatch 'leaked|still in use' })
 Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host ("clean project: import exit {0}, editor exit {1}, problems {2}" -f $importCode, $editorCode, $problems.Count)
+Write-Host ("clean project (no Python on PATH): import exit {0}, problems {1}, bundled Runtime started and connected: {2} in {4}s (bundled python.exe: {3})" -f $importCode, $problems.Count, $connected, $bundledPython, $connectSeconds)
 $problems | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
-if ($importCode -ne 0 -or $editorCode -ne 0 -or $problems.Count -gt 0) { Write-Host "release check: FAIL"; exit 1 }
+Write-Host ("project index: {0} files (the bundled Runtime is not indexed)" -f $indexed)
+if ($importCode -ne 0 -or $problems.Count -gt 0 -or -not $connected -or -not $bundledPython -or $indexed -lt 0 -or $indexed -gt 200) { Write-Host "release check: FAIL"; exit 1 }
 Write-Host "release check: PASS"
 exit 0

@@ -7,6 +7,15 @@ import os
 from pathlib import Path
 
 
+def resource_path(*parts: str) -> Path:
+    """A file the Runtime ships with (schemas, the test driver, model manifests). In a release (M8) they sit
+    next to the package (addons/godotforge/runtime/<parts>); in the repository, at the top level
+    (<repo>/<parts>). The release layout wins when it exists."""
+    here = Path(__file__).resolve()
+    bundled = here.parents[1].joinpath(*parts)
+    return bundled if bundled.exists() else here.parents[2].joinpath(*parts)
+
+
 def data_dir() -> Path:
     """User-local data directory. GODOTFORGE_DATA_DIR overrides it (tests)."""
     env = os.environ.get("GODOTFORGE_DATA_DIR")

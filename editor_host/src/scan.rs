@@ -6,7 +6,8 @@
 //!   editor file-system signals alone, because those can be merged or lost (GODOT.md 5).
 //! - Dependency summary: `[ext_resource ... path=/uid=]` in .tscn/.tres, and "res://..." string literals in
 //!   .gd / .gdshader / project.godot. Only text files up to PARSE_LIMIT are parsed; larger files are hashed only.
-//! - Never indexed: hidden directories (.godot, .git, ...), import/uid metadata, symlinks / junctions,
+//! - Never indexed: hidden directories (.godot, .git, ...), directories with a .gdignore file (Godot leaves them out of
+//!   the project too - e.g. the Python a GodotForge release carries, M8), import/uid metadata, symlinks / junctions,
 //!   and files that look like credentials or private keys (DESIGN 11.2).
 
 use std::collections::{BTreeSet, HashMap};
@@ -199,7 +200,9 @@ fn walk(dir: &Path, root: &Path, out: &mut Vec<(String, std::path::PathBuf, fs::
             continue;
         }
         if meta.is_dir() {
-            if !name.starts_with('.') {
+            // .gdignore: not part of the project for Godot, so not for the index either (M8: a release carries
+            // ~7000 Python files in addons/godotforge/runtime, behind a .gdignore)
+            if !name.starts_with('.') && !path.join(".gdignore").exists() {
                 walk(&path, root, out, stats, cancel);
             }
             continue;
@@ -333,6 +336,8 @@ mod tests {
         write(&root, ".godot/imported/x.ctex", "binary");
         write(&root, ".env", "SECRET=1");
         write(&root, "keys/server.pem", "-----BEGIN-----");
+        write(&root, "vendor/.gdignore", "");
+        write(&root, "vendor/lib/huge.gd", "extends Node\n");   // a folder Godot ignores: never indexed
         root
     }
 

@@ -186,7 +186,7 @@ M2 实现（`editing.gd`）：修改组先校验全部、再按顺序执行（�
 - 首次连接时扫描全工程，生成“路径 + 大小 + 修改时间 + SHA-256”清单与场景 / 资源依赖摘要（解析 `.tscn` / `.tres` 的外部资源引用）。
 - 之后根据文件系统信号增量更新；大文件只算 Hash 不读内容。
 - 结果以分批通知发给 Runtime，由 Agent 侧语义层建图。
-- M1 实现（`editor_host/src/scan.rs`）：增量扫描不依赖文件系统信号的完整性，而是重新遍历并按“大小 + 修改时间”复用缓存的 Hash，只重算变化的文件；文件系统信号只用来触发（防抖 1 秒）。依赖摘要：`.tscn` / `.tres` 的 `ext_resource`（path 或 uid），`.gd` / `.gdshader` / `project.godot` 中的 `res://` 字符串字面量。不索引：隐藏目录、`.import` / `.uid` 元数据、符号链接与 junction、疑似凭据与私钥的文件。
+- M1 实现（`editor_host/src/scan.rs`）：增量扫描不依赖文件系统信号的完整性，而是重新遍历并按“大小 + 修改时间”复用缓存的 Hash，只重算变化的文件；文件系统信号只用来触发（防抖 1 秒）。依赖摘要：`.tscn` / `.tres` 的 `ext_resource`（path 或 uid），`.gd` / `.gdshader` / `project.godot` 中的 `res://` 字符串字面量。不索引：隐藏目录、带 `.gdignore` 的目录（与 Godot 一致；M8 起，发布包随带的 Python 就在这样的目录里）、`.import` / `.uid` 元数据、符号链接与 junction、疑似凭据与私钥的文件。
 
 ## 5. 编辑器 API 可用性矩阵
 

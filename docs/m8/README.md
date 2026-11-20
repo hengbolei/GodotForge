@@ -46,7 +46,7 @@
 |---|---|---|---|
 | 1 | I8-1 | 协议兼容承诺：同一主版本内次版本不同的编辑器与 Runtime 能连接并按能力协商；PROTOCOL 第 9 节；兼容性测试 | 已完成（见 5.1） |
 | 2 | G8-1 | 发布构建：EditorHost 发布构建（O-14：GNU 或 MSVC 工具链的决定）；插件发布内容清单（不含测试与开发文件）；版本号 | 已完成（见 5.2） |
-| 3 | P8-1 | Runtime 随包：嵌入式 Python 3.12 + 依赖（下载前征得同意），插件默认使用包内 Python；打包脚本生成发布 zip | 未开始 |
+| 3 | P8-1 | Runtime 随包：嵌入式 Python 3.12 + 依赖（下载前征得同意），插件默认使用包内 Python；打包脚本生成发布 zip | 已完成（见 5.3） |
 | 4 | P8-1 | 首次运行向导（模型服务与 Key、本地端点、外发策略、自主度）；卸载与数据清理说明 | 未开始 |
 | 5 | — | 安装说明、试用指南与反馈模板（中文）；在新的 Windows 本地账户中从 zip 安装、计时、跑通三种模式 | 未开始 |
 | 6 | A-09 / A8-1 | S-05 在本地模型上完成（S-01~S-03）；评测报告 v1（按 Provider） | 未开始 |
@@ -81,3 +81,26 @@
 **`scripts/build_release.ps1`**（加入 CI 的 fast 层）：构建、整理到 `dist/godotforge-<版本>/`（不入库），检查里面没有测试文件，再在一个全新的 Godot 工程里只放这个插件、启用、导入并打开编辑器：没有脚本错误、没有扩展加载错误、EditorHost 已加载。这项检查确实能发现问题：把 DLL 拿掉后重跑，它报出“找不到 GDExtension 动态库”和“EditorHost 没有加载”。
 
 **测试**：`tests/runtime/test_release.py` 3 项——插件与 Runtime 版本一致；产品脚本不 `preload` 任何测试套件；`dist` 配置去掉符号。
+
+### 5.3 Runtime 随包与发布 zip（2026-11-20）
+
+**嵌入式 Python**：经开发者同意，从 python.org 下载了 `python-3.12.10-embed-amd64.zip`（10.6 MB，与本机 Runtime 的 venv 同一版本），放在 `dist/cache/`（不入库），SHA-256 记入 `toolchain.lock.json`，构建时校验。核对：下载走 python.org 官方地址的 HTTPS，大小与服务器声明的完全一致；python.org 的发布页现在只提供 Sigstore 签名、不列 MD5 / SHA-256，验证签名需要另外下载工具，这次没有做——记录在这里，之后的构建都按记下的 SHA-256 校验同一个文件。
+
+**依赖不另外下载**：Runtime 需要的 4 个包连同它们的依赖共 25 个（34 MB，其中 pydantic-core、jiter、rpds-py、websockets 带编译模块），本机 venv 里已经装好，且就是嵌入式 Python 3.12 / win_amd64 所需的同一构建。`scripts/bundle_deps.py` 按 `runtime/requirements.txt` 求出闭包，逐个按 RECORD 复制文件（不复制字节码与 venv 外的脚本），没有 pytest、pip 等开发工具。
+
+**包的布局**（`addons/godotforge/runtime/`，带 `.gdignore`，Godot 不扫描）：`python/`（嵌入式 Python；`python312._pth` 加上 `..\lib` 与 `..`——嵌入式 Python 只从这个文件取模块路径，不看 PYTHONPATH 与注册表，所以不会用到机器上别的 Python）、`lib/`（依赖）、`godotforge_runtime/` 与 `run.py`（不含只给开发脚本用的 `m0/` 演示与评测模式）、`schemas/v2/`、测试驱动器、模型 manifest。
+
+**Runtime 找文件**：协议 Schema、测试驱动器、模型 manifest 原先按仓库目录结构查找。新增 `config.resource_path()`：先找 Runtime 包旁边（发布包的布局），没有再找仓库顶层（开发布局），开发环境的行为不变。
+
+**插件启动随包的 Runtime**：`runtime_launcher.gd` 优先使用当前工程插件目录里的 Python 与 `run.py`。编辑器设置是所有工程共用的，所以随包路径不写进编辑器设置，开发者自己的设置也不受影响。
+
+**结果**：整个插件 7145 个文件、60.2 MB（Runtime 与 Python 56.9 MB、EditorHost 3.1 MB）；`dist/godotforge-0.1.0-alpha.zip` 25.9 MB，附 `release_manifest.json`（每个文件的 SHA-256、Python 版本与 25 个包的版本）。在全新的工程里，从打开编辑器到 Runtime 连上约 7 秒。
+
+**检查**（`scripts/build_release.ps1`，CI 的 fast 层）：在一个全新的工程里只放这个插件，`PATH` 只剩 Windows 自己的目录、去掉 Python 相关环境变量，模拟试用者的机器；插件自己启动随包的 Runtime——从 Runtime 自己的日志确认编辑器已连接，并确认运行的是包里的 `python.exe`（若随包的 Python 不可用，插件会退回编辑器设置里开发机的 venv，此时检查会失败而不是误报通过）。结束时结束整棵进程树。没有脚本错误与扩展错误。
+
+**检查中发现并修正**
+- **第一次启动要一分多钟**：完整 CI 中这项检查等了 90 秒仍没连上（单独运行时又通过，用了 79 秒）。原因是全新目录里的第一次启动要把 25 个包编译成字节码，Windows 还要扫描几千个新文件——试用者第一次打开时同样会遇到。改为在构建时用包里的 Python 预先编译（`unchecked-hash` 模式：解压后文件时间变了也有效），第一次启动降到约 7 秒；包因此变大（zip 18.8 → 25.9 MB）。
+- **工程索引把随包的 7132 个文件都扫了一遍**：EditorHost 的索引原先只跳过隐藏目录。Godot 自己会跳过带 `.gdignore` 的目录，索引现在也一样（`scan.rs`，单元测试的夹具里加了一个被忽略的目录）。一个只有插件的新工程，索引从 7132 个文件降到 38 个；检查也要求索引保持很小。
+- 检查本身：导入那一遍（`--import`）也会启用插件、启动一个从不连接的 Runtime，原来只看第一个日志文件就误判为没连上；改为看所有 Runtime 日志。失败时打印诊断（Runtime 日志末尾、编辑器的相关输出、在跑的 Python 进程）。
+
+**测试**：`tests/runtime/test_release.py` 增加到 5 项——发布布局下资源取包旁边的副本、不在时取上一层；依赖闭包包含所需的包、不含开发工具。EditorHost 的索引单元测试覆盖 `.gdignore`。

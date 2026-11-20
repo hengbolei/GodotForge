@@ -28,6 +28,33 @@ def test_product_scripts_never_preload_a_test_suite():
         assert "res://addons/godotforge/m" not in p.read_text(encoding="utf-8"), p.name
 
 
+def test_resources_are_found_next_to_the_package_in_a_release(tmp_path, monkeypatch):
+    """M8 step 3: in a release the schemas, the test driver and the model manifests sit next to the Runtime
+    package (addons/godotforge/runtime/...); in the repository at the top level. The release layout wins."""
+    import shutil
+
+    from godotforge_runtime import config
+    bundle = tmp_path / "addons/godotforge/runtime"
+    shutil.copytree(REPO / "runtime/godotforge_runtime", bundle / "godotforge_runtime",
+                    ignore=shutil.ignore_patterns("__pycache__", "m0"))
+    (bundle / "schemas/v2").mkdir(parents=True)
+    fake = bundle / "godotforge_runtime/config.py"
+    monkeypatch.setattr(config, "__file__", str(fake))
+    assert config.resource_path("schemas", "v2") == bundle / "schemas/v2", "the bundled copy"
+    assert config.resource_path("tools", "test_runner", "runner.gd") == tmp_path / "addons/godotforge/tools/test_runner/runner.gd", \
+        "not bundled: the layout one level up (the repository's)"
+
+
+def test_the_bundled_dependencies_are_the_requirements_closure():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bundle_deps", REPO / "scripts/bundle_deps.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    names = set(mod.closure(REPO / "runtime/requirements.txt"))
+    assert {"websockets", "httpx", "jsonschema", "anthropic", "pydantic-core", "certifi"} <= names
+    assert not {"pytest", "pip", "setuptools"} & names, "no development tools in the release"
+
+
 def test_the_release_build_strips_editorhost():
     cargo = (REPO / "editor_host/Cargo.toml").read_text(encoding="utf-8")
     dist = cargo[cargo.index("[profile.dist]"):]

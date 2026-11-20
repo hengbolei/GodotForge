@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "updated_at": "2026-11-19",
+  "updated_at": "2026-11-20",
   "godot": {
     "version": "4.7.2.stable.official.ed1daf0bf",
     "platform": "windows-x86_64",
@@ -27,7 +27,15 @@
     "language": "python",
     "python": "3.12.10",
     "dependencies": "runtime/requirements.txt",
-    "anthropic_sdk": "2.8.0"
+    "anthropic_sdk": "2.8.0",
+    "release_python": {
+      "file": "python-3.12.10-embed-amd64.zip",
+      "source": "https://www.python.org/ftp/python/3.12.10/",
+      "size": 11133606,
+      "sha256": "4ACBED6DD1C744B0376E3B1CF57CE906F9DC9E95E68824584C8099A63025A3C3",
+      "kept_in": "dist/cache (not committed)",
+      "packages": "copied from runtime/.venv by scripts/bundle_deps.py (closure of runtime/requirements.txt)"
+    }
   },
   "providers": {
     "cloud": [

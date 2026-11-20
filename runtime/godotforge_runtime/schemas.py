@@ -22,7 +22,8 @@ BASE_URI = "https://godotforge.invalid/schemas/v2/"
 
 def schemas_dir() -> Path:
     env = os.environ.get("GODOTFORGE_SCHEMAS")
-    return Path(env) if env else Path(__file__).resolve().parents[2] / "schemas" / "v2"
+    from .config import resource_path
+    return Path(env) if env else resource_path("schemas", "v2")
 
 
 @lru_cache(maxsize=1)
