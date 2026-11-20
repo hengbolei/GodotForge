@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "updated_at": "2026-11-12",
+  "updated_at": "2026-11-19",
   "godot": {
     "version": "4.7.2.stable.official.ed1daf0bf",
     "platform": "windows-x86_64",
@@ -18,10 +18,10 @@
   },
   "gdextension": {
     "language": "rust (godot-rust/gdext)",
-    "rust_toolchain": "1.99.1 stable, x86_64-pc-windows-gnu (M0 prototype)",
+    "rust_toolchain": "stable, x86_64-pc-windows-gnu (O-14: kept for releases)",
     "godot_crate": "0.5.5 (feature api-4-7)",
     "lockfile": "editor_host/Cargo.lock",
-    "status": "prototype loads in 4.7.2 editor (ADR-0001)"
+    "status": "loads in the 4.7.2 editor; release build: cargo build --profile dist (symbols stripped, thin LTO), imports Windows system DLLs only"
   },
   "runtime": {
     "language": "python",
@@ -30,8 +30,15 @@
     "anthropic_sdk": "2.8.0"
   },
   "providers": {
-    "cloud": ["deepseek (OpenAI-compatible)", "anthropic (official SDK, offline-tested only)"],
-    "local": ["llama.cpp llama-server b11370-bed0a8566 (OpenAI-compatible)"]
+    "cloud": [
+      "deepseek (OpenAI-compatible)",
+      "anthropic (official SDK, offline-tested only)"
+    ],
+    "local": [
+      "llama.cpp llama-server b11370-bed0a8566 (OpenAI-compatible)"
+    ]
   },
-  "models": ["models/manifests/qwen3.5-4b-q4km.json"]
+  "models": [
+    "models/manifests/qwen3.5-4b-q4km.json"
+  ]
 }

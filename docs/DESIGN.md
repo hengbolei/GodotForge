@@ -989,7 +989,7 @@ Fork ADR 必须列出：无法满足的用户场景、候选实现、改动范�
 | O-05 | 首批 Provider 清单 | 部分关闭：DeepSeek 实测；Anthropic 适配器离线测试；本地 llama.cpp 在 M1 实测。第二个云端的实测随 A-09 在 M8 | M8 |
 | O-06 | 本地模型文件、服务地址、模板、许可 | **已关闭**：M1 实测 llama-server + Qwen3.5-4B（只监听 127.0.0.1），manifest 在 `models/manifests/` | M1 |
 | O-07 | 编辑器 API 可用性矩阵（GODOT.md 第 5 节） | **已关闭**：存在性全部通过，核心行为已验证；右键菜单实际点击待手动检查 | M0 |
-| O-14 | 发布构建使用 GNU 还是 MSVC 工具链 | M0 原型用 GNU；比较体积、调试符号与兼容性后决定 | M8 前 |
+| O-14 | 发布构建使用 GNU 还是 MSVC 工具链 | **已关闭**：继续用 GNU（`x86_64-pc-windows-gnu`）。发布构建的 DLL 只依赖 Windows 系统库（KERNEL32、WS2_32、USERENV、ntdll、bcryptprimitives、msvcrt 与 api-ms-win 存根），不依赖 libgcc / libwinpthread，任何 Windows 10/11 都能加载；`dist` 构建去掉符号后 3.1 MB（之前 25 MB）。不需要另装 Visual Studio 构建工具 | M8 |
 | O-15 | 给模型看的工具清单如何精简 | **已关闭**：给模型的清单去掉只用于校验的约束（正则、长度、`additionalProperties` 等），校验仍在 Runtime 完整执行 | M1 |
 | O-08 | 默认自主度配置 | **已关闭**：采用 4.4 节示例（计划内修改默认每步确认） | M3 |
 | O-09 | 外发脱敏规则 | **已关闭**：默认排除敏感文件；可配置的脱敏规则（密钥形样字符串、邮箱、本机路径等）；可查看最近一次发送的内容 | M4 |

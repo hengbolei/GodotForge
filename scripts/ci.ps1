@@ -77,6 +77,7 @@ if ($Layer -in "fast", "all") {
     # check) copy the installed library, so testing before the build would test the previous one.
     Step "rust: EditorHost unit tests" { Push-Location (Join-Path $root "editor_host"); cargo test --release -q; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
     Step "rust: build EditorHost and install into the dev project" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\build_editor_host.ps1") }
+    Step "release: build the plugin package and load it in a new project" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\build_release.ps1") }
     Step "python: unit + contract tests" { & $py -m pytest (Join-Path $root "tests") -q -p no:cacheprovider }
     # --check-only parses each file with the project's class names; it does not load autoloads,
     # which the plugin does not use. It catches the type-inference error that once stopped the

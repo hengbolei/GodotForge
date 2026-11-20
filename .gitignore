@@ -43,3 +43,6 @@ editor/m5_s06/
 editor/m6_runtime/
 editor/m6_feel/
 editor/m3_s03/
+
+# Release builds (M8, scripts/build_release.ps1)
+dist/

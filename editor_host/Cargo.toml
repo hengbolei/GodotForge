@@ -16,3 +16,11 @@ serde_json = "1"
 
 [profile.release]
 opt-level = 3
+
+# The build that goes into a release zip (M8, scripts/build_release.ps1): symbols stripped (the GNU toolchain
+# otherwise leaves a ~13 MB symbol table in the DLL), whole-crate optimisation.
+[profile.dist]
+inherits = "release"
+strip = true
+lto = "thin"
+codegen-units = 1

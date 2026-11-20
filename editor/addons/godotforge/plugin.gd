@@ -9,7 +9,6 @@ extends EditorPlugin
 const IpcClient := preload("res://addons/godotforge/ipc_client.gd")
 const ToolExecutor := preload("res://addons/godotforge/tool_executor.gd")
 const AgentDock := preload("res://addons/godotforge/dock.gd")
-const ApiProbe := preload("res://addons/godotforge/m0/api_probe.gd")
 const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
 const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
@@ -1163,7 +1162,8 @@ func _run_behavior() -> void:
 
 
 func _run_probe() -> void:
-	var report: Dictionary = ApiProbe.run(self)
+	# loaded only for this run: the test suites (m0/ ... m7/) are not in a release build (M8)
+	var report: Dictionary = load("res://addons/godotforge/m0/api_probe.gd").run(self)
 	var out := ProjectSettings.globalize_path("res://").path_join("../docs/m0/api_probe.json").simplify_path()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:
