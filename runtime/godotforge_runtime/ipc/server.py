@@ -45,6 +45,8 @@ def _redact(obj):
         for k, v in obj.items():
             if k == "token":
                 out[k] = "<redacted:token>"
+            elif k == "api_key":
+                out[k] = "<redacted:api-key>"   # provider.set_key (M8)
             elif k == "root" and isinstance(v, str):
                 out[k] = "<redacted:project-root>"
             else:
@@ -385,9 +387,14 @@ class Runtime:
             return
         # R-07 (M4): a request whose parameters do not match its schema is refused before any handler runs
         spec = schemas.registry()["methods"].get(method)
+        if method == "provider.set_key" and isinstance(params, dict) and params.get("api_key"):
+            logs.register_secret(str(params["api_key"]))   # before anything could log it (M8)
         if spec is not None and spec.get("direction") == "editor_to_runtime" and spec.get("params"):
             problems = schemas.errors(spec["params"], params) if isinstance(params, dict) else ["params must be an object"]
             if problems:
+                if method == "provider.set_key":   # a schema message can quote the value: never for a key
+                    problems = ["API Key 的格式不对（8~512 个可见字符，不含空格）" if any("api_key" in x for x in problems)
+                                else "参数不完整"]
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"{method}: " + "; ".join(problems[:3]))
                 return
         if method in self.CONTROL_PLANE and self._root(conn):
@@ -588,6 +595,8 @@ class Runtime:
             self.selected_provider[str(conn.hello.get("editor_instance_id", "default"))] = pid
             self.log.info("provider selected: %s", pid)
             await conn.respond(rid, {"selected": pid})
+        elif method in ("provider.set_key", "provider.delete_key", "provider.configure_local"):
+            await self._provider_setup(conn, rid, method, params)
         elif method == "exec.grant":
             sid, req = str(params.get("session_id", "")), str(params.get("request_id", ""))
             pending = conn.link.waits.get(sid)
@@ -653,6 +662,48 @@ class Runtime:
                 self.background.discard(asyncio.current_task())
 
         self.background.add(asyncio.create_task(go()))
+
+    async def _provider_setup(self, conn: EditorConnection, rid: str, method: str, params: dict) -> None:
+        """The first-run wizard (M8): a cloud key into the OS credential store, or the local endpoint into the
+        user's settings. The key is never echoed: replies say only where a key comes from now."""
+        from .. import credentials, user_settings
+
+        def status(pid: str) -> dict:
+            p = provider_registry.get(pid)
+            ok, reason = p.available()
+            out = {"provider_id": pid, "available": ok,
+                   "credential_source": p.credential_source() if hasattr(p, "credential_source") else None}
+            if not ok:
+                out["unavailable_reason"] = reason
+            return out
+
+        if method == "provider.configure_local":
+            base, model = str(params["base_url"]).strip(), str(params["model"]).strip()
+            why = user_settings.local_endpoint_error(base)
+            if why is not None:
+                await conn.respond_error(rid, "INVALID_ARGUMENT", why)
+                return
+            user_settings.save_local(base, model)
+            self.log.info("local endpoint saved: %s (%s)", base, model)
+            await conn.respond(rid, {**status("local"), "base_url": base, "model": model})
+            return
+        pid = str(params.get("provider_id", ""))
+        p = provider_registry.get(pid)
+        key_env = getattr(getattr(p, "cfg", None), "key_env", None)
+        if p is None or getattr(p, "kind", "") != "cloud" or not key_env:
+            await conn.respond_error(rid, "INVALID_ARGUMENT", f"{pid!r} 不是需要 API Key 的云端模型")
+            return
+        try:
+            if method == "provider.set_key":
+                credentials.store_write(key_env, str(params["api_key"]).strip())
+                self.log.info("API key for %s saved to the credential store", pid)
+                await conn.respond(rid, status(pid))
+            else:
+                deleted = credentials.store_delete(key_env)
+                self.log.info("API key for %s deleted from the credential store: %s", pid, deleted)
+                await conn.respond(rid, {**status(pid), "deleted": deleted})
+        except (credentials.CredentialStoreError, ValueError) as e:
+            await conn.respond_error(rid, "ENGINE_ERROR", f"系统凭据库不可用：{type(e).__name__}")
 
     async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
                            history: list[dict], resume: dict | None = None, touchpoint: dict | None = None) -> None:

@@ -76,6 +76,13 @@ LOCAL_LLAMA = ProviderConfig(
 )
 
 
+def local_config() -> ProviderConfig:
+    """The local server as configured now: environment, else what the developer saved in the first-run wizard."""
+    from ..user_settings import local_endpoint
+    base, model = local_endpoint()
+    return ProviderConfig(id="local", label=LOCAL_LLAMA.label, base_url=base, model=model, key_env=None, kind="local")
+
+
 def _reply(text: str, tool_calls: list[dict], usage: dict, finish: str) -> Reply:
     calls = []
     for tc in tool_calls:

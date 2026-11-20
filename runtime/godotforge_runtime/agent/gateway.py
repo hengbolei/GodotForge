@@ -23,7 +23,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
-from .. import schemas
+from .. import schemas, logs
 from ..ipc.connection import ToolError
 from ..policy import PolicyEngine
 from ..policy import config as policy_config
@@ -108,7 +108,10 @@ class ToolGateway:
             self.stats.mode_rejections += 1
         elif d.stage == "schema" and name in self.visible:
             self.stats.schema_rejections += 1
-            return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": schemas.tool_args_errors(name, args)}
+            details = schemas.tool_args_errors(name, args)
+            # why, in the log: the model only sees it in its tool result (M8: Qwen3.5-4B's plan.propose kept failing)
+            logs.get().warning("%s arguments rejected: %s", name, "; ".join(details)[:400])
+            return {"error": "INVALID_ARGUMENT", "message": "参数不符合 Schema", "details": details}
         else:
             self.stats.policy_denials.append({"tool": name, "code": d.code, "stage": d.stage, "checkpoint": d.checkpoint})
         return d.error()

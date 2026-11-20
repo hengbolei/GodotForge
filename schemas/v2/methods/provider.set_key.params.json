@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.set_key.params.json",
+  "title": "provider.set_key params (control plane, M8)",
+  "description": "The developer's API key for a cloud provider, typed in the first-run wizard. The Runtime writes it straight to the OS credential store (Windows Credential Manager, GodotForge:<KEY_NAME>); it is never written to files, logs, the audit trail, recordings or any reply, and a malformed request is refused without quoting it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_id",
+    "api_key",
+    "origin"
+  ],
+  "properties": {
+    "provider_id": {
+      "type": "string"
+    },
+    "api_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 512,
+      "pattern": "^[\\x21-\\x7e]+$"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    }
+  }
+}

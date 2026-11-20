@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.set_key.result.json",
+  "title": "provider.set_key result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_id",
+    "available",
+    "credential_source"
+  ],
+  "properties": {
+    "provider_id": {
+      "type": "string"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "credential_source": {
+      "enum": [
+        "env",
+        "credential_store",
+        null
+      ],
+      "description": "Where the key comes from now - never the key itself"
+    },
+    "unavailable_reason": {
+      "type": "string"
+    }
+  }
+}

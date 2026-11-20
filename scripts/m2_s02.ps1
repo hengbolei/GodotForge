@@ -63,7 +63,7 @@ try {
     if (-not $ed.WaitForExit(900000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }
     if (-not $rt.HasExited) { $rt.Kill() }
 } finally {
-    if ($llama -and -not $llama.HasExited) { Stop-Process -Id $llama.Id -Force }
+    if ($llama -and -not $llama.HasExited) { Stop-Process -Id $llama.Id -Force; $llama.WaitForExit(15000) | Out-Null }   # GPU memory freed before the next run
 }
 
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "editor_stdout.log") -Tail 20; exit 1 }

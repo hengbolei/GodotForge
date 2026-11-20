@@ -66,7 +66,7 @@ try {
 } finally {
     if ($ed -and -not $ed.HasExited) { $ed.Kill() }
     if ($rt -and -not $rt.HasExited) { $rt.Kill() }
-    if ($llama -and -not $llama.HasExited) { Stop-Process -Id $llama.Id -Force }
+    if ($llama -and -not $llama.HasExited) { Stop-Process -Id $llama.Id -Force; $llama.WaitForExit(15000) | Out-Null }   # GPU memory freed before the next run
     [System.IO.File]::WriteAllBytes($projectGodot, $projectGodotBytes)
     Remove-Item (Join-Path $root "editor\m3_s03") -Recurse -Force -ErrorAction SilentlyContinue
 }

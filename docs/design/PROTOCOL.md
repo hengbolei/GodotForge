@@ -116,6 +116,8 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `game.state` | 通知（编辑器 → Runtime） | 游戏运行开始、停止或崩溃——包括开发者自己按 F5 的运行，让 AI 知道有游戏可以观察；带运行 ID、由谁启动、探针是否连接、仍在生效的临时修改数（M6，见 5.8） | 否 |
 | `egress.last` | 请求 | 查看最近一次实际发往云端模型的内容（脱敏后）与脱敏统计（M4） | — |
 | `provider.list` / `provider.select` | 请求 | 查看 / 选择模型 | 是（select） |
+| `provider.set_key` / `provider.delete_key` | 请求 | 首次运行向导：把开发者输入的云端 API Key 存入 / 删出系统凭据库（Windows 凭据管理器）。Key 不写入文件、日志、审计与录制，回复只给 Key 的来源（`credential_source`），格式错误的请求不引用原值（M8，功能 `setup`） | 是 |
+| `provider.configure_local` | 请求 | 首次运行向导：保存本地 OpenAI 兼容端点与模型名（按开发者保存，只接受本机地址），回复给出是否可连接（M8，功能 `setup`） | 是 |
 | `blob.get` | 请求 | 分块获取大载荷（`blob_ref` = 内容 SHA-256；每块最多 1MB，base64）；超过 64KB 的 diff 不内联（M2 起） | — |
 
 ### 4.2 Agent → Godot
@@ -383,7 +385,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 
 **Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
 - **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
-- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
+- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
 - **Runtime 一侧**：握手结果带 `features`（共同功能）；模型只会看到连接的编辑器支持的工具（工具在注册表中标明所需的 `feature`）；即使模型调用了也被拒绝（`UNSUPPORTED_OPERATION`，说明需要哪个功能、从哪个版本起），请求不会到达编辑器；编辑器不支持的模式（`task.start` 的 `mode`）被拒绝；编辑器不支持批量事务时修改组留在编辑器中应用。
 - **编辑器一侧**：使用握手结果中的 `features`；旧 Runtime 没有这一项时，按其协议版本与编辑器内的功能表副本（`ipc_client.gd` 的 `FEATURE_SINCE`，合同测试保证与注册表一致）推算；Runtime 不支持的功能（例如触点）不发出，改为提示更新。
 - 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
@@ -400,7 +402,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
 | 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
-| 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features` |
+| 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`） |
 
 ## 10. 合同测试与 mock 对端
 

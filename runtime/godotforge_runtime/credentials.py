@@ -16,6 +16,13 @@ import sys
 from . import logs
 
 TARGET_PREFIX = "GodotForge:"
+# GODOTFORGE_CREDENTIAL_STORE=memory: an in-process store instead of the OS one, for automated tests (M8) - they
+# never touch the developer's Credential Manager. Values live only as long as the process.
+_MEMORY: dict[str, str] = {}
+
+
+def _memory() -> bool:
+    return os.environ.get("GODOTFORGE_CREDENTIAL_STORE") == "memory"
 
 if sys.platform == "win32":
     import ctypes
@@ -61,7 +68,7 @@ class CredentialStoreError(RuntimeError):
 
 
 def store_available() -> bool:
-    return sys.platform == "win32"
+    return _memory() or sys.platform == "win32"
 
 
 def _target(name: str) -> str:
@@ -71,6 +78,8 @@ def _target(name: str) -> str:
 
 
 def _store_read(name: str) -> str | None:
+    if _memory():
+        return _MEMORY.get(_target(name))
     if not store_available():
         return None
     ptr = ctypes.POINTER(_CREDENTIAL)()
@@ -88,11 +97,14 @@ def _store_read(name: str) -> str | None:
 
 
 def store_write(name: str, value: str) -> None:
-    """Save a key in the OS credential store (used by the setup CLI / future first-run wizard)."""
+    """Save a key in the OS credential store (the first-run wizard via provider.set_key, M8; the setup CLI)."""
     if not store_available():
         raise CredentialStoreError("no OS credential store on this platform")
     if not value:
         raise ValueError("empty credential")
+    if _memory():
+        _MEMORY[_target(name)] = value
+        return
     data = value.encode("utf-16-le")
     buf = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
     cred = _CREDENTIAL()
@@ -108,6 +120,8 @@ def store_write(name: str, value: str) -> None:
 
 
 def store_delete(name: str) -> bool:
+    if _memory():
+        return _MEMORY.pop(_target(name), None) is not None
     if not store_available():
         return False
     if _CredDeleteW(_target(name), CRED_TYPE_GENERIC, 0):

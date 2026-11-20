@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.configure_local.result.json",
+  "title": "provider.configure_local result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_id",
+    "available",
+    "credential_source"
+  ],
+  "properties": {
+    "provider_id": {
+      "type": "string"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "credential_source": {
+      "enum": [
+        "env",
+        "credential_store",
+        null
+      ],
+      "description": "Where the key comes from now - never the key itself"
+    },
+    "unavailable_reason": {
+      "type": "string"
+    },
+    "base_url": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    }
+  }
+}

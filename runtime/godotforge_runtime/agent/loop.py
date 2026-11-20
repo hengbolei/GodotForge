@@ -23,6 +23,7 @@ from .collab import Collaboration
 from . import game as game_ctx
 from . import touchpoint as tp_mod
 from .gateway import ToolGateway
+from .repeats import RepeatGuard
 from .suggest import ChangeGroupBuilder
 
 MAX_TURNS = 8
@@ -193,6 +194,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 "in_step": [[index, item_id] for index, item_id, _ in collab.in_step], "collab": collab.snapshot()})
         collab.checkpoint = checkpoint
     streamer = TextStream(conn, session_id)
+    repeats = RepeatGuard(mode)   # identical reads with identical results (M8)
     nudges = 0
     truncations = 0
     try:
@@ -334,7 +336,12 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 trace["tool_calls"].append(rec)
                 await conn.event(session_id, "tool_finished",
                                  message=f"{call.name} {'ok' if 'error' not in content else content['error']}")
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(content, ensure_ascii=False)})
+                full = json.dumps(content, ensure_ascii=False)
+                sent = repeats.content_for(call.name, args, full, messages)
+                if sent != full:
+                    rec["repeat"] = True
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": sent})
+                repeats.remember(call.name, args, sent, len(messages) - 1, full)
                 if gateway.pending_image is not None:
                     image, gateway.pending_image = gateway.pending_image, None
                     messages.append(game_ctx.image_message(image, str(content.get("run_id", ""))))
@@ -357,6 +364,17 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                     rec["outcome"] = "applied" if outcome.get("applied") else outcome.get("error") or next(
                         (k for k in ("skipped", "taken_over") if outcome.get(k)), "")
                 gateway.proposals = ChangeGroupBuilder(conn, session_id)
+            if repeats.should_stop():
+                trace["stop"] = "repeating"
+                trace["repeats"] = repeats.count
+                await conn.event(session_id, "error", message=f"模型在反复进行同样的调用（{repeats.count} 次结果都没有变化），已停止。"
+                                 "可以换用更强的模型，或者把任务说得更具体、拆成更小的部分。")
+                if collab is not None:
+                    await collab.cancel()
+                if builder is not None and builder.items:
+                    await _propose(conn, session_id, builder, text, trace)
+                await _budget(conn, session_id, trace, meter)
+                return trace
         trace["stop"] = "max_turns"
         await conn.event(session_id, "error", message=f"达到 {max_turns} 轮上限，已停止")
         if collab is not None:

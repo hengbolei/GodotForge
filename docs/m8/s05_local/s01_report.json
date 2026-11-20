@@ -1,0 +1,24 @@
+{
+  "all_providers_completed": true,
+  "generated_at": "2026-11-20T08:47:02",
+  "ok": true,
+  "runs": [
+    {
+      "answer": "这条报错的原因是：**节点名称拼写错误**。\n\n在 `res://scripts/m1_s01_probe.gd:7` 中：\n```gdscript\nvar player = main.get_node_or_null(\"Plyer\")  # 错误：拼写为 \"Plyer\"\n```\n实际节点名应为 `\"Player\"`，但代码中少了一个字母 `'a'`，导致 `get_node_or_null` 返回 `null`。\n\n随后在第 8 行：\n```gdscript\nplayer.take_damage(1)  # 尝试在 null 实例上调用方法\n```\n因为 `player` 是 `null`，所以触发报错：`Attempt to call function 'take_damage' in base 'null instance' on a null instance.`\n\n**修复方法**：将 `\"Plyer\"` 改为 `\"Player\"`。",
+      "checks": {
+        "answer completed": true,
+        "cites the file and line (m1_s01_probe.gd:7/8)": true,
+        "names the node (Plyer / Player)": true,
+        "setup: connected and the error is in the Dock picker": true,
+        "switched in the picker": true
+      },
+      "completed": true,
+      "egress_confirmation_shown": false,
+      "final_state": "completed",
+      "ok": true,
+      "provider": "local",
+      "seconds": 14.546
+    }
+  ],
+  "s01_first_provider": true
+}

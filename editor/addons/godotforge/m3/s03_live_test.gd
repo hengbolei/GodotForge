@@ -6,6 +6,8 @@ extends RefCounted
 ## S-04: when the second step's card shows up, the developer edits a planned script by hand. The change must be
 ##   noticed (Dock note, or the step refused because the script changed) and never overwritten.
 ## The scripted developer: answers with the recommended option, confirms the plan, applies every step.
+## S-03 is judged on the first plan. The model may later propose another one (M8, DeepSeek: after a CP-REPAIR
+## answer it re-proposed a one-step plan to correct a test); that is allowed, is confirmed too and is counted.
 
 const DIR := "res://m3_s03"
 const PLAYER := "res://m3_s03/player.gd"
@@ -173,6 +175,7 @@ func run() -> Dictionary:
 	var steps_seen := 0
 	var dev_edit := ""
 	var plan_steps := 0
+	var plans := 0   # later plans (after CP-REPAIR or a developer edit) are allowed; S-03 is judged on the first
 	var confirmed_at := -1
 	while true:
 		var ended: bool = await _wait(func(): return _needs_developer(sid), 300.0)
@@ -188,9 +191,11 @@ func run() -> Dictionary:
 			qc.press_send()
 			await _wait(func(): return qc.state() != "SENDING", 10.0)
 		elif pc.visible and pc.state() == "PROPOSED":
-			plan_steps = pc.plan.get("steps", []).size()
-			_check("before the plan is confirmed nothing has changed", _player_text() == PLAYER_TEXT)
-			confirmed_at = _log.size()
+			plans += 1
+			if plans == 1:
+				plan_steps = pc.plan.get("steps", []).size()
+				_check("before the plan is confirmed nothing has changed", _player_text() == PLAYER_TEXT)
+				confirmed_at = _log.size()
 			pc.press("confirm")
 			await _wait(func(): return pc.state() != "PROPOSED", 10.0)
 		elif card.visible and card.state() == "PROPOSED":
@@ -229,6 +234,6 @@ func run() -> Dictionary:
 	var trail: Array = []
 	for e in _log:
 		trail.append(_describe(e))
-	return {"ok": all_ok, "provider": provider_id, "seconds": seconds, "questions": questions, "plan_steps": plan_steps,
+	return {"ok": all_ok, "provider": provider_id, "seconds": seconds, "questions": questions, "plan_steps": plan_steps, "plans": plans,
 		"steps": steps_seen, "developer_edit": dev_edit, "trail": trail, "final_player_gd": final_text,
 		"answer": log_text.right(2500), "checks": checks, "generated_at": Time.get_datetime_string_from_system(true)}

@@ -11,6 +11,7 @@ const AutonomyPanel := preload("res://addons/godotforge/autonomy_panel.gd")
 const TxnCard := preload("res://addons/godotforge/txn_card.gd")
 const ExecCard := preload("res://addons/godotforge/exec_card.gd")
 const ValidationCard := preload("res://addons/godotforge/validation_card.gd")
+const SetupCard := preload("res://addons/godotforge/setup_card.gd")
 const MODES := ["ask", "suggest", "execute"]
 
 signal send_requested(text: String)
@@ -56,6 +57,8 @@ var validation_card # validation_card.gd: run / cancel a validation, its report 
 var plan_card       # plan_card.gd (M3)
 var autonomy        # autonomy_panel.gd (M3)
 var _autonomy_btn: Button
+var setup_card      # setup_card.gd: the first-run wizard (M8)
+var _setup_btn: Button
 var _waiting := false   # execute mode: the running session waits for the developer (a card above)
 
 var _provider_ids: Array[String] = []
@@ -107,7 +110,17 @@ func _init() -> void:
 	_autonomy_btn.tooltip_text = "自主度设置：每类操作自动 / 询问 / 禁止"
 	_autonomy_btn.toggled.connect(func(on: bool): autonomy.visible = on)
 	top.add_child(_autonomy_btn)
+	_setup_btn = Button.new()
+	_setup_btn.text = "🔑"
+	_setup_btn.tooltip_text = "设置：模型服务与 API Key、本地模型地址、外发方式"
+	_setup_btn.pressed.connect(func(): show_setup(not setup_card.visible))
+	top.add_child(_setup_btn)
 	add_child(top)
+
+	setup_card = SetupCard.new()
+	setup_card.visible = false
+	setup_card.autonomy_requested.connect(func(): toggle_autonomy(true))
+	add_child(setup_card)
 
 	autonomy = AutonomyPanel.new()
 	autonomy.visible = false
@@ -276,6 +289,21 @@ func is_waiting() -> bool:
 	return _waiting
 
 
+func show_setup(on: bool) -> void:
+	setup_card.visible = on and _setup_available
+
+
+var _setup_available := false
+
+
+## The wizard needs a Runtime that has it (feature "setup"); older ones are set up by environment variables.
+func set_setup_available(on: bool) -> void:
+	_setup_available = on
+	if not on:
+		setup_card.visible = false
+	_refresh_controls()
+
+
 func toggle_autonomy(on: bool) -> void:
 	_autonomy_btn.button_pressed = on
 
@@ -328,6 +356,7 @@ func set_providers(providers: Array, selected) -> void:
 		if selected != null and str(selected) == _provider_ids[idx]:
 			_providers.select(idx)
 	_updating_providers = false
+	setup_card.set_providers(providers, selected)
 	_refresh_controls()
 
 
@@ -367,6 +396,7 @@ func press_egress(allow: bool) -> void:
 
 
 func set_egress_policy(mode: String) -> void:
+	setup_card.set_egress(mode)
 	_setting_policy = true
 	_deny_check.button_pressed = mode == "deny"
 	if mode != "deny":       # deny keeps the redact choice for when the project allows egress again
@@ -537,3 +567,4 @@ func _refresh_controls() -> void:
 	_new_btn.disabled = _running or _waiting
 	_mode.disabled = _running or _waiting
 	_explain_btn.disabled = not _connected or _running or waiting or _errors.item_count == 0
+	_setup_btn.disabled = not _connected or not _setup_available or _running or _waiting

@@ -1,0 +1,187 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected to the Runtime",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the Runtime offers the wizard (feature setup)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "done": false,
+        "visible": true
+      },
+      "name": "the card opens by itself exactly when the wizard was never finished",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the card lists the cloud services and the local model, not the test model",
+      "ok": true
+    },
+    {
+      "detail": {
+        "available": false,
+        "capabilities": {
+          "context_limit": 65536.0,
+          "max_output": 8192.0,
+          "prompt_caching": true,
+          "source": "declared",
+          "streaming": true,
+          "tool_calling": "native",
+          "vision": false
+        },
+        "credential_source": null,
+        "egress": true,
+        "egress_granted": false,
+        "id": "deepseek",
+        "kind": "cloud",
+        "label": "DeepSeek",
+        "model": "deepseek-chat",
+        "unavailable_reason": "未设置 DEEPSEEK_API_KEY（环境变量或系统凭据库）"
+      },
+      "name": "DeepSeek starts without a key: not available, 完成 disabled",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the key field is emptied as soon as the key is sent",
+      "ok": true
+    },
+    {
+      "detail": [
+        "已保存。可以使用了。",
+        {
+          "available": true,
+          "capabilities": {
+            "context_limit": 65536.0,
+            "max_output": 8192.0,
+            "prompt_caching": true,
+            "source": "declared",
+            "streaming": true,
+            "tool_calling": "native",
+            "vision": false
+          },
+          "credential_source": "credential_store",
+          "egress": true,
+          "egress_granted": false,
+          "id": "deepseek",
+          "kind": "cloud",
+          "label": "DeepSeek",
+          "model": "deepseek-chat"
+        }
+      ],
+      "name": "saved: the Runtime keeps it in the credential store and DeepSeek becomes available",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the reply says where the key is, not what it is",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "完成 is enabled now",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "a key shorter than 8 characters cannot be saved",
+      "ok": true
+    },
+    {
+      "detail": "redact",
+      "name": "choosing 发送前脱敏 in the card sets this project's egress mode",
+      "ok": true
+    },
+    {
+      "detail": "没有保存：本地模型只能在本机（127.0.0.1 / localhost），收到的是 192.168.1.20；云端服务请用对应的云端模型",
+      "name": "a local endpoint on another machine is refused",
+      "ok": true
+    },
+    {
+      "detail": [
+        "已保存本地模型地址。暂不可用：无法连接 127.0.0.1:18099",
+        {
+          "available": false,
+          "capabilities": {
+            "context_limit": 32768.0,
+            "max_output": 4096.0,
+            "prompt_caching": false,
+            "source": "declared",
+            "streaming": true,
+            "tool_calling": "native",
+            "vision": false
+          },
+          "credential_source": null,
+          "egress": false,
+          "id": "local",
+          "kind": "local",
+          "label": "本地模型（llama.cpp / OpenAI 兼容）",
+          "model": "wizard-model",
+          "unavailable_reason": "无法连接 127.0.0.1:18099"
+        }
+      ],
+      "name": "a loopback endpoint is saved; nothing listens there, so it is reported unavailable and 完成 stays disabled",
+      "ok": true
+    },
+    {
+      "detail": {
+        "dock": "deepseek",
+        "done": true,
+        "visible": false
+      },
+      "name": "完成 selects the service, marks the wizard done and closes the card",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "🔑 reopens it",
+      "ok": true
+    },
+    {
+      "detail": [
+        "已删除保存的密钥。暂不可用：未设置 DEEPSEEK_API_KEY（环境变量或系统凭据库）",
+        {
+          "available": false,
+          "capabilities": {
+            "context_limit": 65536.0,
+            "max_output": 8192.0,
+            "prompt_caching": true,
+            "source": "declared",
+            "streaming": true,
+            "tool_calling": "native",
+            "vision": false
+          },
+          "credential_source": null,
+          "egress": true,
+          "egress_granted": false,
+          "id": "deepseek",
+          "kind": "cloud",
+          "label": "DeepSeek",
+          "model": "deepseek-chat",
+          "unavailable_reason": "未设置 DEEPSEEK_API_KEY（环境变量或系统凭据库）"
+        }
+      ],
+      "name": "删除 removes the saved key: DeepSeek is unavailable again",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "with a Runtime older than 2.12 the card and 🔑 are not offered",
+      "ok": true
+    },
+    {
+      "detail": "confirm",
+      "name": "the project's egress mode is back to what it was",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-20T14:18:36",
+  "ok": true
+}

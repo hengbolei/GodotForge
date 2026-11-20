@@ -19,6 +19,8 @@ const RuntimePanel := preload("res://addons/godotforge/runtime_panel.gd")
 const Touchpoints := preload("res://addons/godotforge/touchpoints.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
+## The first-run wizard was finished once (per user, like the provider choice); "🔑" in the dock reopens it.
+const SETUP_DONE_SETTING := "godotforge/setup/done"
 const INDEX_DEBOUNCE := 1.0
 
 var ipc
@@ -93,6 +95,11 @@ func _enter_tree() -> void:
 	dock.egress_declined.connect(_on_egress_declined)
 	dock.egress_mode_changed.connect(_on_egress_mode)
 	dock.egress_last_requested.connect(_on_egress_last)
+	dock.setup_card.key_submitted.connect(_on_setup_key)
+	dock.setup_card.key_delete_requested.connect(_on_setup_delete_key)
+	dock.setup_card.local_submitted.connect(_on_setup_local)
+	dock.setup_card.egress_chosen.connect(_on_egress_mode)
+	dock.setup_card.finished.connect(_on_setup_finished)
 	dock.autonomy.budget_changed.connect(_on_budget)
 	dock.explain_error_requested.connect(_on_explain_error)
 	dock.card.apply_requested.connect(func(step_id, exclude): _step_request("step.apply", step_id, {"exclude": exclude}))
@@ -176,6 +183,8 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m7/touch_live_test.gd", "m7/live_report_" + OS.get_environment("GODOTFORGE_TEST_M7_LIVE"))
 	if OS.get_environment("GODOTFORGE_TEST_M7") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m7/touchpoint_tests.gd", "m7/touchpoint_report")
+	if OS.get_environment("GODOTFORGE_TEST_M8_SETUP") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m8/setup_tests.gd", "m8/setup_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
@@ -345,11 +354,14 @@ func _on_connected(info: Dictionary) -> void:
 	_runtime_version = str(info.get("runtime_version", "?"))
 	_show_status()
 	dock.set_connected(true)
+	dock.set_setup_available(ipc.has_feature("setup"))
 	_index_full_due = true
 	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
 		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
 	ipc.notify("context.update", executor.context())
 	refresh_providers(true)
+	if ipc.has_feature("setup") and not setup_done():
+		dock.show_setup(true)
 	ipc.request("policy.get", {}, func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			dock.set_egress_policy(str(msg["result"]["egress"]["mode"]))
@@ -746,6 +758,53 @@ func _on_egress_allowed() -> void:
 		else:
 			dock.note("未能允许外发：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 	)
+
+
+# ---- first-run wizard (M8, P8-2) -----------------------------------------------------------------
+func setup_done() -> bool:
+	var es := EditorInterface.get_editor_settings()
+	return es.has_setting(SETUP_DONE_SETTING) and bool(es.get_setting(SETUP_DONE_SETTING))
+
+
+func _setup_origin(action: String) -> Dictionary:
+	return {"kind": "ui", "widget": "setup", "action": action}
+
+
+## The key goes to the Runtime once, which saves it in the OS credential store; nothing here keeps it.
+func _on_setup_key(provider_id: String, api_key: String) -> void:
+	ipc.request("provider.set_key", {"provider_id": provider_id, "api_key": api_key,
+		"origin": _setup_origin("save_key")}, _on_setup_reply.bind("已保存"))
+
+
+func _on_setup_delete_key(provider_id: String) -> void:
+	ipc.request("provider.delete_key", {"provider_id": provider_id, "origin": _setup_origin("delete_key")},
+		_on_setup_reply.bind("已删除保存的密钥"))
+
+
+func _on_setup_local(base_url: String, model: String) -> void:
+	ipc.request("provider.configure_local", {"base_url": base_url, "model": model,
+		"origin": _setup_origin("save_local")}, _on_setup_reply.bind("已保存本地模型地址"))
+
+
+func _on_setup_reply(msg: Dictionary, done_text: String) -> void:
+	if msg.has("result"):
+		var r: Dictionary = msg["result"]
+		var src = r.get("credential_source")
+		var text := done_text
+		if src != null and str(src) == "env":
+			text += "；注意：环境变量里也有密钥，使用的是环境变量里的那个"
+		text += "。" + ("可以使用了。" if r.get("available", false) else "暂不可用：%s" % str(r.get("unavailable_reason", "")))
+		dock.setup_card.show_result(r.get("available", false) or r.get("deleted", false), text)
+	else:
+		dock.setup_card.show_result(false, "没有保存：%s" % str(msg.get("error", {}).get("message", "")))
+	refresh_providers()
+
+
+func _on_setup_finished(provider_id: String) -> void:
+	_on_provider_selected(provider_id)
+	EditorInterface.get_editor_settings().set_setting(SETUP_DONE_SETTING, true)
+	dock.show_setup(false)
+	dock.note("设置完成。之后可以点 🔑 修改。")
 
 
 func _on_egress_declined() -> void:

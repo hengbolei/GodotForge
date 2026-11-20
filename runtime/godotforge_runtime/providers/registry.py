@@ -6,7 +6,7 @@ import os
 
 from .anthropic import ANTHROPIC, AnthropicProvider
 from .fake import FakeProvider
-from .openai_compat import DEEPSEEK, LOCAL_LLAMA, OpenAICompatProvider
+from .openai_compat import DEEPSEEK, OpenAICompatProvider, local_config
 
 _override: dict[str, object] = {}
 _env_fake: dict[str, FakeProvider] = {}   # GODOTFORGE_FAKE_SCRIPT path -> one instance (its script is consumed)
@@ -26,7 +26,7 @@ def all_providers() -> dict[str, object]:
     providers: dict[str, object] = {
         "deepseek": OpenAICompatProvider(DEEPSEEK),
         "anthropic": AnthropicProvider(ANTHROPIC),
-        "local": OpenAICompatProvider(LOCAL_LLAMA),
+        "local": OpenAICompatProvider(local_config()),   # the saved endpoint is read each time (M8)
     }
     path = os.environ.get("GODOTFORGE_FAKE_SCRIPT")
     if path:
