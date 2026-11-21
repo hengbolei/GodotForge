@@ -11,6 +11,7 @@ const ToolExecutor := preload("res://addons/godotforge/tool_executor.gd")
 const AgentDock := preload("res://addons/godotforge/dock.gd")
 const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
+const ClassDbDescribe := preload("res://addons/godotforge/classdb_describe.gd")   # M8, protocol 2.14
 const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
 const ProbeControl := preload("res://addons/godotforge/probe_control.gd")
 const DebuggerBridge := preload("res://addons/godotforge/debugger_bridge.gd")
@@ -444,7 +445,8 @@ var _recent_order: Array[String] = []
 
 
 func _on_request(id: String, method: String, params: Dictionary) -> void:
-	if not method in ["tool.invoke", "edit.apply", "edit.undo", "fs.status", "fs.refresh", "fs.unsaved", "candidate.scene"]:
+	if not method in ["tool.invoke", "edit.apply", "edit.undo", "fs.status", "fs.refresh", "fs.unsaved", "candidate.scene",
+			"classdb.describe"]:
 		ipc.respond_error(id, "UNSUPPORTED_OPERATION", "unknown method: %s" % method)
 		return
 	if _queue.size() >= MAX_QUEUE:
@@ -467,6 +469,9 @@ func _drain_requests() -> void:
 
 
 func _handle_request(id: String, method: String, params: Dictionary) -> void:
+	if method == "classdb.describe":   # M8 (2.14): read-only, a class the Runtime's API reference does not know
+		_reply(id, ClassDbDescribe.describe(params))
+		return
 	# M4 batch transactions: queries and idempotent actions, answered without the de-duplication cache
 	if method in ["fs.status", "fs.refresh", "fs.unsaved", "candidate.scene"]:
 		var t := Time.get_ticks_usec()

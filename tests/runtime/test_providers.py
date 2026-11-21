@@ -180,7 +180,7 @@ def test_provider_unavailable_without_any_credential(env):
 def test_tools_translate_from_the_registry_manifest():
     tools = to_anthropic_tools(tool_manifest("ask"))
     assert {t["name"] for t in tools} == {"editor__context", "scene__inspect", "node__inspect", "script__read", "errors__read", "project__index", "lsp__diagnostics",
-                                          "runtime__inspect", "runtime__sample", "runtime__capture"}
+                                          "runtime__inspect", "runtime__sample", "runtime__capture", "api__lookup"}
     for t in tools:
         assert set(t) == {"name", "description", "input_schema"} and t["input_schema"]["type"] == "object"
 

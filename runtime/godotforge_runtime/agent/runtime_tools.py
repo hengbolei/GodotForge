@@ -87,7 +87,33 @@ async def validate_run(conn, args: dict, gateway=None) -> dict:
     return out
 
 
-HANDLERS = {"project.index": project_index, "lsp.diagnostics": lsp_diagnostics,
+async def api_lookup(conn, args: dict, gateway=None) -> dict:
+    """M8 (AGENT.md 7.1): the engine API of the developer's own Godot, read-only (built on first use, ~3 s)."""
+    import asyncio
+    from .. import api_reference
+    if not api_reference.enabled():
+        raise ToolError("UNSUPPORTED_OPERATION", "引擎 API 参考已关闭（GODOTFORGE_API_REFERENCE=off）")
+    hello = getattr(conn, "hello", None) or {}
+    query, detail = str(args["query"]), str(args.get("detail", "brief"))
+    found = await asyncio.to_thread(api_reference.lookup, query, detail, str(hello.get("godot_version", "")))
+    if not found["found"]:
+        # 2.14: a class the reference does not know may come from an installed GDExtension or plugin, or be a
+        # class_name script - the editor knows (classdb.describe, read-only)
+        target = await asyncio.to_thread(api_reference.class_of_query, query)
+        features = getattr(conn, "features", None)
+        if target is not None and (features is None or "api_reference" in features):
+            try:
+                reply = await conn.request("classdb.describe", {"name": target[0]}, timeout=10.0)
+                described = reply.get("result") if isinstance(reply, dict) else None
+            except ToolError:
+                described = None
+            better = api_reference.from_editor(described or {}, target[1], detail == "full", found["engine_version"])
+            if better is not None:
+                found = better
+    return {**_epoch(conn), **found}
+
+
+HANDLERS = {"api.lookup": api_lookup, "project.index": project_index, "lsp.diagnostics": lsp_diagnostics,
             "plan.propose": plan_propose, "ask_developer": ask_developer, "validate.run": validate_run}
 
 

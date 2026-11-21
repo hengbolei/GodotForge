@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "updated_at": "2026-11-20",
+  "updated_at": "2026-11-21",
   "godot": {
     "version": "4.7.2.stable.official.ed1daf0bf",
     "platform": "windows-x86_64",
@@ -14,7 +14,18 @@
         "size": 198152
       }
     },
-    "source": "copied from local install C:/Users/<user>/AppData/Local/Programs/Godot (official build)"
+    "source": "copied from local install C:/Users/<user>/AppData/Local/Programs/Godot (official build)",
+    "docs": {
+      "file": "godot-docs-4.7.2-stable.zip",
+      "source": "https://github.com/godotengine/godot (tag 4.7.2-stable; sparse checkout of doc/classes/*.xml, modules/*/doc_classes/*.xml, LICENSE.txt, COPYRIGHT.txt)",
+      "commit": "ed1daf0bf001b61586d9930840f2f1394092c079",
+      "files": 1073,
+      "size": 2313578,
+      "sha256": "08A67BC1DEC2529379CDE93127310609C50473151A48DBFC7F4618C8CD8D7A37",
+      "license": "MIT (LICENSE.txt and COPYRIGHT.txt are inside the zip)",
+      "kept_in": "dist/cache (not committed); made by scripts/pack_godot_docs.py; shipped as addons/godotforge/runtime/godot_docs/",
+      "used_by": "runtime/godotforge_runtime/api_reference.py (--doctool merges into it; docs/design/AGENT.md 7.1.7)"
+    }
   },
   "gdextension": {
     "language": "rust (godot-rust/gdext)",

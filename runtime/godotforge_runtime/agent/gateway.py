@@ -19,6 +19,7 @@ Results are checked against the tool's result Schema (violations are recorded, n
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from dataclasses import dataclass, field
@@ -34,6 +35,9 @@ RECONNECT_WAIT = 30.0
 MAX_ATTEMPTS = 3
 
 
+WRITE_CHECKED = ("script.edit", "script.create")   # M8: the write check (AGENT.md 7.1)
+
+
 @dataclass
 class GatewayStats:
     mode_rejections: int = 0
@@ -43,6 +47,7 @@ class GatewayStats:
     result_schema_violations: list = field(default_factory=list)
     decisions: dict = field(default_factory=dict)        # PolicyEngine outcomes: allow / ask / deny -> count
     policy_denials: list = field(default_factory=list)   # denials by path / permission / autonomy / plan
+    api_warnings: int = 0                                # M8: write-check warnings handed to the model
 
 
 def args_sha256(args) -> str:
@@ -118,7 +123,21 @@ class ToolGateway:
 
     # ---- 2-4. route, record, retry ------------------------------------------------------
     async def call(self, call_id: str, name: str, args: dict, *, undo_label: str | None = None, on_start=None) -> dict:
-        """Result content for the model. on_start() is awaited once the call has passed the checks."""
+        """Result content for the model. on_start() is awaited once the call has passed the checks.
+        New GDScript (script.edit / script.create that went through) is checked against the engine (AGENT.md 7.1):
+        Godot 3 habits and calls of members a class does not have come back as api_warnings - never a refusal."""
+        out = await self._call(call_id, name, args, undo_label=undo_label, on_start=on_start)
+        if name in WRITE_CHECKED and isinstance(out, dict) and "error" not in out:
+            text = str(args.get("new_text" if name == "script.edit" else "content", ""))
+            from .. import api_reference
+            warnings = await asyncio.to_thread(api_reference.check_code, text)
+            if warnings:
+                self.stats.api_warnings += len(warnings)
+                out = {**out, "api_warnings": warnings[:20],
+                       "api_note": "这些写法在当前 Godot 版本中不存在或属于 Godot 3；请修正（不确定时用 api.lookup 查）"}
+        return out
+
+    async def _call(self, call_id: str, name: str, args: dict, *, undo_label: str | None = None, on_start=None) -> dict:
         refused = self.check(name, args)
         if refused is not None:
             return refused

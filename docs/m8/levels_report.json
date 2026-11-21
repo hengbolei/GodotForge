@@ -91,9 +91,86 @@
       "detail": null,
       "name": "Shift+Tab: auto -> manual",
       "ok": true
+    },
+    {
+      "detail": {
+        "api_type": "extension",
+        "constants": [],
+        "inherits": "RefCounted",
+        "kind": "engine_class",
+        "methods": [
+          "cancel() -> void",
+          "file_count() -> int",
+          "is_running() -> bool",
+          "last_stats() -> String",
+          "poll_batch() -> String",
+          "revision() -> String",
+          "start(res_root: String, full: bool) -> bool"
+        ],
+        "name": "GfIndexScanner",
+        "properties": [],
+        "signals": [],
+        "truncated": false
+      },
+      "name": "classdb.describe: the EditorHost GDExtension class, with its methods",
+      "ok": true
+    },
+    {
+      "detail": {
+        "api_type": "core",
+        "constants": [
+          "TIMER_PROCESS_IDLE = 1",
+          "TIMER_PROCESS_PHYSICS = 0"
+        ],
+        "inherits": "Node",
+        "kind": "engine_class",
+        "methods": [
+          "get_time_left() -> float",
+          "get_timer_process_callback() -> Timer.TimerProcessCallback",
+          "get_wait_time() -> float",
+          "has_autostart() -> bool",
+          "is_ignoring_time_scale() -> bool",
+          "is_one_shot() -> bool",
+          "is_paused() -> bool",
+          "is_stopped() -> bool",
+          "set_autostart(enable: bool) -> void",
+          "set_ignore_time_scale(ignore: bool) -> void",
+          "set_one_shot(enable: bool) -> void",
+          "set_paused(paused: bool) -> void",
+          "set_timer_process_callback(callback: Timer.TimerProcessCallback) -> void",
+          "set_wait_time(time_sec: float) -> void",
+          "start(time_sec: float) -> void",
+          "stop() -> void"
+        ],
+        "name": "Timer",
+        "properties": [
+          "autostart: bool",
+          "ignore_time_scale: bool",
+          "one_shot: bool",
+          "paused: bool",
+          "process_callback: int",
+          "time_left: float",
+          "wait_time: float"
+        ],
+        "signals": [
+          "signal timeout()"
+        ],
+        "truncated": false
+      },
+      "name": "classdb.describe: an engine class (core), its own members only",
+      "ok": true
+    },
+    {
+      "detail": {
+        "kind": "none",
+        "name": "NoSuchClassAnywhere",
+        "truncated": false
+      },
+      "name": "classdb.describe: an unknown name is kind none",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-21T07:07:26",
+  "generated_at": "2026-11-21T16:46:35",
   "ok": true
 }

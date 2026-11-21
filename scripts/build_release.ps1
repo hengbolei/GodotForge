@@ -73,6 +73,11 @@ New-Item -ItemType Directory -Force (Join-Path $rt "schemas"), (Join-Path $rt "t
 Copy-Item (Join-Path $root "schemas\v2") (Join-Path $rt "schemas") -Recurse
 Copy-Item (Join-Path $root "tools\test_runner\runner.gd") (Join-Path $rt "tools\test_runner")
 Copy-Item (Join-Path $root "models\manifests") (Join-Path $rt "models") -Recurse
+# the official class reference of the pinned engine (AGENT.md 7.1.7; MIT, LICENSE.txt and COPYRIGHT.txt inside)
+$docsZip = @(Get-ChildItem (Join-Path $root "dist\cache") -Filter "godot-docs-*.zip" -ErrorAction SilentlyContinue)
+if ($docsZip.Count -ne 1) { throw "need exactly one dist\cache\godot-docs-<tag>.zip (scripts/pack_godot_docs.py; toolchain.lock.json godot.docs)" }
+New-Item -ItemType Directory -Force (Join-Path $rt "godot_docs") | Out-Null
+Copy-Item $docsZip[0].FullName (Join-Path $rt "godot_docs")
 # byte code compiled here, by the bundled Python itself: the first start on a tester's machine does not compile
 # 25 packages (it took over a minute in a fresh folder). unchecked-hash: valid whatever the files' timestamps
 # become when the zip is unpacked.

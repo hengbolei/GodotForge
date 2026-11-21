@@ -161,6 +161,19 @@ func run() -> Dictionary:
 		es.erase(plugin.LEVEL_SETTING)
 	else:
 		es.set_setting(plugin.LEVEL_SETTING, saved_level)
+	# ---- classdb.describe (2.14, AGENT.md 7.1): classes the engine reference does not know --------------
+	var CD = load("res://addons/godotforge/classdb_describe.gd")
+	if ClassDB.class_exists("GfIndexScanner"):
+		var gf: Dictionary = CD.describe({"name": "GfIndexScanner"})["result"]
+		_check("classdb.describe: the EditorHost GDExtension class, with its methods", gf["kind"] == "engine_class"
+			and gf.get("api_type") in ["extension", "editor_extension"] and not gf.get("methods", []).is_empty(), gf)
+	var tm: Dictionary = CD.describe({"name": "Timer"})["result"]
+	_check("classdb.describe: an engine class (core), its own members only", tm["kind"] == "engine_class"
+		and tm.get("api_type") == "core" and tm["inherits"] == "Node" and "start(time_sec: float) -> void" in tm["methods"]
+		and "signal timeout()" in tm["signals"] and not ("add_child" in str(tm["methods"])), tm)
+	var none: Dictionary = CD.describe({"name": "NoSuchClassAnywhere"})["result"]
+	_check("classdb.describe: an unknown name is kind none", none["kind"] == "none", none)
+
 	var all_ok := true
 	for c in checks:
 		all_ok = all_ok and c["ok"]

@@ -7414,5 +7414,91 @@
     }
    ]
   }
+ },
+ {
+  "name": "m8 2.14 classdb.describe params",
+  "schema": "methods/classdb.describe.params.json",
+  "valid": true,
+  "instance": {
+   "name": "GfIndexScanner"
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe not an identifier",
+  "schema": "methods/classdb.describe.params.json",
+  "valid": false,
+  "instance": {
+   "name": "res://x.gd"
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe extra field",
+  "schema": "methods/classdb.describe.params.json",
+  "valid": false,
+  "instance": {
+   "name": "Node",
+   "load": true
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe engine class",
+  "schema": "methods/classdb.describe.result.json",
+  "valid": true,
+  "instance": {
+   "name": "GfIndexScanner",
+   "kind": "engine_class",
+   "inherits": "RefCounted",
+   "api_type": "extension",
+   "methods": [
+    "scan_full(root: String) -> Dictionary"
+   ],
+   "properties": [],
+   "signals": [],
+   "constants": [],
+   "truncated": false
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe script class",
+  "schema": "methods/classdb.describe.result.json",
+  "valid": true,
+  "instance": {
+   "name": "PlayerStats",
+   "kind": "script_class",
+   "inherits": "Resource",
+   "script_path": "res://stats.gd",
+   "truncated": false
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe unknown",
+  "schema": "methods/classdb.describe.result.json",
+  "valid": true,
+  "instance": {
+   "name": "Nope",
+   "kind": "none",
+   "truncated": false
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe unknown kind",
+  "schema": "methods/classdb.describe.result.json",
+  "valid": false,
+  "instance": {
+   "name": "X",
+   "kind": "object",
+   "truncated": false
+  }
+ },
+ {
+  "name": "m8 2.14 classdb.describe script path outside res",
+  "schema": "methods/classdb.describe.result.json",
+  "valid": false,
+  "instance": {
+   "name": "X",
+   "kind": "script_class",
+   "script_path": "C:/x.gd",
+   "truncated": false
+  }
  }
 ]

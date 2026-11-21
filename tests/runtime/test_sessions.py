@@ -33,6 +33,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("GODOTFORGE_DEFAULT_PROVIDER", "fake")
     monkeypatch.setenv("GODOTFORGE_RECORD", str(tmp_path / "traffic.jsonl"))
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-value-that-must-not-leak-123")
+    monkeypatch.setenv("GODOTFORGE_API_WARMUP", "0")   # no background reference build per test
     provider_registry.reset()
     yield tmp_path
     provider_registry.reset()
@@ -95,7 +96,8 @@ def test_ask_session_reads_code_and_answers(env):
         # (the fake profile is a 32k-context "normal" model: editor.context is left out, the context is in the question)
         assert set(fake.calls[0]["tools"]) == {"scene__inspect", "node__inspect", "script__read", "errors__read",
                                                "project__index", "lsp__diagnostics",
-                                               "runtime__inspect", "runtime__sample", "runtime__capture"}   # M6: read the running game
+                                               "runtime__inspect", "runtime__sample", "runtime__capture",   # M6: read the running game
+                                               "api__lookup"}   # M8: the engine API reference
         tool_msgs = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"]
         assert "6\t\tvelocity = Vector2.ZERO" in json.loads(tool_msgs[1]["content"])["text"]
 

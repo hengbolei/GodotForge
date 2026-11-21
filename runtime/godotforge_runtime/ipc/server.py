@@ -150,6 +150,8 @@ class Runtime:
             self.ever_connected = True
             self.log.info("editor connected: godot=%s instance=%s", conn.hello.get("godot_version"),
                           conn.hello.get("editor_instance_id"))
+            from .. import api_reference
+            api_reference.warm_up()   # M8 (AGENT.md 7.1): the first api.lookup should not wait for the build
             replayed = await link.attach(conn, resume.get("session_id"), int(resume.get("last_sequence") or 0))
             if replayed:
                 self.log.info("resumed session %s: replayed %d events", resume.get("session_id"), replayed)

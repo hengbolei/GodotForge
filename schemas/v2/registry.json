@@ -1,6 +1,6 @@
 {
   "$comment": "GodotForge protocol registry: the single source for method and tool definitions. Runtime builds its tool manifest and validators from this file; contract tests check that both sides follow it.",
-  "protocol_version": "2.13.0-m8",
+  "protocol_version": "2.14.0-m8",
   "schema_version": "2.0",
   "features": {
     "suggest": { "since": "2.4", "description": "Suggest mode: change groups (edit.apply / edit.undo), step cards" },
@@ -14,7 +14,8 @@
     "setup": { "since": "2.12", "description": "First-run setup: provider.set_key / delete_key / configure_local" },
     "levels": { "since": "2.12", "description": "Execute permission levels: task.start level (manual / plan / auto), exec.grant allow_project" },
     "ask_batch": { "since": "2.12", "description": "Several questions answered together: ask.question / ask.answer questions and answers" },
-    "conversations": { "since": "2.13", "description": "Past conversations: session.list / session.history" }
+    "conversations": { "since": "2.13", "description": "Past conversations: session.list / session.history" },
+    "api_reference": { "since": "2.14", "description": "Engine API lookup of classes the reference does not know: classdb.describe (the editor's ClassDB, class_name scripts)" }
   },
   "methods": {
     "session.hello":   { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
@@ -73,6 +74,8 @@
                          "params": "methods/txn.discard.params.json", "result": "methods/txn.result.json" },
     "txn.restore":     { "direction": "editor_to_runtime", "kind": "request", "control_plane": true,
                          "params": "methods/txn.restore.params.json", "result": "methods/txn.result.json" },
+    "classdb.describe": { "direction": "runtime_to_editor", "kind": "request", "control_plane": false, "feature": "api_reference",
+                         "params": "methods/classdb.describe.params.json", "result": "methods/classdb.describe.result.json" },
     "fs.status":       { "direction": "runtime_to_editor", "kind": "request", "control_plane": false,
                          "params": "methods/fs.status.params.json", "result": "methods/fs.status.result.json" },
     "fs.refresh":      { "direction": "runtime_to_editor", "kind": "request", "control_plane": false,
@@ -142,6 +145,9 @@
     "errors.read":       { "executor": "editor", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
                            "description": "读取最近的报错与警告（含文件、行号与 GDScript 调用栈）。",
                            "args": "tools/errors.read.args.json", "result": "tools/errors.read.result.json" },
+    "api.lookup":        { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
+                           "description": "查询 Godot 引擎 API（来自开发者所用的引擎版本，不是记忆）：类（CharacterBody2D）、成员（CharacterBody2D.move_and_slide、Input.is_action_pressed）、全局函数（lerp）或英文关键词（one way collision）。返回签名与继承关系；名字不存在时给出最接近的名字，Godot 3 的名字给出 Godot 4 的对应。只能用英文名称查询。",
+                           "args": "tools/api.lookup.args.json", "result": "tools/api.lookup.result.json" },
     "project.index":     { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
                            "description": "查询工程文件索引：按目录、扩展名筛选，或查找引用了某个文件的场景 / 脚本 / 资源（例如哪些场景用了 player.gd）。",
                            "args": "tools/project.index.args.json", "result": "tools/project.index.result.json" },

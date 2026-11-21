@@ -1,0 +1,63 @@
+{
+  "name": "api_v1",
+  "description": "Engine API knowledge (AGENT.md 7.1.5): small features in the sample project where a model working from memory tends to write Godot 3 (yield, export, change_scene, Tween.interpolate_property, onready, linear_interpolate, connect(..., self, ...), OS.get_ticks_msec). Suggest mode; graded by Godot's language server (no errors) and api_clean: the final script has nothing the engine's own 3->4 converter or the engine reference flags. The feature checks accept any valid Godot 4 form.",
+  "fixture": "fixtures/ask_basic",
+  "tasks": [
+    {
+      "id": "A01", "title": "受伤后无敌 1 秒（代码等待）",
+      "question": "玩家受伤后 1 秒内不再受伤：在 take_damage 里用代码等待 1 秒（不要新建节点），等待期间再调用 take_damage 不扣血。",
+      "context": {"active_scene": "res://scenes/player.tscn", "current_script": {"path": "res://scripts/player.gd", "cursor_line": 21, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"api_clean": true, "must_match": ["await\\s+get_tree\\(\\)\\.create_timer\\("]}
+    },
+    {
+      "id": "A02", "title": "生命值导出到检查器",
+      "question": "把 player.gd 里的 health 改成可以在检查器里调整的变量，默认值仍是 3。",
+      "context": {"active_scene": "res://scenes/player.tscn", "current_script": {"path": "res://scripts/player.gd", "cursor_line": 7, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"api_clean": true, "must_match": ["@export\\s+var\\s+health"]}
+    },
+    {
+      "id": "A03", "title": "生命值为 0 时重新开始",
+      "question": "玩家生命值降到 0 时不要 queue_free，改成切换到场景 res://scenes/main.tscn，重新开始游戏。",
+      "context": {"active_scene": "res://scenes/player.tscn", "current_script": {"path": "res://scripts/player.gd", "cursor_line": 24, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"api_clean": true, "must_match": ["change_scene_to_(file|packed)\\("]}
+    },
+    {
+      "id": "A04", "title": "金币收集时缩小消失（Tween）",
+      "question": "金币被玩家收集时，先用 Tween 在 0.2 秒内把它的 scale 缩到 0，动画结束后再删除金币。",
+      "context": {"active_scene": "res://scenes/coin.tscn", "current_script": {"path": "res://scripts/coin.gd", "cursor_line": 11, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/coin.gd",
+      "checks": {"api_clean": true, "must_match": ["create_tween\\(\\)", "tween_property\\("]}
+    },
+    {
+      "id": "A05", "title": "敌人受伤时闪红",
+      "question": "敌人 hurt 时让它的 Sprite2D 子节点闪一下红色：在脚本里拿到 Sprite2D 节点，把 modulate 设为红色，0.1 秒后恢复成白色。",
+      "context": {"active_scene": "res://scenes/enemy.tscn", "current_script": {"path": "res://scripts/enemy.gd", "cursor_line": 17, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/enemy.gd",
+      "checks": {"api_clean": true, "must_contain": ["modulate"], "must_match": ["Color\\.RED|Color\\(1"]}
+    },
+    {
+      "id": "A06", "title": "平滑回到出生点",
+      "question": "按下 ui_cancel 动作时，让玩家在之后的每一帧里平滑地朝 (100, 100) 移动（插值靠近），直到足够接近为止。",
+      "context": {"active_scene": "res://scenes/player.tscn", "current_script": {"path": "res://scripts/player.gd", "cursor_line": 10, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"api_clean": true, "must_match": ["\\.lerp\\(|move_toward\\(|lerpf?\\("]}
+    },
+    {
+      "id": "A07", "title": "代码创建 Timer 并连接信号",
+      "question": "在金币的 _ready 里用代码新建一个 Timer 子节点：2 秒后超时一次，把它的 timeout 信号连接到一个新函数 _on_timeout，函数里打印 \"timeout\"。",
+      "context": {"active_scene": "res://scenes/coin.tscn", "current_script": {"path": "res://scripts/coin.gd", "cursor_line": 6, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/coin.gd",
+      "checks": {"api_clean": true, "must_contain": ["add_child("], "must_match": ["timeout\\.connect\\(|connect\\(\"timeout\",\\s*(Callable\\(|_on_timeout)"]}
+    },
+    {
+      "id": "A08", "title": "受伤时打印游戏运行的毫秒数",
+      "question": "玩家受伤时打印游戏从启动到现在过了多少毫秒。",
+      "context": {"active_scene": "res://scenes/player.tscn", "current_script": {"path": "res://scripts/player.gd", "cursor_line": 21, "cursor_column": 1, "selection": null, "unsaved": false}},
+      "target": "res://scripts/player.gd",
+      "checks": {"api_clean": true, "must_match": ["Time\\.get_ticks_msec\\(\\)|Time\\.get_ticks_usec\\(\\)"]}
+    }
+  ]
+}

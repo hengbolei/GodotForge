@@ -29,6 +29,7 @@ CURRENT = "res://player.gd"
 ARGS = {
     "editor.context": {}, "scene.inspect": {}, "node.inspect": {"node_path": ".", "properties": ["position"]},
     "script.read": {"path": CURRENT}, "errors.read": {}, "project.index": {}, "lsp.diagnostics": {"path": CURRENT},
+    "api.lookup": {"query": "Timer"},
     "node.add": {"parent_path": ".", "type": "Node2D", "name": "A"},
     "node.set_property": {"node_path": ".", "property": "position", "value": {"type": "Vector2", "x": 1, "y": 2}},
     "script.edit": {"path": CURRENT, "old_text": "a", "new_text": "b"},
@@ -118,7 +119,7 @@ def test_every_combination_follows_the_rules(all_tools):
         assert (d.outcome, d.code, d.checkpoint) == want, (tool, mode, level, plan, current, d)
         checked += 1
         by_outcome[d.outcome] += 1
-    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1566
+    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1620   # 30 model tools (M8: api.lookup)
     assert all(by_outcome.values()), by_outcome
 
 

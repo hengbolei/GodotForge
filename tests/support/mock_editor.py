@@ -34,6 +34,9 @@ class MockEditor:
         self.unsaved_content: dict[str, str] = {}          # unsaved text returned by fs.unsaved (M5)
         self.batch_requests: list[tuple[str, dict]] = []   # fs.status / fs.refresh / candidate.scene received
         self.errors: list[dict] = []
+        # classdb.describe (2.14): classes the engine reference does not know, as the editor would report them
+        self.classdb: dict[str, dict] = {}
+        self.classdb_requests: list[str] = []
         self.current_script = None
         self.epoch = 0
         self.events: list[dict] = []
@@ -118,6 +121,11 @@ class MockEditor:
                 await self._handle_group(msg)
             elif msg.get("method") in ("fs.status", "fs.refresh", "fs.unsaved", "candidate.scene"):
                 await self._handle_batch(msg)
+            elif msg.get("method") == "classdb.describe":   # like classdb_describe.gd: read-only
+                name = msg["params"]["name"]
+                self.classdb_requests.append(name)
+                result = {"name": name, "kind": "none", "truncated": False, **self.classdb.get(name, {})}
+                await self.ws.send(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}))
             elif "method" in msg and "id" in msg:
                 await self._handle_request(msg)
             elif "method" in msg:

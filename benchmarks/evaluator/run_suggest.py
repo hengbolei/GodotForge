@@ -3,6 +3,8 @@
     runtime\\.venv\\Scripts\\python.exe benchmarks/evaluator/run_suggest.py --provider deepseek
     runtime\\.venv\\Scripts\\python.exe benchmarks/evaluator/run_suggest.py --provider local
     ... --context-selection off      (A2-4 off: every tool, no budget - to measure what selection saves)
+    ... --tasks-file api_v1.json --api-reference off|on   (AGENT.md 7.1.5: the engine API reference, both sides
+                                    graded alike - final scripts free of Godot 3 / missing APIs: "api_clean")
 
 Real Runtime (in process) + real model + FixtureEditor serving a temporary copy of the fixture, plus
 a headless Godot editor on the same copy that provides the GDScript language server - so the
@@ -100,6 +102,9 @@ def grade(task: dict, run: dict) -> list[str]:
         fails.append(f"应用后仍有 {after['error_count']} 个错误：{after['diagnostics'][0]['message']}")
     if "errors_before_min" in c and before.get("error_count", 0) < c["errors_before_min"]:
         fails.append(f"注入的错误没有被语言服务发现（应用前 {before.get('error_count')} 个）——任务本身有问题")
+    if c.get("api_clean") and run.get("api_issues"):
+        first = run["api_issues"][0]
+        fails.append(f"仍有 {len(run['api_issues'])} 处 Godot 3 或不存在的 API：第 {first['line']} 行 {first['found']}")
     if "warnings_after" in c and after["warning_count"] > c["warnings_after"]:
         fails.append(f"应用后仍有 {after['warning_count']} 个警告")
     for s in c.get("must_contain", []):
@@ -124,12 +129,12 @@ def _inject(text: str, task: dict, path: str) -> str:
     return text
 
 
-async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float) -> dict:
+async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float, tasks_file: str = "suggest_v1.json") -> dict:
     from fixture_editor import FixtureEditor
     from godotforge_runtime.ipc.server import amain
     from godotforge_runtime.providers import registry
 
-    spec = json.loads((BENCH / "tasks" / "suggest_v1.json").read_text(encoding="utf-8"))
+    spec = json.loads((BENCH / "tasks" / tasks_file).read_text(encoding="utf-8"))
     tasks = [t for t in spec["tasks"] if not task_ids or t["id"] in task_ids]
     provider = registry.get(provider_id)
     if provider is None:
@@ -209,11 +214,15 @@ async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float)
                         res["verification"] = a["result"].get("verification")
                 res["final_text"] = ed.scripts.get(target, "")
                 res["diag_after"] = await lsp.check(target, res["final_text"])
+                from godotforge_runtime import api_reference
+                res["api_lookups"] = sum(t.startswith("api.lookup") for t in tools)
+                res["api_issues"] = await asyncio.to_thread(api_reference.check_code, res["final_text"], True, True)
                 fails = grade(task, res)
                 res["ok"], res["fails"] = not fails, fails
                 results.append(res)
                 print(f"[{'PASS' if not fails else 'FAIL'}] {task['id']} {task['title']}  {elapsed:.1f}s  "
-                      f"tools={len(tools)}  lsp={'y' if res['used_lsp'] else 'n'}  tokens={res['prompt_tokens']}  {'; '.join(fails)}")
+                      f"tools={len(tools)}  lsp={'y' if res['used_lsp'] else 'n'}  lookups={res['api_lookups']}  "
+                      f"api_issues={len(res['api_issues'])}  tokens={res['prompt_tokens']}  {'; '.join(fails)}")
     finally:
         if ed.ws is not None:
             await ed.disconnect()
@@ -230,6 +239,9 @@ async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float)
     return {
         "eval": spec["name"], "provider": provider_id, "model": provider.model, "egress": provider.egress,
         "context_selection": os.environ.get("GODOTFORGE_CONTEXT_SELECTION", "on"),
+        "api_reference": os.environ.get("GODOTFORGE_API_REFERENCE", "on"),
+        "api_lookups": sum(r.get("api_lookups", 0) for r in results),
+        "api_issues": sum(len(r.get("api_issues", [])) for r in results),
         "passed": passed, "total": n, "pass_rate": round(passed / n, 3) if n else 0.0,
         "avg_seconds": avg("seconds"), "avg_tool_calls": round(sum(len(r["tools"]) for r in done_) / len(done_), 2) if done_ else None,
         "avg_prompt_tokens": avg("prompt_tokens"), "prompt_tokens": sum(r.get("prompt_tokens", 0) for r in results),
@@ -251,6 +263,8 @@ def main() -> int:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=300.0, help="seconds per task")
     ap.add_argument("--context-selection", choices=("on", "off"), default="on")
+    ap.add_argument("--tasks-file", default="suggest_v1.json", help="a file in benchmarks/tasks")
+    ap.add_argument("--api-reference", choices=("on", "off"), default="on", help="the engine API reference (AGENT.md 7.1)")
     ap.add_argument("--report", type=Path, default=None)
     ap.add_argument("--record", type=Path, default=None, help="also record all protocol traffic (JSONL)")
     args = ap.parse_args()
@@ -258,11 +272,13 @@ def main() -> int:
     data = Path(tempfile.mkdtemp(prefix="gf_eval_"))
     os.environ["GODOTFORGE_DATA_DIR"] = str(data)   # isolated: grants and history never touch the real store
     os.environ["GODOTFORGE_CONTEXT_SELECTION"] = args.context_selection
+    os.environ["GODOTFORGE_API_REFERENCE"] = args.api_reference
     if args.record:
         os.environ["GODOTFORGE_RECORD"] = str(args.record)
         args.record.unlink(missing_ok=True)
     try:
-        report = asyncio.run(run(args.provider, {t for t in args.tasks.split(",") if t}, args.repeat, args.timeout))
+        report = asyncio.run(run(args.provider, {t for t in args.tasks.split(",") if t}, args.repeat, args.timeout,
+                                 args.tasks_file))
     finally:
         shutil.rmtree(data, ignore_errors=True)
     suffix = "" if args.context_selection == "on" else "_nosel"

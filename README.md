@@ -1,6 +1,6 @@
 # GodotForge AI Engine 设计交付包
 
-版本：DESIGN v0.5.0 · ROADMAP v0.2.15 · 日期：2026-11-21
+版本：DESIGN v0.5.1 · ROADMAP v0.2.15 · 日期：2026-11-21
 
 GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型无关（云端 API 与本地模型均可），在开发过程中随时提供帮助，并在关键点询问开发者，而不是自作主张生成整个游戏。
 
@@ -46,7 +46,7 @@ M0–M7 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m7` 的 REA
 | `editor_host/` | GDExtension EditorHost（Rust / gdext）：工程索引扫描 |
 | `runtime/` | Agent Runtime（Python）：会话、Agent 循环、Provider 层、外发策略、工程索引 |
 | `engine/` | 锁定版本的 Godot 二进制（不入库，见 `toolchain.lock.json`） |
-| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.13.0） |
+| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.14.0） |
 | `tools/test_runner/` | 验证用的测试驱动器（只存在于验证副本中） |
 | `tests/` | 合同测试与录制流量、Runtime 测试、Mock Editor |
 | `benchmarks/` | 评测任务集、fixture 工程、评估器与报告 |

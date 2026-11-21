@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/classdb.describe.result.json",
+  "title": "classdb.describe result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "kind", "truncated"],
+  "properties": {
+    "name": { "type": "string", "maxLength": 128 },
+    "kind": { "enum": ["engine_class", "script_class", "none"], "description": "engine_class: in ClassDB (engine, GDExtension or plugin); script_class: a class_name script; none: unknown" },
+    "inherits": { "type": "string", "maxLength": 128 },
+    "api_type": { "enum": ["core", "editor", "extension", "editor_extension", "none"], "description": "engine_class: where it comes from" },
+    "script_path": { "$ref": "../common.json#/$defs/ResPath", "description": "script_class: the script (not loaded)" },
+    "methods": { "type": "array", "maxItems": 400, "items": { "type": "string", "maxLength": 400 }, "description": "signatures, this class only" },
+    "properties": { "type": "array", "maxItems": 400, "items": { "type": "string", "maxLength": 200 } },
+    "signals": { "type": "array", "maxItems": 200, "items": { "type": "string", "maxLength": 400 } },
+    "constants": { "type": "array", "maxItems": 400, "items": { "type": "string", "maxLength": 200 } },
+    "truncated": { "type": "boolean" }
+  }
+}

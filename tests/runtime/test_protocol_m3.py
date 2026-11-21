@@ -24,7 +24,7 @@ AUTONOMY_KEYS = {"read_project", "edit_current_script", "edit_other_script", "cr
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.13.0-m8"
+    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.14.0-m8"
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 
