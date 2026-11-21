@@ -1,0 +1,82 @@
+[gd_scene format=3 uid="uid://b3304jkht378k"]
+
+[ext_resource type="Script" uid="uid://d1ohb4cl80o84" path="res://scripts/player.gd" id="1_o5qli"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_dtp17"]
+size = Vector2(640, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pdccd"]
+size = Vector2(120, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fpc6q"]
+size = Vector2(120, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jn523"]
+size = Vector2(24, 32)
+
+[node name="Main" type="Node2D" unique_id=2007298925]
+
+[node name="Background" type="ColorRect" parent="." unique_id=787633811]
+z_index = -10
+offset_left = -640.0
+offset_top = -480.0
+offset_right = 640.0
+offset_bottom = 480.0
+color = Color(0.11, 0.13, 0.18, 1)
+
+[node name="Ground" type="StaticBody2D" parent="." unique_id=1698852998]
+position = Vector2(0, 320)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground" unique_id=1034211828]
+shape = SubResource("RectangleShape2D_dtp17")
+
+[node name="Visual" type="ColorRect" parent="Ground" unique_id=819769010]
+offset_left = -320.0
+offset_top = -20.0
+offset_right = 320.0
+offset_bottom = 20.0
+color = Color(0.45, 0.47, 0.52, 1)
+
+[node name="Platform1" type="StaticBody2D" parent="." unique_id=1271256720]
+position = Vector2(-160, 200)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1" unique_id=499844042]
+shape = SubResource("RectangleShape2D_pdccd")
+
+[node name="Visual" type="ColorRect" parent="Platform1" unique_id=1841326519]
+offset_left = -60.0
+offset_top = -8.0
+offset_right = 60.0
+offset_bottom = 8.0
+color = Color(0.35, 0.62, 0.42, 1)
+
+[node name="Platform2" type="StaticBody2D" parent="." unique_id=1446314321]
+position = Vector2(160, 120)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform2" unique_id=1575801372]
+shape = SubResource("RectangleShape2D_fpc6q")
+
+[node name="Visual" type="ColorRect" parent="Platform2" unique_id=27379582]
+offset_left = -60.0
+offset_top = -8.0
+offset_right = 60.0
+offset_bottom = 8.0
+color = Color(0.35, 0.62, 0.42, 1)
+
+[node name="Player" type="CharacterBody2D" parent="." unique_id=894822015]
+position = Vector2(0, 280)
+script = ExtResource("1_o5qli")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player" unique_id=621240575]
+shape = SubResource("RectangleShape2D_jn523")
+
+[node name="Body" type="ColorRect" parent="Player" unique_id=1621618285]
+offset_left = -12.0
+offset_top = -16.0
+offset_right = 12.0
+offset_bottom = 16.0
+color = Color(0.25, 0.55, 1, 1)
+
+[node name="Camera2D" type="Camera2D" parent="Player" unique_id=382431613]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
