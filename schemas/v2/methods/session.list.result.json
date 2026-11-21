@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.list.result.json",
+  "title": "session.list result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sessions",
+    "next"
+  ],
+  "properties": {
+    "sessions": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "title",
+          "mode",
+          "state",
+          "waiting",
+          "running",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The conversation's first message (without the editor context)."
+          },
+          "mode": {
+            "enum": [
+              "ask",
+              "suggest",
+              "execute"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "ACTIVE, WAITING_FOR_DEVELOPER, COMPLETED, FAILED, CANCELLED, ..."
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "A card waits for the developer."
+          },
+          "running": {
+            "type": "boolean",
+            "description": "A task of this conversation is running now."
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          },
+          "created_at": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "updated_at": {
+            "type": "string",
+            "maxLength": 32
+          }
+        }
+      }
+    },
+    "next": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128,
+      "description": "Cursor for the next (older) page; null when there is none."
+    }
+  }
+}

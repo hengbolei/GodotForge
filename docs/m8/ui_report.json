@@ -2,7 +2,7 @@
   "checks": [
     {
       "detail": [],
-      "name": "300x540: the Dock fits its panel (needs 220 px wide)",
+      "name": "300x540: the Dock fits its panel (needs 226 px wide)",
       "ok": true
     },
     {
@@ -23,8 +23,8 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 79.0), S: (300.0, 331.0)]",
-        "[P: (94.0, 305.0), S: (224.0, 33.0)]"
+        "[P: (40.0, 75.0), S: (300.0, 324.0)]",
+        "[P: (94.0, 294.0), S: (224.0, 33.0)]"
       ],
       "name": "300x540: it has one primary button (本会话允许), in view",
       "ok": true
@@ -36,7 +36,7 @@
     },
     {
       "detail": [],
-      "name": "340x680: the Dock fits its panel (needs 220 px wide)",
+      "name": "340x680: the Dock fits its panel (needs 226 px wide)",
       "ok": true
     },
     {
@@ -57,8 +57,8 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 79.0), S: (340.0, 471.0)]",
-        "[P: (94.0, 445.0), S: (264.0, 33.0)]"
+        "[P: (40.0, 75.0), S: (340.0, 464.0)]",
+        "[P: (94.0, 434.0), S: (264.0, 33.0)]"
       ],
       "name": "340x680: it has one primary button (本会话允许), in view",
       "ok": true
@@ -70,7 +70,7 @@
     },
     {
       "detail": [],
-      "name": "460x860: the Dock fits its panel (needs 220 px wide)",
+      "name": "460x860: the Dock fits its panel (needs 226 px wide)",
       "ok": true
     },
     {
@@ -91,8 +91,8 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 79.0), S: (460.0, 651.0)]",
-        "[P: (94.0, 625.0), S: (384.0, 33.0)]"
+        "[P: (40.0, 75.0), S: (460.0, 644.0)]",
+        "[P: (94.0, 614.0), S: (384.0, 33.0)]"
       ],
       "name": "460x860: it has one primary button (本会话允许), in view",
       "ok": true
@@ -246,6 +246,95 @@
       "ok": true
     },
     {
+      "detail": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "name": "title bar: the conversation's name on the left, then ⚙ · 🕘 · ＋ on the right",
+      "ok": true
+    },
+    {
+      "detail": [
+        "给玩家加一个冲刺：按 Shift 后 0.2 秒内速度翻倍，随后 1 秒冷却，冷却时头顶显示提示文字",
+        "为什么角色不动？"
+      ],
+      "name": "title bar: the name is the conversation's first message (a new conversation, a new name)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "✓ validate sits in the composer, left of send",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          1,
+          2.5,
+          63
+        ],
+        [
+          2,
+          2.5,
+          63
+        ],
+        [
+          3,
+          3.5,
+          88
+        ],
+        [
+          4,
+          4.5,
+          113
+        ],
+        [
+          5,
+          5.5,
+          138
+        ],
+        [
+          6,
+          5.5,
+          138
+        ],
+        [
+          7,
+          5.5,
+          138
+        ]
+      ],
+      "name": "input: 2.5 lines high for 1-2 lines, +1 line from the third, at most 5.5 (line height 25 px)",
+      "ok": true
+    },
+    {
+      "detail": 5.5,
+      "name": "input: a long line that wraps counts as several lines",
+      "ok": true
+    },
+    {
+      "detail": "(220.0, 371.0)",
+      "name": "input at 5.5 lines: the Dock still fits its panel",
+      "ok": true
+    },
+    {
+      "detail": 2.5,
+      "name": "input: back to 2.5 lines when emptied",
+      "ok": true
+    },
+    {
+      "detail": "新对话",
+      "name": "＋ new conversation: the title is 新对话 again",
+      "ok": true
+    },
+    {
+      "detail": "○ Runtime: 离线（测试）",
+      "name": "offline: the reason shows on the hint line, the dot's tooltip has it",
+      "ok": true
+    },
+    {
       "detail": "▲ 有事等你决定：确认外发 · 返回对话",
       "name": "⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
       "ok": true
@@ -267,6 +356,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-21T03:55:08",
+  "generated_at": "2026-11-21T07:07:12",
   "ok": true
 }

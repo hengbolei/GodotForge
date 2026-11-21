@@ -9,12 +9,12 @@ signal disconnected()
 signal request_received(id: String, method: String, params: Dictionary)
 signal notification_received(method: String, params: Dictionary)
 
-const PROTOCOL_VERSION := "2.12.0-m8"
+const PROTOCOL_VERSION := "2.13.0-m8"
 ## Protocol features and the minor version that introduced each (schemas/v2/registry.json "features"; a contract
 ## test keeps the two equal). Used when a Runtime older than 2.12 does not list the features it shares (M8).
 const FEATURE_SINCE := {"suggest": 4, "execute": 6, "project_settings": 7, "batch": 8, "validation": 9,
 	"running_game": 10, "touchpoints": 11, "negotiation": 12, "setup": 12,
-	"levels": 12, "ask_batch": 12}
+	"levels": 12, "ask_batch": 12, "conversations": 13}
 const BUFFER_SIZE := 4 * 1024 * 1024
 const RETRY_SECONDS := 3.0
 

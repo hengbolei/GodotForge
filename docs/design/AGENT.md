@@ -6,7 +6,7 @@
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
 | 状态 | M0–M6 已实现（实际模块见第 2.1 节）；McpServer（M9）仍是目标设计 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
-| 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [GODOT.md](GODOT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（A 轨道） |
+| 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [GODOT.md](GODOT.md) · [FRONTEND.md](FRONTEND.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（A 轨道） |
 
 ## 1. 职责边界
 
@@ -70,7 +70,7 @@ Python 包 `runtime/godotforge_runtime/`（ADR-0002）：
 | SemanticService / LspClient / ContextSelector | `storage/index.py`（IndexScanner 的清单与依赖）、`lsp.py` 与 `agent/verify.py`、`agent/context.py` |
 | TransactionService | `txn.py`（轨道 B：候选区、journal、提交与恢复） |
 | ValidationRunner | `validation.py`（M5） |
-| SessionStore / AuditLog / BudgetMeter | `storage/db.py`（每个工程一个 SQLite）、`audit_report.py`（A-11）、`budget.py` |
+| SessionStore / AuditLog / BudgetMeter | `storage/db.py`（每个工程一个 SQLite）、`audit_report.py`（A-11）、`budget.py`；过去的对话 `conversations.py`（`session.list` / `session.history`，协议 2.13） |
 | 外发与凭据 | `egress.py`（外发策略与脱敏，记录实际发送的内容）、`credentials.py`、`logs.py`（日志脱敏）、`blobs.py`（`blob_ref`） |
 | McpServer | 未实现（M9） |
 

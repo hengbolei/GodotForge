@@ -2,14 +2,16 @@
 extends VBoxContainer
 ## AgentDock (M1 G1-4, M2 G2-4, M3 G3-1 / G3-3; laid out again in M8 after Codex / Claude Code):
 ##
-##   header     ● status · ✓ validate · ＋ new conversation · ⚙ settings
+##   title bar  ● connection · the conversation's name ··· ⚙ settings · 🕘 past conversations · ＋ new conversation
+##              (docs/design/FRONTEND.md 5.2)
 ##   chat       one scrolling stream: ❯ your messages, ● the AI's answers, ⎿ what it looked at or proposed, and the
 ##              cards. A card that needs you is a small card at the end of the chat - its options one under the other,
 ##              numbered; a batch of questions one question at a time. Once decided it shrinks to one line and stays
 ##              in the history (an applied change keeps its 撤销 there). The settings page takes the chat's place.
 ##   errors     a captured error: ask why / fix it
-##   composer   the input (Enter sends, Shift+Enter new line, Esc stops) with, below it inside the same frame, the
-##              permission level (Shift+Tab), the model and the send / stop button; a hint line under it
+##   composer   the input (Enter sends, Shift+Enter new line, Esc stops; 2.5 lines high, growing from the third line
+##              up to 5.5) with, below it inside the same frame, the permission level (Shift+Tab), the model, ✓ validate
+##              and the send / stop button; a hint line under it
 ##
 ## The dock only renders and emits signals; plugin.gd talks to the Runtime.
 
@@ -47,7 +49,11 @@ signal explain_error_requested(index: int)
 signal level_changed(level: String)            # M8: the execute permission level picked in the header
 signal exec_grant_revoke_requested()           # M8: withdraw "本项目一直允许"
 
-var _status: Label
+var _dot: Label                              # the connection: ● (its reason in the tooltip and, offline, the hint line)
+var _title: Label                            # the conversation's name: its first message, "新对话" before that
+var _history_btn: Button                     # 🕘 past conversations (needs the Runtime's `conversations`, FRONTEND.md 4)
+var _status_text := ""
+var _conversation_title := ""
 var _providers: OptionButton
 var _new_btn: Button
 var _settings_btn: Button
@@ -111,43 +117,48 @@ func _init() -> void:
 	custom_minimum_size = Vector2(220, 260)
 	add_theme_constant_override("separation", 6)
 
-	# ---- header ------------------------------------------------------------------------------
+	# ---- title bar: ● name ··· ⚙ 🕘 ＋ (FRONTEND.md 5.2) -----------------------------------------
 	var top := HBoxContainer.new()
-	_status = Label.new()
-	_status.text = "○ Runtime: 未连接"
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.clip_text = true
-	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_status.custom_minimum_size = Vector2(40, 0)
-	_status.add_theme_color_override("font_color", UI.DIM)
-	_status.add_theme_font_size_override("font_size", 12)
-	top.add_child(_status)
-	_validate_btn = Button.new()
-	_validate_btn.text = "✓ 验证"
-	_validate_btn.flat = true
-	_validate_btn.tooltip_text = "在工程的副本中验证（L1~L4）；结果出现在对话里"
-	_validate_btn.pressed.connect(func(): validation_card.press_run())
-	top.add_child(_validate_btn)
-	_new_btn = Button.new()
-	_new_btn.text = "＋"
-	_new_btn.flat = true
-	_new_btn.tooltip_text = "新对话（之前的对话不再作为上下文）"
-	_new_btn.pressed.connect(_on_new_conversation)
-	top.add_child(_new_btn)
-	_settings_btn = Button.new()
-	_settings_btn.text = "⚙"
-	_settings_btn.flat = true
+	top.add_theme_constant_override("separation", 2)
+	_dot = Label.new()
+	_dot.text = "●"
+	_dot.mouse_filter = Control.MOUSE_FILTER_STOP   # for its tooltip
+	_dot.add_theme_font_size_override("font_size", 10)
+	top.add_child(_dot)
+	_title = Label.new()
+	_title.text = "新对话"
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.custom_minimum_size = Vector2(30, 0)
+	_title.mouse_filter = Control.MOUSE_FILTER_STOP
+	top.add_child(_title)
+	_settings_btn = _title_button("⚙", "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、审计报告、自主度")
 	_settings_btn.toggle_mode = true
-	_settings_btn.tooltip_text = "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、审计报告、自主度"
 	_settings_btn.toggled.connect(func(on: bool): _show_settings(on))
 	top.add_child(_settings_btn)
+	_history_btn = _title_button("🕘", "过去的对话（需要新版 Runtime，尚未提供）")
+	_history_btn.disabled = true
+	top.add_child(_history_btn)
+	_new_btn = _title_button("＋", "新对话（之前的对话不再作为上下文）")
+	_new_btn.pressed.connect(_on_new_conversation)
+	top.add_child(_new_btn)
 	add_child(top)
+	_set_dot()
+
+	# ✓ validate: in the composer, left of send (made here, placed there)
+	_validate_btn = Button.new()
+	_validate_btn.text = "✓"
+	_validate_btn.flat = true
+	_validate_btn.tooltip_text = "在工程的副本中验证（L1~L4）；结果出现在对话里"
+	_validate_btn.custom_minimum_size = Vector2(28, 0)
+	_validate_btn.pressed.connect(func(): validation_card.press_run())
 
 	# the level and model pickers live in the composer (below); made here, placed there
 	_mode = OptionButton.new()
 	_mode.flat = true
 	_mode.fit_to_longest_item = false   # its longest item must not widen the Dock
-	_mode.custom_minimum_size = Vector2(64, 0)
+	_mode.custom_minimum_size = Vector2(56, 0)
 	for i in LEVELS.size():
 		_mode.add_item(LEVEL_TEXT[i])
 		_mode.set_item_tooltip(i, LEVEL_TIP[i])
@@ -161,7 +172,7 @@ func _init() -> void:
 	_providers.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_providers.clip_text = true
-	_providers.custom_minimum_size = Vector2(50, 0)
+	_providers.custom_minimum_size = Vector2(56, 0)   # room for a model name next to ✓ and 停止 (300 px Dock)
 	_providers.tooltip_text = "选择模型"
 	_providers.item_selected.connect(_on_provider_item_selected)
 
@@ -345,8 +356,11 @@ func _init() -> void:
 	cbox.add_theme_constant_override("separation", 2)
 	composer.add_child(cbox)
 	_input = TextEdit.new()
-	_input.custom_minimum_size = Vector2(80, 52)
+	_input.custom_minimum_size = Vector2(80, 52)   # until it knows its font: _fit_input()
 	_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_input.text_changed.connect(_fit_input)
+	_input.resized.connect(func(): _fit_input.call_deferred())   # a new width wraps differently
+	_input.theme_changed.connect(_fit_input)
 	for s in ["normal", "focus", "read_only"]:
 		_input.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	_input.gui_input.connect(_on_input_key)
@@ -355,6 +369,7 @@ func _init() -> void:
 	bar.add_theme_constant_override("separation", 2)
 	bar.add_child(_mode)
 	bar.add_child(_providers)
+	bar.add_child(_validate_btn)
 	_send_btn = UI.primary(Button.new())
 	_send_btn.text = "发送"
 	_send_btn.tooltip_text = "发送（Enter）"
@@ -438,14 +453,82 @@ func _build_egress_box() -> void:
 
 # ---- state from the plugin ----------------------------------------------------------
 func set_status(text: String) -> void:
-	_status.text = ("● " if _connected else "○ ") + text
+	_status_text = text
+	_set_dot()
+	if _hint != null:
+		_refresh_controls()
 
 
 func set_connected(connected: bool) -> void:
 	_connected = connected
-	if not _status.text.substr(2).is_empty():
-		_status.text = ("● " if connected else "○ ") + _status.text.substr(2)
+	_set_dot()
 	_refresh_controls()
+
+
+func _set_dot() -> void:
+	var problem := _status_text.contains("不可用") or _status_text.contains("离线")
+	_dot.add_theme_color_override("font_color", UI.OK if _connected and not problem
+		else (Color(1.0, 0.65, 0.3) if _connected or _status_text.contains("启动中") or _status_text.contains("重试") else Color(0.9, 0.35, 0.3)))
+	_dot.tooltip_text = _status_text if _status_text != "" else "Runtime: 未连接"
+
+
+func _title_button(icon: String, tip: String) -> Button:
+	var b := Button.new()
+	b.text = icon
+	b.flat = true
+	b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(28, 0)
+	return b
+
+
+## The input's height (FRONTEND.md 5.2): 2.5 lines; from the third line on n + 0.5 lines, at most 5.5 (then it
+## scrolls). Lines as shown, wrapping included. Only changes when the number of lines does.
+const INPUT_MIN_LINES := 2.5
+const INPUT_MAX_LINES := 5.5
+var _input_lines := -1.0
+
+
+func _ready() -> void:
+	_fit_input.call_deferred()
+	# the editor's own icons for the title bar (the text stays when a theme has none)
+	for pair in [[_settings_btn, "Tools"], [_history_btn, "History"], [_new_btn, "Add"]]:
+		var b: Button = pair[0]
+		if has_theme_icon(pair[1], "EditorIcons"):
+			b.icon = get_theme_icon(pair[1], "EditorIcons")
+			b.text = ""
+
+
+func _fit_input() -> void:
+	if _input == null or not _input.is_inside_tree():
+		return
+	var h := _input.get_line_height()
+	if h <= 0:
+		return
+	var n := maxi(_input.get_total_visible_line_count(), 1)
+	var lines := clampf(n + 0.5, INPUT_MIN_LINES, INPUT_MAX_LINES)
+	var want := ceilf(lines * h)
+	if is_equal_approx(lines, _input_lines) and is_equal_approx(_input.custom_minimum_size.y, want):
+		return
+	_input_lines = lines
+	_input.custom_minimum_size.y = want
+	_follow.call_deferred()   # the chat gets shorter: keep its end in view
+
+
+## Test helper: how many lines high the input is now.
+func input_lines() -> float:
+	return _input_lines
+
+
+## The conversation's name in the title bar (FRONTEND.md 5.2): its first message, "新对话" before that.
+func conversation_title() -> String:
+	return _title.text
+
+
+func _set_conversation_title(text: String) -> void:
+	_conversation_title = text.strip_edges().replace("
+", " ")
+	_title.text = _conversation_title if _conversation_title != "" else "新对话"
+	_title.tooltip_text = _conversation_title
 
 
 func set_running(running: bool) -> void:
@@ -681,7 +764,7 @@ func is_send_enabled() -> bool:
 
 
 func status_text() -> String:
-	return _status.text.substr(2)
+	return _status_text
 
 
 # ---- chat ---------------------------------------------------------------------------------
@@ -726,6 +809,8 @@ func tool_line(verb: String, message: String) -> void:
 
 ## The developer's message: "❯ text" (where: a touchpoint, e.g. "场景树").
 func user_line(text: String, where := "") -> void:
+	if _conversation_title == "":
+		_set_conversation_title(text)
 	append("\n[color=#d97757]❯[/color] [b]%s%s[/b]" % [("〔%s〕" % escape(where)) if where != "" else "", escape(text)])
 
 
@@ -1008,7 +1093,7 @@ func _placeholder(pending: Control) -> String:
 
 func _hint_text(pending: Control) -> String:
 	if not _connected:
-		return "○ 未连接"
+		return "○ " + (_status_text if _status_text != "" else "未连接")
 	if pending != null:
 		return "▲ 需要你：%s · 数字键选择" % PENDING_NAME[_pending_kind(pending)]
 	if _running:
@@ -1037,4 +1122,5 @@ func _on_provider_item_selected(index: int) -> void:
 
 func _on_new_conversation() -> void:
 	append("[color=#8a8f98]—— 新对话 ——[/color]")
+	_set_conversation_title("")
 	new_conversation_requested.emit()

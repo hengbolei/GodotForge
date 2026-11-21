@@ -4,9 +4,9 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | 已实现至协议 2.12.0（M8：Alpha 兼容承诺与功能协商）；各版本新增内容见第 9 节 |
+| 状态 | 已实现至协议 2.13.0（M8：Alpha 兼容承诺与功能协商；过去的对话）；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
-| 相关文档 | [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
+| 相关文档 | [GODOT.md](GODOT.md) · [FRONTEND.md](FRONTEND.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
 本协议是 Godot 侧（编辑器进程）与 Agent 侧（Runtime 进程）之间**唯一的耦合点**。两侧只依赖本协议，不依赖对方的实现语言与内部结构。协议的权威定义是仓库中的 JSON Schema（`schemas/v2/`），本文是其说明；两者冲突时以 Schema 为准，并修正本文。
 
@@ -112,6 +112,8 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `egress.grant` | 请求 | 外发授权（CP-EGRESS，每个云端模型首次） | 是 |
 | `exec.grant` | 请求 | 执行授权（CP-EXEC）：回答 `exec.request`，`allow_session`（本会话内运行验证不再询问）、`allow_project`（本项目之后不再询问，只在请求带 `project_option` 时可用；`policy.update` 的 `exec_grant: "revoke"` 撤销，M8）或 `deny`（M5，见 5.7） | 是 |
 | `validation.run` / `validation.cancel` | 请求 | 开发者在 Dock 中运行验证（点击本身就是授权）/ 取消正在进行的验证（M5，见 5.7） | 是 |
+| `session.list` | 请求 | 本工程过去的对话，按最近更新排序，分页（`limit`、`before` / `next`）：标题（第一条消息，不含编辑器上下文）、模式、状态、是否在等开发者（`waiting`）、是否正在运行（`running`）、模型、时间。只读，内容不离开本机（M8，功能 `conversations`，2.13；FRONTEND.md 4） |
+| `session.history` | 请求 | 一个对话可以重新显示的条目：开发者的话（`user`，可带触点类型）、AI 的回答（`assistant`）、工具行（`tool`，与 `task.event` 的 `tool_finished` 相同）、提示（`note`，`info` / `warning`）、卡片的一行结果（`card`）。不含提示词与完整的工具结果；最多 2000 条，超出时保留最新的（`truncated`）。等待中的卡片仍经会话恢复重发，不在这里（M8，功能 `conversations`，2.13） |
 | `audit.report` | 请求 | 一个会话的审计报告（A-11）：需求、计划与其中的测试、问答、步骤与 diff、执行授权、验证、开发者的决定、工具调用、Provider 与费用；JSON 与 Markdown；只读，经内置规则脱敏，不含模型的推理过程（M5） | 否 |
 | `game.state` | 通知（编辑器 → Runtime） | 游戏运行开始、停止或崩溃——包括开发者自己按 F5 的运行，让 AI 知道有游戏可以观察；带运行 ID、由谁启动、探针是否连接、仍在生效的临时修改数（M6，见 5.8） | 否 |
 | `egress.last` | 请求 | 查看最近一次实际发往云端模型的内容（脱敏后）与脱敏统计（M4） | — |
@@ -385,7 +387,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 
 **Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
 - **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
-- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
+- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12、`conversations` 2.13）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
 - **Runtime 一侧**：握手结果带 `features`（共同功能）；模型只会看到连接的编辑器支持的工具（工具在注册表中标明所需的 `feature`）；即使模型调用了也被拒绝（`UNSUPPORTED_OPERATION`，说明需要哪个功能、从哪个版本起），请求不会到达编辑器；编辑器不支持的模式（`task.start` 的 `mode`）被拒绝；编辑器不支持批量事务时修改组留在编辑器中应用。
 - **编辑器一侧**：使用握手结果中的 `features`；旧 Runtime 没有这一项时，按其协议版本与编辑器内的功能表副本（`ipc_client.gd` 的 `FEATURE_SINCE`，合同测试保证与注册表一致）推算；Runtime 不支持的功能（例如触点）不发出，改为提示更新。
 - 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
@@ -402,6 +404,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
 | 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
+| 2.13.0 | M8 | 过去的对话（FRONTEND.md 4）：`session.list`、`session.history`（功能 `conversations`）；开发者每次发起任务时的原话按会话记录（`turn`），用于在历史中放回原处 |
 | 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`）；执行模式的权限档位与本项目运行授权（功能 `levels`）；一次问多个问题（功能 `ask_batch`） |
 
 ## 10. 合同测试与 mock 对端

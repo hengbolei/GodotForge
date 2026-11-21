@@ -279,6 +279,55 @@ func run() -> Dictionary:
 	_check("Esc stops the task", _events.any(func(e): return e[0] == "cancel_requested"), _events)
 	d.set_running(false)
 
+	# ---- title bar and input height (FRONTEND.md 5.2) -------------------------------------------
+	var bar: Node = d._settings_btn.get_parent()
+	_check("title bar: the conversation's name on the left, then ⚙ · 🕘 · ＋ on the right",
+		d._title.get_parent() == bar and d._history_btn.get_parent() == bar and d._new_btn.get_parent() == bar
+		and d._title.get_index() < d._settings_btn.get_index() and d._settings_btn.get_index() < d._history_btn.get_index()
+		and d._history_btn.get_index() < d._new_btn.get_index(), [d._title.get_index(), d._settings_btn.get_index(),
+		d._history_btn.get_index(), d._new_btn.get_index()])
+	var first := d.conversation_title()
+	d._on_new_conversation()
+	d.user_line("为什么角色不动？")
+	d.user_line("再看看跳跃")
+	_check("title bar: the name is the conversation's first message (a new conversation, a new name)",
+		first != "新对话" and d.conversation_title() == "为什么角色不动？", [first, d.conversation_title()])
+	_check("✓ validate sits in the composer, left of send", d._validate_btn.get_parent() == d._send_btn.get_parent()
+		and d._validate_btn.get_index() < d._send_btn.get_index())
+	var heights := []
+	var h: float = d._input.get_line_height()
+	var ok_h := true
+	for n in range(1, 8):
+		var lines := PackedStringArray()
+		for i in n:
+			lines.append("第 %d 行" % (i + 1))
+		d._input.text = "\n".join(lines)
+		d._fit_input()
+		await _frames(2)
+		var want := clampf(n + 0.5, 2.5, 5.5)
+		heights.append([n, d.input_lines(), int(d._input.size.y)])
+		ok_h = ok_h and is_equal_approx(d.input_lines(), want) and d._input.size.y >= want * h - 1.0
+	_check("input: 2.5 lines high for 1-2 lines, +1 line from the third, at most 5.5 (line height %d px)" % int(h), ok_h, heights)
+	d._input.text = "很长的一行，".repeat(40)
+	d._fit_input()
+	await _frames(2)
+	_check("input: a long line that wraps counts as several lines", d.input_lines() >= 3.5, d.input_lines())
+	var need3: Vector2 = d.get_combined_minimum_size()
+	_check("input at 5.5 lines: the Dock still fits its panel", need3.y <= SIZES[1].y + 0.5 and need3.x <= SIZES[1].x + 0.5, need3)
+	d._input.text = ""
+	d._fit_input()
+	await _frames(2)
+	_check("input: back to 2.5 lines when emptied", is_equal_approx(d.input_lines(), 2.5), d.input_lines())
+	d._on_new_conversation()
+	_check("＋ new conversation: the title is 新对话 again", d.conversation_title() == "新对话", d.conversation_title())
+	d.set_status("Runtime: 离线（测试）")
+	d.set_connected(false)
+	await _frames(1)
+	_check("offline: the reason shows on the hint line, the dot's tooltip has it", d._hint.text.contains("离线（测试）")
+		and d._dot.tooltip_text.contains("离线（测试）"), d._hint.text)
+	d.set_connected(true)
+	d.set_status("Runtime: 已连接 (0.1.0-alpha) · 索引 52 个文件")
+
 	# ---- settings page ------------------------------------------------------------------------
 	d.show_egress_confirm("DeepSeek")
 	d._settings_btn.button_pressed = true

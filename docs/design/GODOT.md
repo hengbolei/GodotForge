@@ -6,7 +6,7 @@
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
 | 状态 | M0–M7 已实现（实际模块与文件见第 2.1 节） |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
-| 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（G 轨道） |
+| 相关文档 | [FRONTEND.md](FRONTEND.md)（界面细节） · [PROTOCOL.md](PROTOCOL.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（G 轨道） |
 
 ## 1. 职责边界
 
@@ -92,6 +92,8 @@ flowchart TB
 - EditorHost 加载失败（平台不匹配、版本不兼容）时，插件显示错误说明并保持编辑器可用，不抛出未处理异常。
 
 ### 3.3 交互规范
+
+界面本身（Dock 布局、卡片、对话历史、设置入口）的现状与计划中的改动见 [FRONTEND.md](FRONTEND.md)。
 
 - AI 产生的内容统一带 AI 标识；AI 的 Undo 记录统一以 `AI:` 开头。
 - 不弹出模态对话框打断开发者；需要决策时通过 Dock 中的卡片与非打断式通知提示。

@@ -11,6 +11,7 @@ GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型�
 | [docs/DESIGN.md](docs/DESIGN.md) | 总体设计：定位、决策、架构、交互模型与自主度、系统分解、数据结构、一致性、双轨修改与恢复、验证、安全与隐私、验收、风险 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 技术路线：四轨道工作项、里程碑 M0–M12 的集成目标与退出标准、进度记录 |
 | [docs/design/GODOT.md](docs/design/GODOT.md) | Godot 侧：GDScript 插件层与 GDExtension EditorHost |
+| [docs/design/FRONTEND.md](docs/design/FRONTEND.md) | 前端：Dock、对话与卡片、对话历史、设置入口（现状与计划中的改动） |
 | [docs/design/AGENT.md](docs/design/AGENT.md) | Agent 侧：Runtime、AgentLoop、PolicyEngine、Provider、事务、验证 |
 | [docs/design/PROTOCOL.md](docs/design/PROTOCOL.md) | 接口协议：连接、消息、工具调用、事件流、控制面隔离、合同测试 |
 | [docs/design/PERIPHERALS.md](docs/design/PERIPHERALS.md) | 外围组件：模型服务、基础设施、调试探针、工具脚本、安装器、MCP |
@@ -29,7 +30,7 @@ M0–M7 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m7` 的 REA
 - **Alpha 发布**（M8，进行中）：
   - 发布 zip 附带嵌入式 Python 与 Runtime，复制插件目录即可使用。
   - 首次运行向导。
-  - 协议 2.12 的兼容承诺与功能协商。
+  - 协议 2.12 的兼容承诺与功能协商；2.13 可以列出与取回过去的对话（界面在做）。
   - Alpha 界面只提供执行模式，分三个权限档位：
     - 手动：每组修改先审查。
     - 计划（默认）：设计问题集中问一次、确认计划，之后计划内的修改直接生效。
@@ -45,7 +46,7 @@ M0–M7 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m7` 的 REA
 | `editor_host/` | GDExtension EditorHost（Rust / gdext）：工程索引扫描 |
 | `runtime/` | Agent Runtime（Python）：会话、Agent 循环、Provider 层、外发策略、工程索引 |
 | `engine/` | 锁定版本的 Godot 二进制（不入库，见 `toolchain.lock.json`） |
-| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.12.0） |
+| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.13.0） |
 | `tools/test_runner/` | 验证用的测试驱动器（只存在于验证副本中） |
 | `tests/` | 合同测试与录制流量、Runtime 测试、Mock Editor |
 | `benchmarks/` | 评测任务集、fixture 工程、评估器与报告 |

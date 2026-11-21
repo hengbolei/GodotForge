@@ -6,7 +6,7 @@
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
 | 状态 | P1–P4 已实现到 M6（各节“实现”段落）；P5–P7 仍是目标设计 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
-| 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [GODOT.md](GODOT.md) · [AGENT.md](AGENT.md) · [ROADMAP.md](../ROADMAP.md)（P 轨道） |
+| 相关文档 | [PROTOCOL.md](PROTOCOL.md) · [GODOT.md](GODOT.md) · [FRONTEND.md](FRONTEND.md) · [AGENT.md](AGENT.md) · [ROADMAP.md](../ROADMAP.md)（P 轨道） |
 
 外围组件不属于 Godot 侧（编辑器进程）或 Agent 侧（Runtime 进程）的核心，但两侧依赖它们才能完成完整功能。
 

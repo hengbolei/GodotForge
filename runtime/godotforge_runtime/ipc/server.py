@@ -444,6 +444,8 @@ class Runtime:
             history = conn.store.messages(session_id) if exists else []
             if not exists:
                 conn.store.create_session(session_id, mode, conn.provider_id, str(params.get("text", "")))
+            from .. import conversations
+            conversations.record_turn(conn.store, session_id, str(params.get("text", "")), touchpoint)   # 2.13 history
             await conn.respond(rid, {"session_id": session_id})
             ctx = params.get("context", {})
             conn.context = ctx or conn.context
@@ -498,6 +500,19 @@ class Runtime:
                 conn.store.save_record("exec_grant", "project", "", "REVOKED", {})
                 self.log.info("project-wide permission to run project code revoked")
             await conn.respond(rid, self._policy(conn))
+        elif method in ("session.list", "session.history"):
+            from .. import conversations   # M8, 2.13 (FRONTEND.md 4): read-only, this project's own store
+            if method == "session.list":
+                running = {sid for sid, task in self.tasks.items() if not task.done()}
+                await conn.respond(rid, conversations.list_sessions(conn.store, limit=int(params.get("limit", 50)),
+                                                                    before=params.get("before"), running=running))
+            else:
+                sid = str(params.get("session_id", ""))
+                h = conversations.history(conn.store, sid)
+                if h is None:
+                    await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个会话：{sid}")
+                else:
+                    await conn.respond(rid, h)
         elif method == "audit.report":
             from .. import audit_report
             from ..txn import TxnError, service_for

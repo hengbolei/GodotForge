@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.history.result.json",
+  "title": "session.history result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "title",
+    "state",
+    "items",
+    "truncated"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "state": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "user",
+              "assistant",
+              "tool",
+              "note",
+              "card"
+            ],
+            "description": "user: the developer's words; assistant: the AI's answer; tool: a tool line as task.event tool_finished carries it; note: a remark (tone); card: a card's one-line outcome."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "touchpoint": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "user: the touchpoint kind it came from (scene_tree, filesystem, ...)."
+          },
+          "tone": {
+            "enum": [
+              "info",
+              "warning"
+            ],
+            "description": "note: info (dim) or warning (orange)."
+          }
+        }
+      }
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "Older lines were left out to stay within the limits (the newest are kept)."
+    }
+  }
+}

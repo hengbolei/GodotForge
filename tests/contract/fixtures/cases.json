@@ -7212,5 +7212,207 @@
    },
    "exec_grant": "allow"
   }
+ },
+ {
+  "name": "m8 2.13 session.list no params",
+  "schema": "methods/session.list.params.json",
+  "valid": true,
+  "instance": {}
+ },
+ {
+  "name": "m8 2.13 session.list page",
+  "schema": "methods/session.list.params.json",
+  "valid": true,
+  "instance": {
+   "limit": 20,
+   "before": "2026-11-21T10:05:00Z|sess-1"
+  }
+ },
+ {
+  "name": "m8 2.13 session.list limit too large",
+  "schema": "methods/session.list.params.json",
+  "valid": false,
+  "instance": {
+   "limit": 500
+  }
+ },
+ {
+  "name": "m8 2.13 session.list unknown field",
+  "schema": "methods/session.list.params.json",
+  "valid": false,
+  "instance": {
+   "project": "x"
+  }
+ },
+ {
+  "name": "m8 2.13 session.list result",
+  "schema": "methods/session.list.result.json",
+  "valid": true,
+  "instance": {
+   "sessions": [
+    {
+     "session_id": "sess-1",
+     "title": "加一个二段跳",
+     "mode": "execute",
+     "state": "COMPLETED",
+     "waiting": false,
+     "running": false,
+     "provider": "deepseek",
+     "created_at": "2026-11-21T10:00:00Z",
+     "updated_at": "2026-11-21T10:05:00Z"
+    }
+   ],
+   "next": null
+  }
+ },
+ {
+  "name": "m8 2.13 session.list result next page",
+  "schema": "methods/session.list.result.json",
+  "valid": true,
+  "instance": {
+   "sessions": [
+    {
+     "session_id": "sess-1",
+     "title": "加一个二段跳",
+     "mode": "execute",
+     "state": "COMPLETED",
+     "waiting": true,
+     "running": false,
+     "provider": null,
+     "created_at": "2026-11-21T10:00:00Z",
+     "updated_at": "2026-11-21T10:05:00Z"
+    }
+   ],
+   "next": "2026-11-21T10:05:00Z|sess-1"
+  }
+ },
+ {
+  "name": "m8 2.13 session.list result missing waiting",
+  "schema": "methods/session.list.result.json",
+  "valid": false,
+  "instance": {
+   "sessions": [
+    {
+     "session_id": "sess-1",
+     "title": "加一个二段跳",
+     "mode": "execute",
+     "state": "COMPLETED",
+     "running": false,
+     "provider": "deepseek",
+     "created_at": "2026-11-21T10:00:00Z",
+     "updated_at": "2026-11-21T10:05:00Z"
+    }
+   ],
+   "next": null
+  }
+ },
+ {
+  "name": "m8 2.13 session.list result unknown mode",
+  "schema": "methods/session.list.result.json",
+  "valid": false,
+  "instance": {
+   "sessions": [
+    {
+     "session_id": "sess-1",
+     "title": "加一个二段跳",
+     "mode": "chat",
+     "state": "COMPLETED",
+     "waiting": false,
+     "running": false,
+     "provider": "deepseek",
+     "created_at": "2026-11-21T10:00:00Z",
+     "updated_at": "2026-11-21T10:05:00Z"
+    }
+   ],
+   "next": null
+  }
+ },
+ {
+  "name": "m8 2.13 session.history params",
+  "schema": "methods/session.history.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "sess-1"
+  }
+ },
+ {
+  "name": "m8 2.13 session.history no session",
+  "schema": "methods/session.history.params.json",
+  "valid": false,
+  "instance": {}
+ },
+ {
+  "name": "m8 2.13 session.history result",
+  "schema": "methods/session.history.result.json",
+  "valid": true,
+  "instance": {
+   "session_id": "sess-1",
+   "title": "加一个二段跳",
+   "state": "COMPLETED",
+   "truncated": false,
+   "items": [
+    {
+     "kind": "user",
+     "text": "加一个二段跳"
+    },
+    {
+     "kind": "user",
+     "text": "解释节点 Player",
+     "touchpoint": "scene_tree"
+    },
+    {
+     "kind": "tool",
+     "text": "script.read res://player.gd ok"
+    },
+    {
+     "kind": "assistant",
+     "text": "好的，先看一下 player.gd。"
+    },
+    {
+     "kind": "card",
+     "text": "📋 计划（已完成）：二段跳"
+    },
+    {
+     "kind": "note",
+     "text": "已取消",
+     "tone": "warning"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 2.13 session.history unknown item kind",
+  "schema": "methods/session.history.result.json",
+  "valid": false,
+  "instance": {
+   "session_id": "sess-1",
+   "title": "",
+   "state": "ACTIVE",
+   "truncated": false,
+   "items": [
+    {
+     "kind": "prompt",
+     "text": "system"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 2.13 session.history unknown tone",
+  "schema": "methods/session.history.result.json",
+  "valid": false,
+  "instance": {
+   "session_id": "sess-1",
+   "title": "",
+   "state": "ACTIVE",
+   "truncated": false,
+   "items": [
+    {
+     "kind": "note",
+     "text": "x",
+     "tone": "red"
+    }
+   ]
+  }
  }
 ]
