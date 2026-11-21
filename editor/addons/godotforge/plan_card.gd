@@ -5,6 +5,8 @@ extends PanelContainer
 ## While proposed: 确认 / 要求调整 (with what to change) / 拒绝. Once confirmed it stays as the progress
 ## view (plan.state: each step pending / running / done / skipped). Only renders and emits signals.
 
+const UI := preload("res://addons/godotforge/ui.gd")
+
 signal confirm_requested(plan_id: String)
 signal revise_requested(plan_id: String, feedback: String)
 signal reject_requested(plan_id: String)
@@ -91,9 +93,17 @@ func _label(t: String, color = null) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(80, 0)
 	if color != null:
 		l.add_theme_color_override("font_color", color)
 	return l
+
+
+## One line for the chat history once the card has moved on.
+func summary() -> String:
+	if plan.is_empty():
+		return ""
+	return "📋 计划（%s）：%s" % [STATE_TEXT.get(state(), state()), str(plan.get("summary", ""))]
 
 
 func _render() -> void:
@@ -104,72 +114,83 @@ func _render() -> void:
 	_feedback = null
 	if plan.is_empty():
 		return
+	var proposed := state() == "PROPOSED"
+	UI.card_style(self, proposed and not _busy)
 	var box := VBoxContainer.new()
 	add_child(box)
-	box.add_child(_label("📋 计划（%s）%s" % [STATE_TEXT.get(state(), state()),
-		"　· 调整后的版本" if plan.has("revision_of") else ""], Color(0.55, 0.8, 1.0)))
+	if proposed:
+		box.add_child(UI.needs_you("确认计划" + ("（调整后的版本）" if plan.has("revision_of") else "")))
+	else:
+		box.add_child(_label("📋 计划 · %s" % STATE_TEXT.get(state(), state()), UI.DIM))
 	box.add_child(_label(str(plan.get("summary", ""))))
-	var full := state() == "PROPOSED"   # once decided, the card is a compact progress view
+	# the steps: titles only; files, acceptance and tests folded away
 	for s in plan.get("steps", []):
 		var status := str(s.get("status", "pending"))
 		var line := "%s %d. %s" % [STEP_MARK.get(status, "○"), int(s.get("index", 0)), str(s.get("title", ""))]
-		box.add_child(_label(line, Color(0.6, 0.85, 0.6) if status == "done" else (Color(1.0, 0.8, 0.4) if status == "running" else null)))
-		if not full:
-			continue
+		box.add_child(_label(line, UI.OK if status == "done" else (Color(1.0, 0.8, 0.4) if status == "running" else null)))
+	if not proposed:   # once decided, the card is a compact progress view: no files, the tests as a count
+		var locked: int = plan.get("tests", []).size()
+		if locked > 0:
+			box.add_child(_label("🔒 %d 个功能测试已锁定" % locked, UI.DIM))
+		if str(plan.get("message", "")) != "":
+			box.add_child(_label(str(plan["message"]), Color(0.7, 0.7, 0.7)))
+		return
+	var more := VBoxContainer.new()
+	for s in plan.get("steps", []):
 		var files: Array = s.get("files", [])
 		var detail := str(s.get("detail", ""))
-		var sub := ("    " + detail + "\n") if detail != "" else ""
-		sub += "    文件：" + ("、".join(files) if not files.is_empty() else "（不修改文件）")
-		box.add_child(_label(sub, Color(0.65, 0.65, 0.65)))
+		more.add_child(_label("%d. %s%s" % [int(s.get("index", 0)), (detail + "
+   ") if detail != "" else "",
+			"文件：" + ("、".join(files) if not files.is_empty() else "（不修改文件）")], Color(0.65, 0.65, 0.65)))
 	var acc: Array = plan.get("acceptance", [])
-	if full and not acc.is_empty():
-		box.add_child(_label("验收：\n" + "\n".join(acc.map(func(a): return "  · " + str(a))), Color(0.75, 0.75, 0.75)))
+	if not acc.is_empty():
+		more.add_child(_label("验收：
+" + "
+".join(acc.map(func(a): return "  · " + str(a))), Color(0.75, 0.75, 0.75)))
 	var tests: Array = plan.get("tests", [])
 	if not tests.is_empty():
-		if full:
-			box.add_child(_label("功能测试（确认计划后锁定，AI 不能修改；验证时在工程副本中运行）：", Color(0.75, 0.75, 0.75)))
-			for t in tests:
-				box.add_child(_label(describe_test(t), Color(0.65, 0.65, 0.65)))
-		else:
-			box.add_child(_label("🔒 %d 个功能测试已锁定：%s" % [tests.size(), "、".join(tests.map(func(t): return str(t.get("title", t.get("test_id", "")))))],
-				Color(0.65, 0.65, 0.65)))
+		more.add_child(_label(("功能测试（确认计划后锁定，AI 不能修改；验证时在工程副本中运行）：" if proposed else "🔒 已锁定的功能测试："),
+			Color(0.75, 0.75, 0.75)))
+		for te in tests:
+			more.add_child(_label(describe_test(te), Color(0.65, 0.65, 0.65)))
+	if proposed:
+		more.add_child(_label("确认后只会修改上面列出的文件；计划外的文件与 project.godot 仍会先问你。", Color(0.7, 0.7, 0.7)))
+	box.add_child(UI.details(more, "文件、验收与测试"))
 	if str(plan.get("message", "")) != "":
 		box.add_child(_label(str(plan["message"]), Color(0.7, 0.7, 0.7)))
 
-	if state() != "PROPOSED":
+	if not proposed:
 		return
-	box.add_child(_label("确认后只会修改上面列出的文件；每一步的修改仍会先给你看。", Color(0.7, 0.7, 0.7)))
 	if _revising:
 		_feedback = TextEdit.new()
 		_feedback.placeholder_text = "要怎么调整？例如：先不要改 HUD；冲刺要有冷却"
 		_feedback.custom_minimum_size = Vector2(0, 60)
 		_feedback.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 		box.add_child(_feedback)
-	var row := HBoxContainer.new()
-	if _revising:
-		_button(row, "send_revision", "发送调整意见", func():
+		_button(null, "send_revision", "发送调整意见", func():
 			var t := _feedback.text.strip_edges()
 			if t.is_empty():
 				return
 			_busy = true
 			_render()
 			revise_requested.emit(plan_id(), t))
-		_button(row, "cancel_revision", "返回", func():
+		_button(null, "cancel_revision", "返回", func():
 			_revising = false
 			_render())
+		box.add_child(UI.options([_buttons["send_revision"], _buttons["cancel_revision"]]))
 	else:
-		_button(row, "confirm", "确认计划", func():
+		_button(null, "confirm", "确认计划", func():
 			_busy = true
 			_render()
 			confirm_requested.emit(plan_id()))
-		_button(row, "revise", "要求调整", func():
+		_button(null, "revise", "要求调整", func():
 			_revising = true
 			_render())
-		_button(row, "reject", "拒绝", func():
+		_button(null, "reject", "拒绝", func():
 			_busy = true
 			_render()
 			reject_requested.emit(plan_id()))
-	box.add_child(row)
+		box.add_child(UI.options([_buttons["confirm"], _buttons["revise"], _buttons["reject"]]))
 
 
 ## A declarative test in the developer's words: what is pressed, for how long, and what must hold.
@@ -206,10 +227,11 @@ static func _ref(r: Dictionary) -> String:
 	return ("" if node in ["", "."] else node + ".") + str(r.get("property", "")) + ("." + str(r["component"]) if r.has("component") else "")
 
 
-func _button(row: HBoxContainer, action: String, text: String, on_press: Callable) -> void:
+func _button(row, action: String, text: String, on_press: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.disabled = _busy
 	b.pressed.connect(on_press)
 	_buttons[action] = b
-	row.add_child(b)
+	if row != null:
+		row.add_child(b)

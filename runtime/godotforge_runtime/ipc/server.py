@@ -360,8 +360,10 @@ class Runtime:
         """policy.get / policy.update result: egress (with the redaction rules in force), autonomy, budget."""
         from .. import budget, egress
         root = self._root(conn)
+        grant = conn.store.record("exec_grant", "project")
         return {"egress": {**conn.store.egress(), "redact_rules": egress.rule_names(root)},
-                "autonomy": policy_config.describe(root), "budget": budget.state(conn.store)}
+                "autonomy": policy_config.describe(root), "budget": budget.state(conn.store),
+                "exec_project_granted": grant is not None and grant["state"] == "GRANTED"}
 
     @staticmethod
     def _budget_problem(b: dict) -> str | None:
@@ -449,7 +451,8 @@ class Runtime:
                 conn.epoch = int(ctx["epoch"])
             # The session talks to the editor through its link, so it survives reconnects.
             self.tasks[session_id] = asyncio.create_task(
-                self._run_session(conn.link, session_id, str(params.get("text", "")), mode, history, touchpoint=touchpoint))
+                self._run_session(conn.link, session_id, str(params.get("text", "")), mode, history, touchpoint=touchpoint,
+                                  level=params.get("level") if mode == "execute" else None))
         elif method == "task.cancel":
             await conn.respond(rid, await self._cancel(conn, str(params.get("session_id", ""))))
         elif method == "provider.list":
@@ -491,6 +494,9 @@ class Runtime:
                 self.log.info("autonomy updated (%s): %s", a.get("scope"), a.get("levels"))
             if budget is not None:
                 self.log.info("budget limits updated: %s", conn.store.set_budget_limits(budget))
+            if params.get("exec_grant") == "revoke":
+                conn.store.save_record("exec_grant", "project", "", "REVOKED", {})
+                self.log.info("project-wide permission to run project code revoked")
             await conn.respond(rid, self._policy(conn))
         elif method == "audit.report":
             from .. import audit_report
@@ -576,6 +582,29 @@ class Runtime:
             if pending is None or pending.kind != "question" or pending.id != qid or pending.future.done():
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待回答的问题 {qid}")
                 return
+            if pending.params.get("questions"):
+                # a batch (M8): one answer per question, each an option of that question and/or free text
+                answers = params.get("answers")
+                items = {q["id"]: q for q in pending.params["questions"]}
+                problem = None
+                if not isinstance(answers, list) or {a.get("id") for a in answers} != set(items):
+                    problem = "需要每个问题各一个回答（answers）"
+                else:
+                    for a in answers:
+                        opt = a.get("option_id")
+                        if opt is not None and opt not in {o["id"] for o in items[a["id"]]["options"]}:
+                            problem = f"问题 {a['id']} 没有这个选项：{opt}"
+                        elif opt is None and not str(a.get("text") or "").strip():
+                            problem = f"问题 {a['id']} 还没有回答"
+                if problem:
+                    await conn.respond_error(rid, "INVALID_ARGUMENT", problem)
+                    return
+                self.log.info("ask.answer %s (%d answers)", qid, len(answers))
+                await conn.respond(rid, {"question_id": qid, "state": "ANSWERED"})
+                pending.future.set_result({"option_id": None, "text": "",
+                                           "answers": [{"id": a["id"], "option_id": a.get("option_id"), "text": str(a.get("text") or "")}
+                                                       for a in answers]})
+                return
             option = params.get("option_id")
             if option is not None and option not in {o["id"] for o in pending.params["options"]}:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个选项：{option}")
@@ -604,8 +633,11 @@ class Runtime:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待授权的执行请求 {req}")
                 return
             decision = str(params.get("decision", ""))
+            if decision == "allow_project" and not pending.params.get("project_option"):
+                await conn.respond_error(rid, "INVALID_ARGUMENT", "这个请求不能授权整个项目")
+                return
             self.log.info("exec.grant %s -> %s", req, decision)
-            await conn.respond(rid, {"request_id": req, "state": "GRANTED" if decision == "allow_session" else "DENIED"})
+            await conn.respond(rid, {"request_id": req, "state": "GRANTED" if decision in ("allow_session", "allow_project") else "DENIED"})
             pending.future.set_result({"decision": decision})
         elif method == "validation.run":
             await self._validation_run(conn, rid, params)
@@ -706,14 +738,15 @@ class Runtime:
             await conn.respond_error(rid, "ENGINE_ERROR", f"系统凭据库不可用：{type(e).__name__}")
 
     async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
-                           history: list[dict], resume: dict | None = None, touchpoint: dict | None = None) -> None:
+                           history: list[dict], resume: dict | None = None, touchpoint: dict | None = None,
+                           level: str | None = None) -> None:
         from ..agent import run_task
         if resume is None:
             await conn.event(session_id, "session_state", message="running")
         trace: dict = {}
         try:
             await run_task(conn, session_id, text, mode=mode, history=history, trace=trace, resume=resume,
-                           touchpoint=touchpoint)
+                           touchpoint=touchpoint, level=level)
         except asyncio.CancelledError:
             if trace.get("stop") == "shutdown":
                 return   # the checkpoint keeps the session; the next Runtime resumes it

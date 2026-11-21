@@ -111,7 +111,7 @@ loop:
           result = ToolGateway.invoke(tool_call)
           if result.code == EDITOR_STATE_CHANGED: refresh snapshot; tell model
           append result
-  stop when: 模型结束 / 计划步骤完成 / 取消 / 预算耗尽
+  stop when: 模型结束 / 计划步骤完成 / 取消 / 预算耗尽 / 原地打转（M8 重复调用保护 `agent/repeats.py`：相同读取与相同错误累计 6 次）
 ```
 
 ### 3.3 按模式提供的工具
@@ -121,6 +121,8 @@ loop:
 | 问答 | 只读工具 |
 | 建议 | 只读工具 + 编辑工具（全部以提案形式呈现，强制 ask） |
 | 执行 | 只读 + 编辑 + `plan.propose` + `ask_developer` + 运行 / 验证（`validate.run`、`game.*`、作用于游戏的 `runtime.*`） |
+
+执行模式的权限档位（手动 / 计划 / 自动，M8，DESIGN 4.1）不改变工具清单，只改变判定：`PolicyEngine(level=…)` 在执行模式中按档位决定 CP-PLAN / CP-SCOPE 与一般修改的 ask / auto，高影响类仍按自主度，`never` 总是优先；`agent/collab.py` 按档位自动确认计划（自动档）、限制计划前只能集中提问一次（计划档）、记录“本项目一直允许”的运行授权；`agent/loop.py` 每档一段提示词。Alpha 界面只提供执行模式。
 
 观察运行中游戏的 `runtime.inspect` / `runtime.sample` / `runtime.capture` 属于只读工具，三种模式都有（M6）。批量轨道没有模型工具：Runtime 按修改范围自动选择（DESIGN 9.1）。模型看不到当前模式之外的工具；即使模型臆造出工具调用，ToolGateway 也会以 `POLICY_DENIED` 拒绝。
 

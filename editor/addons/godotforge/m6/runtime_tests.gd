@@ -231,6 +231,10 @@ func _panel() -> void:
 		if s.scene_file_path == SCENE:
 			root = s
 	var ur: EditorUndoRedoManager = plugin.get_undo_redo()
+	if root != null and EditorInterface.get_edited_scene_root() != root:
+		EditorInterface.open_scene_from_path(SCENE)   # a scene's own history is read while it is the current scene
+		for i in 5:
+			await plugin.get_tree().process_frame
 	var hist := ur.get_history_undo_redo(ur.get_object_history_id(root)) if root != null else null
 	_check("写回场景: the scene's node now has speed 350, as one Undo entry", kept and root != null and root.get("speed") == 350.0
 		and hist != null and hist.get_current_action_name().contains("保留运行时调参"),

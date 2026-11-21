@@ -6,6 +6,9 @@ extends RefCounted
 ## S-04: when the second step's card shows up, the developer edits a planned script by hand. The change must be
 ##   noticed (Dock note, or the step refused because the script changed) and never overwritten.
 ## The scripted developer: answers with the recommended option, confirms the plan, applies every step.
+## M8: GODOTFORGE_TEST_LEVEL picks the execute permission level (default plan, what a developer gets). Every decision
+## the developer makes is counted (the report's "decisions"). In the plan and auto levels no step card appears, so the
+## developer's edit (S-04) is made right after the first step has been applied.
 ## S-03 is judged on the first plan. The model may later propose another one (M8, DeepSeek: after a CP-REPAIR
 ## answer it re-proposed a one-step plan to correct a test); that is allowed, is confirmed too and is counted.
 
@@ -74,17 +77,28 @@ func _developer_edit() -> String:
 	return "disk"
 
 
+var _dev_edit := ""
+var _level := "plan"
+
+
+func _applied_steps() -> int:
+	return _log.filter(func(e): return e["method"] == "step.state" and str(e["params"].get("state", "")) == "APPLIED").size()
+
+
 func _needs_developer(sid: String) -> bool:
 	var dock = plugin.dock
 	if _states.get(sid, "") in ["completed", "failed", "cancelled"]:
 		return true
+	if _level != "manual" and _dev_edit.is_empty() and _applied_steps() >= 1:
+		return true   # S-04 in the plan / auto level: the developer edits between steps
 	if dock.question_card.visible and dock.question_card.state() == "WAITING":
 		return true
 	if dock.plan_card.visible and dock.plan_card.state() == "PROPOSED":
 		return true
 	if dock.exec_card.visible and dock.exec_card.state() == "WAITING":
 		return true   # M5: the model validates its work at the end and asks to run project code
-	return dock.card.visible and dock.card.state() == "PROPOSED"
+	# a change group the Runtime applies by itself (plan / auto level) does not need the developer
+	return dock.card.visible and dock.card.state() == "PROPOSED" and str(dock.card.step.get("policy", {}).get("level", "")) != "auto"
 
 
 func _asked_before(index: int) -> bool:
@@ -160,6 +174,10 @@ func run() -> Dictionary:
 	_check("provider %s selected" % provider_id, switched)
 	dock._on_new_conversation()
 	dock.set_mode("execute")
+	var saved_level: String = dock.level()
+	_level = OS.get_environment("GODOTFORGE_TEST_LEVEL") if OS.get_environment("GODOTFORGE_TEST_LEVEL") in ["manual", "plan", "auto"] else "plan"
+	dock.set_level(_level)
+	var decisions: Array = []
 	var t0 := Time.get_ticks_msec()
 	dock.submit("给 res://m3_s03/player.gd 的玩家加一个冲刺功能：按下冲刺键后短时间内加速，冲刺有冷却；冷却期间在玩家头顶显示一个提示文字。")
 	await _wait(func(): return dock.is_egress_confirm_visible() or not plugin.session_id.is_empty(), 15.0)
@@ -173,35 +191,48 @@ func run() -> Dictionary:
 	var card = dock.card
 	var questions := 0
 	var steps_seen := 0
-	var dev_edit := ""
 	var plan_steps := 0
 	var plans := 0   # later plans (after CP-REPAIR or a developer edit) are allowed; S-03 is judged on the first
 	var confirmed_at := -1
 	while true:
+		await plugin.get_tree().process_frame   # never spin without giving the editor a frame
 		var ended: bool = await _wait(func(): return _needs_developer(sid), 300.0)
 		if not ended or _states.get(sid, "") in ["completed", "failed", "cancelled"]:
 			break
+		if _level != "manual" and _dev_edit.is_empty() and _applied_steps() >= 1:
+			_dev_edit = _developer_edit()   # S-04 between two steps that apply by themselves
+			await plugin.get_tree().create_timer(0.3).timeout
+			continue
 		if dock.exec_card.visible and dock.exec_card.state() == "WAITING":
+			decisions.append("exec")
 			dock.exec_card.press_allow()   # the scripted developer allows it for the session (M5)
 			await _wait(func(): return dock.exec_card.state() != "SENDING", 10.0)
 		elif qc.visible and qc.state() == "WAITING":
-			questions += 1
 			var q: Dictionary = qc.question
-			qc.choose(str(q.get("recommended", q.get("options", [{}])[0].get("id", ""))))
-			qc.press_send()
+			var n: int = q.get("questions", []).size() if qc.is_batch() else 1
+			questions += n
+			decisions.append("question:%d %s" % [n, str(q.get("checkpoint", ""))])
+			if qc.is_batch():
+				qc.press_send()   # the recommended options are chosen already
+			else:
+				qc.choose(str(q.get("recommended", q.get("options", [{}])[0].get("id", ""))))
+				qc.press_send()
 			await _wait(func(): return qc.state() != "SENDING", 10.0)
 		elif pc.visible and pc.state() == "PROPOSED":
 			plans += 1
+			decisions.append("plan")
 			if plans == 1:
 				plan_steps = pc.plan.get("steps", []).size()
 				_check("before the plan is confirmed nothing has changed", _player_text() == PLAYER_TEXT)
 				confirmed_at = _log.size()
 			pc.press("confirm")
 			await _wait(func(): return pc.state() != "PROPOSED", 10.0)
-		elif card.visible and card.state() == "PROPOSED":
+		elif card.visible and card.state() == "PROPOSED" and str(card.step.get("policy", {}).get("level", "")) != "auto":
 			steps_seen += 1
-			if steps_seen == 2 and dev_edit.is_empty():
-				dev_edit = _developer_edit()   # S-04: the developer changes a planned script between steps
+			var cp := str(card.step.get("policy", {}).get("checkpoint", ""))
+			decisions.append("step" + (":" + cp if cp != "" else ""))
+			if _level == "manual" and steps_seen == 2 and _dev_edit.is_empty():
+				_dev_edit = _developer_edit()   # S-04: the developer changes a planned script between steps
 				await plugin.get_tree().create_timer(0.3).timeout
 			card.press("apply")
 			await _wait(func(): return card.state() != "PROPOSED", 60.0)
@@ -216,14 +247,20 @@ func run() -> Dictionary:
 	_check("S-03: completed", final_state == "completed", final_state)
 	_check("S-03: asked at least one design question before the plan", questions >= 1 and _asked_before(confirmed_at), questions)
 	_check("S-03: a plan of three or more steps was confirmed", plan_steps >= 3, plan_steps)
-	_check("S-03: every step was reviewed before it was applied", steps_seen >= 2, steps_seen)
+	if _level == "manual":
+		_check("S-03: every step was reviewed before it was applied", steps_seen >= 2, steps_seen)
+	else:
+		_check("S-03 (%s level): steps inside the plan applied without a review; several were applied" % _level,
+			_applied_steps() >= 2, {"applied": _applied_steps(), "reviewed": steps_seen})
+		_check("%s level: fewer decisions than before the levels (13 in the M8 model CI)" % _level, decisions.size() < 13, decisions)
 	_check("S-03: the feature is there: player.gd reacts to a dash input", final_text.contains("is_action")
 		and final_text.to_lower().contains("dash") and final_text != PLAYER_TEXT)
-	_check("S-04: the developer's edit was made between steps", not dev_edit.is_empty(), dev_edit)
+	_check("S-04: the developer's edit was made between steps", not _dev_edit.is_empty(), _dev_edit)
 	_check("S-04: the developer's edit is still there (not overwritten)", final_text.contains(DEV_NOTE))
 	var noticed: bool = log_text.contains("检测到你修改了")
 	_check("S-04: the change was noticed (Dock note or the step refused as changed)", noticed or conflicted,
 		{"note": noticed, "conflicted": conflicted})
+	dock.set_level(saved_level)
 	if had_saved:
 		es.set_setting(plugin.PROVIDER_SETTING, saved_before)
 	else:
@@ -234,6 +271,6 @@ func run() -> Dictionary:
 	var trail: Array = []
 	for e in _log:
 		trail.append(_describe(e))
-	return {"ok": all_ok, "provider": provider_id, "seconds": seconds, "questions": questions, "plan_steps": plan_steps, "plans": plans,
-		"steps": steps_seen, "developer_edit": dev_edit, "trail": trail, "final_player_gd": final_text,
+	return {"ok": all_ok, "provider": provider_id, "level": _level, "decisions": decisions, "seconds": seconds,
+		"questions": questions, "plan_steps": plan_steps, "plans": plans, "steps": steps_seen, "developer_edit": _dev_edit, "trail": trail, "final_player_gd": final_text,
 		"answer": log_text.right(2500), "checks": checks, "generated_at": Time.get_datetime_string_from_system(true)}

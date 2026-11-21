@@ -17,6 +17,13 @@ proceed. The engine itself never executes anything and has no way to turn an ask
 
 Hard rules are code, not configuration: CP-PLAN and CP-SCOPE (stage 5) apply whatever the autonomy
 levels say, and suggest mode asks for every change even when its kind is set to auto.
+
+Execute permission levels (M8, task.start level; None = the behaviour before M8):
+  manual  no plan needed; every change asks (the developer reviews each change group)
+  plan    a confirmed plan first (CP-PLAN), changes outside it ask (CP-SCOPE); changes inside it are applied
+  auto    no plan needed, nothing asks
+In every level a "never" still refuses, and high-impact kinds (project.godot, autoloads) follow their autonomy
+level (ask by default). Running project code and repairs after a failed validation: agent/collab.py.
 (CP-EGRESS is checked before the provider is called, in the server - A1-4.)"""
 
 from __future__ import annotations
@@ -77,8 +84,11 @@ def targets(tool: str, args: dict, active_scene: str | None) -> list[str]:
 
 
 class PolicyEngine:
-    def __init__(self, mode: str, levels: dict[str, str] | None = None, *, enforce_plan: bool = True):
+    def __init__(self, mode: str, levels: dict[str, str] | None = None, *, enforce_plan: bool = True,
+                 level: str | None = None):
         self.mode = mode
+        assert level in (None, "manual", "plan", "auto")
+        self.level = level if mode == "execute" else None   # execute permission level (M8)
         self.levels = {k: (levels or {}).get(k, DEFAULTS[k]) for k in KEYS}
         assert all(v in LEVELS for v in self.levels.values())
         self.enforce_plan = enforce_plan     # False only for the pre-M3 execute path of the M0 evaluation
@@ -143,19 +153,32 @@ class PolicyEngine:
         # 7a "never" wins over everything that could only ask
         if level == "never":
             return Decision(DENY, "POLICY_DENIED", reason=f"策略禁止这类操作（{kind} = never）", kind=kind, stage="autonomy")
-        # 5 plan (hard rules)
-        if self.mode == "execute" and self.enforce_plan:
+        # 5 plan (hard rules; in the plan level and before M8)
+        if self.mode == "execute" and self.enforce_plan and self.level in (None, "plan"):
             if self.plan_files is None:
                 return Decision(DENY, "POLICY_REQUIRES_APPROVAL", "CP-PLAN",
                                 "执行模式下修改之前必须先用 plan.propose 提出计划，并等开发者确认", kind, "plan")
             outside = [t for t in targets(tool, args, self.active_scene) if t not in self.plan_files]
             if outside:
                 return self._budget(Decision(ASK, None, "CP-SCOPE", f"{outside[0]} 不在已确认的计划内", kind, "plan"))
+        # 7b execute levels (M8): high-impact kinds keep their autonomy level; the rest follows the level
+        if self.level is not None and risk not in HIGH_IMPACT:
+            if self.level == "manual":
+                return self._budget(Decision(ASK, None, None, "", kind, "level"))
+            return self._budget(Decision(ALLOW, kind=kind, stage="level"))
         # 7b autonomy; suggest mode always asks (hard)
         if level == "ask" or self.mode == "suggest":
             cp = "CP-IMPACT" if risk in HIGH_IMPACT else None
             return self._budget(Decision(ASK, None, cp, "高影响操作，需要开发者确认" if cp else "", kind, "autonomy"))
         return self._budget(Decision(ALLOW, kind=kind, stage="autonomy"))
+
+    def repair_level(self) -> str:
+        """What happens after a failed validation: the auto level repairs by itself (bounded, agent/collab.py)
+        unless repairs are forbidden; otherwise the autonomy setting (ask by default)."""
+        configured = self.levels.get("repair_after_failure", "ask")
+        if self.level == "auto" and configured != "never":
+            return "auto"
+        return configured
 
     def _budget(self, d: Decision) -> Decision:
         if self.budget_exceeded:

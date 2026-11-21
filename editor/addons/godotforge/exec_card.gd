@@ -5,6 +5,8 @@ extends PanelContainer
 ## covers this session only; there is no "always" - a new session asks again. The card only renders and emits
 ## decided(); plugin.gd sends exec.grant (control plane). The model has no way to answer it.
 
+const UI := preload("res://addons/godotforge/ui.gd")
+
 signal decided(request_id: String, decision: String)
 
 const LEVEL_TEXT := {"L1": "L1 结构", "L2": "L2 解析与加载", "L3": "L3 启动场景", "L4": "L4 功能测试"}
@@ -13,6 +15,8 @@ var request: Dictionary = {}      # exec.request params
 var _state := ""                  # WAITING | SENDING | GRANTED | DENIED | CANCELLED
 var _allow: Button
 var _deny: Button
+var _project: Button
+var _decision := ""               # the developer's choice, for the collapsed card
 
 
 func _init() -> void:
@@ -54,6 +58,13 @@ func press_allow() -> bool:
 	return true
 
 
+func press_project() -> bool:
+	if _project == null or _project.disabled:
+		return false
+	_project.pressed.emit()
+	return true
+
+
 func press_deny() -> bool:
 	if _deny == null or _deny.disabled:
 		return false
@@ -71,6 +82,14 @@ func text() -> String:
 
 
 # ---- rendering -----------------------------------------------------------------------------
+## One line for the chat history once the card has moved on.
+func summary() -> String:
+	if request.is_empty():
+		return ""
+	return {"GRANTED": "✓ 已允许运行项目代码" + ("（本项目）" if _decision == "allow_project" else "（本会话）"),
+		"DENIED": "✗ 没有允许运行项目代码", "CANCELLED": "✗ 运行请求已取消"}.get(_state, "▶ 运行项目代码：" + str(request.get("summary", "")).left(60))
+
+
 func _render() -> void:
 	for c in get_children():
 		remove_child(c)
@@ -79,24 +98,21 @@ func _render() -> void:
 	_deny = null
 	if request.is_empty():
 		return
+	UI.card_style(self, _state == "WAITING")
 	var box := VBoxContainer.new()
 	add_child(box)
 	if _state in ["GRANTED", "DENIED", "CANCELLED"]:
 		var done := Label.new()
-		done.text = {"GRANTED": "✔ 已允许本会话运行项目代码（验证）", "DENIED": "✖ 没有允许运行项目代码",
+		done.text = {"GRANTED": "✔ 已允许本项目运行项目代码，之后不再询问（⚙ 中可以撤销）" if _decision == "allow_project"
+				else "✔ 已允许本会话运行项目代码（验证）", "DENIED": "✖ 没有允许运行项目代码",
 			"CANCELLED": "✖ 运行请求已取消"}[_state]
 		done.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6) if _state == "GRANTED" else Color(0.7, 0.7, 0.7))
 		box.add_child(done)
 		return
 	var tool := str(request.get("tool", "validate.run"))
-	var head := Label.new()
-	head.text = {"validate.run": "▶ AI 想运行项目代码（验证）", "game.run": "▶ AI 想在编辑器中运行游戏",
-		"game.stop": "▶ AI 想停止它启动的游戏"}.get(tool, "▶ AI 想操作运行中的游戏")
-	head.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
-	box.add_child(head)
-	var summary := Label.new()
-	summary.text = str(request.get("summary", ""))
-	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(UI.needs_you({"validate.run": "允许 AI 运行项目代码（验证）？", "game.run": "允许 AI 在编辑器中运行游戏？",
+		"game.stop": "允许 AI 停止它启动的游戏？"}.get(tool, "允许 AI 操作运行中的游戏？")))
+	var summary := UI.label(str(request.get("summary", "")))
 	box.add_child(summary)
 	var what: PackedStringArray = []
 	for lv in request.get("levels", []):
@@ -112,18 +128,29 @@ func _render() -> void:
 	else:
 		detail.text += "\n运行中的修改只在这次运行中有效，不写磁盘；要保留时会作为修改提出，由你审查。"
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.custom_minimum_size = Vector2(80, 0)
 	detail.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
-	box.add_child(detail)
-	var row := HBoxContainer.new()
+	box.add_child(UI.details(detail))
 	_allow = Button.new()
 	_allow.text = "本会话允许"
 	_allow.tooltip_text = "这个会话之后的验证不再询问；新的会话会重新询问"
 	_allow.disabled = _state != "WAITING"
 	_allow.pressed.connect(func():
 		_state = "SENDING"
+		_decision = "allow_session"
 		_render()
 		decided.emit(request_id(), "allow_session"))
-	row.add_child(_allow)
+	_project = null
+	if request.get("project_option", false):
+		_project = Button.new()
+		_project.text = "本项目一直允许"
+		_project.tooltip_text = "这个项目之后运行项目代码不再询问；可以在 ⚙ 中撤销"
+		_project.disabled = _state != "WAITING"
+		_project.pressed.connect(func():
+			_state = "SENDING"
+			_decision = "allow_project"
+			_render()
+			decided.emit(request_id(), "allow_project"))
 	_deny = Button.new()
 	_deny.text = "拒绝"
 	_deny.disabled = _state != "WAITING"
@@ -131,5 +158,4 @@ func _render() -> void:
 		_state = "SENDING"
 		_render()
 		decided.emit(request_id(), "deny"))
-	row.add_child(_deny)
-	box.add_child(row)
+	box.add_child(UI.options([_allow, _project, _deny]))

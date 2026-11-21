@@ -19,8 +19,10 @@ const RuntimePanel := preload("res://addons/godotforge/runtime_panel.gd")
 const Touchpoints := preload("res://addons/godotforge/touchpoints.gd")
 const CONTEXT_DEBOUNCE := 0.3
 const PROVIDER_SETTING := "godotforge/provider/selected"
-## The first-run wizard was finished once (per user, like the provider choice); "🔑" in the dock reopens it.
+## The first-run wizard was finished once (per user, like the provider choice); ⚙ → 模型服务与 API Key reopens it.
 const SETUP_DONE_SETTING := "godotforge/setup/done"
+## The execute permission level picked in the Dock (M8), per developer like the provider choice.
+const LEVEL_SETTING := "godotforge/execute/level"
 const INDEX_DEBOUNCE := 1.0
 
 var ipc
@@ -118,6 +120,13 @@ func _enter_tree() -> void:
 	dock.txn_card.restore_requested.connect(func(txn_id, action): _txn_request("txn.restore", txn_id, {"action": action}))
 	dock.txn_card.diff_requested.connect(_show_diff)
 	dock.exec_card.decided.connect(_on_exec_decided)
+	dock.question_card.answered_batch.connect(_on_answer_batch)
+	dock.level_changed.connect(func(l: String): EditorInterface.get_editor_settings().set_setting(LEVEL_SETTING, l))
+	dock.exec_grant_revoke_requested.connect(_on_exec_grant_revoke)
+	var es := EditorInterface.get_editor_settings()
+	if es.has_setting(LEVEL_SETTING) and not _test_run():
+		dock.set_level(str(es.get_setting(LEVEL_SETTING)))
+	dock.set_mode("execute")   # M8: 问答 / 建议 are set aside; the Dock runs execute mode
 	dock.audit_requested.connect(_on_audit)
 	dock.probe_install_requested.connect(func():
 		var ok := ProbeControl.install(self)
@@ -183,6 +192,10 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m7/touch_live_test.gd", "m7/live_report_" + OS.get_environment("GODOTFORGE_TEST_M7_LIVE"))
 	if OS.get_environment("GODOTFORGE_TEST_M7") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m7/touchpoint_tests.gd", "m7/touchpoint_report")
+	if OS.get_environment("GODOTFORGE_TEST_M8_LEVELS") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m8/levels_tests.gd", "m8/levels_report")
+	if OS.get_environment("GODOTFORGE_TEST_M8_UI") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m8/ui_tests.gd", "m8/ui_report")
 	if OS.get_environment("GODOTFORGE_TEST_M8_SETUP") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m8/setup_tests.gd", "m8/setup_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
@@ -355,6 +368,7 @@ func _on_connected(info: Dictionary) -> void:
 	_show_status()
 	dock.set_connected(true)
 	dock.set_setup_available(ipc.has_feature("setup"))
+	dock.set_level_supported(ipc.has_feature("levels"))
 	_index_full_due = true
 	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
 		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
@@ -369,6 +383,7 @@ func _on_connected(info: Dictionary) -> void:
 				dock.autonomy.set_policy(msg["result"]["autonomy"])
 			if msg["result"].has("budget"):
 				dock.autonomy.set_budget(msg["result"]["budget"])
+			dock.set_exec_project_granted(bool(msg["result"].get("exec_project_granted", false)))
 	)
 
 
@@ -389,7 +404,7 @@ func refresh_providers(apply_saved := false) -> void:
 		dock.set_providers(providers, selected)
 		var saved := str(EditorInterface.get_editor_settings().get_setting(PROVIDER_SETTING)) \
 			if EditorInterface.get_editor_settings().has_setting(PROVIDER_SETTING) else ""
-		if apply_saved and not saved.is_empty() and saved != str(selected):
+		if apply_saved and not saved.is_empty() and not _test_run() and saved != str(selected):
 			for p in providers:
 				if str(p.get("id", "")) == saved and p.get("available", false):
 					_on_provider_selected(saved)
@@ -529,7 +544,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				if str(params.get("policy", {}).get("level", "")) == "auto":
 					dock.note("按自主度设置自动应用 %d 处修改（计划内）" % params.get("items", []).size())
 				else:
-					dock.note("提出了 %d 处修改，请在上方的修改组中审查；点“查看”看完整的 diff" % params.get("items", []).size())
+					dock.note("提出了 %d 处修改，请在下方审查；点“查看”看完整的 diff" % params.get("items", []).size())
 					_card_waiting("step:" + str(params.get("step_id", "")), "审查 %d 处修改" % params.get("items", []).size())
 		"step.state":
 			dock.card.update_step(params)
@@ -537,25 +552,31 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			if params.has("plan_id"):
 				_adopt_waiting_session(params)
 			if dock.txn_card.show_txn(params):
-				dock.note("提出了 %d 个文件的批量修改，请在上方的批量修改中查看并批准" % params.get("files", []).size())
+				dock.note("提出了 %d 个文件的批量修改，请在下方查看并批准" % params.get("files", []).size())
 				_card_waiting("txn:" + str(params.get("txn_id", "")), "批准 %d 个文件的批量修改" % params.get("files", []).size())
 		"txn.state":
 			dock.txn_card.update_txn(params)
 			if str(params.get("state", "")) == "RECOVERY_REQUIRED":
-				dock.note("有一次批量修改需要你决定如何恢复（见上方的批量修改）", "orange")
+				dock.note("有一次批量修改需要你决定如何恢复（见下方）", "orange")
 		"ask.question":
 			_adopt_waiting_session(params)
 			if dock.question_card.state() != "WAITING" or dock.question_card.question_id() != str(params.get("question_id", "")):
-				dock.note("有一个问题需要你回答（见上方的问题卡片）")
+				dock.note("有一个问题需要你回答（见下方）")
 				_card_waiting("question:" + str(params.get("question_id", "")), "回答一个问题")
 			dock.question_card.show_question(params)
 		"ask.state":
 			if str(params.get("question_id", "")) == dock.question_card.question_id():
 				dock.question_card.set_state(str(params.get("state", "")))
 		"plan.proposed":
+			if params.get("auto_confirmed", false):
+				# the auto level (M8): nobody is asked; the plan is shown as the progress of the work
+				dock.plan_card.show_plan(params)
+				dock.plan_card.update_plan({"plan_id": str(params.get("plan_id", "")), "state": "CONFIRMED"})
+				dock.note("计划（自动档，已自动确认）：%s" % str(params.get("summary", "")))
+				return
 			_adopt_waiting_session(params)
 			if dock.plan_card.state() != "PROPOSED" or dock.plan_card.plan_id() != str(params.get("plan_id", "")):
-				dock.note("计划已提出，请确认、要求调整或拒绝（见上方的计划）")
+				dock.note("计划已提出，请在下方确认、要求调整或拒绝")
 				_card_waiting("plan:" + str(params.get("plan_id", "")), "确认计划")
 			dock.plan_card.show_plan(params)
 		"plan.state":
@@ -563,7 +584,7 @@ func _on_notification(method: String, params: Dictionary) -> void:
 		"exec.request":
 			_adopt_waiting_session(params)
 			if dock.exec_card.state() != "WAITING" or dock.exec_card.request_id() != str(params.get("request_id", "")):
-				dock.note("AI 想运行项目代码来验证修改，请允许或拒绝（见上方的卡片）")
+				dock.note("AI 想运行项目代码来验证修改，请在下方允许或拒绝")
 				_card_waiting("exec:" + str(params.get("request_id", "")), "允许或拒绝运行项目代码")
 			dock.exec_card.show_request(params)
 		"validation.state":
@@ -604,9 +625,9 @@ func _show_event(params: Dictionary) -> void:
 			var tool_name := msg.get_slice(" ", 0)
 			var editing_tool := tool_name in ["script.edit", "script.create", "scene.create", "node.add", "node.set_property",
 				"node.reparent", "signal.connect", "script.attach", "resource.assign"]
-			var verb := "· 提议 " if editing_tool else ("· 提问 " if tool_name == "ask_developer" else
-				("· 计划 " if tool_name == "plan.propose" else "· 查看 "))
-			dock.note(verb + msg)
+			var verb := "提议 " if editing_tool else ("提问 " if tool_name == "ask_developer" else
+				("计划 " if tool_name == "plan.propose" else "查看 "))
+			dock.tool_line(verb, msg)
 		"step_state":
 			dock.note(msg, "orange")   # e.g. the developer changed a file between steps (S-04)
 		"budget":
@@ -653,6 +674,8 @@ func _on_send(text: String) -> void:
 ## conversation, so the same policy, review and Undo apply.
 func _start_task(text: String, mode: String, origin: Dictionary, touchpoint: Dictionary = {}) -> void:
 	var params := {"text": text, "mode": mode, "origin": origin, "context": executor.context()}
+	if mode == "execute" and ipc.has_feature("levels"):
+		params["level"] = dock.level()   # M8: the permission level picked in the Dock
 	if not touchpoint.is_empty():
 		params["touchpoint"] = touchpoint
 	if not session_id.is_empty():
@@ -700,7 +723,7 @@ func _on_touchpoint(tp: Dictionary, text: String) -> void:
 	var action := str(tp.get("action"))
 	var mode := "ask" if action == "explain" else ("execute" if dock.mode() == "execute" else "suggest")
 	var where: String = Touchpoints.WHERE.get(str(tp.get("kind")), "编辑器")
-	dock.append("[b]你（%s）：[/b]%s" % [where, dock.escape(text)])
+	dock.user_line(text, where)
 	_start_task(text, mode, {"kind": "ui", "widget": "touchpoint", "action": "%s.%s" % [tp.get("kind"), action]}, tp)
 	toast("GodotForge 正在处理：%s（结果在 GodotForge 面板中）" % text.left(60))
 
@@ -804,7 +827,7 @@ func _on_setup_finished(provider_id: String) -> void:
 	_on_provider_selected(provider_id)
 	EditorInterface.get_editor_settings().set_setting(SETUP_DONE_SETTING, true)
 	dock.show_setup(false)
-	dock.note("设置完成。之后可以点 🔑 修改。")
+	dock.note("设置完成。之后可以在 ⚙ → 模型服务与 API Key 中修改。")
 
 
 func _on_egress_declined() -> void:
@@ -878,7 +901,7 @@ func _on_explain_error(index: int) -> void:
 	var e: Dictionary = _shown_errors[index]
 	var where := "%s:%d" % [str(e.get("file", "")), int(e.get("line", 0))]
 	var fn := str(e.get("function", ""))
-	var ask := "请修复这条报错：" if dock.mode() == "suggest" else "为什么会出现这条报错？"
+	var ask := "为什么会出现这条报错？" if dock.mode() == "ask" else "请修复这条报错："
 	dock.submit("%s\n%s（%s%s）" % [ask, str(e.get("message", "")), where, "，函数 %s" % fn if not fn.is_empty() else ""])
 
 
@@ -931,12 +954,25 @@ func _txn_request(method: String, txn_id: String, extra: Dictionary) -> void:
 
 
 ## Execution authorization card (exec.grant, control plane): the developer's own decision.
+## "本项目一直允许" withdrawn in the settings page (policy.update, control plane).
+func _on_exec_grant_revoke() -> void:
+	ipc.request("policy.update", {"exec_grant": "revoke", "origin": {"kind": "ui", "widget": "settings", "action": "revoke_exec"}},
+		func(msg: Dictionary) -> void:
+			if msg.has("result"):
+				dock.set_exec_project_granted(bool(msg["result"].get("exec_project_granted", false)))
+				dock.note("已撤销：之后运行项目代码时重新询问")
+			else:
+				dock.note("没有撤销：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+
+
 func _on_exec_decided(request_id: String, decision: String) -> void:
 	var params := {"session_id": dock.exec_card.session_id(), "request_id": request_id, "decision": decision,
 		"origin": {"kind": "ui", "widget": "exec_card", "action": decision}}
 	ipc.request("exec.grant", params, func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			dock.exec_card.set_state(str(msg["result"].get("state", "")))
+			if decision == "allow_project":
+				dock.set_exec_project_granted(true)
 		else:
 			dock.exec_card.set_state("WAITING")
 			dock.note("授权没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange")
@@ -975,7 +1011,7 @@ func _on_run_changed(params: Dictionary) -> void:
 	if ipc != null and ipc.is_open():
 		ipc.notify("game.state", params)
 	if str(params.get("state", "")) == "running" and str(params.get("probe", "")) == "absent" and ProbeControl.installed() == false:
-		dock.note("游戏在运行；没有安装运行时探针，AI 看不到它（Dock 中可以安装）", "gray")
+		dock.note("游戏在运行；没有安装运行时探针，AI 看不到它（⚙ → 运行中的游戏 中可以安装）", "gray")
 
 
 ## Runtime panel: the developer's own screenshot (shown in the panel only, never sent to a model).
@@ -1070,6 +1106,18 @@ func _on_new_conversation() -> void:
 
 
 ## Question card (ask.answer, control plane): the developer's own answer.
+## Several questions answered together (M8, ask.answer answers).
+func _on_answer_batch(question_id: String, answers: Array) -> void:
+	var q: Dictionary = dock.question_card.question
+	ipc.request("ask.answer", {"session_id": str(q.get("session_id", "")), "question_id": question_id, "answers": answers,
+		"origin": {"kind": "ui", "widget": "question_card", "action": "answer"}}, func(msg: Dictionary) -> void:
+			if msg.has("result"):
+				dock.question_card.set_state("ANSWERED")
+			else:
+				dock.question_card.set_state("WAITING")
+				dock.note("回答没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+
+
 func _on_answer(question_id: String, option_id, text: String) -> void:
 	var q: Dictionary = dock.question_card.question
 	var params := {"session_id": str(q.get("session_id", "")), "question_id": question_id,
@@ -1161,6 +1209,19 @@ func _run_s01_live() -> void:
 
 
 ## Runs a test suite (run() -> report) and writes docs/<report>[_gui].json; a suite that does not load quits at once.
+## Test runs start from the defaults (the Runtime's provider, the 计划 level), whatever the developer - or a test run
+## that was killed before it could restore them - saved in the editor settings.
+const TEST_HOOKS := ["GODOTFORGE_M0_PROBE", "GODOTFORGE_M0_BEHAVIOR", "GODOTFORGE_TEST_DOCK", "GODOTFORGE_TEST_EDIT",
+	"GODOTFORGE_TEST_REVIEW", "GODOTFORGE_TEST_S01", "GODOTFORGE_TEST_S02", "GODOTFORGE_TEST_RESTART_PHASE",
+	"GODOTFORGE_TEST_S03", "GODOTFORGE_TEST_EXECUTE", "GODOTFORGE_TEST_S06", "GODOTFORGE_TEST_M6_FEEL", "GODOTFORGE_TEST_M6",
+	"GODOTFORGE_TEST_M7_LIVE", "GODOTFORGE_TEST_M7", "GODOTFORGE_TEST_M8_LEVELS", "GODOTFORGE_TEST_M8_UI",
+	"GODOTFORGE_TEST_M8_SETUP", "GODOTFORGE_TEST_VALIDATION", "GODOTFORGE_TEST_QUIT_AFTER_CONNECTS"]
+
+
+static func _test_run() -> bool:
+	return TEST_HOOKS.any(func(k): return not OS.get_environment(k).is_empty())
+
+
 func _run_suite(path: String, report_name: String) -> void:
 	var cls = load(path)
 	if cls == null or not cls.can_instantiate():

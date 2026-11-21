@@ -78,7 +78,7 @@ func run() -> Dictionary:
 	var text: String = dock.log_text()
 	_check("streamed answer completed", ok and text.contains(ANSWER1), _deltas)
 	_check("answer arrived in several deltas", _deltas > 1, _deltas)
-	_check("tool use is shown", text.contains("查看 script.read ok"))
+	_check("tool use is shown, under the answer (⎿ … ✓)", text.contains("⎿ 查看 script.read ✓"), text.right(300))
 	_check("model text is not interpreted as BBCode", text.contains("[b]这不是粗体[/b]"))
 	var sid: String = plugin.session_id
 	_check("conversation id kept for follow-ups", not sid.is_empty(), sid)
@@ -103,6 +103,7 @@ func run() -> Dictionary:
 	_check("captured script error listed in the Dock picker", ok, dock.error_count())
 	dock._on_new_conversation()
 	before = _deltas
+	dock.set_mode("ask")   # S-01 is a read-only question; the Dock itself runs execute mode since M8
 	dock.select_error(S01.find_error(plugin))
 	dock.press_explain()
 	ok = await _wait(func(): return dock.log_text().contains("为什么会出现这条报错？"), 5.0)
@@ -111,6 +112,7 @@ func run() -> Dictionary:
 	_check("asking about the picked error sends its message and location",
 		ok and asked.contains("take_damage") and asked.contains("%s:%d" % [S01.PROBE_PATH, S01.ERROR_LINE]), asked.right(160))
 	S01.remove_probe()
+	dock.set_mode("execute")
 
 	# 3. switch provider from the picker; the choice is saved in editor settings
 	ok = dock.select_provider("deepseek")

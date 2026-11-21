@@ -1,0 +1,272 @@
+{
+  "checks": [
+    {
+      "detail": [],
+      "name": "300x540: the Dock fits its panel (needs 220 px wide)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "300x540: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "300x540: the execution request waits; it is the last card, right above the input",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "300x540: the plan level's 本项目一直允许 is offered between the two",
+      "ok": true
+    },
+    {
+      "detail": [
+        "本会话允许",
+        "[P: (40.0, 79.0), S: (300.0, 331.0)]",
+        "[P: (94.0, 305.0), S: (224.0, 33.0)]"
+      ],
+      "name": "300x540: it has one primary button (本会话允许), in view",
+      "ok": true
+    },
+    {
+      "detail": "AI 在等你：请在对话里允许或拒绝运行",
+      "name": "300x540: the input says what the AI waits for",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "340x680: the Dock fits its panel (needs 220 px wide)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "340x680: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "340x680: the execution request waits; it is the last card, right above the input",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "340x680: the plan level's 本项目一直允许 is offered between the two",
+      "ok": true
+    },
+    {
+      "detail": [
+        "本会话允许",
+        "[P: (40.0, 79.0), S: (340.0, 471.0)]",
+        "[P: (94.0, 445.0), S: (264.0, 33.0)]"
+      ],
+      "name": "340x680: it has one primary button (本会话允许), in view",
+      "ok": true
+    },
+    {
+      "detail": "AI 在等你：请在对话里允许或拒绝运行",
+      "name": "340x680: the input says what the AI waits for",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "460x860: the Dock fits its panel (needs 220 px wide)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "460x860: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "460x860: the execution request waits; it is the last card, right above the input",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "460x860: the plan level's 本项目一直允许 is offered between the two",
+      "ok": true
+    },
+    {
+      "detail": [
+        "本会话允许",
+        "[P: (40.0, 79.0), S: (460.0, 651.0)]",
+        "[P: (94.0, 625.0), S: (384.0, 33.0)]"
+      ],
+      "name": "460x860: it has one primary button (本会话允许), in view",
+      "ok": true
+    },
+    {
+      "detail": "AI 在等你：请在对话里允许或拒绝运行",
+      "name": "460x860: the input says what the AI waits for",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "cancel_requested",
+          null
+        ],
+        [
+          "egress_declined",
+          null
+        ]
+      ],
+      "name": "key 3 on the waiting card presses its third button (拒绝)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the change group is now the card that waits (it stays where it appeared in the chat)",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "cancel_requested",
+          null
+        ],
+        [
+          "egress_declined",
+          null
+        ]
+      ],
+      "name": "Enter presses the primary button (应用)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "an applied change group shrinks: its items folded away, 撤销 stays with it in the chat",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "a new plan is now the waiting card, at the end of the chat",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "cancel_requested",
+          null
+        ],
+        [
+          "egress_declined",
+          null
+        ]
+      ],
+      "name": "key 1 confirms the plan",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "cancel_requested",
+          null
+        ],
+        [
+          "egress_declined",
+          null
+        ]
+      ],
+      "name": "question: 2 picks the second option, Enter answers with it",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "several questions: one card, every option reachable",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          {
+            "id": "key",
+            "option_id": "dbl"
+          },
+          {
+            "id": "time",
+            "option_id": "t04"
+          }
+        ]
+      ],
+      "name": "several questions: number keys answer them in turn, Enter sends all",
+      "ok": true
+    },
+    {
+      "detail": "计划：先问清楚、确认计划，之后自动执行 · Enter 发送 · Shift+Tab 切换",
+      "name": "nothing waits: the input is editable and the hint names the level",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Shift+Enter does not send",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "cancel_requested",
+          null
+        ],
+        [
+          "egress_declined",
+          null
+        ]
+      ],
+      "name": "Enter sends; the message shows as ❯ …",
+      "ok": true
+    },
+    {
+      "detail": [
+        "plan",
+        "auto"
+      ],
+      "name": "Shift+Tab switches the permission level",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "while running: one 停止 button instead of 发送",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "cancel_requested",
+          null
+        ],
+        [
+          "egress_declined",
+          null
+        ]
+      ],
+      "name": "Esc stops the task",
+      "ok": true
+    },
+    {
+      "detail": "▲ 有事等你决定：确认外发 · 返回对话",
+      "name": "⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "settings: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "settings: the Dock still fits its panel (needs 220 px wide)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "返回对话: the transcript is back",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-21T03:55:08",
+  "ok": true
+}

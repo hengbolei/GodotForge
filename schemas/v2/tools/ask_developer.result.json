@@ -28,6 +28,14 @@
       "type": "string",
       "maxLength": 4000,
       "description": "free text ('' if none)"
+    },
+    "answers": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "$ref": "../common.json#/$defs/AskItemAnswer"
+      },
+      "description": "batched questions: one answer per question id"
     }
   },
   "unevaluatedProperties": false

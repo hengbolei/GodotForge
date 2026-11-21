@@ -1,0 +1,14 @@
+[
+  {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m8_levels/mover.gd", "old_text": "var speed := 200.0", "new_text": "var speed := 300.0"}}]},
+  {"text": "手动档：已把速度改为 300（这组修改由你审查后应用）。"},
+  {"tool_calls": [{"name": "ask_developer", "arguments": {"questions": [
+    {"id": "speed", "question": "速度改成多少？", "options": [{"id": "s400", "label": "400"}, {"id": "s500", "label": "500"}], "recommended": "s400"},
+    {"id": "label", "question": "要不要在头顶显示速度？", "options": [{"id": "no", "label": "不显示"}, {"id": "yes", "label": "显示"}], "recommended": "no"}]}}]},
+  {"tool_calls": [{"name": "plan.propose", "arguments": {"summary": "把速度改为 400", "steps": [{"title": "改速度", "files": ["res://m8_levels/mover.gd"]}], "acceptance": ["speed 为 400"]}}]},
+  {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m8_levels/mover.gd", "old_text": "var speed := 300.0", "new_text": "var speed := 400.0"}}]},
+  {"text": "计划档：按你的回答把速度改为 400，计划内的修改已直接生效。"},
+  {"tool_calls": [{"name": "plan.propose", "arguments": {"summary": "速度 500，并加一个 dash 输入", "steps": [{"title": "改速度", "files": ["res://m8_levels/mover.gd"]}, {"title": "加 dash 输入", "files": ["res://project.godot"]}], "acceptance": ["speed 为 500"]}}]},
+  {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://m8_levels/mover.gd", "old_text": "var speed := 400.0", "new_text": "var speed := 500.0"}}]},
+  {"tool_calls": [{"name": "input.configure", "arguments": {"action": "m8_levels_dash", "events": [{"type": "key", "key": "Shift"}]}}]},
+  {"text": "自动档：速度已改为 500；dash 输入需要你确认，你没有同意，所以没有加。"}
+]

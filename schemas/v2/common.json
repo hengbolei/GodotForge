@@ -195,6 +195,30 @@
         "status": { "enum": ["pending", "running", "done", "skipped", "failed"] }
       }
     },
+    "AskItem": {
+      "description": "One question of a batched ask_developer / ask.question (M8, feature ask_batch).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "options"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "options": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "$ref": "#/$defs/AskOption" } },
+        "recommended": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "allow_free_text": { "type": "boolean" }
+      }
+    },
+    "AskItemAnswer": {
+      "description": "The developer's answer to one question of a batch: an option, free text, or both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "option_id": { "type": ["string", "null"] },
+        "text": { "type": "string", "maxLength": 4000 }
+      }
+    },
     "AskOption": {
       "type": "object",
       "additionalProperties": false,

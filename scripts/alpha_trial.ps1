@@ -5,8 +5,8 @@
 #   powershell -ExecutionPolicy Bypass -File C:\Users\Public\GodotForgeTrial\alpha_trial.ps1
 # The script does what INSTALL.md section 2 steps 1-3 say (unpack, copy the plugin into sample/, open it in Godot)
 # and times every step. You follow INSTALL.md from step 4 on (enable the plugin, the setup card) and TESTING.md
-# (the three modes); the script notices the connection and the saved model setting by itself and asks you to press
-# Enter after each mode. It writes trial_result.json next to the unpacked files; bring that file back.
+# (the three execute permission levels); the script notices the connection and the saved model setting by itself and
+# asks you to press Enter after each step. It writes trial_result.json next to the unpacked files; bring that file back.
 # Saved as UTF-8 with BOM: Windows PowerShell 5.1 reads a file without one in the ANSI code page (Chinese prompts).
 # It installs nothing, needs no administrator rights and changes nothing outside the trial folder (and what
 # GodotForge itself writes: %LOCALAPPDATA%\GodotForge, the key you save, Godot's own settings).
@@ -73,10 +73,12 @@ Write-Host "Now the setup card (INSTALL.md section 3): save a key or the local m
 Mark "a model service set up in the card" (WaitLog "API key for \S+ saved|local endpoint saved" "保存 / 保存并检测 in the card" 1800)
 Mark "完成 pressed (a provider selected)" (WaitLog "provider selected" "完成 in the card" 900)
 
-# INSTALL.md 4 and TESTING.md: the three modes; the developer says when each is done and whether it worked
-foreach ($m in @("ask: 为什么角色不动？ answered (INSTALL.md 4 / TESTING.md 1)",
-                 "suggest: the fix applied, the player moves in the running game (TESTING.md 2)",
-                 "execute: double jump planned, applied, works in the game (TESTING.md 3)")) {
+# INSTALL.md 4 and TESTING.md: the first answer, then the three permission levels; the developer says when each
+# is done and whether it worked
+foreach ($m in @("first answer: a question answered in the chat (INSTALL.md 4)",
+                 "manual: 为什么角色不动？修复它 - the change group applied, the player moves in the game (TESTING.md 1)",
+                 "plan: double jump - questions answered, plan confirmed, works in the game (TESTING.md 2)",
+                 "auto: player speed raised to 300 without any decision (TESTING.md 3)")) {
     Write-Host ""
     Write-Host "Next: $m" -ForegroundColor Cyan
     $a = Read-Host "Press Enter when done (type n and Enter if it did not work, with a word on why)"

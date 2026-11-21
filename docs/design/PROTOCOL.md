@@ -102,15 +102,15 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `session.hello` / `session.bye` | 请求 | 握手、正常关闭 | — |
 | `context.update` | 通知 | 选中、当前脚本与光标、报错、`editor_epoch` 变化（防抖后发送） | — |
 | `index.update` | 通知 | IndexScanner 结果：每批最多 200 个文件（路径、大小、修改时间、SHA-256、uid、依赖摘要）；最后一批带删除列表、revision 与统计（M1 起） | — |
-| `task.start` | 请求 | 开发者发起任务：文本、模式、来源触点、附带上下文 | 是 |
+| `task.start` | 请求 | 开发者发起任务：文本、模式、来源触点、附带上下文；执行模式的权限档位 `level`（`manual` / `plan` / `auto`，M8，功能 `levels`；不带时为 M8 之前的行为） | 是 |
 | `task.cancel` | 请求 | 取消任务 | 是 |
 | `plan.confirm` / `plan.revise` / `plan.reject` | 请求 | 开发者对计划的决定（CP-PLAN）：确认、要求调整（必须带 `feedback`）、拒绝（M3，见 5.5） | 是 |
-| `ask.answer` | 请求 | 回答问题卡片：选项、自由文本，或两者（至少一项）（M3，见 5.5） | 是 |
+| `ask.answer` | 请求 | 回答问题卡片：选项、自由文本，或两者（至少一项）（M3，见 5.5）；一次回答多个问题时用 `answers`，每个问题一项（M8，功能 `ask_batch`） | 是 |
 | `step.apply` / `step.reject` / `step.skip` / `step.takeover` / `step.undo` | 请求 | 开发者对步骤（修改组）的操作；`step.apply` 可带 `exclude` 去掉部分项。M2 起实现除 `step.skip`（执行模式，M3）外的四个 | 是 |
 | `txn.approve` / `txn.discard` / `txn.restore` | 请求 | 开发者对批量事务的决定：批准（绑定预览时的候选 Hash）、丢弃、恢复中断的事务（M4，见 5.6） | 是 |
 | `policy.get` / `policy.update` | 请求 | 读取 / 修改外发策略与自主度。自主度按 `scope`（`project` = 项目内的 `godotforge.toml`，`user` = 开发者自己的设置）修改；结果给出两层配置、合并后的有效值与不可放宽的硬性关键点（M3） | 是（update） |
 | `egress.grant` | 请求 | 外发授权（CP-EGRESS，每个云端模型首次） | 是 |
-| `exec.grant` | 请求 | 执行授权（CP-EXEC）：回答 `exec.request`，`allow_session`（本会话内运行验证不再询问）或 `deny`（M5，见 5.7） | 是 |
+| `exec.grant` | 请求 | 执行授权（CP-EXEC）：回答 `exec.request`，`allow_session`（本会话内运行验证不再询问）、`allow_project`（本项目之后不再询问，只在请求带 `project_option` 时可用；`policy.update` 的 `exec_grant: "revoke"` 撤销，M8）或 `deny`（M5，见 5.7） | 是 |
 | `validation.run` / `validation.cancel` | 请求 | 开发者在 Dock 中运行验证（点击本身就是授权）/ 取消正在进行的验证（M5，见 5.7） | 是 |
 | `audit.report` | 请求 | 一个会话的审计报告（A-11）：需求、计划与其中的测试、问答、步骤与 diff、执行授权、验证、开发者的决定、工具调用、Provider 与费用；JSON 与 Markdown；只读，经内置规则脱敏，不含模型的推理过程（M5） | 否 |
 | `game.state` | 通知（编辑器 → Runtime） | 游戏运行开始、停止或崩溃——包括开发者自己按 F5 的运行，让 AI 知道有游戏可以观察；带运行 ID、由谁启动、探针是否连接、仍在生效的临时修改数（M6，见 5.8） | 否 |
@@ -233,7 +233,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | 模型工具 | Runtime 发给编辑器 | 开发者的回应（控制面） | 工具结果 |
 |---|---|---|---|
 | `plan.propose`（摘要、步骤及每步涉及的文件、验收条件） | `plan.proposed` | `plan.confirm` / `plan.revise` / `plan.reject` | `decision`: `confirmed` / `revision_requested`（带开发者的原话）/ `rejected` |
-| `ask_developer`（问题、2–4 个选项及利弊、推荐项） | `ask.question` | `ask.answer` | `option_id` 与 / 或 `text` |
+| `ask_developer`（问题、2–4 个选项及利弊、推荐项；或 `questions` 一次 2–5 个，M8） | `ask.question` | `ask.answer` | `option_id` 与 / 或 `text`；多题时 `answers` |
 
 - **等待不超时。** 会话处于 `WAITING_FOR_DEVELOPER`，`task.event` 的 `session_state` 为 `waiting`。等待中的计划、问题、步骤都已持久化；编辑器重连（握手带 `resume`）后，Runtime **原样重发**仍在等待的那条 `plan.proposed` / `ask.question` / `step.proposed`（同一个 id，编辑器按 id 去重）。
 - **开发者的决定不是模型工具。** 确认计划、回答问题、应用 / 跳过步骤、修改自主度都只有控制面方法，注册表里没有对应的工具；`ask_developer` 的 `checkpoint` 只能是 `CP-DECISION` / `CP-CLARIFY`，其余关键点由策略引擎判定。
@@ -385,7 +385,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 
 **Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
 - **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
-- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
+- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
 - **Runtime 一侧**：握手结果带 `features`（共同功能）；模型只会看到连接的编辑器支持的工具（工具在注册表中标明所需的 `feature`）；即使模型调用了也被拒绝（`UNSUPPORTED_OPERATION`，说明需要哪个功能、从哪个版本起），请求不会到达编辑器；编辑器不支持的模式（`task.start` 的 `mode`）被拒绝；编辑器不支持批量事务时修改组留在编辑器中应用。
 - **编辑器一侧**：使用握手结果中的 `features`；旧 Runtime 没有这一项时，按其协议版本与编辑器内的功能表副本（`ipc_client.gd` 的 `FEATURE_SINCE`，合同测试保证与注册表一致）推算；Runtime 不支持的功能（例如触点）不发出，改为提示更新。
 - 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
@@ -402,7 +402,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
 | 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
-| 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`） |
+| 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`）；执行模式的权限档位与本项目运行授权（功能 `levels`）；一次问多个问题（功能 `ask_batch`） |
 
 ## 10. 合同测试与 mock 对端
 

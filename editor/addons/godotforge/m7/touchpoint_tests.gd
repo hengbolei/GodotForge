@@ -238,7 +238,7 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return _ended() and dock.log_text().contains("位置在 (5, 6)"), 20.0)
 	var first_session: String = plugin.session_id
 	_check("scene tree: the answer arrives in the GodotForge conversation", ok and not first_session.is_empty()
-		and dock.log_text().contains("你（场景树）：解释节点 Player（场景树）"), dock.log_text().right(400))
+		and dock.log_text().contains("❯ 〔场景树〕解释节点 Player（场景树）"), dock.log_text().right(400))
 	_check("a toast says the task started and where the answer is",
 		plugin.toasts.any(func(x): return str(x[0]).begins_with("GodotForge 正在处理：解释节点 Player")), plugin.toasts)
 

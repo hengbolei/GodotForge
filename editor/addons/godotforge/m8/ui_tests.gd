@@ -1,0 +1,304 @@
+@tool
+extends RefCounted
+## M8 UI pass (scripts/m8_ui.ps1): the Dock laid out like Claude Code's terminal UI. A second Dock is put into
+## frames of fixed sizes - as narrow as the panel allows, medium, wide; short and tall - and filled with every
+## card at once with long, realistic text. Checks:
+##   - the Dock never needs more width than the panel gives it (that pushed buttons out of reach before);
+##   - every button is inside the panel, or inside a scroll area that can bring it into view;
+##   - the card that waits for the developer is the last one, right above the input, with a primary button;
+##   - the keys the hint line names do what it says (1 2 3, Enter, Shift+Enter, Shift+Tab, Esc).
+## No Runtime is needed: the cards are given what the Runtime would send. In the windowed editor every frame is
+## also saved as a picture (docs/m8/ui/).
+
+const AgentDock := preload("res://addons/godotforge/dock.gd")
+const UI := preload("res://addons/godotforge/ui.gd")
+const SIZES := [Vector2(300, 540), Vector2(340, 680), Vector2(460, 860)]
+const LONG := "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd"
+
+var plugin
+var checks: Array = []
+var _frame: Panel
+var _events: Array = []
+
+
+func _init(p) -> void:
+	plugin = p
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	checks.append({"name": name, "ok": ok, "detail": detail})
+	print("GodotForge M8 UI: [%s] %s %s" % ["PASS" if ok else "FAIL", name, "" if detail == null else str(detail)])
+
+
+## Longer than the Dock's refresh tick (0.25 s), which moves the waiting card down.
+func _settle() -> void:
+	await plugin.get_tree().create_timer(0.4).timeout
+
+
+func _frames(n := 3) -> void:
+	for i in n:
+		await plugin.get_tree().process_frame
+
+
+func _new_dock(size: Vector2):
+	if _frame != null:
+		_frame.queue_free()
+	_frame = Panel.new()
+	_frame.position = Vector2(40, 40)
+	_frame.size = size
+	_frame.z_index = 100
+	EditorInterface.get_base_control().add_child(_frame)
+	var dock = AgentDock.new()
+	dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame.add_child(dock)
+	for s in ["send_requested", "cancel_requested", "egress_allowed", "egress_declined"]:
+		dock.connect(s, func(a = null): _events.append([s, a]))
+	dock.card.apply_requested.connect(func(id, ex): _events.append(["apply", id]))
+	dock.card.reject_requested.connect(func(id): _events.append(["reject", id]))
+	dock.plan_card.confirm_requested.connect(func(id): _events.append(["confirm", id]))
+	dock.question_card.answered.connect(func(id, opt, t): _events.append(["answered", opt]))
+	dock.exec_card.decided.connect(func(id, d): _events.append(["exec", d]))
+	dock.set_status("Runtime: 已连接 (0.1.0-alpha) · 索引 52 个文件")
+	dock.set_connected(true)
+	dock.set_providers([
+		{"id": "deepseek", "label": "DeepSeek", "model": "deepseek-chat", "kind": "cloud", "available": true, "egress": true},
+		{"id": "local", "label": "本地模型（llama.cpp / OpenAI 兼容）", "model": "qwen3.5-4b-q4km", "kind": "local", "available": false,
+			"unavailable_reason": "无法连接 127.0.0.1:8080"}], "deepseek")
+	dock.set_errors([{"file": LONG, "line": 17, "kind": "error",
+		"message": "Invalid access to property or key 'velocity' on a base object of type 'null instance'. This is a very long engine message."}])
+	await _frames(4)
+	return dock
+
+
+func _fill(dock) -> void:
+	dock.user_line("给玩家加一个冲刺：按 Shift 后 0.2 秒内速度翻倍，随后 1 秒冷却，冷却时头顶显示提示文字")
+	dock.append_delta("我先看一下玩家脚本和场景结构，然后会问你一个设计问题，再提出计划。")
+	dock.end_answer()
+	dock.tool_line("查看 ", "script.read ok")
+	dock.tool_line("查看 ", "scene.inspect ok")
+	dock.tool_line("计划 ", "plan.propose INVALID_ARGUMENT")
+	dock.question_card.show_question({"question_id": "q1", "checkpoint": "CP-DECISION",
+		"question": "冲刺用哪个按键？工程里目前没有 dash 输入动作，需要新建一个。",
+		"options": [{"id": "a", "label": "Shift（新建 dash 动作）", "pros": "最常见", "cons": "要改 project.godot"},
+			{"id": "b", "label": "双击方向键", "pros": "不用新按键", "cons": "实现更复杂，容易误触"},
+			{"id": "c", "label": "鼠标右键", "pros": "", "cons": "与现有操作习惯不一致"}],
+		"recommended": "a", "allow_free_text": true})
+	dock.question_card.set_state("ANSWERED")
+	dock.plan_card.show_plan({"plan_id": "p1", "summary": "给 player.gd 加冲刺：Shift 触发，0.2 秒内速度 ×2.5，随后 1 秒冷却，冷却时头顶 Label 显示提示。",
+		"steps": [{"index": 1, "title": "新建 dash 输入动作（Shift）", "files": ["res://project.godot"], "status": "pending"},
+			{"index": 2, "title": "在 player.tscn 的 Player 下加 CooldownLabel", "files": [LONG.replace(".gd", ".tscn")], "status": "pending"},
+			{"index": 3, "title": "在 player.gd 实现冲刺与冷却", "files": [LONG], "detail": "导出 dash_speed_multiplier、dash_duration、dash_cooldown", "status": "pending"}],
+		"acceptance": ["按 Shift 后 0.2 秒内速度约为 500", "冷却期间头顶显示“冷却中”"]})
+	dock.plan_card.update_plan({"plan_id": "p1", "state": "CONFIRMED", "steps": [{"index": 1, "title": "新建 dash 输入动作（Shift）", "status": "done"},
+		{"index": 2, "title": "在 player.tscn 的 Player 下加 CooldownLabel", "status": "done"},
+		{"index": 3, "title": "在 player.gd 实现冲刺与冷却", "status": "running"}]})
+	dock.card.show_step({"step_id": "s1", "title": "在 player.gd 实现冲刺与冷却", "plan_id": "p1", "plan_step": 3,
+		"items": [{"item_id": "i1", "tool": "script.edit", "summary": "修改 %s（+35 -2 行）" % LONG, "status": "proposed"},
+			{"item_id": "i2", "tool": "node.add", "summary": "在 Player 下添加 CooldownLabel（Label）", "status": "proposed"}],
+		"undo_scope": {"script": true, "scene": true}})
+	dock.exec_card.show_request({"request_id": "r1", "session_id": "s", "tool": "validate.run", "project_option": true,
+		"summary": "运行验证：L1~L4，包括已确认的两个功能测试", "levels": ["L1", "L2", "L3", "L4"], "tests": ["test-dash-speed", "test-cooldown-label"]})
+	dock.set_running(false)
+	dock.set_waiting(true)
+	await _settle()
+
+
+## Buttons the developer could never reach: outside the panel and not inside a scroll area that can show them.
+func _unreachable(dock) -> Array:
+	var bad: Array = []
+	var panel := Rect2(dock.get_global_rect())
+	for n in dock.find_children("*", "BaseButton", true, false):
+		var b := n as Control
+		if not b.is_visible_in_tree():
+			continue
+		var r := b.get_global_rect()
+		var scroll := _scroll_parent(b, dock)
+		var area: Rect2 = panel if scroll == null else (scroll.get_global_rect() as Rect2).intersection(panel)
+		var horizontally_ok := r.position.x >= panel.position.x - 1 and r.end.x <= panel.end.x + 1
+		if scroll != null:
+			horizontally_ok = horizontally_ok or scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
+		var vertically_ok := scroll != null or (r.position.y >= panel.position.y - 1 and r.end.y <= panel.end.y + 1)
+		if not (horizontally_ok and vertically_ok) or (scroll != null and area.size.y < 20):
+			bad.append("%s「%s」" % [b.get_class(), (b as Button).text if b is Button else ""])
+	return bad
+
+
+## The deepest visible controls that need more width than the panel has: what makes the Dock too wide.
+func _too_wide(dock, width: float) -> Array:
+	var out: Array = []
+	for n in dock.find_children("*", "Control", true, false):
+		var c := n as Control
+		if not c.is_visible_in_tree() or c.get_combined_minimum_size().x <= width:
+			continue
+		var child_too := false
+		for k in c.get_children():
+			if k is Control and (k as Control).visible and (k as Control).get_combined_minimum_size().x > width:
+				child_too = true
+		if not child_too:
+			out.append("%s %s %d「%s」" % [c.get_class(), c.name, int(c.get_combined_minimum_size().x),
+				str(c.get("text") if c.get("text") != null else "").left(40)])
+	return out
+
+
+func _scroll_parent(n: Node, stop: Node) -> ScrollContainer:
+	var p := n.get_parent()
+	while p != null and p != stop:
+		if p is ScrollContainer:
+			return p
+		p = p.get_parent()
+	return null
+
+
+func _shot(dock, name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await plugin.get_tree().create_timer(0.3).timeout
+	var img: Image = EditorInterface.get_base_control().get_viewport().get_texture().get_image()
+	var r := Rect2i(_frame.get_global_rect())
+	img = img.get_region(r.intersection(Rect2i(Vector2i.ZERO, img.get_size())))
+	var dir := ProjectSettings.globalize_path("res://").path_join("../docs/m8/ui").simplify_path()
+	DirAccess.make_dir_recursive_absolute(dir)
+	img.save_png(dir.path_join(name + ".png"))
+
+
+func _key(dock, code: Key, shift := false) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	e.shift_pressed = shift
+	dock._input.gui_input.emit(e)
+
+
+func run() -> Dictionary:
+	for size in SIZES:
+		var dock = await _new_dock(size)
+		await _fill(dock)
+		var tag := "%dx%d" % [int(size.x), int(size.y)]
+		var need: Vector2 = dock.get_combined_minimum_size()
+		_check("%s: the Dock fits its panel (needs %d px wide)" % [tag, int(need.x)], need.x <= size.x + 0.5 and need.y <= size.y + 0.5,
+			_too_wide(dock, size.x))
+		var bad := _unreachable(dock)
+		_check("%s: every button can be reached" % tag, bad.is_empty(), bad)
+		var pending = dock.pending_card()
+		_check("%s: the execution request waits; it is the last card, right above the input" % tag,
+			pending == dock.exec_card and dock._action_box.get_children().filter(func(c): return c.visible).back() == dock.exec_card)
+		_check("%s: the plan level's 本项目一直允许 is offered between the two" % tag,
+			dock.exec_card.find_children("*", "Button", true, false).filter(func(b): return b.has_meta(UI.KEY_META)).map(func(b): return b.text)
+			== ["本会话允许", "本项目一直允许", "拒绝"])
+		var primary := UI.button_for_key(dock.exec_card, 0)
+		_check("%s: it has one primary button (本会话允许), in view" % tag, primary != null and primary.text == "本会话允许"
+			and Rect2(dock._action.get_global_rect()).grow(1).encloses(primary.get_global_rect()),
+			[primary.text if primary else null, dock._action.get_global_rect(), primary.get_global_rect() if primary else null])
+		_check("%s: the input says what the AI waits for" % tag, dock._input.placeholder_text.contains("允许或拒绝运行")
+			and dock._hint.text.contains("需要你"), dock._input.placeholder_text)
+		await _shot(dock, "dock_" + tag)
+
+	# ---- keys (the medium size) -----------------------------------------------------------------
+	var d = await _new_dock(SIZES[1])
+	await _fill(d)
+	_events.clear()
+	_key(d, KEY_3)   # exec card: 1 本会话允许 · 2 本项目一直允许 · 3 拒绝
+	await _frames(2)
+	_check("key 3 on the waiting card presses its third button (拒绝)", _events.has(["exec", "deny"]), _events)
+	d.exec_card.set_state("DENIED")
+	await _settle()
+	_check("the change group is now the card that waits (it stays where it appeared in the chat)", d.pending_card() == d.card)
+	_events.clear()
+	_key(d, KEY_ENTER)
+	await _frames(2)
+	_check("Enter presses the primary button (应用)", _events.size() == 1 and _events[0][0] == "apply", _events)
+	d.card.update_step({"step_id": "s1", "state": "APPLIED", "items": []})
+	await _settle()
+	_check("an applied change group shrinks: its items folded away, 撤销 stays with it in the chat",
+		d.card.find_children("*", "CheckBox", true, false).filter(func(c): return c.is_visible_in_tree()).is_empty()
+		and d.card.press("undo") == true)
+	d.card.update_step({"step_id": "s1", "state": "UNDONE", "items": []})
+	d.plan_card.show_plan({"plan_id": "p2", "summary": "修正冷却提示的位置", "steps": [{"index": 1, "title": "把 CooldownLabel 移到头顶上方 48 像素", "files": [], "status": "pending"}]})
+	await _settle()
+	_check("a new plan is now the waiting card, at the end of the chat", d.pending_card() == d.plan_card
+		and d._action_box.get_children().filter(func(c): return c.visible).back() == d.plan_card)
+	_events.clear()
+	_key(d, KEY_1)
+	await _frames(2)
+	_check("key 1 confirms the plan", _events.has(["confirm", "p2"]), _events)
+
+	d.question_card.show_question({"question_id": "q2", "checkpoint": "CP-CLARIFY", "question": "冷却提示显示什么文字？",
+		"options": [{"id": "x", "label": "冷却中"}, {"id": "y", "label": "倒计时秒数"}], "recommended": "x", "allow_free_text": true})
+	await _settle()
+	_events.clear()
+	_key(d, KEY_2)
+	await _frames(2)
+	_key(d, KEY_ENTER)
+	await _frames(2)
+	_check("question: 2 picks the second option, Enter answers with it", _events.has(["answered", "y"]), _events)
+
+	# ---- several questions in one card (M8 plan level) ----------------------------------------------
+	var batch_answers: Array = []
+	d.question_card.answered_batch.connect(func(id, answers): batch_answers.append(answers))
+	d.question_card.show_question({"question_id": "q3", "checkpoint": "CP-DECISION", "question": "2 个问题需要你决定", "options": [],
+		"allow_free_text": true, "questions": [
+			{"id": "key", "question": "冲刺用哪个键？", "options": [{"id": "shift", "label": "Shift"}, {"id": "dbl", "label": "双击方向键"}], "recommended": "shift"},
+			{"id": "time", "question": "冲刺多久？", "options": [{"id": "t02", "label": "0.2 秒"}, {"id": "t04", "label": "0.4 秒"}], "recommended": "t02"}]})
+	await _settle()
+	var bad3 := _unreachable(d)
+	_check("several questions: one card, every option reachable", d.pending_card() == d.question_card and bad3.is_empty(), bad3)
+	_key(d, KEY_2)   # question 1: 双击方向键, then on to question 2
+	await _frames(2)
+	_key(d, KEY_2)   # question 2: 0.4 秒
+	await _frames(2)
+	_key(d, KEY_ENTER)
+	await _frames(2)
+	_check("several questions: number keys answer them in turn, Enter sends all",
+		batch_answers.size() == 1 and batch_answers[0] == [{"id": "key", "option_id": "dbl"}, {"id": "time", "option_id": "t04"}], batch_answers)
+
+	# ---- typing ---------------------------------------------------------------------------------
+	d.set_waiting(false)
+	d.question_card.set_state("ANSWERED")
+	d.plan_card.update_plan({"plan_id": "p2", "state": "COMPLETED"})
+	await _settle()
+	_check("nothing waits: the input is editable and the hint names the level", d.pending_card() == null and d._input.editable
+		and d._hint.text.contains("计划：") and d._hint.text.contains("Shift+Tab"), d._hint.text)
+	d._input.text = "第一行"
+	_key(d, KEY_ENTER, true)
+	await _frames(1)
+	_check("Shift+Enter does not send", not _events.any(func(e): return e[0] == "send_requested"))
+	_events.clear()
+	d._input.text = "为什么角色不动？"
+	_key(d, KEY_ENTER)
+	await _frames(2)
+	_check("Enter sends; the message shows as ❯ …", _events.has(["send_requested", "为什么角色不动？"])
+		and d.log_text().contains("❯ 为什么角色不动？") and d._input.text == "", _events)
+	var before: String = d.level()
+	_key(d, KEY_TAB, true)
+	_check("Shift+Tab switches the permission level", d.level() != before and d.mode() == "execute", [before, d.level()])
+	d.set_running(true)
+	await _settle()
+	_check("while running: one 停止 button instead of 发送", d._cancel_btn.visible and not d._send_btn.visible)
+	_events.clear()
+	_key(d, KEY_ESCAPE)
+	_check("Esc stops the task", _events.any(func(e): return e[0] == "cancel_requested"), _events)
+	d.set_running(false)
+
+	# ---- settings page ------------------------------------------------------------------------
+	d.show_egress_confirm("DeepSeek")
+	d._settings_btn.button_pressed = true
+	await _settle()
+	_check("⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
+		d._settings.visible and not d._log.visible and d.pending_card() == d._egress_box and d._back_banner.visible
+		and d._back_banner.text.contains("确认外发"), d._back_banner.text)
+	var bad2 := _unreachable(d)
+	_check("settings: every button can be reached", bad2.is_empty(), bad2)
+	var need2: Vector2 = d.get_combined_minimum_size()
+	_check("settings: the Dock still fits its panel (needs %d px wide)" % int(need2.x), need2.x <= SIZES[1].x + 0.5, _too_wide(d, SIZES[1].x))
+	await _shot(d, "settings_340")
+	d.press_egress(false)
+	d._settings_btn.button_pressed = false
+	await _frames(2)
+	_check("返回对话: the transcript is back", d._log.visible and not d._settings.visible)
+
+	_frame.queue_free()
+	var all_ok := true
+	for c in checks:
+		all_ok = all_ok and c["ok"]
+	return {"ok": all_ok, "display": DisplayServer.get_name(), "checks": checks,
+		"generated_at": Time.get_datetime_string_from_system(true)}

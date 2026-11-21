@@ -54,6 +54,13 @@ func _setup() -> void:
 	EditorInterface.open_scene_from_path(SCENE)
 	EditorInterface.set_main_screen_editor("2D")
 	await _frames(5)
+	# the editor may still open the project's main scene after this; make sure the test scene is the one shown
+	for i in 60:
+		var r := EditorInterface.get_edited_scene_root()
+		if r != null and r.scene_file_path == SCENE:
+			break
+		EditorInterface.open_scene_from_path(SCENE)
+		await _frames(5)
 
 
 ## M4 step 2 (R-08): the editor applies the path policy again before writing. The fixed attack set is the

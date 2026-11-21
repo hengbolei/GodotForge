@@ -1,0 +1,99 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "setup: connected; the Runtime has levels and batched questions",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the Dock runs execute mode; the header picker is the level",
+      "ok": true
+    },
+    {
+      "detail": "已切换到 Fake（测试用） · scripted（在本机运行）\n\n❯ 把速度改成 300\n  ⎿ 提议 script.edit ✓\n提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n已应用修改组\n● 手动档：已把速度改为 300（这组修改由你审查后应用）。\ntokens 输入 0 / 输出 0 · 模型调用 2 次\n",
+      "name": "manual: the task ended",
+      "ok": true
+    },
+    {
+      "detail": [
+        "step"
+      ],
+      "name": "manual: one change -> one review, no plan",
+      "ok": true
+    },
+    {
+      "detail": "extends Node2D\n\nvar speed := 300.0\n\n\nfunc _process(delta: float) -> void:\n\tposit",
+      "name": "manual: the change is in the editor",
+      "ok": true
+    },
+    {
+      "detail": "over.gd（+1 -1 行）（已应用）已应用修改组\n● 手动档：已把速度改为 300（这组修改由你审查后应用）。\ntokens 输入 0 / 输出 0 · 模型调用 2 次\n\n❯ 把速度调快一些\n有一个问题需要你回答（见下方）\n  ⎿ 提问 ask_developer ✓\n计划已提出，请在下方确认、要求调整或拒绝\n计划已确认，开始执行\n  ⎿ 计划 plan.propose ✓\n  ⎿ 提议 script.edit ✓\n按自主度设置自动应用 1 处修改（计划内）\n● 计划档：按你的回答把速度改为 400，计划内的修改已直接生效。\ntokens 输入 0 / 输出 0 · 模型调用 4 次\n",
+      "name": "plan: the task ended",
+      "ok": true
+    },
+    {
+      "detail": [
+        "question:batch",
+        "plan"
+      ],
+      "name": "plan: the questions in one card, then the plan; the change applied by itself",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "plan: the recommended answers went to the model and the change is in",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "plan: the step card did not wait (applied as planned)",
+      "ok": true
+    },
+    {
+      "detail": "刺键\n计划（自动档，已自动确认）：速度 500，并加一个 dash 输入\n  ⎿ 计划 plan.propose ✓\n  ⎿ 提议 script.edit ✓\n按自主度设置自动应用 1 处修改（计划内）\n· 修改组：改速度（待审查）  ⎿ 查看 input.configure ✓\n提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n已拒绝修改组\n● 自动档：速度已改为 500；dash 输入需要你确认，你没有同意，所以没有加。\n计划还有第 2 步没有执行，已提醒 AI 继续\n计划还有第 2 步没有执行，已提醒 AI 继续\ntokens 输入 0 / 输出 0 · 模型调用 6 次\n",
+      "name": "auto: the task ended",
+      "ok": true
+    },
+    {
+      "detail": [
+        "step:CP-IMPACT"
+      ],
+      "name": "auto: only the project.godot change asked; the plan confirmed itself",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "auto: the script change applied without asking",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "auto: the rejected project.godot change was not made",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "auto: the plan is shown as progress, never as a decision",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Shift+Tab: manual -> plan, kept in the editor settings",
+      "ok": true
+    },
+    {
+      "detail": "⚠ 自动：修改直接生效（高影响操作仍会问你）· Shift+Tab 切换",
+      "name": "Shift+Tab: plan -> auto; the hint warns",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Shift+Tab: auto -> manual",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "generated_at": "2026-11-21T03:55:22",
+  "ok": true
+}

@@ -53,6 +53,10 @@
         "runtime.revert_temp"
       ],
       "description": "M6: what the authorization is first asked for (default validate.run); the grant covers the session"
+    },
+    "project_option": {
+      "type": "boolean",
+      "description": "M8 (feature levels): the card may offer allow_project (the plan level)"
     }
   }
 }

@@ -93,11 +93,14 @@ class MockEditor:
     async def notify(self, method: str, params: dict) -> None:
         await self.ws.send(json.dumps({"jsonrpc": "2.0", "method": method, "params": params}))
 
-    async def start_task(self, text: str, mode: str = "ask", session_id: str | None = None, origin_kind: str = "ui") -> dict:
+    async def start_task(self, text: str, mode: str = "ask", session_id: str | None = None, origin_kind: str = "ui",
+                         level: str | None = None) -> dict:
         params = {"text": text, "mode": mode, "origin": {"kind": origin_kind, "widget": "dock", "action": "send"},
                   "context": self.context()}
         if session_id:
             params["session_id"] = session_id
+        if level:
+            params["level"] = level   # M8: execute permission level
         return await self.request("task.start", params)
 
     async def wait_event(self, pred, timeout: float = 10.0) -> dict:

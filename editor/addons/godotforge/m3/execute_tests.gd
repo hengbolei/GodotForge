@@ -50,6 +50,8 @@ func _front_dock() -> void:
 
 func run() -> Dictionary:
 	var dock = plugin.dock
+	var saved_level: String = dock.level()
+	dock.set_level("manual")   # M8: this suite reviews every step of the plan - the manual level does that
 	var qc = dock.question_card
 	var pc = dock.plan_card
 	var card = dock.card
@@ -143,6 +145,7 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return not dock.is_running() and not dock.is_waiting() and dock.is_send_enabled(), 10.0)
 	_check("task ended: the Dock is ready for the next question", ok)
 	_check("the model's summary is in the log", dock.log_text().contains("第 2 步被跳过"))
+	dock.set_level(saved_level)
 
 	var all_ok := true
 	for c in checks:

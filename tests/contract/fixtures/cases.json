@@ -6832,5 +6832,385 @@
     "action": "explain"
    }
   }
+ },
+ {
+  "name": "m8 task.start level plan",
+  "schema": "methods/task.start.params.json",
+  "valid": true,
+  "instance": {
+   "text": "加冲刺",
+   "mode": "execute",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "context": {
+    "epoch": 3,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "."
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "level": "plan"
+  }
+ },
+ {
+  "name": "m8 task.start unknown level",
+  "schema": "methods/task.start.params.json",
+  "valid": false,
+  "instance": {
+   "text": "加冲刺",
+   "mode": "execute",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "context": {
+    "epoch": 3,
+    "active_scene": "res://scenes/player.tscn",
+    "selection": [
+     "."
+    ],
+    "open_scenes": [
+     "res://scenes/player.tscn"
+    ]
+   },
+   "level": "yolo"
+  }
+ },
+ {
+  "name": "m8 ask_developer batch",
+  "schema": "tools/ask_developer.args.json",
+  "valid": true,
+  "instance": {
+   "questions": [
+    {
+     "id": "key",
+     "question": "问题 key",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "time",
+     "question": "问题 time",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 ask_developer batch of one",
+  "schema": "tools/ask_developer.args.json",
+  "valid": false,
+  "instance": {
+   "questions": [
+    {
+     "id": "key",
+     "question": "问题 key",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 ask_developer batch of six",
+  "schema": "tools/ask_developer.args.json",
+  "valid": false,
+  "instance": {
+   "questions": [
+    {
+     "id": "q0",
+     "question": "问题 q0",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "q1",
+     "question": "问题 q1",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "q2",
+     "question": "问题 q2",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "q3",
+     "question": "问题 q3",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "q4",
+     "question": "问题 q4",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "q5",
+     "question": "问题 q5",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 ask_developer batch item without options",
+  "schema": "tools/ask_developer.args.json",
+  "valid": false,
+  "instance": {
+   "questions": [
+    {
+     "id": "a",
+     "question": "问题 a",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "b",
+     "question": "x"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 ask.question batch",
+  "schema": "methods/ask.question.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "checkpoint": "CP-DECISION",
+   "question": "2 个问题",
+   "options": [],
+   "allow_free_text": true,
+   "questions": [
+    {
+     "id": "key",
+     "question": "问题 key",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    },
+    {
+     "id": "time",
+     "question": "问题 time",
+     "options": [
+      {
+       "id": "a",
+       "label": "Shift"
+      },
+      {
+       "id": "b",
+       "label": "双击方向键"
+      }
+     ],
+     "recommended": "a"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 ask.answer answers",
+  "schema": "methods/ask.answer.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "answers": [
+    {
+     "id": "key",
+     "option_id": "a"
+    },
+    {
+     "id": "time",
+     "option_id": null,
+     "text": "0.3 秒"
+    }
+   ]
+  }
+ },
+ {
+  "name": "m8 ask.answer nothing",
+  "schema": "methods/ask.answer.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "question_id": "q-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   }
+  }
+ },
+ {
+  "name": "m8 exec.grant allow_project",
+  "schema": "methods/exec.grant.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "decision": "allow_project"
+  }
+ },
+ {
+  "name": "m8 exec.grant allow_always",
+  "schema": "methods/exec.grant.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "s1",
+   "request_id": "exec-1a",
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "decision": "allow_always"
+  }
+ },
+ {
+  "name": "m8 policy.update revoke exec grant",
+  "schema": "methods/policy.update.params.json",
+  "valid": true,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "exec_grant": "revoke"
+  }
+ },
+ {
+  "name": "m8 policy.update grant exec by update",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "origin": {
+    "kind": "ui",
+    "widget": "dock",
+    "action": "x"
+   },
+   "exec_grant": "allow"
+  }
  }
 ]

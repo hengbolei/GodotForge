@@ -1,9 +1,19 @@
 @tool
 extends VBoxContainer
-## AgentDock (M1 G1-4, M2 G2-4, M3 G3-1 / G3-3): connection status, mode and model pickers, streamed
-## answers, cancel, the question / plan / change-group / execution / validation cards, and the autonomy settings.
+## AgentDock (M1 G1-4, M2 G2-4, M3 G3-1 / G3-3; laid out again in M8 after Codex / Claude Code):
+##
+##   header     ● status · ✓ validate · ＋ new conversation · ⚙ settings
+##   chat       one scrolling stream: ❯ your messages, ● the AI's answers, ⎿ what it looked at or proposed, and the
+##              cards. A card that needs you is a small card at the end of the chat - its options one under the other,
+##              numbered; a batch of questions one question at a time. Once decided it shrinks to one line and stays
+##              in the history (an applied change keeps its 撤销 there). The settings page takes the chat's place.
+##   errors     a captured error: ask why / fix it
+##   composer   the input (Enter sends, Shift+Enter new line, Esc stops) with, below it inside the same frame, the
+##              permission level (Shift+Tab), the model and the send / stop button; a hint line under it
+##
 ## The dock only renders and emits signals; plugin.gd talks to the Runtime.
 
+const UI := preload("res://addons/godotforge/ui.gd")
 const StepCard := preload("res://addons/godotforge/step_card.gd")
 const QuestionCard := preload("res://addons/godotforge/question_card.gd")
 const PlanCard := preload("res://addons/godotforge/plan_card.gd")
@@ -13,6 +23,14 @@ const ExecCard := preload("res://addons/godotforge/exec_card.gd")
 const ValidationCard := preload("res://addons/godotforge/validation_card.gd")
 const SetupCard := preload("res://addons/godotforge/setup_card.gd")
 const MODES := ["ask", "suggest", "execute"]
+const MODE_TEXT := ["问答", "建议", "执行"]
+## Execute mode's permission levels (M8). 问答 / 建议 are set aside for now: the Dock always runs execute mode and
+## its first picker is the level; mode() / set_mode() stay for tests and the read-only "explain" touchpoint.
+const LEVELS := ["manual", "plan", "auto"]
+const LEVEL_TEXT := ["手动", "计划", "自动"]
+const LEVEL_TIP := ["每一组修改都先给你审查；不需要先定计划",
+	"先集中问清楚、提出计划由你确认；之后计划内的修改直接生效（可撤销），计划外与高影响的修改仍会问你",
+	"不打扰你：计划自动确认，修改直接生效、自己验证与修复；只有 project.godot / 自动加载项与多场景写盘仍会问你"]
 
 signal send_requested(text: String)
 signal cancel_requested()
@@ -26,12 +44,24 @@ signal egress_declined()
 signal egress_mode_changed(mode: String)     # confirm / redact / deny (M4)
 signal egress_last_requested()
 signal explain_error_requested(index: int)
+signal level_changed(level: String)            # M8: the execute permission level picked in the header
+signal exec_grant_revoke_requested()           # M8: withdraw "本项目一直允许"
 
 var _status: Label
 var _providers: OptionButton
 var _new_btn: Button
-var _log: RichTextLabel
-var _input: LineEdit
+var _settings_btn: Button
+var _log: ScrollContainer                    # the chat stream (M8: messages and cards)
+var _settings: ScrollContainer               # the settings page; replaces the chat while open
+var _action: ScrollContainer                 # = _log: cards live in the chat
+var _action_box: VBoxContainer               # the chat's blocks: text runs and cards
+var _text: RichTextLabel                     # the text run messages go to; a card after it starts a new one
+var _validate_btn: Button
+var _back_banner: Button                     # settings open while a card waits: back to it
+var _card_keys: Dictionary = {}              # card -> what it showed last (a new one moves to the end of the chat)
+var _card_lines: Dictionary = {}             # card -> its one-line summary, left in the history when it moves on
+var _input: TextEdit
+var _hint: Label
 var _send_btn: Button
 var _cancel_btn: Button
 var _deny_check: CheckBox
@@ -39,11 +69,17 @@ var _redact_check: CheckBox
 var _last_btn: Button
 var _egress_box: PanelContainer
 var _egress_label: Label
+var _egress_allow: Button
+var _egress_decline: Button
 var _setting_policy := false
 var _errors_row: HBoxContainer
 var _errors: OptionButton
 var _explain_btn: Button
-var _mode: OptionButton
+var _mode: OptionButton      # the execute level picker (M8; the name stays for older code paths)
+var _mode_name := "execute"
+var _exec_grant_row: HBoxContainer
+var _exec_grant_label: Label
+var _level_supported := true
 var card   # step_card.gd: the latest change group
 var txn_card   # txn_card.gd: the latest batch transaction (M4)
 var _audit_btn: Button
@@ -59,73 +95,127 @@ var autonomy        # autonomy_panel.gd (M3)
 var _autonomy_btn: Button
 var setup_card      # setup_card.gd: the first-run wizard (M8)
 var _setup_btn: Button
-var _waiting := false   # execute mode: the running session waits for the developer (a card above)
+var _waiting := false   # execute mode: the running session waits for the developer (a card below)
 
 var _provider_ids: Array[String] = []
 var _connected := false
 var _running := false
 var _answer_open := false
 var _updating_providers := false
+var _setup_available := false
+var _last_pending: Control = null
 
 
 func _init() -> void:
 	name = "GodotForge"
-	custom_minimum_size = Vector2(240, 220)
+	custom_minimum_size = Vector2(220, 260)
+	add_theme_constant_override("separation", 6)
 
-	_status = Label.new()
-	_status.text = "Runtime: 未连接"
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(_status)
-
+	# ---- header ------------------------------------------------------------------------------
 	var top := HBoxContainer.new()
-	_mode = OptionButton.new()
-	_mode.add_item("问答")
-	_mode.set_item_tooltip(0, "只读：解释、定位问题，不修改任何东西")
-	_mode.add_item("建议")
-	_mode.set_item_tooltip(1, "提出修改：先给你看 diff，由你决定是否应用")
-	_mode.add_item("执行")
-	_mode.set_item_tooltip(2, "实现一个功能：先问清楚、提出计划由你确认，再一步一步修改，每一步都先给你看")
-	_mode.tooltip_text = "模式"
-	_mode.item_selected.connect(func(_i): _update_explain_label())
-	top.add_child(_mode)
-	_providers = OptionButton.new()
-	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_providers.clip_text = true
-	_providers.tooltip_text = "选择模型"
-	_providers.item_selected.connect(_on_provider_item_selected)
-	top.add_child(_providers)
+	_status = Label.new()
+	_status.text = "○ Runtime: 未连接"
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.clip_text = true
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status.custom_minimum_size = Vector2(40, 0)
+	_status.add_theme_color_override("font_color", UI.DIM)
+	_status.add_theme_font_size_override("font_size", 12)
+	top.add_child(_status)
+	_validate_btn = Button.new()
+	_validate_btn.text = "✓ 验证"
+	_validate_btn.flat = true
+	_validate_btn.tooltip_text = "在工程的副本中验证（L1~L4）；结果出现在对话里"
+	_validate_btn.pressed.connect(func(): validation_card.press_run())
+	top.add_child(_validate_btn)
 	_new_btn = Button.new()
-	_new_btn.text = "新对话"
-	_new_btn.tooltip_text = "开始新的对话（之前的对话不再作为上下文）"
+	_new_btn.text = "＋"
+	_new_btn.flat = true
+	_new_btn.tooltip_text = "新对话（之前的对话不再作为上下文）"
 	_new_btn.pressed.connect(_on_new_conversation)
 	top.add_child(_new_btn)
-	_audit_btn = Button.new()
-	_audit_btn.text = "📄"
-	_audit_btn.tooltip_text = "本会话的审计报告：需求、计划、问答、修改、验证、模型与费用"
-	_audit_btn.pressed.connect(func(): audit_requested.emit())
-	top.add_child(_audit_btn)
-	_autonomy_btn = Button.new()
-	_autonomy_btn.text = "⚙"
-	_autonomy_btn.toggle_mode = true
-	_autonomy_btn.tooltip_text = "自主度设置：每类操作自动 / 询问 / 禁止"
-	_autonomy_btn.toggled.connect(func(on: bool): autonomy.visible = on)
-	top.add_child(_autonomy_btn)
-	_setup_btn = Button.new()
-	_setup_btn.text = "🔑"
-	_setup_btn.tooltip_text = "设置：模型服务与 API Key、本地模型地址、外发方式"
-	_setup_btn.pressed.connect(func(): show_setup(not setup_card.visible))
-	top.add_child(_setup_btn)
+	_settings_btn = Button.new()
+	_settings_btn.text = "⚙"
+	_settings_btn.flat = true
+	_settings_btn.toggle_mode = true
+	_settings_btn.tooltip_text = "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、审计报告、自主度"
+	_settings_btn.toggled.connect(func(on: bool): _show_settings(on))
+	top.add_child(_settings_btn)
 	add_child(top)
 
+	# the level and model pickers live in the composer (below); made here, placed there
+	_mode = OptionButton.new()
+	_mode.flat = true
+	_mode.fit_to_longest_item = false   # its longest item must not widen the Dock
+	_mode.custom_minimum_size = Vector2(64, 0)
+	for i in LEVELS.size():
+		_mode.add_item(LEVEL_TEXT[i])
+		_mode.set_item_tooltip(i, LEVEL_TIP[i])
+	_mode.select(1)
+	_mode.tooltip_text = "权限档位（在输入框中按 Shift+Tab 切换）"
+	_mode.item_selected.connect(func(i: int):
+		_refresh_controls()
+		level_changed.emit(LEVELS[i]))
+	_providers = OptionButton.new()
+	_providers.flat = true
+	_providers.fit_to_longest_item = false   # its longest item must not widen the Dock
+	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_providers.clip_text = true
+	_providers.custom_minimum_size = Vector2(50, 0)
+	_providers.tooltip_text = "选择模型"
+	_providers.item_selected.connect(_on_provider_item_selected)
+
+	# ---- chat --------------------------------------------------------------------------------
+	_log = ScrollContainer.new()
+	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log.custom_minimum_size = Vector2(80, 80)
+	_log.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_action_box = VBoxContainer.new()
+	_action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_action_box.add_theme_constant_override("separation", 8)
+	_log.add_child(_action_box)
+	_action = _log
+	add_child(_log)
+	# the stream follows its end while you are reading at the end (not when you scrolled up to read)
+	_action_box.resized.connect(func(): _follow.call_deferred())
+
+	# ---- settings page -----------------------------------------------------------------------
+	_settings = ScrollContainer.new()
+	_settings.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_settings.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_settings.visible = false
+	var page := VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 8)
+	_settings.add_child(page)
+	var phead := HBoxContainer.new()
+	var ptitle := Label.new()
+	ptitle.text = "设置"
+	ptitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ptitle.add_theme_color_override("font_color", UI.ACCENT)
+	phead.add_child(ptitle)
+	var back := Button.new()
+	back.text = "返回对话"
+	back.pressed.connect(func(): _settings_btn.button_pressed = false)
+	phead.add_child(back)
+	page.add_child(phead)
+
+	page.add_child(_section("模型服务"))
+	_setup_btn = Button.new()
+	_setup_btn.text = "🔑 模型服务与 API Key…"
+	_setup_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_setup_btn.tooltip_text = "选择模型服务、保存 API Key、本地模型地址、外发方式"
+	_setup_btn.pressed.connect(func(): show_setup(true))
+	page.add_child(_setup_btn)
 	setup_card = SetupCard.new()
 	setup_card.visible = false
 	setup_card.autonomy_requested.connect(func(): toggle_autonomy(true))
-	add_child(setup_card)
+	setup_card.closed.connect(func():
+		if not _waiting and not _running:
+			_settings_btn.button_pressed = false)
+	page.add_child(setup_card)
 
-	autonomy = AutonomyPanel.new()
-	autonomy.visible = false
-	add_child(autonomy)
-
+	page.add_child(_section("本项目内容外发"))
 	_deny_check = CheckBox.new()
 	_deny_check.text = "禁止向云端模型发送本项目内容"
 	_deny_check.tooltip_text = "开启后只能使用本地模型；对本项目生效"
@@ -133,54 +223,100 @@ func _init() -> void:
 		_redact_check.disabled = on or not _connected or _running
 		if not _setting_policy:
 			egress_mode_changed.emit(_egress_mode()))
-	add_child(_deny_check)
-	var erow2 := HBoxContainer.new()
+	page.add_child(_deny_check)
 	_redact_check = CheckBox.new()
 	_redact_check.text = "发送前脱敏"
 	_redact_check.tooltip_text = "发往云端模型之前替换密钥形样的字符串、邮箱、本机路径与 godotforge.toml 中自定义的规则（只影响发送的内容，不影响工程）"
-	_redact_check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_redact_check.toggled.connect(func(_on: bool):
 		if not _setting_policy:
 			egress_mode_changed.emit(_egress_mode()))
-	erow2.add_child(_redact_check)
+	page.add_child(_redact_check)
 	_last_btn = Button.new()
-	_last_btn.text = "最近发送的内容"
+	_last_btn.text = "查看最近发送的内容"
+	_last_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_last_btn.tooltip_text = "在底部面板查看最近一次实际发往云端模型的内容（脱敏之后）"
 	_last_btn.pressed.connect(func(): egress_last_requested.emit())
-	erow2.add_child(_last_btn)
-	add_child(erow2)
+	page.add_child(_last_btn)
 
-	_egress_box = PanelContainer.new()
-	var ebox := VBoxContainer.new()
-	_egress_label = Label.new()
-	_egress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_egress_label.custom_minimum_size = Vector2(200, 0)
-	ebox.add_child(_egress_label)
-	var erow := HBoxContainer.new()
-	var allow := Button.new()
-	allow.text = "允许并发送"
-	allow.pressed.connect(func():
-		_egress_box.visible = false
-		_refresh_controls()
-		egress_allowed.emit())
-	erow.add_child(allow)
-	var decline := Button.new()
-	decline.text = "不发送"
-	decline.pressed.connect(func():
-		_egress_box.visible = false
-		_refresh_controls()
-		egress_declined.emit())
-	erow.add_child(decline)
-	ebox.add_child(erow)
-	_egress_box.add_child(ebox)
-	_egress_box.visible = false
-	add_child(_egress_box)
+	page.add_child(_section("运行项目代码（验证、运行游戏）"))
+	_exec_grant_row = HBoxContainer.new()
+	_exec_grant_label = UI.label("每个会话第一次运行时询问（计划档可以选“本项目一直允许”；自动档不询问）", UI.DIM)
+	_exec_grant_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_exec_grant_row.add_child(_exec_grant_label)
+	var revoke := Button.new()
+	revoke.name = "RevokeExec"
+	revoke.text = "撤销"
+	revoke.tooltip_text = "撤销“本项目一直允许”：之后运行项目代码时重新询问"
+	revoke.visible = false
+	revoke.pressed.connect(func(): exec_grant_revoke_requested.emit())
+	_exec_grant_row.add_child(revoke)
+	page.add_child(_exec_grant_row)
 
-	# S-01: pick a captured error and ask why
+	page.add_child(_section("运行中的游戏"))
+	_probe_label = UI.label("", UI.DIM)
+	page.add_child(_probe_label)
+	_probe_btn = Button.new()
+	_probe_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_probe_btn.pressed.connect(func():
+		if _probe_installed:
+			probe_remove_requested.emit()
+		else:
+			probe_confirm.popup_centered())
+	page.add_child(_probe_btn)
+
+	page.add_child(_section("审计"))
+	_audit_btn = Button.new()
+	_audit_btn.text = "📄 本会话的审计报告"
+	_audit_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_audit_btn.tooltip_text = "需求、计划、问答、修改、验证、模型与费用；显示在底部面板"
+	_audit_btn.pressed.connect(func(): audit_requested.emit())
+	page.add_child(_audit_btn)
+
+	page.add_child(_section("自主度与预算"))
+	_autonomy_btn = Button.new()
+	_autonomy_btn.text = "每类操作：自动 / 询问 / 禁止"
+	_autonomy_btn.toggle_mode = true
+	_autonomy_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_autonomy_btn.toggled.connect(func(on: bool):
+		autonomy.visible = on
+		if on:
+			_settings_btn.button_pressed = true)
+	page.add_child(_autonomy_btn)
+	autonomy = AutonomyPanel.new()
+	autonomy.visible = false
+	page.add_child(autonomy)
+	add_child(_settings)
+	for c in page.find_children("*", "BaseButton", true, false):
+		if c is Button and not (c.get_parent() is GridContainer) and c != back:
+			_clip(c)   # long texts must not make the page (and the Dock) wider than its panel
+
+	# ---- cards: in the chat ------------------------------------------------------------------
+	validation_card = ValidationCard.new()
+	question_card = QuestionCard.new()
+	plan_card = PlanCard.new()
+	txn_card = TxnCard.new()
+	card = StepCard.new()
+	exec_card = ExecCard.new()
+	_build_egress_box()
+	for c in [validation_card, plan_card, question_card, txn_card, card, exec_card, _egress_box]:
+		_action_box.add_child(c)
+	validation_card.visible = false   # shown when a validation starts (✓ 验证 in the header, or the AI's own)
+	_back_banner = Button.new()
+	_back_banner.flat = true
+	_back_banner.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_back_banner.add_theme_color_override("font_color", UI.ACCENT)
+	_back_banner.visible = false
+	_clip(_back_banner)
+	_back_banner.pressed.connect(func(): _settings_btn.button_pressed = false)
+	add_child(_back_banner)
+
+	# ---- errors (S-01) -----------------------------------------------------------------------
 	_errors_row = HBoxContainer.new()
 	_errors = OptionButton.new()
+	_errors.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_errors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_errors.clip_text = true
+	_errors.custom_minimum_size = Vector2(60, 0)
 	_errors.tooltip_text = "最近捕获的报错与警告"
 	_errors_row.add_child(_errors)
 	_explain_btn = Button.new()
@@ -193,32 +329,52 @@ func _init() -> void:
 	_errors_row.visible = false
 	add_child(_errors_row)
 
-	question_card = QuestionCard.new()
-	add_child(question_card)
-	plan_card = PlanCard.new()
-	add_child(plan_card)
-	card = StepCard.new()
-	add_child(card)
-	txn_card = TxnCard.new()
-	add_child(txn_card)
-	exec_card = ExecCard.new()
-	add_child(exec_card)
-	validation_card = ValidationCard.new()
-	add_child(validation_card)
-	var prow := HBoxContainer.new()
-	_probe_label = Label.new()
-	_probe_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_probe_label.clip_text = true
-	_probe_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
-	prow.add_child(_probe_label)
-	_probe_btn = Button.new()
-	_probe_btn.pressed.connect(func():
-		if _probe_installed:
-			probe_remove_requested.emit()
-		else:
-			probe_confirm.popup_centered())
-	prow.add_child(_probe_btn)
-	add_child(prow)
+	# ---- composer (Codex / Claude Code): the input, and under it in the same frame level · model · send ----
+	var composer := PanelContainer.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0.11, 0.12, 0.14)
+	frame.border_color = Color(0.32, 0.34, 0.38)
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(8)
+	frame.content_margin_left = 8
+	frame.content_margin_right = 6
+	frame.content_margin_top = 4
+	frame.content_margin_bottom = 4
+	composer.add_theme_stylebox_override("panel", frame)
+	var cbox := VBoxContainer.new()
+	cbox.add_theme_constant_override("separation", 2)
+	composer.add_child(cbox)
+	_input = TextEdit.new()
+	_input.custom_minimum_size = Vector2(80, 52)
+	_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	for s in ["normal", "focus", "read_only"]:
+		_input.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	_input.gui_input.connect(_on_input_key)
+	cbox.add_child(_input)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 2)
+	bar.add_child(_mode)
+	bar.add_child(_providers)
+	_send_btn = UI.primary(Button.new())
+	_send_btn.text = "发送"
+	_send_btn.tooltip_text = "发送（Enter）"
+	_send_btn.pressed.connect(func(): _on_submit(_input.text))
+	bar.add_child(_send_btn)
+	_cancel_btn = Button.new()
+	_cancel_btn.text = "■ 停止"
+	_cancel_btn.tooltip_text = "停止当前任务（Esc）；已显示的内容保留"
+	_cancel_btn.pressed.connect(func(): cancel_requested.emit())
+	bar.add_child(_cancel_btn)
+	cbox.add_child(bar)
+	add_child(composer)
+	_hint = Label.new()
+	_hint.clip_text = true
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hint.custom_minimum_size = Vector2(40, 0)
+	_hint.add_theme_color_override("font_color", UI.DIM)
+	_hint.add_theme_font_size_override("font_size", 11)
+	add_child(_hint)
+
 	probe_confirm = ConfirmationDialog.new()
 	probe_confirm.title = "安装运行时探针"
 	probe_confirm.dialog_text = ("在 project.godot 中注册一个自动加载项 GodotForgeProbe，让 AI 能观察从编辑器运行的游戏"
@@ -231,39 +387,64 @@ func _init() -> void:
 	add_child(probe_confirm)
 	set_probe_installed(false)
 
-	_log = RichTextLabel.new()
-	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_log.scroll_following = true
-	_log.selection_enabled = true
-	_log.bbcode_enabled = true
-	add_child(_log)
-
-	var row := HBoxContainer.new()
-	_input = LineEdit.new()
-	_input.placeholder_text = "问点什么，例如：为什么角色不动？"
-	_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_input.text_submitted.connect(_on_submit)
-	row.add_child(_input)
-	_send_btn = Button.new()
-	_send_btn.text = "发送"
-	_send_btn.pressed.connect(func(): _on_submit(_input.text))
-	row.add_child(_send_btn)
-	_cancel_btn = Button.new()
-	_cancel_btn.text = "取消"
-	_cancel_btn.tooltip_text = "停止当前回答（已显示的内容保留）"
-	_cancel_btn.pressed.connect(func(): cancel_requested.emit())
-	row.add_child(_cancel_btn)
-	add_child(row)
+	# Cards change state from plugin.gd without telling the dock: look at them a few times a second.
+	var tick := Timer.new()
+	tick.wait_time = 0.25
+	tick.autostart = true
+	tick.timeout.connect(_refresh_controls)
+	add_child(tick)
 	_refresh_controls()
+
+
+static func _clip(b: Button) -> void:
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, 40.0)
+	if b.tooltip_text == "":
+		b.tooltip_text = b.text
+
+
+func _section(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", UI.DIM)
+	l.add_theme_font_size_override("font_size", 12)
+	return l
+
+
+func _build_egress_box() -> void:
+	_egress_box = PanelContainer.new()
+	UI.card_style(_egress_box, true)
+	var ebox := VBoxContainer.new()
+	ebox.add_child(UI.needs_you("确认外发"))
+	_egress_label = UI.label("")
+	ebox.add_child(_egress_label)
+	_egress_allow = Button.new()
+	_egress_allow.text = "允许并发送"
+	_egress_allow.pressed.connect(func():
+		_egress_box.visible = false
+		_refresh_controls()
+		egress_allowed.emit())
+	_egress_decline = Button.new()
+	_egress_decline.text = "不发送"
+	_egress_decline.pressed.connect(func():
+		_egress_box.visible = false
+		_refresh_controls()
+		egress_declined.emit())
+	ebox.add_child(UI.options([_egress_allow, _egress_decline]))
+	_egress_box.add_child(ebox)
+	_egress_box.visible = false
 
 
 # ---- state from the plugin ----------------------------------------------------------
 func set_status(text: String) -> void:
-	_status.text = text
+	_status.text = ("● " if _connected else "○ ") + text
 
 
 func set_connected(connected: bool) -> void:
 	_connected = connected
+	if not _status.text.substr(2).is_empty():
+		_status.text = ("● " if connected else "○ ") + _status.text.substr(2)
 	_refresh_controls()
 
 
@@ -291,9 +472,10 @@ func is_waiting() -> bool:
 
 func show_setup(on: bool) -> void:
 	setup_card.visible = on and _setup_available
-
-
-var _setup_available := false
+	if setup_card.visible:
+		_settings_btn.button_pressed = true
+	elif on == false and _settings.visible and not autonomy.visible:
+		_settings_btn.button_pressed = false
 
 
 ## The wizard needs a Runtime that has it (feature "setup"); older ones are set up by environment variables.
@@ -308,16 +490,59 @@ func toggle_autonomy(on: bool) -> void:
 	_autonomy_btn.button_pressed = on
 
 
-## "ask", "suggest" or "execute".
+func _show_settings(on: bool) -> void:
+	_settings.visible = on
+	_log.visible = not on
+	if not on:
+		setup_card.visible = false
+		if _autonomy_btn.button_pressed:
+			_autonomy_btn.set_pressed_no_signal(false)
+			autonomy.visible = false
+	_refresh_controls()
+
+
+## "ask", "suggest" or "execute" - execute unless a test sets another (M8: the Dock offers execute only).
 func mode() -> String:
-	return MODES[clampi(_mode.selected, 0, MODES.size() - 1)]
+	return _mode_name
 
 
 func set_mode(m: String) -> void:
-	var i := MODES.find(m)
-	if i >= 0:
-		_mode.select(i)
+	if MODES.has(m):
+		_mode_name = m
 		_update_explain_label()
+		_refresh_controls()
+
+
+## Execute permission level: "manual", "plan" or "auto" (M8).
+func level() -> String:
+	return LEVELS[clampi(_mode.selected, 0, LEVELS.size() - 1)]
+
+
+## From the editor settings, or Shift+Tab. Does not emit level_changed when nothing changes.
+func set_level(l: String) -> void:
+	var i := LEVELS.find(l)
+	if i >= 0 and i != _mode.selected:
+		_mode.select(i)
+		_refresh_controls()
+		level_changed.emit(l)
+
+
+## A Runtime older than the levels (protocol feature "levels") runs execute mode as before M8.
+func set_level_supported(on: bool) -> void:
+	_level_supported = on
+	_mode.tooltip_text = "权限档位（在输入框中按 Shift+Tab 切换）" if on else "这个版本的 Runtime 不支持权限档位：按计划 + 逐步审查运行"
+	_refresh_controls()
+
+
+## The project allowed running project code without asking (policy exec_project_granted).
+func set_exec_project_granted(on: bool) -> void:
+	_exec_grant_label.text = "本项目已允许运行项目代码，不再询问" if on \
+		else "每个会话第一次运行时询问（计划档可以选“本项目一直允许”；自动档不询问）"
+	_exec_grant_row.get_node("RevokeExec").visible = on
+
+
+func exec_project_granted() -> bool:
+	return _exec_grant_row.get_node("RevokeExec").visible
 
 
 ## The error button follows the mode: ask -> "问为什么", suggest / execute -> "修复这条报错".
@@ -347,7 +572,7 @@ func set_providers(providers: Array, selected) -> void:
 		var tip := ""
 		if not p.get("available", false):
 			_providers.set_item_disabled(idx, true)
-			tip = "不可用：%s" % str(p.get("unavailable_reason", ""))
+			tip = "不可用：%s（⚙ → 模型服务与 API Key）" % str(p.get("unavailable_reason", ""))
 		elif p.get("egress", false):
 			tip = "使用时，问题与相关的工程内容会发送到该服务"
 		else:
@@ -376,11 +601,10 @@ func provider_count() -> int:
 
 ## CP-EGRESS: first time this project's content would go to a cloud provider.
 func show_egress_confirm(provider_label: String) -> void:
-	_egress_label.text = ("首次向 %s 发送本项目内容，请确认。\n" % provider_label) \
-		+ "会发送：你的问题；编辑器上下文（当前场景、选中节点、当前脚本路径与光标、最近报错）；" \
-		+ "回答过程中模型读取的脚本、场景结构和工程文件列表。\n" \
-		+ "不会发送：API Key；.env、私钥、证书等文件不会被索引或读取。\n" \
-		+ "确认后，本项目使用该模型时不再询问；可随时勾选上方“禁止…”关闭外发。"
+	_egress_label.text = "首次向 %s 发送本项目内容。确认后本项目使用该模型时不再询问；可随时在 ⚙ 中禁止外发。" % provider_label
+	_egress_label.tooltip_text = ("会发送：你的问题；编辑器上下文（当前场景、选中节点、当前脚本路径与光标、最近报错）；"
+		+ "回答过程中模型读取的脚本、场景结构和工程文件列表。\n不会发送：API Key；.env、私钥、证书等文件不会被索引或读取。")
+	_egress_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	_egress_box.visible = true
 	_refresh_controls()
 
@@ -390,9 +614,7 @@ func is_egress_confirm_visible() -> bool:
 
 
 func press_egress(allow: bool) -> void:
-	for b in _egress_box.get_child(0).get_child(1).get_children():
-		if (b as Button).text == ("允许并发送" if allow else "不发送"):
-			(b as Button).pressed.emit()
+	(_egress_allow if allow else _egress_decline).pressed.emit()
 
 
 func set_egress_policy(mode: String) -> void:
@@ -431,7 +653,7 @@ func set_errors(errors: Array) -> void:
 	for e in errors:
 		var file := str(e.get("file", ""))
 		var where := "%s:%d" % [file.get_file(), int(e.get("line", 0))] if not file.is_empty() else ""
-		var kind := "警告" if str(e.get("kind", "")) == "warning" else "报错"
+		var kind := "⚠ 警告" if str(e.get("kind", "")) == "warning" else "✖ 报错"
 		var label := "%s %s %s" % [kind, where, str(e.get("message", ""))]
 		_errors.add_item(label.left(120))
 		_errors.set_item_tooltip(_errors.item_count - 1, str(e.get("message", "")))
@@ -459,42 +681,99 @@ func is_send_enabled() -> bool:
 
 
 func status_text() -> String:
-	return _status.text
+	return _status.text.substr(2)
 
 
-# ---- log --------------------------------------------------------------------------
+# ---- chat ---------------------------------------------------------------------------------
+## The text run messages go to: the last block of the chat if it is text, else a new one.
+func _run() -> RichTextLabel:
+	if _text != null and is_instance_valid(_text) and _text.get_parent() == _action_box \
+			and _action_box.get_child(_action_box.get_child_count() - 1) == _text:
+		return _text
+	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
+	_text.fit_content = true
+	_text.scroll_active = false
+	_text.selection_enabled = true
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_text.custom_minimum_size = Vector2(80, 0)
+	_text.add_theme_constant_override("line_separation", 3)
+	_action_box.add_child(_text)
+	return _text
+
+
 func append(bbcode: String) -> void:
 	end_answer()
-	_log.append_text(bbcode + "\n")
+	_run().append_text(bbcode + "\n")
 
 
 func note(text: String, color := "gray") -> void:
-	append("[color=%s]%s[/color]" % [color, escape(text)])
+	append("[color=%s]%s[/color]" % [_note_color(color), escape(text)])
+
+
+static func _note_color(color: String) -> String:
+	return {"gray": "#9ea3ab", "orange": "#f0a050"}.get(color, color)
+
+
+## What the AI looked at or proposed, under its answer: "  ⎿ 查看 script.read ✓".
+func tool_line(verb: String, message: String) -> void:
+	var ok := message.ends_with(" ok")
+	var shown := (message.left(message.length() - 3) + " ✓") if ok else message
+	append("[color=#8a8f98]  ⎿ %s%s[/color]" % [escape(verb), escape(shown)] if ok
+		else "[color=#8a8f98]  ⎿ %s[/color][color=#f0a050]%s[/color]" % [escape(verb), escape(shown)])
+
+
+## The developer's message: "❯ text" (where: a touchpoint, e.g. "场景树").
+func user_line(text: String, where := "") -> void:
+	append("\n[color=#d97757]❯[/color] [b]%s%s[/b]" % [("〔%s〕" % escape(where)) if where != "" else "", escape(text)])
 
 
 ## Streamed model text: plain text, never interpreted as BBCode.
 func append_delta(text: String) -> void:
 	if not _answer_open:
 		_answer_open = true
-		_log.append_text("[b]GodotForge：[/b]")
-	_log.append_text(escape(text))
+		_run().append_text("[color=#d97757]●[/color] ")
+	_run().append_text(escape(text))
 
 
 func end_answer() -> void:
 	if _answer_open:
 		_answer_open = false
-		_log.append_text("\n")
+		_run().append_text("\n")
 
 
+## Everything said in the chat, as text (cards are not part of it; their outcome is noted in the text).
 func log_text() -> String:
-	return _log.get_parsed_text()
+	var parts: PackedStringArray = []
+	for c in _action_box.get_children():
+		if c is RichTextLabel:
+			parts.append((c as RichTextLabel).get_parsed_text())
+	return "".join(parts)
 
 
 static func escape(text: String) -> String:
 	return text.replace("[", "[lb]")
 
 
-# ---- input ------------------------------------------------------------------------
+## Follow the end of the chat - unless the developer scrolled up to read.
+var _at_end := true
+
+
+func _follow() -> void:
+	if _log == null or not is_inside_tree():
+		return
+	var bar := _log.get_v_scroll_bar()
+	var follow := _at_end or pending_card() != null
+	if follow:
+		# after the new content has its size (a card lays itself out over a frame or two)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_log.scroll_vertical = int(bar.max_value)
+	_at_end = _log.scroll_vertical + _log.size.y >= bar.max_value - 24
+
+
+# ---- settings ---------------------------------------------------------------------------
 func set_probe_installed(on: bool) -> void:
 	_probe_installed = on
 	_probe_label.text = "运行时探针：" + ("已安装" if on else "未安装（AI 看不到运行中的游戏）")
@@ -516,22 +795,229 @@ func press_audit() -> void:
 	_audit_btn.pressed.emit()
 
 
+# ---- input ------------------------------------------------------------------------------
 func submit(text: String) -> void:
 	_on_submit(text)
 
 
 func _on_submit(text: String) -> void:
 	text = text.strip_edges()
-	if text.is_empty() or not _connected or _running or _egress_box.visible:
+	if text.is_empty() or not _connected or _running or _waiting or _egress_box.visible:
 		return
 	_input.clear()
-	append("[b]你：[/b]" + escape(text))
+	if _settings.visible:
+		_settings_btn.button_pressed = false
+	user_line(text)
 	send_requested.emit(text)
 
 
 func press_cancel() -> void:
 	if not _cancel_btn.disabled:
 		_cancel_btn.pressed.emit()
+
+
+## Keys in the input box, as in Claude Code: Enter sends, Shift+Enter is a new line, Esc stops the task,
+## Shift+Tab switches the mode. While a card waits: its number keys and Enter.
+func _on_input_key(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	var pending := pending_card()
+	if pending != null and _handle_card_key(pending, k):
+		_input.accept_event()
+		return
+	match k.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if not k.shift_pressed:
+				_on_submit(_input.text)
+				_input.accept_event()
+		KEY_ESCAPE:
+			if not _cancel_btn.disabled:
+				press_cancel()
+				_input.accept_event()
+		KEY_TAB:
+			if k.shift_pressed:
+				if not _mode.disabled:
+					set_level(LEVELS[(LEVELS.find(level()) + 1) % LEVELS.size()])
+				_input.accept_event()
+
+
+## Number keys and Enter for the waiting card, also when a button inside the Dock has the focus.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus == null or not is_ancestor_of(focus) or focus is LineEdit or focus is TextEdit:
+		return
+	var pending := pending_card()
+	if pending != null and _handle_card_key(pending, k):
+		get_viewport().set_input_as_handled()
+
+
+func _handle_card_key(pending: Control, k: InputEventKey) -> bool:
+	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
+		return false
+	var n := -1
+	if k.keycode >= KEY_1 and k.keycode <= KEY_9:
+		n = k.keycode - KEY_0
+	elif k.keycode >= KEY_KP_1 and k.keycode <= KEY_KP_9:
+		n = k.keycode - KEY_KP_0
+	elif k.keycode in [KEY_ENTER, KEY_KP_ENTER] and not k.shift_pressed and _input.text.strip_edges().is_empty():
+		n = 0
+	if n < 0:
+		return false
+	var b := UI.button_for_key(pending, n)
+	if b == null:
+		return false
+	b.pressed.emit()
+	return true
+
+
+## The card that waits for the developer now (the egress confirmation first), or null.
+func pending_card() -> Control:
+	if _egress_box.visible:
+		return _egress_box
+	for c in [exec_card, question_card, plan_card, txn_card, card]:
+		if UI.is_pending(c):
+			return c
+	return null
+
+
+const PENDING_NAME := {"question": "回答问题", "plan": "确认计划", "step": "审查修改组", "txn": "批准批量修改",
+	"exec": "允许或拒绝运行", "egress": "确认外发"}
+
+
+func _pending_kind(c: Control) -> String:
+	if c == _egress_box:
+		return "egress"
+	if c == question_card:
+		return "question"
+	if c == plan_card:
+		return "plan"
+	if c == txn_card:
+		return "txn"
+	if c == exec_card:
+		return "exec"
+	return "step"
+
+
+## A card shows something new (a new question, plan, change group, request, validation): it moves to the end of the
+## chat - the place where things happen now. What it showed before stays in the history as one line.
+func _place_cards() -> void:
+	for c in [validation_card, plan_card, question_card, txn_card, card, exec_card, _egress_box]:
+		if not (c as Control).visible:
+			continue
+		var key := _card_key(c)
+		if _card_keys.get(c, "") == key:
+			if c.has_method("summary"):
+				_card_lines[c] = c.summary()   # what stays in the history when the card moves on
+			continue
+		var line: String = _card_lines.get(c, "") if _card_keys.has(c) else ""
+		_card_keys[c] = key
+		_card_lines.erase(c)
+		if line != "":
+			var keep := RichTextLabel.new()
+			keep.bbcode_enabled = true
+			keep.fit_content = true
+			keep.scroll_active = false
+			keep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			keep.custom_minimum_size = Vector2(80, 0)
+			keep.append_text("[color=#8a8f98]%s[/color]" % escape(line))
+			_action_box.add_child(keep)
+			_action_box.move_child(keep, (c as Control).get_index())
+		_action_box.move_child(c, -1)
+		_text = null
+		_at_end = true
+		_follow.call_deferred()
+
+
+func _card_key(c: Control) -> String:
+	if c == _egress_box:
+		return "egress:" + _egress_label.text
+	if c == validation_card:
+		return "validation:" + str(validation_card.report_id)
+	if c == question_card:
+		return "q:" + question_card.question_id()
+	if c == plan_card:
+		return "p:" + plan_card.plan_id()
+	if c == exec_card:
+		return "x:" + exec_card.request_id()
+	if c == txn_card:
+		return "t:" + txn_card.txn_id()
+	return "s:" + str(card.step.get("step_id", ""))
+
+
+## Kept for older code paths: the cards are part of the chat now.
+func _layout_actions() -> void:
+	_place_cards()
+
+
+func _scroll_to_pending() -> void:
+	_follow()
+
+
+func _refresh_controls() -> void:
+	if _send_btn == null:
+		return
+	var egress_waiting := _egress_box.visible
+	var pending := pending_card()
+	_send_btn.disabled = not _connected or _running or _waiting or egress_waiting
+	_deny_check.disabled = not _connected or _running
+	_redact_check.disabled = not _connected or _running or _deny_check.button_pressed
+	_last_btn.disabled = not _connected
+	_input.editable = _connected and not (_running or _waiting or egress_waiting)
+	_cancel_btn.disabled = not (_connected and (_running or _waiting))
+	_cancel_btn.visible = not _cancel_btn.disabled
+	_send_btn.visible = _cancel_btn.disabled
+	# the confirmation card is about the selected provider: no switching while it is shown
+	_providers.disabled = not _connected or _running or egress_waiting or _provider_ids.is_empty()
+	_new_btn.disabled = _running or _waiting
+	_mode.disabled = _running or _waiting or not _level_supported
+	_explain_btn.disabled = not _connected or _running or egress_waiting or _errors.item_count == 0
+	_setup_btn.disabled = not _connected or not _setup_available or _running or _waiting
+	_validate_btn.disabled = not _connected or validation_card.state() in ["starting", "running"]
+	if validation_card.state() != "idle" and not validation_card.visible:
+		validation_card.visible = true
+	_place_cards()
+	if pending != _last_pending and pending != null:
+		_follow.call_deferred()
+	_last_pending = pending
+	_back_banner.visible = _settings.visible and pending != null
+	if _back_banner.visible:
+		_back_banner.text = "▲ 有事等你决定：%s · 返回对话" % PENDING_NAME[_pending_kind(pending)]
+	_input.placeholder_text = _placeholder(pending)
+	_hint.text = _hint_text(pending)
+	_hint.add_theme_color_override("font_color", UI.ACCENT if pending == null and not _running and mode() == "execute"
+		and level() == "auto" else UI.DIM)
+	_hint.tooltip_text = _hint.text
+
+
+func _placeholder(pending: Control) -> String:
+	if not _connected:
+		return "Runtime 未连接"
+	if pending != null:
+		return "AI 在等你：请在对话里%s" % PENDING_NAME[_pending_kind(pending)]
+	if _running:
+		return "AI 正在处理…"
+	if _waiting:
+		return "AI 在等你：请处理对话里的卡片"
+	return {"ask": "问点什么，例如：为什么角色不动？", "suggest": "要修什么，例如：修复角色不动的问题",
+		"execute": "要做什么，例如：修复角色不动；加一个二段跳"}[mode()]
+
+
+func _hint_text(pending: Control) -> String:
+	if not _connected:
+		return "○ 未连接"
+	if pending != null:
+		return "▲ 需要你：%s · 数字键选择" % PENDING_NAME[_pending_kind(pending)]
+	if _running:
+		return "● 处理中 · Esc 停止"
+	if mode() != "execute":
+		return "%s模式 · Enter 发送 · Shift+Enter 换行" % MODE_TEXT[MODES.find(mode())]
+	return {"manual": "手动：每组修改先给你审查 · Enter 发送 · Shift+Tab 切换",
+		"plan": "计划：先问清楚、确认计划，之后自动执行 · Enter 发送 · Shift+Tab 切换",
+		"auto": "⚠ 自动：修改直接生效（高影响操作仍会问你）· Shift+Tab 切换"}[level()]
 
 
 func select_provider(provider_id: String) -> bool:
@@ -550,21 +1036,5 @@ func _on_provider_item_selected(index: int) -> void:
 
 
 func _on_new_conversation() -> void:
-	append("[color=gray]—— 新对话 ——[/color]")
+	append("[color=#8a8f98]—— 新对话 ——[/color]")
 	new_conversation_requested.emit()
-
-
-func _refresh_controls() -> void:
-	var waiting := _egress_box.visible
-	_send_btn.disabled = not _connected or _running or _waiting or waiting
-	_deny_check.disabled = not _connected or _running
-	_redact_check.disabled = not _connected or _running or _deny_check.button_pressed
-	_last_btn.disabled = not _connected
-	_input.editable = _connected
-	_cancel_btn.disabled = not (_connected and (_running or _waiting))
-	# the confirmation card is about the selected provider: no switching while it is shown
-	_providers.disabled = not _connected or _running or waiting or _provider_ids.is_empty()
-	_new_btn.disabled = _running or _waiting
-	_mode.disabled = _running or _waiting
-	_explain_btn.disabled = not _connected or _running or waiting or _errors.item_count == 0
-	_setup_btn.disabled = not _connected or not _setup_available or _running or _waiting

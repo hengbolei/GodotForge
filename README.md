@@ -1,6 +1,6 @@
 # GodotForge AI Engine 设计交付包
 
-版本：DESIGN v0.4.0 · ROADMAP v0.2.14 · 日期：2026-11-19
+版本：DESIGN v0.5.0 · ROADMAP v0.2.15 · 日期：2026-11-21
 
 GodotForge 是深度嵌入 Godot 编辑器的协作式 AI 开发助手：模型无关（云端 API 与本地模型均可），在开发过程中随时提供帮助，并在关键点询问开发者，而不是自作主张生成整个游戏。
 
@@ -26,8 +26,18 @@ M0–M7 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m7` 的 REA
 - **验证闭环**（M5）：在验证副本中做 L1~L4 验证（结构、导入、启动、声明式测试计划，真实按键），执行授权，失败后由开发者决定修复方向，审计报告。
 - **运行时感知**（M6）：调试探针、编辑器内运行、运行时工具（读取节点、采样属性曲线、注入输入、截图、临时调参）、运行时面板与写回确认；导出产物不含 GodotForge。
 - **全面编辑器触点**（M7）：场景树、文件系统、Inspector、代码编辑器的右键菜单（解释 / 修复 / 改这个…），报错入口，快捷键 Ctrl+Alt+Q / A；任务进入 Dock 的对话、照常审查与撤销；AI 写入的代码行有标记；禁用插件后编辑器恢复原样。
+- **Alpha 发布**（M8，进行中）：
+  - 发布 zip 附带嵌入式 Python 与 Runtime，复制插件目录即可使用。
+  - 首次运行向导。
+  - 协议 2.12 的兼容承诺与功能协商。
+  - Alpha 界面只提供执行模式，分三个权限档位：
+    - 手动：每组修改先审查。
+    - 计划（默认）：设计问题集中问一次、确认计划，之后计划内的修改直接生效。
+    - 自动：只有高影响操作会问。
+  - Dock 改为对话式面板：需要决定时，对话里出现一张小卡片，一次一个问题；输入框下方是档位与模型。
+  - 试用文档在 `docs/alpha/`。
 
-模型：云端 DeepSeek（实测）与 Anthropic（适配器离线测试），本地 llama.cpp。A-09（S-05 在第二个云端模型与本地模型上完成）移到 M8。M6 中发现的插件禁用时首次打开工程退出崩溃已修复（Godot 4.7.2 自身的竞争，见 [docs/m6/README.md](docs/m6/README.md) 5.7）。
+模型：云端 DeepSeek（实测）与 Anthropic（适配器离线测试），本地 llama.cpp。A-09（S-05 在第二个云端模型与本地模型上完成）不满足：本地 4B 模型完不成执行任务，第二个云端模型未测。开发者决定作为 Alpha 的已知限制接受（见 [docs/m8/README.md](docs/m8/README.md) 5.6）。M6 中发现的插件禁用时首次打开工程退出崩溃已修复（Godot 4.7.2 自身的竞争，见 [docs/m6/README.md](docs/m6/README.md) 5.7）。
 
 | 目录 | 内容 |
 |---|---|
@@ -35,11 +45,12 @@ M0–M7 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m7` 的 REA
 | `editor_host/` | GDExtension EditorHost（Rust / gdext）：工程索引扫描 |
 | `runtime/` | Agent Runtime（Python）：会话、Agent 循环、Provider 层、外发策略、工程索引 |
 | `engine/` | 锁定版本的 Godot 二进制（不入库，见 `toolchain.lock.json`） |
-| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.10.0） |
+| `schemas/v2/` | 协议 Schema 与注册表（单一来源，当前 2.12.0） |
 | `tools/test_runner/` | 验证用的测试驱动器（只存在于验证副本中） |
 | `tests/` | 合同测试与录制流量、Runtime 测试、Mock Editor |
 | `benchmarks/` | 评测任务集、fixture 工程、评估器与报告 |
 | `models/manifests/` | 本地模型 manifest |
-| `scripts/` | 本地 CI（`ci.ps1`）、编辑器集成测试、评测与构建脚本 |
+| `scripts/` | 本地 CI（`ci.ps1`）、编辑器集成测试、评测与构建脚本、发布构建（`build_release.ps1`） |
+| `docs/alpha/` | 给试用者的文档：安装、试用指南、反馈模板、卸载（随发布 zip 分发） |
 
 运行全部测试：`powershell -ExecutionPolicy Bypass -File scripts/ci.ps1`（加 `-Models` 运行真实模型评测与编辑器内实测，需要 Key 或本地模型，会产生少量费用）。不包含模型权重。

@@ -66,10 +66,10 @@ flowchart TB
 | UndoIntegration / ScriptBufferBridge / FileOps / DiffModel | `editing.gd`（一条 `AI:` Undo 动作、脚本缓冲区的复合编辑、新建文件、实际 diff）；`batch.gd`（批量事务的编辑器侧：`fs.status`、`fs.refresh`、候选区场景操作）；`paths.gd`（路径策略，与 Runtime 同一套规则） |
 | IndexScanner | EditorHost：`editor_host/src/scan.rs` |
 | DebuggerBridge | `debugger_bridge.gd`（`EditorDebuggerPlugin`）；探针本身在 `probe/godotforge_probe.gd`，注册与导出排除在 `probe_control.gd`（ADR-0006） |
-| AgentDock / StepPanel / QuestionCard / SettingsPage | `dock.gd`；Dock 内的卡片：`plan_card.gd`、`step_card.gd`（修改组）、`question_card.gd`、`exec_card.gd`（执行授权）、`validation_card.gd`、`txn_card.gd`（批量事务）；`autonomy_panel.gd`（自主度与预算）；底部面板：`diff_panel.gd`（完整 diff）、`runtime_panel.gd`（运行时面板，M6） |
+| AgentDock / StepPanel / QuestionCard / SettingsPage | `dock.gd`（M8 起为对话式面板：顶栏是状态、✓ 验证、＋ 新对话、⚙ 设置；对话流里是文字与卡片，等待的卡片在末尾，做完缩成一行；输入框下方是执行档位、模型与发送 / 停止；⚙ 打开的设置页暂时代替对话区）；`ui.gd`（卡片共用的样式：编号选项列表、❯ 主选项、折叠的“详情 ▸”、按键）；Dock 内的卡片：`plan_card.gd`、`step_card.gd`（修改组）、`question_card.gd`、`exec_card.gd`（执行授权）、`validation_card.gd`、`txn_card.gd`（批量事务）；`autonomy_panel.gd`（自主度与预算）；底部面板：`diff_panel.gd`（完整 diff）、`runtime_panel.gd`（运行时面板，M6） |
 | Touchpoints | `touchpoints.gd`（M7）：场景树、文件系统、Inspector 属性的右键菜单（`EditorContextMenuPlugin`），预设动作与“改这个…”的小输入框；任务经 `plugin.gd` 的同一个 `_start_task` 进入 Dock 的对话，通知用 `EditorToaster`；代码编辑器的选区动作与报错入口（右键处有捕获到的报错时“修复这里的报错”）；AI 写入的行在我们自己的 gutter 中标记，文本再变化即清除；编辑器快捷键 Ctrl+Alt+Q（解释当前选中的内容）/ Ctrl+Alt+A（改当前选中的内容…，可在编辑器设置中改键）；卡片等待开发者而 GodotForge 面板不在眼前时发通知 |
 
-真实编辑器中的测试套件在 `m0/` ~ `m6/`，由 `scripts/` 下的脚本启动（第 8 节）。
+真实编辑器中的测试套件在 `m0/` ~ `m8/`，由 `scripts/` 下的脚本启动（第 8 节）。
 
 ## 3. 插件层（GDScript）
 
@@ -95,7 +95,8 @@ flowchart TB
 
 - AI 产生的内容统一带 AI 标识；AI 的 Undo 记录统一以 `AI:` 开头。
 - 不弹出模态对话框打断开发者；需要决策时通过 Dock 中的卡片与非打断式通知提示。
-- 所有控制面操作（应用、批准、授权等）都来自明确的按钮点击，不能由键盘焦点意外触发。
+- 所有控制面操作（应用、批准、授权等）都来自开发者明确的操作，不能由键盘焦点意外触发。M8 起卡片可以用数字键选择选项、Enter 选 ❯ 主选项：只作用于正在等待的那一张卡片，只在焦点在 Dock 内（输入框为空时的 Enter）生效，按键与点击走同一个按钮信号。
+- 一张卡片一次只要求一个决定；多个问题逐题显示（M8）。
 - 流式输出期间，开发者可以随时取消；取消后 UI 必须等收到 Runtime 的确认再显示“已取消”。
 
 ## 4. EditorHost（GDExtension）

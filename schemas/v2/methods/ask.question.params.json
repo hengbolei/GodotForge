@@ -46,6 +46,15 @@
         "type": "string",
         "maxLength": 512
       }
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "items": {
+        "$ref": "../common.json#/$defs/AskItem"
+      },
+      "description": "Added in 2.12 (M8, feature ask_batch): several questions answered together; question is then a short heading and options is empty."
     }
   },
   "description": "A question for the developer (DESIGN 4.3). The session waits for ask.answer; no timeout. Re-sent unchanged when the editor reconnects while it is still waiting."

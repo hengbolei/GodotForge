@@ -23,7 +23,7 @@ GodotForge 不会在你的脚本、场景或资源里留下标记。AI 做过的
 这些数据属于你这个 Windows 账户，所有工程共用。只有不再在任何工程中使用 GodotForge 时才需要清理。
 
 **API Key**：保存在 Windows 凭据管理器里，名称以 `GodotForge:` 开头，例如 `GodotForge:DEEPSEEK_API_KEY`。删除方法任选一种：
-- 卸载前，在 Dock 中点 🔑，选择对应的服务，点 **删除**。
+- 卸载前，在面板中点 ⚙ → 🔑 模型服务与 API Key…，选择对应的服务，点 **删除**。
 - 打开 **控制面板 → 凭据管理器 → Windows 凭据**，在“普通凭据”中找到以 `GodotForge:` 开头的项，删除。
 - 如果是通过环境变量（如 `DEEPSEEK_API_KEY`）提供的 Key，它由你自己管理，GodotForge 不会改动。
 

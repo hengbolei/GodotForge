@@ -44,6 +44,7 @@ func _init() -> void:
 		grid.add_child(n)
 		for scope in ["project", "user"]:
 			var o := OptionButton.new()
+			o.fit_to_longest_item = false
 			o.add_item("—")
 			o.set_item_disabled(0, true)
 			o.set_item_tooltip(0, "未设置：由另一层或内置默认值决定")

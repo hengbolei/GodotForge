@@ -2,7 +2,9 @@
 extends PanelContainer
 ## First-run wizard (M8, P8-2): pick a model service, give it a key (saved by the Runtime in the OS credential
 ## store - this card never keeps it: the field is cleared as soon as it is sent) or the local endpoint, choose
-## how project content may leave this machine, then finish. Shown on the first connection; "🔑" reopens it.
+## how project content may leave this machine, then finish. Shown on the first connection; ⚙ → 模型服务与 API Key reopens it.
+
+const UI := preload("res://addons/godotforge/ui.gd")
 
 signal key_submitted(provider_id: String, api_key: String)
 signal key_delete_requested(provider_id: String)
@@ -34,11 +36,12 @@ var _busy := false
 
 func _init() -> void:
 	name = "SetupCard"
+	UI.card_style(self, true)
 	var box := VBoxContainer.new()
 	add_child(box)
 	var head := Label.new()
 	head.text = "开始使用 GodotForge"
-	head.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
+	head.add_theme_color_override("font_color", UI.ACCENT)
 	box.add_child(head)
 
 	var s1 := HBoxContainer.new()
@@ -46,6 +49,7 @@ func _init() -> void:
 	l1.text = "1. 模型服务"
 	s1.add_child(l1)
 	_service = OptionButton.new()
+	_service.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_service.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_service.clip_text = true
 	_service.item_selected.connect(func(_i): _show_service())
@@ -110,6 +114,7 @@ func _init() -> void:
 	l2.text = "2. 本项目内容外发"
 	s2.add_child(l2)
 	_egress = OptionButton.new()
+	_egress.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_egress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_egress.clip_text = true
 	_egress.add_item("允许，每个云端模型首次使用时确认")
@@ -142,12 +147,12 @@ func _init() -> void:
 	end.alignment = BoxContainer.ALIGNMENT_END
 	var later := Button.new()
 	later.text = "稍后"
-	later.tooltip_text = "关闭；之后可以点 🔑 重新打开"
+	later.tooltip_text = "关闭；之后可以在 ⚙ → 模型服务与 API Key 中重新打开"
 	later.pressed.connect(func():
 		visible = false
 		closed.emit())
 	end.add_child(later)
-	_finish = Button.new()
+	_finish = UI.primary(Button.new())
 	_finish.text = "完成"
 	_finish.pressed.connect(func():
 		var pid := selected_service()

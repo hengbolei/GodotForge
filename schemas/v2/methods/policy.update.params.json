@@ -63,6 +63,10 @@
       ],
       "minProperties": 1,
       "description": "replaces the given limits (null removes one)"
+    },
+    "exec_grant": {
+      "const": "revoke",
+      "description": "M8: withdraw this project's standing permission to run project code"
     }
   },
   "anyOf": [
@@ -79,6 +83,11 @@
     {
       "required": [
         "budget"
+      ]
+    },
+    {
+      "required": [
+        "exec_grant"
       ]
     }
   ]

@@ -64,6 +64,36 @@ MODE_PROMPTS = {
                 "验证失败时先用 ask_developer（checkpoint 为 CP-REPAIR）说明原因与修复方向，等开发者选择后再修改。"
                 "⑦ 最后对照验收条件用几句话总结做了什么、哪些步骤没有应用、验证结果；没有运行 L4 断言时说“未做功能验证”。"),
 }
+# M8: execute mode by permission level (task.start level). None keeps MODE_PROMPTS["execute"] (before M8).
+_EDIT_RULES = ("script.edit 的 old_text 必须从 script.read 结果中逐字复制（去掉每行开头的行号和制表符），且在文件中只出现一次；"
+               "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。")
+_FINISH = ("全部完成后用 validate.run 在工程副本中验证；最后对照需求用几句话总结做了什么、做了哪些选择、验证结果；"
+           "没有运行 L4 断言时说“未做功能验证”。")
+EXECUTE_LEVEL_PROMPTS = {
+    "manual": ("当前是执行模式（手动档）：你和开发者协作完成一个功能，每一组修改都由开发者审查后才生效。"
+               "① 先读取相关的场景和脚本。② 有设计分歧时用 ask_developer 提问（2–4 个选项及利弊）；多个问题可以放进 questions 一起问。"
+               "③ 不需要先提计划：直接一步一步做，每次回复做一步，这一步的修改工具调用放在同一次回复里，作为一组交给开发者审查；"
+               "结果在工具返回值里（已应用 / 被拒绝 / 被跳过 / 开发者自己改），被拒绝的不要原样重试。"
+               "④ " + _EDIT_RULES + "⑤ " + _FINISH
+               + "验证失败时先用 ask_developer（checkpoint 为 CP-REPAIR）说明原因与修复方向。"),
+    "plan": ("当前是执行模式（计划档）：先把事情问清楚、计划好，确认后你自己完成，不再逐步打扰开发者。按这个顺序工作："
+             "① 先读取相关的场景和脚本，了解现状。"
+             "② 把所有需要开发者决定的设计问题（用什么按键、数值多少、显示什么……）放进**一次** ask_developer 调用的 questions 里一起问，"
+             "每个问题 2–4 个选项、标出推荐；能从工程里读到的事不要问。只能集中问这一次，之后不能再提设计问题，"
+             "没问到的细节按推荐处理并写进计划说明。没有需要决定的事就不要问。"
+             "③ 用 plan.propose 提出计划：分几步、每步新建或修改哪些文件、怎样算完成；能用按键与节点属性检查的验收条件写成 tests。"
+             "开发者确认之前任何修改都会被拒绝；要求调整时按反馈重新提出。"
+             "④ 计划确认后一步一步执行：计划内的修改会直接生效（开发者可以撤销），每次回复做计划中的一步；"
+             "只能修改计划中列出的文件，确实需要改别的文件或 project.godot 时照常提出，开发者会被单独询问。"
+             "⑤ " + _EDIT_RULES + "⑥ " + _FINISH
+             + "验证失败时用 ask_developer（checkpoint 为 CP-REPAIR）说明原因与 2–4 个修复方向，等开发者选择后再修改；不能修改已确认的测试。"),
+    "auto": ("当前是执行模式（自动档）：开发者让你自己完成，修改直接生效，不要提问打扰——"
+             "遇到设计选择时按最合理、最常见的做法决定，在总结里说明你的选择；只有完全无法继续时才用 ask_developer 问一次（可以多个问题一起放进 questions）。"
+             "① 先读取相关的场景和脚本。② 用 plan.propose 写下计划（会自动确认，作为进度显示），能检查的验收条件写成 tests。"
+             "③ 每次回复做计划中的一步。改 project.godot、自动加载项或一次改多个场景时开发者仍会被询问。"
+             "④ " + _EDIT_RULES + "⑤ " + _FINISH
+             + "验证失败时自己修复实现（不能修改测试），最多 3 轮，仍失败就停下说明原因。"),
+}
 LEGACY_EXECUTE_PROMPT = ("当前是执行模式。修改前先用 scene.inspect 了解场景结构。"
                          "属性值必须是带类型的对象，例如 {\"type\":\"Vector2\",\"x\":1,\"y\":2}。")
 EXECUTE_MAX_TURNS = 30   # a plan, questions and one reply per step need more model calls than a single answer
@@ -89,8 +119,11 @@ def editor_features(conn) -> set[str] | None:
 async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: str = "execute",
                    provider=None, history: list[dict] | None = None, stream: bool = True,
                    trace: dict | None = None, legacy_execute: bool = False, resume: dict | None = None,
-                   touchpoint: dict | None = None) -> dict:
+                   touchpoint: dict | None = None, level: str | None = None) -> dict:
     """Run one turn of a session. Returns a trace (used by tests and evaluations).
+
+    level: execute mode's permission level (M8: manual / plan / auto; None = the behaviour before M8). A resumed run
+    keeps the level it was started with.
 
     legacy_execute: the pre-M3 execute path of the M0 evaluation - tools run directly, no plan, no
     review. Never reachable from a real session (the server does not pass it).
@@ -132,7 +165,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     model_name = getattr(prof, "model", "") if prof is not None else ""
     egress.audit(pdata, "task", session_id=session_id, mode=mode, provider=provider.id, text=text[:200],
                  egress=egress_mode if cloud else "local")
-    gateway = ToolGateway(conn, session_id, mode)
+    if resume is not None and resume.get("level"):
+        level = resume["level"]
+    level = level if mode == "execute" and not legacy_execute else None
+    trace["level"] = level
+    gateway = ToolGateway(conn, session_id, mode, level=level)
     gateway.image_policy = lambda: game_ctx.image_decision(egress_mode=egress_mode, cloud=cloud,
                                                            vision=bool(getattr(prof, "vision", False)) if prof is not None else False)
     gateway.ask_runs_directly = mode == "execute" and legacy_execute
@@ -159,7 +196,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     offered, omitted = ctxsel.select_tools([by_fn[t["function"]["name"]] for t in all_tools], mode, hints,
                                            f"{touch}\n{text}" if touch else text)
     tools = [t for t in all_tools if by_fn[t["function"]["name"]] in offered]
-    mode_prompt = LEGACY_EXECUTE_PROMPT if mode == "execute" and collab is None else MODE_PROMPTS.get(mode, "")
+    mode_prompt = LEGACY_EXECUTE_PROMPT if mode == "execute" and collab is None else (
+        EXECUTE_LEVEL_PROMPTS[level] if level else MODE_PROMPTS.get(mode, ""))
     system = SYSTEM + mode_prompt + (ctxsel.OMITTED_NOTE.format(names="、".join(omitted)) if omitted else "")
     memory = project_memory(conn)
     if memory:
@@ -189,7 +227,7 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     if collab is not None and conn.store is not None:
         def checkpoint(kind: str, id_: str) -> None:
             conn.store.save_record("run", session_id, session_id, "WAITING", {
-                "mode": mode, "text": text, "messages": messages, "first_new": first_new, "turns": trace["turns"],
+                "mode": mode, "level": level, "text": text, "messages": messages, "first_new": first_new, "turns": trace["turns"],
                 "pending": {"kind": kind, "id": id_}, "pending_call": collab.current_call,
                 "in_step": [[index, item_id] for index, item_id, _ in collab.in_step], "collab": collab.snapshot()})
         collab.checkpoint = checkpoint

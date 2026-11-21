@@ -9,7 +9,7 @@
 #   local:    starts llama-server on 127.0.0.1 only and stops it afterwards (GODOTFORGE_LLAMA_SERVER,
 #             GODOTFORGE_LOCAL_GGUF).
 # The model may add an input action: editor/project.godot is saved byte for byte and restored afterwards.
-param([string]$Provider = "deepseek")
+param([string]$Provider = "deepseek", [ValidateSet("manual", "plan", "auto")][string]$Level = "plan")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
@@ -59,6 +59,7 @@ try {
     }
     $env:GODOTFORGE_INSTANCE = $instance
     $env:GODOTFORGE_TEST_S03 = $Provider
+    $env:GODOTFORGE_TEST_LEVEL = $Level   # M8: the execute permission level
     $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "editor_stdout.log") -RedirectStandardError (Join-Path $work "editor_stderr.log")
     $null = $ed.Handle

@@ -7,6 +7,8 @@ extends PanelContainer
 ## assertions always says "未做功能验证"; nothing here ever turns it into "verified".
 ## The card only renders and emits signals; plugin.gd sends the requests and opens files.
 
+const UI := preload("res://addons/godotforge/ui.gd")
+
 signal run_requested()
 signal cancel_requested(report_id: String)
 signal issue_requested(file: String, line: int)
@@ -104,11 +106,20 @@ func text() -> String:
 
 
 # ---- rendering -----------------------------------------------------------------------------
+## One line for the chat history once the card has moved on.
+func summary() -> String:
+	if _state != "done":
+		return ""
+	var status := str(report.get("overall_status", ""))
+	return ("✓ " if status == "passed" else "✗ ") + STATUS_TEXT.get(status, status) + "：" + str(report.get("summary", "")).left(80)
+
+
 func _render() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
 	_issue_buttons.clear()
+	UI.card_style(self, false)
 	var box := VBoxContainer.new()
 	add_child(box)
 	var row := HBoxContainer.new()

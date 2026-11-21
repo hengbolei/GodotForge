@@ -10,7 +10,12 @@ server can hand the developer's decision to the session and re-send the notifica
 reconnects; it is also persisted (Store records / steps) for recovery after a restart (A3-3).
 
 Nothing here can answer for the developer: a wait ends only when the server resolves it from a
-control-plane request, or when the session is cancelled."""
+control-plane request, or when the session is cancelled.
+
+Execute permission levels (M8, policy.level; None = before M8): the auto level confirms a plan itself (shown as
+progress), runs project code without asking and repairs failed validations by itself (bounded); the plan level asks
+its design questions once, together, before the plan; a project-wide permission to run project code (allow_project)
+spares every later session the question."""
 
 from __future__ import annotations
 
@@ -55,7 +60,7 @@ class Collaboration:
         self.plan: dict | None = None          # the latest plan (any state)
         self.seen: dict[str, str] = {}          # path -> sha256 of the text the model last read (or that we wrote)
         self.stats = {"plans": 0, "plan_revisions": 0, "questions": 0, "steps": 0, "steps_auto": 0,
-                      "scope_asks": 0, "waits": 0, "developer_changes": 0}
+                      "scope_asks": 0, "waits": 0, "developer_changes": 0, "design_asks": 0, "asks_refused": 0}
         self.checkpoint = None   # set by the loop: called before every wait, saves the run so a restarted Runtime can resume (A3-3)
         self.current_call: str | None = None   # the model's tool call being handled (plan.propose / ask_developer wait inside it)
         self.in_step: list = []                # (message index, item id, record) of the reply under review
@@ -174,6 +179,10 @@ class Collaboration:
             self.stats["plan_revisions"] += 1
         self.stats["plans"] += 1
         self.conn.store.save_record("plan", self.plan["plan_id"], self.session_id, "PROPOSED", self.plan)
+        if self.policy.level == "auto":
+            # nobody is asked: the plan is shown as progress and confirmed at once
+            await self.conn.notify("plan.proposed", {**self._plan_public(), "auto_confirmed": True})
+            return await self._plan_decided({"decision": "confirmed"})
         decision = await self._wait("plan", self.plan["plan_id"], "plan.proposed", self._plan_public())
         return await self._plan_decided(decision)
 
@@ -215,18 +224,68 @@ class Collaboration:
             self.policy.clear_plan()
 
     # ---- CP-DECISION / CP-CLARIFY ----------------------------------------------------------------
-    async def ask(self, args: dict) -> dict:
-        """The ask_developer tool."""
-        ids = [o["id"] for o in args["options"]]
+    def _ask_gate(self, checkpoint: str) -> dict | None:
+        """The plan and auto levels (M8): design questions once, together, before the plan; after a confirmed plan
+        only CP-REPAIR. A refusal tells the model what to do instead."""
+        if self.policy.level not in ("plan", "auto") or checkpoint == "CP-REPAIR":
+            return None
+        if self.policy.plan_files is not None:
+            self.stats["asks_refused"] += 1
+            return {"error": "POLICY_DENIED", "message": "计划已经确认：不再提设计问题。按计划与推荐做出合理的选择继续，"
+                                                         "在总结里说明你做了哪些选择。"}
+        if self.stats["design_asks"] >= 1:
+            self.stats["asks_refused"] += 1
+            return {"error": "POLICY_DENIED", "message": "这个任务的设计问题已经集中问过一次了，不再单独提问。"
+                                                         "还没定的细节按推荐处理，写进计划（plan.propose）的说明里，开发者确认计划时会看到。"}
+        return None
+
+    @staticmethod
+    def _options_error(options: list, recommended) -> str | None:
+        ids = [o["id"] for o in options]
         if len(set(ids)) != len(ids):
-            return {"error": "INVALID_ARGUMENT", "message": "选项 id 不能重复"}
-        if args.get("recommended") and args["recommended"] not in ids:
-            return {"error": "INVALID_ARGUMENT", "message": "recommended 必须是某个选项的 id"}
+            return "选项 id 不能重复"
+        if recommended and recommended not in ids:
+            return "recommended 必须是某个选项的 id"
+        return None
+
+    async def ask(self, args: dict) -> dict:
+        """The ask_developer tool: one question, or several answered together (M8, feature ask_batch)."""
+        batch = args.get("questions")
+        if batch and (args.get("question") or args.get("options")):
+            return {"error": "INVALID_ARGUMENT", "message": "question/options 与 questions 只能用一种"}
+        if not batch and not (args.get("question") and args.get("options")):
+            return {"error": "INVALID_ARGUMENT", "message": "需要 question 与 options（一个问题），或 questions（多个问题一起问）"}
+        checkpoint = args.get("checkpoint", "CP-DECISION")
+        gate = self._ask_gate(checkpoint)
+        if gate is not None:
+            return gate
         qid = f"q-{uuid.uuid4().hex[:10]}"
-        params = {"session_id": self.session_id, "question_id": qid, "checkpoint": args.get("checkpoint", "CP-DECISION"),
-                  "question": args["question"], "options": args["options"], "allow_free_text": bool(args.get("allow_free_text", True)),
-                  **({"recommended": args["recommended"]} if args.get("recommended") else {}),
-                  **({"context_refs": args["context_refs"]} if args.get("context_refs") else {})}
+        if batch:
+            from .loop import editor_features
+            feats = editor_features(self.conn)
+            if feats is not None and "ask_batch" not in feats:
+                return {"error": "UNSUPPORTED_OPERATION", "message": "连接的编辑器不支持一次问多个问题：一次只问一个（question + options）"}
+            ids = [q["id"] for q in batch]
+            if len(set(ids)) != len(ids):
+                return {"error": "INVALID_ARGUMENT", "message": "questions 的 id 不能重复"}
+            for q in batch:
+                why = self._options_error(q["options"], q.get("recommended"))
+                if why:
+                    return {"error": "INVALID_ARGUMENT", "message": f"问题 {q['id']}：{why}"}
+            params = {"session_id": self.session_id, "question_id": qid, "checkpoint": checkpoint,
+                      "question": f"{len(batch)} 个问题需要你决定", "options": [], "allow_free_text": True,
+                      "questions": [{**q, "allow_free_text": bool(q.get("allow_free_text", True))} for q in batch],
+                      **({"context_refs": args["context_refs"]} if args.get("context_refs") else {})}
+        else:
+            why = self._options_error(args["options"], args.get("recommended"))
+            if why:
+                return {"error": "INVALID_ARGUMENT", "message": why}
+            params = {"session_id": self.session_id, "question_id": qid, "checkpoint": checkpoint,
+                      "question": args["question"], "options": args["options"], "allow_free_text": bool(args.get("allow_free_text", True)),
+                      **({"recommended": args["recommended"]} if args.get("recommended") else {}),
+                      **({"context_refs": args["context_refs"]} if args.get("context_refs") else {})}
+        if checkpoint != "CP-REPAIR":
+            self.stats["design_asks"] += 1
         self.stats["questions"] += 1
         self.conn.store.save_record("question", qid, self.session_id, "ASKED", params)
         answer = await self._wait("question", qid, "ask.question", params)
@@ -237,7 +296,10 @@ class Collaboration:
         if params.get("checkpoint") == "CP-REPAIR":
             self.repair["needed"] = False      # the developer chose the direction; the repair may go ahead
         await self.conn.notify("ask.state", {"session_id": self.session_id, "question_id": qid, "state": "ANSWERED"})
-        return {**self._epoch(), "question_id": qid, "option_id": answer.get("option_id"), "text": answer.get("text", "")}
+        out = {**self._epoch(), "question_id": qid, "option_id": answer.get("option_id"), "text": answer.get("text", "")}
+        if answer.get("answers") is not None:
+            out["answers"] = answer["answers"]
+        return out
 
     # ---- CP-EXEC (M5): running project code needs the developer's authorization, once per session ----
     EXEC_DECLINED = {"error": "DEVELOPER_DECLINED",
@@ -252,19 +314,29 @@ class Collaboration:
                     "message": f"没有已确认的测试：{'、'.join(unknown)}。只能运行开发者确认过的计划中的测试；测试不能临时编写"}
         return None
 
+    PROJECT_GRANT = "project"   # exec_grant record id of the project-wide permission (M8)
+
     def exec_granted(self) -> bool:
-        g = self.conn.store.record("exec_grant", self.session_id)
-        return g is not None and g["state"] == "GRANTED"
+        """This session may run project code: the auto level, the developer's permission for this project, or for
+        this session."""
+        if self.policy.level == "auto":
+            return True
+        for key in (self.PROJECT_GRANT, self.session_id):
+            g = self.conn.store.record("exec_grant", key)
+            if g is not None and g["state"] == "GRANTED":
+                return True
+        return False
 
     async def authorize_exec(self, args: dict, tool: str = "validate.run") -> bool:
-        """True once the developer has allowed this session to run project code (asked the first time only).
-        There is no "always": a new session asks again. The grant covers validation and the running game (M6) alike."""
+        """True once the developer has allowed this session (or, M8, this project) to run project code - asked the first
+        time only; the auto level does not ask. The grant covers validation and the running game (M6) alike."""
         if self.exec_granted():
             return True
         if tool != "validate.run":
             from .game import exec_summary
             rid = f"exec-{uuid.uuid4().hex[:10]}"
-            params = {"session_id": self.session_id, "request_id": rid, "summary": exec_summary(tool, args)[:1000], "tool": tool}
+            params = {"session_id": self.session_id, "request_id": rid, "summary": exec_summary(tool, args)[:1000], "tool": tool,
+                      **({"project_option": True} if self.policy.level == "plan" else {})}
             self.conn.store.save_record("exec", rid, self.session_id, "ASKED", {**params, "args": args})
             decision = await self._wait("exec", rid, "exec.request", params)
             return await self._exec_decided(rid, decision)
@@ -277,6 +349,7 @@ class Collaboration:
         if args.get("reason"):
             summary += f"原因：{str(args['reason'])[:300]}"
         params = {"session_id": self.session_id, "request_id": rid, "summary": summary[:1000], "levels": levels,
+                  **({"project_option": True} if self.policy.level == "plan" else {}),
                   **({"scene": args["scene"]} if args.get("scene") else {}),
                   **({"tests": [t["test_id"] for t in tests][:20]} if tests and "L4" in levels else {})}
         self.conn.store.save_record("exec", rid, self.session_id, "ASKED", {**params, "args": args})
@@ -290,11 +363,13 @@ class Collaboration:
         self.conn.store.save_record("exec", rid, self.session_id, state, rec)
 
     async def _exec_decided(self, rid: str, decision: dict) -> bool:
-        allowed = decision.get("decision") == "allow_session"
+        allowed = decision.get("decision") in ("allow_session", "allow_project")
         self.checks["declined"] = not allowed
         self._exec_state(rid, "GRANTED" if allowed else "DENIED")
         if allowed:
             self.conn.store.save_record("exec_grant", self.session_id, self.session_id, "GRANTED", {"request_id": rid})
+        if decision.get("decision") == "allow_project":
+            self.conn.store.save_record("exec_grant", self.PROJECT_GRANT, self.session_id, "GRANTED", {"request_id": rid})
         return allowed
 
     # ---- after a failed validation (M5, DESIGN 10.5) --------------------------------------------------
@@ -314,7 +389,7 @@ class Collaboration:
         if report["overall_status"] in ("cancelled",):
             return "验证被取消了。不要自行重试；说明情况，等开发者的指示。"
         self.repair["failures"] += 1
-        level = self.policy.levels.get("repair_after_failure", "ask")
+        level = self.policy.repair_level()
         if level == "never":
             self.repair["needed"] = True
             return "验证没有通过。自主度设置为不修复（repair_after_failure = never）：不要修改任何文件，向开发者报告失败的原因后结束。"
@@ -333,7 +408,7 @@ class Collaboration:
         the auto-repair budget (auto), never with repair_after_failure = never."""
         if self.repair["failures"] == 0:
             return None
-        level = self.policy.levels.get("repair_after_failure", "ask")
+        level = self.policy.repair_level()
         if level == "never":
             return {"error": "POLICY_DENIED", "message": "验证失败后不修复（repair_after_failure = never）：不要修改文件，向开发者报告后结束。"}
         if level == "auto":

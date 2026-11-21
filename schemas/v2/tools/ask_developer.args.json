@@ -4,10 +4,7 @@
   "title": "ask_developer arguments",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "question",
-    "options"
-  ],
+  "required": [],
   "properties": {
     "question": {
       "type": "string",
@@ -49,6 +46,16 @@
         "maxLength": 512
       },
       "description": "related files (res://...) or node paths"
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "items": {
+        "$ref": "../common.json#/$defs/AskItem"
+      },
+      "description": "all design questions at once, each with 2-4 options; the developer answers them together"
     }
-  }
+  },
+  "description": "One question (question + options), or - when the connected editor supports it - all open questions at once in questions (2-5). Exactly one of the two forms."
 }

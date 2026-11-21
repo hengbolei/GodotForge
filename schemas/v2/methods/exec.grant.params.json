@@ -24,9 +24,10 @@
     "decision": {
       "enum": [
         "allow_session",
+        "allow_project",
         "deny"
       ],
-      "description": "allow_session: this session may run validations without asking again"
+      "description": "allow_session: this session may run project code without asking again; allow_project (M8): this project, from now on, until revoked in the settings"
     }
   }
 }

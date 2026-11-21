@@ -10,7 +10,8 @@
 #           M6: the debug probe and real debug runs, the runtime panel; the feel flow with the Fake Provider;
 #           M7: GodotForge in the scene tree / FileSystem / Inspector / code right-click menus (Fake Provider);
 #           disabling GodotForge leaves the editor as it was (a separate checker plugin);
-#           M8: the first-run wizard (keys in the Runtime's in-process test store, searched for afterwards)
+#           M8: the first-run wizard (keys in the Runtime's in-process test store, searched for afterwards); the Dock
+#           layout (every button reachable at narrow / medium / wide sizes, the waiting card above the input, keys)
 #   models  real models, only with -Models (costs money / needs a local GPU): ask eval set v1, suggest
 #           eval set v1, execute eval v2 and the M0 execute eval on DeepSeek, live S-01 (ask) and S-02
 #           (suggest) in the editor (DeepSeek, then local if configured), live S-03 / S-04 (execute, DeepSeek),
@@ -110,7 +111,7 @@ if ($Layer -in "fast", "all") {
 
 # ---- editor -------------------------------------------------------------------------
 if ($Layer -in "editor", "all") {
-    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel", "m7_touchpoints", "m7_lifecycle", "m8_setup") {
+    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel", "m7_touchpoints", "m7_lifecycle", "m8_setup", "m8_ui", "m8_levels") {
         Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
     }
     Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }

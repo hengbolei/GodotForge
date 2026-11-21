@@ -8,6 +8,8 @@ extends PanelContainer
 ## Nothing is in the editor's Undo history: a committed transaction is on disk; reloaded scenes start a new
 ## Undo history. The card only renders and emits signals; plugin.gd talks to the Runtime.
 
+const UI := preload("res://addons/godotforge/ui.gd")
+
 signal approve_requested(txn_id: String, candidate_sha256: String)
 signal discard_requested(txn_id: String)
 signal restore_requested(txn_id: String, action: String)
@@ -98,6 +100,13 @@ func button_texts() -> Array:
 
 
 # ---- rendering -------------------------------------------------------------------------------
+## One line for the chat history once the card has moved on.
+func summary() -> String:
+	if txn.is_empty():
+		return ""
+	return "批量修改：%s（%d 个文件，%s）" % [str(txn.get("title", "")), txn.get("files", []).size(), STATE_TEXT.get(state(), state())]
+
+
 func _render() -> void:
 	for c in get_children():
 		remove_child(c)
@@ -105,8 +114,12 @@ func _render() -> void:
 	_buttons.clear()
 	if txn.is_empty():
 		return
+	var pending := state() in ["PREVIEWED", "RECOVERY_REQUIRED"]
+	UI.card_style(self, pending and not _busy)
 	var box := VBoxContainer.new()
 	add_child(box)
+	if pending:
+		box.add_child(UI.needs_you("批准这次批量修改" if state() == "PREVIEWED" else "决定如何恢复"))
 
 	var title := Label.new()
 	var where := (" · 计划第 %d 步" % int(txn["plan_step"])) if txn.has("plan_step") else ""
@@ -163,7 +176,7 @@ func _render() -> void:
 		info.add_theme_color_override("font_color", Color(1.0, 0.65, 0.3) if bad else Color(0.7, 0.7, 0.7))
 		box.add_child(info)
 
-	var buttons := HBoxContainer.new()
+	var buttons = null
 	if state() == "PREVIEWED":
 		_add_button(buttons, "approve", "批准并提交", func():
 			set_busy(true)
@@ -178,14 +191,17 @@ func _render() -> void:
 		_add_button(buttons, "keep_current", "保留现状", func():
 			set_busy(true)
 			restore_requested.emit(txn_id(), "keep_current"))
-	if buttons.get_child_count() > 0:
-		box.add_child(buttons)
+	if state() == "PREVIEWED":
+		box.add_child(UI.options([_buttons.get("approve"), _buttons.get("discard")]))
+	elif state() == "RECOVERY_REQUIRED":
+		box.add_child(UI.options([_buttons.get("restore"), _buttons.get("keep_current")]))
 
 
-func _add_button(row: HBoxContainer, action: String, text: String, on_press: Callable) -> void:
+func _add_button(row, action: String, text: String, on_press: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.disabled = _busy
 	b.pressed.connect(on_press)
-	row.add_child(b)
+	if row != null:
+		row.add_child(b)
 	_buttons[action] = b

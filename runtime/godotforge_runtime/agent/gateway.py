@@ -55,7 +55,7 @@ def request_id_for(session_id: str, call_id: str) -> str:
 
 class ToolGateway:
     def __init__(self, conn, session_id: str, mode: str, *, reconnect_wait: float | None = None,
-                 policy: PolicyEngine | None = None):
+                 policy: PolicyEngine | None = None, level: str | None = None):
         self.conn = conn                # EditorLink (sessions) or EditorConnection (tests)
         self.session_id = session_id
         self.mode = mode
@@ -66,7 +66,7 @@ class ToolGateway:
         root = ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
         # enforce_plan is switched on by the execute-mode loop (agent/loop.py), which can ask for a plan;
         # it stays off only for the M0 evaluation's legacy execute path (run_task(legacy_execute=True))
-        self.policy = policy or PolicyEngine(mode, policy_config.effective_levels(root), enforce_plan=False)
+        self.policy = policy or PolicyEngine(mode, policy_config.effective_levels(root), enforce_plan=False, level=level)
         if self.policy.project_root is None:
             self.policy.project_root = root
         self.last_decision = None

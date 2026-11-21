@@ -48,6 +48,10 @@
     },
     "revision_of": {
       "$ref": "../common.json#/$defs/PlanId"
+    },
+    "auto_confirmed": {
+      "type": "boolean",
+      "description": "M8 (feature levels): the auto level confirmed the plan itself; it is shown as progress, nobody is asked"
     }
   },
   "description": "CP-PLAN: the session waits for plan.confirm / plan.revise / plan.reject. Re-sent unchanged when the editor reconnects while the plan is still waiting."

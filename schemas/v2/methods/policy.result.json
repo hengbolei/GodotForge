@@ -17,6 +17,10 @@
     },
     "budget": {
       "$ref": "../common.json#/$defs/BudgetState"
+    },
+    "exec_project_granted": {
+      "type": "boolean",
+      "description": "M8: the developer allowed this project to run project code without asking"
     }
   }
 }

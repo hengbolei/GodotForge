@@ -5,6 +5,8 @@ extends PanelContainer
 ## Once applied: 撤销这组修改 (scene and script parts together; the Runtime skips anything changed since).
 ## "查看" opens an item's diff in the bottom panel. The card only renders and emits signals.
 
+const UI := preload("res://addons/godotforge/ui.gd")
+
 signal apply_requested(step_id: String, exclude: Array)
 signal reject_requested(step_id: String)
 signal takeover_requested(step_id: String)
@@ -135,6 +137,14 @@ func open_diff(item_id: String) -> void:
 
 
 # ---- rendering -------------------------------------------------------------------------------
+## One line for the chat history once the card has moved on.
+func summary() -> String:
+	if step.is_empty():
+		return ""
+	var mark := {"APPLIED": "✓", "REJECTED": "✗", "UNDONE": "↶", "SKIPPED": "↷", "TAKEN_OVER": "✎", "FAILED": "✗"}.get(state(), "·")
+	return "%s 修改组：%s（%s）" % [mark, str(step.get("title", "")), STATE_TEXT.get(state(), state())]
+
+
 func _render() -> void:
 	for c in get_children():
 		remove_child(c)
@@ -144,27 +154,32 @@ func _render() -> void:
 	if step.is_empty():
 		return
 	var proposed := state() == "PROPOSED"
+	# applied by the Runtime on its own (the plan / auto level, or autonomy auto): shown, never waiting for anyone
+	var auto_applying := proposed and str(step.get("policy", {}).get("level", "")) == "auto"
+	var reviewing := proposed and not auto_applying
+	UI.card_style(self, reviewing and not _busy)
 	var box := VBoxContainer.new()
 	add_child(box)
-
-	var title := Label.new()
-	var where := (" · 计划第 %d 步" % int(step["plan_step"])) if step.has("plan_step") else ""
-	title.text = "AI 修改组%s：%s（%s）" % [where, str(step.get("title", "")), STATE_TEXT.get(state(), state())]
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
-	box.add_child(title)
+	var where := ("计划第 %d 步：" % int(step["plan_step"])) if step.has("plan_step") else ""
+	if reviewing:
+		box.add_child(UI.needs_you("审查修改 · " + where + str(step.get("title", ""))))
+	else:
+		var head := UI.label("%s%s · %s" % [where, str(step.get("title", "")),
+			"按当前档位自动应用中…" if auto_applying else STATE_TEXT.get(state(), state())],
+			UI.DIM if auto_applying else (UI.OK if state() == "APPLIED" else UI.DIM))
+		box.add_child(head)
 
 	var why := policy_text()
-	if not why.is_empty():
-		var w := Label.new()
-		w.text = why
-		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if reviewing and not why.is_empty():
 		var cp := str(step.get("policy", {}).get("checkpoint", ""))
-		w.add_theme_color_override("font_color", Color(1.0, 0.65, 0.3) if cp != "" else Color(0.7, 0.7, 0.7))
-		box.add_child(w)
+		box.add_child(UI.label(why, UI.WARN if cp != "" else UI.DIM))
 
+	# the items: always while it waits or something went wrong; otherwise folded away
+	var items := VBoxContainer.new()
 	var mismatched: Array = []
+	var any_bad := false
 	for it in step.get("items", []):
+		any_bad = any_bad or it.get("mismatch", false) or it.get("status", "") in ["failed", "skipped"]
 		var row := HBoxContainer.new()
 		var cb := CheckBox.new()
 		cb.text = str(it.get("summary", it.get("tool", "")))
@@ -172,91 +187,76 @@ func _render() -> void:
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		cb.clip_text = true
+		cb.custom_minimum_size = Vector2(60, 0)
 		cb.button_pressed = it.get("status", "proposed") != "excluded"
-		cb.disabled = not proposed or _busy
+		cb.disabled = not reviewing or _busy
 		_checks[it["item_id"]] = cb
 		row.add_child(cb)
 		var status := str(STATUS_TEXT.get(it.get("status", ""), it.get("status", "")))
 		if it.get("mismatch", false):
 			status += "（与提案不一致）"
 			mismatched.append(it["item_id"])
-		if not status.is_empty():
+		if not status.is_empty() and not reviewing:
 			var s := Label.new()
 			s.text = status
 			s.tooltip_text = str(it.get("message", ""))
 			var bad: bool = it.get("status", "") in ["failed", "skipped"] or it.get("mismatch", false)
-			s.add_theme_color_override("font_color", Color(1.0, 0.65, 0.3) if bad else Color(0.6, 0.85, 0.6))
+			s.add_theme_color_override("font_color", UI.WARN if bad else UI.OK)
 			row.add_child(s)
 		var view := Button.new()
-		view.text = "查看"
+		view.text = "diff"
+		view.flat = true
 		view.tooltip_text = "在底部面板查看完整的修改"
 		var captured: Dictionary = it
 		view.pressed.connect(func(): diff_requested.emit(captured))
 		row.add_child(view)
-		box.add_child(row)
-
+		items.add_child(row)
 	var check := verification_text()
 	if not check.is_empty():
-		var v := Label.new()
-		v.text = check
-		v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6) if verification_ok() else Color(1.0, 0.65, 0.3))
-		box.add_child(v)
-
-	var lines: PackedStringArray = []
+		items.add_child(UI.label(check, UI.OK if verification_ok() else UI.WARN))
 	if not mismatched.is_empty():
-		lines.append("注意：%s 的实际修改与提案不一致，请查看。" % ", ".join(mismatched))
+		items.add_child(UI.label("注意：%s 的实际修改与提案不一致，请查看。" % ", ".join(mismatched), UI.WARN))
 	if not str(step.get("message", "")).is_empty():
-		lines.append(str(step["message"]))
-	if state() in ["PROPOSED", "APPLIED"]:
-		var scope: Dictionary = step.get("undo_scope", {})
-		var how: PackedStringArray = []
-		if scope.get("scene", false):
-			how.append("场景修改可在场景编辑器中按 Ctrl+Z 撤销")
-		if scope.get("script", false):
-			how.append("脚本修改可在脚本编辑器中按 Ctrl+Z 撤销（修改留在编辑器里，未保存）")
-		if scope.get("files", false):
-			how.append("新建的文件与 project.godot 的修改只能用“撤销这组修改”恢复")
-		if not how.is_empty():
-			lines.append(("应用后：" if state() == "PROPOSED" else "") + "；".join(how) + "。")
-	if not lines.is_empty():
-		var info := Label.new()
-		info.text = "\n".join(lines)
-		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
-		box.add_child(info)
+		items.add_child(UI.label(str(step["message"]), UI.DIM))
+	if reviewing or any_bad or state() == "FAILED":
+		box.add_child(items)
+	else:
+		box.add_child(UI.details(items, "%d 处修改" % step.get("items", []).size()))
 
-	var buttons := HBoxContainer.new()
-	if proposed:
-		_add_button(buttons, "apply", "应用", func():
+	if reviewing:
+		_add_button(null, "apply", "应用", func():
 			var exclude: Array = []
 			for id in _checks:
 				if not _checks[id].button_pressed:
 					exclude.append(id)
 			set_busy(true)
 			apply_requested.emit(step["step_id"], exclude))
-		_add_button(buttons, "reject", "拒绝", func():
+		_add_button(null, "reject", "拒绝", func():
 			set_busy(true)
 			reject_requested.emit(step["step_id"]))
 		if step.has("plan_id"):   # execute mode: go on with the next step without this one
-			_add_button(buttons, "skip", "跳过", func():
+			_add_button(null, "skip", "跳过", func():
 				set_busy(true)
 				skip_requested.emit(step["step_id"]))
-		_add_button(buttons, "takeover", "我自己改", func():
+		_add_button(null, "takeover", "我自己改", func():
 			set_busy(true)
 			takeover_requested.emit(step["step_id"]))
+		box.add_child(UI.options([_buttons.get("apply"), _buttons.get("reject"), _buttons.get("skip"), _buttons.get("takeover")]))
 	elif state() == "APPLIED":
-		_add_button(buttons, "undo", "撤销这组修改", func():
+		var row := HBoxContainer.new()
+		_add_button(row, "undo", "撤销这组修改", func():
 			set_busy(true)
 			undo_requested.emit(step["step_id"]))
-	if buttons.get_child_count() > 0:
-		box.add_child(buttons)
+		_buttons["undo"].flat = true
+		_buttons["undo"].tooltip_text = "场景与脚本的修改一起撤销；之后被改过的部分会跳过"
+		box.add_child(row)
 
 
-func _add_button(row: HBoxContainer, action: String, text: String, on_press: Callable) -> void:
+func _add_button(row, action: String, text: String, on_press: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.disabled = _busy
 	b.pressed.connect(on_press)
-	row.add_child(b)
+	if row != null:
+		row.add_child(b)
 	_buttons[action] = b
