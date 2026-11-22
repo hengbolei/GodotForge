@@ -51,7 +51,7 @@ func _new_dock(size: Vector2):
 	var dock = AgentDock.new()
 	dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_frame.add_child(dock)
-	for s in ["send_requested", "cancel_requested", "egress_allowed", "egress_declined"]:
+	for s in ["send_requested", "cancel_requested", "egress_allowed", "egress_declined", "audit_requested", "copy_session_id_requested"]:
 		dock.connect(s, func(a = null): _events.append([s, a]))
 	dock.card.apply_requested.connect(func(id, ex): _events.append(["apply", id]))
 	dock.card.reject_requested.connect(func(id): _events.append(["reject", id]))
@@ -299,6 +299,15 @@ func run() -> Dictionary:
 	d.user_line("再看看跳跃")
 	_check("title bar: the name is the conversation's first message (a new conversation, a new name)",
 		first != "新对话" and d.conversation_title() == "为什么角色不动？", [first, d.conversation_title()])
+	_events.clear()
+	d.press_audit()
+	d.press_copy_session_id()
+	_check("title menu (FRONTEND.md 5.2): a click on the name offers this conversation's audit report and its session ID",
+		d._title is MenuButton and d.title_menu_items() == PackedStringArray(["📄 本对话的审计报告", "复制会话 ID"])
+		and _events.map(func(e): return e[0]) == ["audit_requested", "copy_session_id_requested"]
+		and d._title.tooltip_text.contains("审计报告"), [d.title_menu_items(), _events])
+	_check("the settings page no longer has the audit report (it belongs to a conversation)",
+		not d._settings.find_children("*", "Button", true, false).any(func(b): return (b as Button).text.contains("审计报告")))
 	_check("✓ validate sits in the composer, left of send", d._validate_btn.get_parent() == d._send_btn.get_parent()
 		and d._validate_btn.get_index() < d._send_btn.get_index())
 	var heights := []

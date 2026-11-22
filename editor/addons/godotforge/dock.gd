@@ -40,6 +40,7 @@ signal cancel_requested()
 signal provider_selected(provider_id: String)
 signal new_conversation_requested()
 signal audit_requested()                       # the current session's audit report (M5, A-11)
+signal copy_session_id_requested()             # M8 (FRONTEND.md 5.2): the title menu's 复制会话 ID
 signal probe_install_requested()               # M6: after the developer confirmed (CP-IMPACT)
 signal probe_remove_requested()
 signal egress_allowed()
@@ -54,7 +55,10 @@ signal settings_requested()                    # M8 (FRONTEND.md 3): ⚙ with th
 signal conversation_open_requested(session_id: String)   # M8 (2.13): session.history, then the chat is rebuilt
 
 var _dot: Label                              # the connection: ● (its reason in the tooltip and, offline, the hint line)
-var _title: Label                            # the conversation's name: its first message, "新对话" before that
+var _title: MenuButton                       # the conversation's name: its first message, "新对话" before that;
+                                             # a click opens its menu (FRONTEND.md 5.2): audit report, session ID
+const TITLE_MENU_AUDIT := 0
+const TITLE_MENU_COPY_ID := 1
 var _history_btn: Button                     # 🕘 past conversations (needs the Runtime's `conversations`, FRONTEND.md 4)
 var _status_text := ""
 var _conversation_title := ""
@@ -106,7 +110,6 @@ var _exec_grant_label: Label
 var _level_supported := true
 var card   # step_card.gd: the latest change group
 var txn_card   # txn_card.gd: the latest batch transaction (M4)
-var _audit_btn: Button
 var _probe_label: Label
 var _probe_btn: Button
 var _probe_installed := false
@@ -143,15 +146,22 @@ func _init() -> void:
 	_dot.mouse_filter = Control.MOUSE_FILTER_STOP   # for its tooltip
 	_dot.add_theme_font_size_override("font_size", 10)
 	top.add_child(_dot)
-	_title = Label.new()
+	_title = MenuButton.new()
 	_title.text = "新对话"
+	_title.flat = true
+	_title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.clip_text = true
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_title.custom_minimum_size = Vector2(30, 0)
-	_title.mouse_filter = Control.MOUSE_FILTER_STOP
+	_title.tooltip_text = _title_tip("")
+	var tmenu := _title.get_popup()
+	tmenu.add_item("📄 本对话的审计报告", TITLE_MENU_AUDIT)
+	tmenu.set_item_tooltip(0, "需求、计划、问答、修改、验证、模型与费用；显示在底部面板")
+	tmenu.add_item("复制会话 ID", TITLE_MENU_COPY_ID)
+	tmenu.id_pressed.connect(_on_title_menu)
 	top.add_child(_title)
-	_settings_btn = _title_button("⚙", "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、审计报告、自主度")
+	_settings_btn = _title_button("⚙", "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、自主度")
 	_settings_btn.toggle_mode = true
 	_settings_btn.toggled.connect(func(on: bool):
 		if on and settings_in_editor:   # FRONTEND.md 3.2: the settings live in Godot's Editor Settings
@@ -316,14 +326,6 @@ func _init() -> void:
 		else:
 			probe_confirm.popup_centered())
 	page.add_child(_probe_btn)
-
-	page.add_child(_section("审计"))
-	_audit_btn = Button.new()
-	_audit_btn.text = "📄 本会话的审计报告"
-	_audit_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_audit_btn.tooltip_text = "需求、计划、问答、修改、验证、模型与费用；显示在底部面板"
-	_audit_btn.pressed.connect(func(): audit_requested.emit())
-	page.add_child(_audit_btn)
 
 	page.add_child(_section("自主度与预算"))
 	_autonomy_btn = Button.new()
@@ -602,7 +604,29 @@ func _set_conversation_title(text: String) -> void:
 	_conversation_title = text.strip_edges().replace("
 ", " ")
 	_title.text = _conversation_title if _conversation_title != "" else "新对话"
-	_title.tooltip_text = _conversation_title
+	_title.tooltip_text = _title_tip(_conversation_title)
+
+
+func _title_tip(name: String) -> String:
+	return (name + "
+" if name != "" else "") + "点击：本对话的审计报告 · 复制会话 ID"
+
+
+func _on_title_menu(id: int) -> void:
+	match id:
+		TITLE_MENU_AUDIT:
+			audit_requested.emit()
+		TITLE_MENU_COPY_ID:
+			copy_session_id_requested.emit()
+
+
+## Test helper: the title menu's items, as the developer sees them.
+func title_menu_items() -> PackedStringArray:
+	var m := _title.get_popup()
+	var out: PackedStringArray = []
+	for i in m.item_count:
+		out.append(m.get_item_text(i))
+	return out
 
 
 func set_running(running: bool) -> void:
@@ -957,9 +981,14 @@ func press_probe() -> void:
 	_probe_btn.pressed.emit()
 
 
-## Test helper: the same path as a click on 📄.
+## Test helper: the same path as the title menu's 📄 本对话的审计报告.
 func press_audit() -> void:
-	_audit_btn.pressed.emit()
+	_title.get_popup().id_pressed.emit(TITLE_MENU_AUDIT)
+
+
+## Test helper: the title menu's 复制会话 ID.
+func press_copy_session_id() -> void:
+	_title.get_popup().id_pressed.emit(TITLE_MENU_COPY_ID)
 
 
 # ---- input ------------------------------------------------------------------------------

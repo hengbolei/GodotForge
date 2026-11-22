@@ -23,7 +23,7 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 75.0), S: (300.0, 324.0)]",
+        "[P: (40.0, 79.0), S: (300.0, 320.0)]",
         "[P: (94.0, 294.0), S: (224.0, 33.0)]"
       ],
       "name": "300x540: it has one primary button (本会话允许), in view",
@@ -57,7 +57,7 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 75.0), S: (340.0, 464.0)]",
+        "[P: (40.0, 79.0), S: (340.0, 460.0)]",
         "[P: (94.0, 434.0), S: (264.0, 33.0)]"
       ],
       "name": "340x680: it has one primary button (本会话允许), in view",
@@ -91,7 +91,7 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 75.0), S: (460.0, 644.0)]",
+        "[P: (40.0, 79.0), S: (460.0, 640.0)]",
         "[P: (94.0, 614.0), S: (384.0, 33.0)]"
       ],
       "name": "460x860: it has one primary button (本会话允许), in view",
@@ -105,7 +105,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -132,7 +136,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -156,7 +164,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -170,7 +182,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -215,7 +231,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -242,7 +262,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -269,6 +293,35 @@
         "为什么角色不动？"
       ],
       "name": "title bar: the name is the conversation's first message (a new conversation, a new name)",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "📄 本对话的审计报告",
+          "复制会话 ID"
+        ],
+        [
+          [
+            "audit_requested",
+            null
+          ],
+          [
+            "copy_session_id_requested",
+            null
+          ],
+          [
+            "egress_declined",
+            null
+          ]
+        ]
+      ],
+      "name": "title menu (FRONTEND.md 5.2): a click on the name offers this conversation's audit report and its session ID",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the settings page no longer has the audit report (it belongs to a conversation)",
       "ok": true
     },
     {
@@ -323,7 +376,7 @@
       "ok": true
     },
     {
-      "detail": "(220.0, 371.0)",
+      "detail": "(220.0, 375.0)",
       "name": "input at 5.5 lines: the Dock still fits its panel",
       "ok": true
     },
@@ -472,6 +525,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-22T05:55:40",
+  "generated_at": "2026-11-22T06:43:13",
   "ok": true
 }

@@ -96,17 +96,17 @@
       "detail": [
         {
           "disabled": true,
-          "session_id": "sess-ec2285e1",
+          "session_id": "sess-78611d2e",
           "text": "速度改 500，再加一个冲刺键"
         },
         {
           "disabled": false,
-          "session_id": "sess-9787abb3",
+          "session_id": "sess-ad038c96",
           "text": "把速度调快一些"
         },
         {
           "disabled": false,
-          "session_id": "sess-79765df2",
+          "session_id": "sess-6a0cdfd8",
           "text": "把速度改成 300"
         }
       ],
@@ -202,6 +202,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-22T05:56:05",
+  "generated_at": "2026-11-22T06:43:31",
   "ok": true
 }

@@ -100,7 +100,7 @@ func run() -> Dictionary:
 	_check("the model stops as asked and says why", ok and dock.log_text().contains("写死了速度 100"))
 	_check("nothing was changed", FileAccess.get_file_as_string(MOVER) == MOVER_TEXT)
 
-	# ---- step 6: the session's audit report (A-11) -----------------------------------------------
+	# ---- step 6: the session's audit report (A-11; M8: in the title menu) -----------------------------------------------
 	dock.press_audit()
 	ok = await _wait(func(): return plugin.diff_panel.text().contains("审计报告"), 10.0)
 	t = plugin.diff_panel.text()
@@ -109,6 +109,13 @@ func run() -> Dictionary:
 	var missing := want.filter(func(w): return not t.contains(w))
 	_check("📄 shows the session's audit report: requirement, plan with the test, the repair question and answer, validation, cost",
 		ok and missing.is_empty() and not t.contains("追问：[GodotForge]"), missing)
+	var clip_before := DisplayServer.clipboard_get()
+	dock.press_copy_session_id()
+	var headless := DisplayServer.get_name() == "headless"   # no clipboard there: the note says what was copied
+	_check("the title menu's 复制会话 ID copies this conversation's ID (M8)",
+		plugin.session_id != "" and dock.log_text().contains("已复制会话 ID：" + plugin.session_id)
+		and (headless or DisplayServer.clipboard_get() == plugin.session_id), plugin.session_id)
+	DisplayServer.clipboard_set(clip_before)
 
 	# ---- the developer's own 验证, with an injected parse error ------------------------------------
 	dock._on_new_conversation()

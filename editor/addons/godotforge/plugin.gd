@@ -133,6 +133,7 @@ func _enter_tree() -> void:
 		dock.set_level(str(es.get_setting(LEVEL_SETTING)))
 	dock.set_mode("execute")   # M8: 问答 / 建议 are set aside; the Dock runs execute mode
 	dock.audit_requested.connect(_on_audit)
+	dock.copy_session_id_requested.connect(_on_copy_session_id)
 	dock.probe_install_requested.connect(func():
 		var ok := ProbeControl.install(self)
 		dock.set_probe_installed(ProbeControl.installed())
@@ -1075,6 +1076,15 @@ func _on_audit() -> void:
 		else:
 			dock.note("没有生成审计报告：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 	)
+
+
+## The title menu's 复制会话 ID (FRONTEND.md 5.2): for bug reports and the logs.
+func _on_copy_session_id() -> void:
+	if session_id.is_empty():
+		dock.note("还没有会话：开始一个任务之后才有会话 ID", "orange")
+		return
+	DisplayServer.clipboard_set(session_id)
+	dock.note("已复制会话 ID：%s" % session_id, "gray")
 
 
 ## A problem in the report: open its file at the engine's line (scripts in the script editor).

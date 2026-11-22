@@ -171,7 +171,10 @@ func run() -> Dictionary:
 	var root := EditorInterface.get_edited_scene_root()
 	_check("nothing changed before review", _buffer() == PROBE_TEXT and not FileAccess.file_exists(HELPER)
 		and not root.has_node("Marker"))
-	_check("Dock is not busy while waiting for review", not dock.is_running() and dock.is_send_enabled())
+	# the card can arrive a moment before the session's end (step.proposed, then session_state): wait for both
+	await _wait(func(): return not dock.is_running() and dock.is_send_enabled(), 10.0)
+	_check("Dock is not busy while waiting for review", not dock.is_running() and dock.is_send_enabled(),
+		{"running": dock.is_running(), "waiting": dock.is_waiting(), "send": dock.is_send_enabled()})
 
 	card.open_diff("item-1")
 	await plugin.get_tree().process_frame
