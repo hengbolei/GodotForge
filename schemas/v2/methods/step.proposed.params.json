@@ -71,6 +71,22 @@
           "message": {
             "type": "string",
             "maxLength": 2000
+          },
+          "api_warnings": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "M8 (feature api_reference, 2.14; AGENT.md 7.1.4): lines this group adds or changes that are Godot 3 habits or call members the class does not have. Information for the review, never a refusal",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["line", "found", "suggestion"],
+              "properties": {
+                "line": { "type": "integer", "minimum": 0, "description": "line in the script after the change; 0 = not located" },
+                "found": { "type": "string", "maxLength": 500 },
+                "suggestion": { "type": "string", "maxLength": 1000 },
+                "source": { "type": "string", "maxLength": 40 }
+              }
+            }
           }
         }
       }

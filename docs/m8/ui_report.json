@@ -123,6 +123,14 @@
     },
     {
       "detail": [
+        "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd 第 41 行：move_and_slide(velocity, Vector2.UP) → move_and_slide()（Godot 4 中速度放在 velocity 属性里）",
+        "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd 第 57 行：Input 没有 is_action_down，是不是 is_action_pressed？"
+      ],
+      "name": "API warnings (2.14) show on the change group: the first one in view, the rest folded",
+      "ok": true
+    },
+    {
+      "detail": [
         [
           "cancel_requested",
           null
@@ -464,6 +472,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-22T05:19:33",
+  "generated_at": "2026-11-22T05:55:40",
   "ok": true
 }

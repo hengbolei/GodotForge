@@ -17,6 +17,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import asyncio
 import uuid
 
 from .. import schemas
@@ -142,6 +143,7 @@ class ChangeGroupBuilder:
         self.blobs = blobs or getattr(conn, "blobs", None) or BlobStore()
         self.items: list[dict] = []
         self.virtual: dict[str, str] = {}       # path -> text as it will be after the proposals so far
+        self.original: dict[str, str] = {}      # path -> text before this group (the card's API check compares)
         self.touched: set[str] = set()          # scripts already edited or created in this group
         self.nodes: dict[str, dict[str, str]] = {}   # scene -> node path -> type (+ proposed nodes)
         self._new_nodes: set[tuple[str, str]] = set()   # (scene, node path) added by this group
@@ -171,6 +173,7 @@ class ChangeGroupBuilder:
             raise ProposalError(e.gf_code, e.message)
         if text is not None:
             self.virtual[path] = text
+            self.original.setdefault(path, text)
         return text
 
     async def _scene(self, args: dict) -> str:
@@ -378,11 +381,12 @@ class ChangeGroupBuilder:
         A large group (choose_track) becomes a batch transaction: txn.proposed instead of step.proposed."""
         if not self.items:
             return None
+        await self._api_warnings()
         step = {"step_id": f"step-{uuid.uuid4().hex[:10]}", "session_id": self.session_id, "state": "PROPOSED",
                 "title": title[:200] or "修改", "items": self.items, "undo": None, **(extra or {}),
                 **({"in_run": True} if in_run else {})}
         params = {"session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
-                  "items": [public_item(i) for i in self.items], "undo_scope": undo_scope(self.items), **(extra or {})}
+                  "items": [card_item(i, self.conn) for i in self.items], "undo_scope": undo_scope(self.items), **(extra or {})}
         step["ask_method"] = "step.proposed"
         if choose_track(self.items) == "batch":
             proposed = await self._batch(step, extra or {})
@@ -394,6 +398,52 @@ class ChangeGroupBuilder:
             return step, params
         await self.conn.notify(step["ask_method"], params)
         return step
+
+
+    async def _api_warnings(self) -> None:
+        """The engine API check (AGENT.md 7.1.4) on the card: for each script this group changes, the lines it adds
+        or changes in the final text, checked once (so a later edit in the group that fixes an earlier one leaves
+        no warning). They go on the last item that touches the script. Never blocks anything."""
+        from .. import api_reference
+        for path in sorted(self.touched):
+            if not path.endswith(".gd"):
+                continue
+            after = self.virtual.get(path, "")
+            changed = _changed_lines(self.original.get(path), after)
+            if not changed:
+                continue
+            found = await asyncio.to_thread(api_reference.check_code, after)
+            texts = [ln for n, ln in enumerate(after.splitlines(), 1) if n in changed]
+            mine = [w for w in found if w["line"] in changed or (w["line"] == 0 and any(w["found"] in ln for ln in texts))]
+            last = next((i for i in reversed(self.items) if path in i.get("targets", [])), None)
+            if last is not None:
+                if mine:
+                    last["api_warnings"] = [{"line": int(w["line"]), "found": str(w["found"])[:500],
+                                             "suggestion": str(w["suggestion"])[:1000], "source": str(w.get("source", ""))[:40]}
+                                            for w in mine[:20]]
+                else:
+                    last.pop("api_warnings", None)
+
+
+def _changed_lines(before: str | None, after: str) -> set[int]:
+    """1-based line numbers of after that are new or changed relative to before (all of them for a new file)."""
+    new = after.splitlines()
+    if before is None:
+        return set(range(1, len(new) + 1))
+    out: set[int] = set()
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, before.splitlines(), new, autojunk=False).get_opcodes():
+        if tag in ("replace", "insert"):
+            out.update(range(j1 + 1, j2 + 1))
+    return out
+
+
+def card_item(item: dict, conn) -> dict:
+    """An item as step.proposed sends it: api_warnings only to an editor with the feature api_reference (2.14)."""
+    out = public_item(item)
+    features = getattr(conn, "features", None)
+    if item.get("api_warnings") and (features is None or "api_reference" in features):
+        out["api_warnings"] = item["api_warnings"]
+    return out
 
 
 def choose_track(items: list[dict]) -> str:

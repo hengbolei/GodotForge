@@ -54,7 +54,10 @@ func update_step(result: Dictionary) -> void:
 	for updated in result.get("items", []):
 		for i in step["items"].size():
 			if step["items"][i]["item_id"] == updated["item_id"]:
+				var warned = step["items"][i].get("api_warnings")   # only step.proposed carries them
 				step["items"][i] = updated
+				if warned != null and not updated.has("api_warnings"):
+					step["items"][i]["api_warnings"] = warned
 	_busy = false
 	_render()
 
@@ -118,6 +121,18 @@ func verification_ok() -> bool:
 	return true
 
 
+## M8 (2.14, AGENT.md 7.1.4): lines the group writes that are Godot 3 habits or call members the class does not
+## have. Information for the review, never a block. One line each: "res://player.gd 第 5 行：...".
+func api_warning_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for it in step.get("items", []):
+		var path := str(it.get("proposed", {}).get("path", ""))
+		for w in it.get("api_warnings", []):
+			var where := ("第 %d 行" % int(w.get("line", 0))) if int(w.get("line", 0)) > 0 else "某行"
+			out.append("%s %s：%s" % [path, where, str(w.get("suggestion", w.get("found", "")))])
+	return out
+
+
 # ---- test helpers (the same paths a click takes) ------------------------------------------
 func set_included(item_id: String, on: bool) -> void:
 	if _checks.has(item_id):
@@ -173,6 +188,16 @@ func _render() -> void:
 	if reviewing and not why.is_empty():
 		var cp := str(step.get("policy", {}).get("checkpoint", ""))
 		box.add_child(UI.label(why, UI.WARN if cp != "" else UI.DIM))
+
+	var warned := api_warning_lines()
+	if not warned.is_empty():
+		var first := UI.label("⚠ 可能不是 Godot 4 的写法（%d 处）：%s" % [warned.size(), warned[0]], UI.WARN)
+		first.tooltip_text = "
+".join(warned)
+		box.add_child(first)
+		if warned.size() > 1:
+			box.add_child(UI.details(UI.label("
+".join(warned.slice(1)), UI.WARN), "其余 %d 处" % (warned.size() - 1)))
 
 	# the items: always while it waits or something went wrong; otherwise folded away
 	var items := VBoxContainer.new()

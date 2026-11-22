@@ -182,8 +182,49 @@ def test_sessions_use_lookup_and_get_write_warnings(env):
         warned = tool_msgs[2]
         assert any("move_and_slide" in w["found"] for w in warned["api_warnings"]), warned
         assert "api.lookup" in warned["api_note"]
+        # the change-group card shows them too (2.14): on the item, for the line the edit wrote
+        card = next(p for m, p in ed.notes if m == "step.proposed")
+        schemas.validator("methods/step.proposed.params.json").validate(card)
+        cw = card["items"][0]["api_warnings"]
+        assert any("move_and_slide" in w["found"] and w["line"] > 0 for w in cw), cw
 
     run(env, script, body)
+
+
+def test_card_warnings_only_for_what_the_group_leaves_behind(env):
+    """A later edit in the same group that fixes the habit leaves no warning on the card; lines the AI did not
+    touch are not checked."""
+    bad = "\tvelocity = move_and_slide(velocity, Vector2.UP)\n"
+    good = "\tmove_and_slide()\n"
+    script = [
+        {"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}]},
+        {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://player.gd", "old_text": good, "new_text": bad}}]},
+        {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://player.gd", "old_text": bad, "new_text": good}}]},
+        {"text": "已提出修改。"},
+    ]
+
+    async def body(ed, fake):
+        await ed.start_task("修一下移动", mode="suggest")
+        await ed.wait_event(lambda e: e["type"] == "session_state" and e.get("message") in ("waiting", "completed", "failed"), 30)
+        card = next(p for m, p in ed.notes if m == "step.proposed")
+        assert all("api_warnings" not in i for i in card["items"]), card["items"]
+
+    run(env, script, body)
+
+
+def test_changed_lines_and_old_editors():
+    from godotforge_runtime.agent import suggest
+    assert suggest._changed_lines(None, "a\nb\n") == {1, 2}
+    assert suggest._changed_lines("a\nb\nc\n", "a\nB\nc\nd\n") == {2, 4}
+    assert suggest._changed_lines("a\n", "a\n") == set()
+    item = {"item_id": "item-1", "tool": "script.edit", "summary": "s", "status": "proposed",
+            "api_warnings": [{"line": 1, "found": "x", "suggestion": "y", "source": "reference"}]}
+
+    class Conn:
+        features = {"execute", "suggest"}   # an editor before 2.14
+    assert "api_warnings" not in suggest.card_item(item, Conn())
+    Conn.features = {"api_reference"}
+    assert suggest.card_item(item, Conn())["api_warnings"] == item["api_warnings"]
 
 
 def _lookups(fake) -> list[dict]:

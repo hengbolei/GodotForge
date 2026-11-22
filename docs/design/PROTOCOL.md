@@ -132,7 +132,7 @@ token MUST NOT 出现在项目文件、URL、日志或模型上下文中。
 | `task.event` | 通知 | 流式文本、步骤状态、工具调用摘要、预算变化 |
 | `ask.question` / `ask.state` | 通知 | 显示问题卡片；问题已回答或已取消（卡片可以关闭）（M3，见 5.5） |
 | `plan.proposed` / `plan.state` | 通知 | 计划等待确认；计划与各步骤的状态变化（M3，见 5.5） |
-| `step.proposed` | 通知 | 修改组：逐项摘要与提案 diff，以及应用后涉及哪些撤销机制（场景 / 脚本 / 文件账本）；会话等待开发者操作 |
+| `step.proposed` | 通知 | 修改组：逐项摘要与提案 diff，以及应用后涉及哪些撤销机制（场景 / 脚本 / 文件账本）；会话等待开发者操作。2.14（功能 `api_reference`）起，脚本项可带 `api_warnings`：这一组写入的行中 Godot 3 的写法或不存在的成员（行号、写法、建议；只是提示，不阻止应用；AGENT.md 7.1.3） |
 | `step.state` | 通知 | 修改组状态变化（应用、拒绝、接手、撤销、冲突）与逐项结果、实际 diff、是否与提案不一致 |
 | `edit.apply` | 请求 | 应用一个修改组（Undo 组，见 5.4）：编辑器先校验全部操作，任一不合法则全部不执行；全部合法才执行 |
 | `edit.undo` | 请求 | 撤销已应用的修改组：每一部分只在“仍保持应用后的样子”时撤销，否则跳过并报告 |
@@ -406,7 +406,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.9.0 | M5 | 运行验证与执行授权（5.7）、声明式测试计划、CP-REPAIR、`fs.unsaved`、`audit.report` |
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
 | 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
-| 2.14.0 | M8 | 引擎 API 参考（AGENT.md 7.1）：`classdb.describe`（功能 `api_reference`），Runtime 的参考中没有的类向编辑器查询 |
+| 2.14.0 | M8 | 引擎 API 参考（AGENT.md 7.1）：`classdb.describe`（功能 `api_reference`），Runtime 的参考中没有的类向编辑器查询；`step.proposed` 的项可带 `api_warnings`（写入检查的提醒，显示在修改组卡片上） |
 | 2.13.0 | M8 | 过去的对话（FRONTEND.md 4）：`session.list`、`session.history`（功能 `conversations`）；开发者每次发起任务时的原话按会话记录（`turn`），用于在历史中放回原处 |
 | 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`）；执行模式的权限档位与本项目运行授权（功能 `levels`）；一次问多个问题（功能 `ask_batch`） |
 

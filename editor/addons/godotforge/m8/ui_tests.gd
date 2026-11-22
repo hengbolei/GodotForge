@@ -93,7 +93,10 @@ func _fill(dock) -> void:
 		{"index": 2, "title": "在 player.tscn 的 Player 下加 CooldownLabel", "status": "done"},
 		{"index": 3, "title": "在 player.gd 实现冲刺与冷却", "status": "running"}]})
 	dock.card.show_step({"step_id": "s1", "title": "在 player.gd 实现冲刺与冷却", "plan_id": "p1", "plan_step": 3,
-		"items": [{"item_id": "i1", "tool": "script.edit", "summary": "修改 %s（+35 -2 行）" % LONG, "status": "proposed"},
+		"items": [{"item_id": "i1", "tool": "script.edit", "summary": "修改 %s（+35 -2 行）" % LONG, "status": "proposed",
+				"proposed": {"kind": "text", "path": LONG},
+				"api_warnings": [{"line": 41, "found": "move_and_slide", "suggestion": "move_and_slide(velocity, Vector2.UP) → move_and_slide()（Godot 4 中速度放在 velocity 属性里）", "source": "godot_3to4"},
+					{"line": 57, "found": "Input.is_action_down", "suggestion": "Input 没有 is_action_down，是不是 is_action_pressed？", "source": "reference"}]},
 			{"item_id": "i2", "tool": "node.add", "summary": "在 Player 下添加 CooldownLabel（Label）", "status": "proposed"}],
 		"undo_scope": {"script": true, "scene": true}})
 	dock.exec_card.show_request({"request_id": "r1", "session_id": "s", "tool": "validate.run", "project_option": true,
@@ -203,6 +206,10 @@ func run() -> Dictionary:
 	d.exec_card.set_state("DENIED")
 	await _settle()
 	_check("the change group is now the card that waits (it stays where it appeared in the chat)", d.pending_card() == d.card)
+	var warn_lines: PackedStringArray = d.card.api_warning_lines()
+	_check("API warnings (2.14) show on the change group: the first one in view, the rest folded",
+		warn_lines.size() == 2 and warn_lines[0].contains("第 41 行") and d.card.find_children("*", "Label", true, false).any(
+			func(l): return l.is_visible_in_tree() and l.text.begins_with("⚠ 可能不是 Godot 4 的写法（2 处）")), warn_lines)
 	_events.clear()
 	_key(d, KEY_ENTER)
 	await _frames(2)
