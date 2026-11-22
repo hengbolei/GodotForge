@@ -12,6 +12,7 @@ const AgentDock := preload("res://addons/godotforge/dock.gd")
 const RuntimeLauncher := preload("res://addons/godotforge/runtime_launcher.gd")
 const ErrorCapture := preload("res://addons/godotforge/error_capture.gd")
 const ClassDbDescribe := preload("res://addons/godotforge/classdb_describe.gd")   # M8, protocol 2.14
+const SettingsEditor := preload("res://addons/godotforge/settings_editor.gd")       # M8, FRONTEND.md 3.2
 const DiffPanel := preload("res://addons/godotforge/diff_panel.gd")
 const ProbeControl := preload("res://addons/godotforge/probe_control.gd")
 const DebuggerBridge := preload("res://addons/godotforge/debugger_bridge.gd")
@@ -46,6 +47,7 @@ var _index_due := 0.0
 var index_files := 0
 var _pending_text := ""       # question held back until the developer confirms egress
 var _pending_task: Dictionary = {}  # the whole task held back with it: text, mode, origin, touchpoint (M7)
+var _settings_editor = null  # settings_editor.gd: the Editor Settings section (M8)
 var _session_mode := ""       # mode of the current task: in execute mode "waiting" happens inside the running task
 var _probe_export = null      # probe_control.gd Exclude: GodotForge never goes into an export (M6, A-12)
 var bridge = null             # debugger_bridge.gd: the channel to the probe in the running game (M6)
@@ -144,6 +146,12 @@ func _enter_tree() -> void:
 	dock.validation_card.cancel_requested.connect(_on_validation_cancel)
 	dock.validation_card.issue_requested.connect(_open_issue)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
+	# M8 (FRONTEND.md 3.2): the settings in Godot's Editor Settings, section Godotforge > 设置
+	SettingsEditor.register()
+	_settings_editor = SettingsEditor.new(dock)
+	add_inspector_plugin(_settings_editor)
+	dock.settings_in_editor = true
+	dock.settings_requested.connect(open_settings)
 	diff_panel = DiffPanel.new()
 	add_control_to_bottom_panel(diff_panel, "AI 修改")
 	runtime_panel = RuntimePanel.new()
@@ -220,6 +228,12 @@ func _disable_plugin() -> void:
 
 func _exit_tree() -> void:
 	set_process(false)
+	if _settings_editor != null:
+		remove_inspector_plugin(_settings_editor)
+		_settings_editor = null
+		if dock != null:
+			dock.take_back_settings_page()
+		SettingsEditor.unregister()   # disabling the plugin leaves nothing of ours in the Editor Settings dialog
 	if touch != null:
 		touch.unregister()
 		touch = null
@@ -378,8 +392,7 @@ func _on_connected(info: Dictionary) -> void:
 		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
 	ipc.notify("context.update", executor.context())
 	refresh_providers(true)
-	if ipc.has_feature("setup") and not setup_done():
-		dock.show_setup(true)
+	# M8 (FRONTEND.md 3.2): nothing opens by itself; with no usable model service an empty chat offers 打开设置
 	ipc.request("policy.get", {}, func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			dock.set_egress_policy(str(msg["result"]["egress"]["mode"]))
@@ -829,7 +842,7 @@ func _on_setup_finished(provider_id: String) -> void:
 	_on_provider_selected(provider_id)
 	EditorInterface.get_editor_settings().set_setting(SETUP_DONE_SETTING, true)
 	dock.show_setup(false)
-	dock.note("设置完成。之后可以在 ⚙ → 模型服务与 API Key 中修改。")
+	dock.note("设置完成。之后可以点 ⚙（编辑器设置 › Godotforge › 设置）中的“模型服务与 API Key”修改。")
 
 
 func _on_egress_declined() -> void:
@@ -1114,6 +1127,20 @@ static func _tool_verb(msg: String) -> String:
 			"signal.connect", "script.attach", "resource.assign"]:
 		return "提议 "
 	return {"ask_developer": "提问 ", "plan.propose": "计划 "}.get(tool_name, "查看 ")
+
+
+## ⚙ (FRONTEND.md 3.2): Godot's Editor Settings at Godotforge > 设置. Opening it at a section relies on the editor's
+## inner structure (settings_editor.gd): when that does not work, the Dock's own settings page opens instead.
+func open_settings() -> void:
+	var why: String = await SettingsEditor.open(get_tree())
+	last_settings_route = "editor" if why == "" else "dock"
+	if why != "":
+		dock.settings_in_editor = false   # this session: the Dock's own page
+		dock.open_settings()
+		dock.note("没能在编辑器设置中打开 GodotForge 的设置（%s），已在面板中打开。" % why, "orange")
+
+
+var last_settings_route := ""   # "editor" or "dock": where the last ⚙ went (tests)
 
 
 ## 🕘 (FRONTEND.md 4.2, protocol 2.13): this project's conversations, newest first; before: the next page.

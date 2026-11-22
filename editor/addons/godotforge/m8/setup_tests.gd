@@ -5,6 +5,7 @@ extends RefCounted
 ## the key is a made-up value. Every step goes through the card's own controls. The developer's editor settings
 ## (setup done, selected provider) and this project's egress mode are put back at the end.
 
+const SettingsEditor := preload("res://addons/godotforge/settings_editor.gd")
 const KEY := "fake-wizard-key-0123456789abcdef"
 
 var plugin
@@ -55,8 +56,51 @@ func run() -> Dictionary:
 	_check("connected to the Runtime", ok)
 	await _wait(func(): return card.selected_service() != "", 5.0)
 	_check("the Runtime offers the wizard (feature setup)", plugin.ipc.has_feature("setup"))
-	_check("the card opens by itself exactly when the wizard was never finished",
-		card.visible == (not plugin.setup_done()), {"visible": card.visible, "done": plugin.setup_done()})
+	_check("first run (FRONTEND.md 3.2): no settings open by themselves", not card.visible and not dock._settings.visible,
+		{"card": card.visible, "page": dock._settings.visible})
+	# the empty chat offers 打开设置 exactly when no model service works (here the test model does, so: off)
+	dock.clear_conversation()
+	dock.set_providers([{"id": "deepseek", "label": "DeepSeek", "model": "deepseek-chat", "kind": "cloud", "available": false,
+		"egress": true, "unavailable_reason": "没有 API Key"}], "deepseek")
+	await _wait(func(): return dock.start_hint_visible(), 3.0)
+	_check("no usable model service and an empty chat: a line offers 打开设置", dock.start_hint_visible())
+	dock.user_line("你好")
+	await plugin.get_tree().process_frame
+	dock._refresh_controls()
+	_check("the line goes once the chat has something in it", not dock.start_hint_visible())
+	dock.clear_conversation()
+	plugin.refresh_providers()
+	await _wait(func(): return dock.provider_count() > 1, 5.0)
+
+	# ---- ⚙: Godot's Editor Settings, section Godotforge > 设置 (FRONTEND.md 3.2, 6) -----------------------
+	var es0 := EditorInterface.get_editor_settings()
+	_check("the section's placeholder setting is registered", es0.has_setting(SettingsEditor.SETTING))
+	var adv_before: bool = bool(es0.get_setting("_editor_settings_advanced_mode")) if es0.has_setting("_editor_settings_advanced_mode") else false
+	await plugin.open_settings()
+	var dlg: Window = SettingsEditor._dialog(plugin.get_tree().root)
+	await _wait(func(): return dock.settings_lent(), 5.0)
+	var holder: Node = dock.settings_page().get_parent()
+	_check("⚙ opens Editor Settings at Godotforge > 设置 with GodotForge's settings page in it",
+		plugin.last_settings_route == "editor" and dlg != null and dlg.visible and dock.settings_lent()
+		and holder != null and holder.name == "GodotForgeSettings" and dlg.is_ancestor_of(holder)
+		and dock.settings_page().is_visible_in_tree() and not dock._settings.visible,
+		{"route": plugin.last_settings_route, "lent": dock.settings_lent(), "holder": str(holder.name) if holder else ""})
+	var adv: CheckButton = SettingsEditor._advanced(dlg) if dlg != null else null
+	_check("Advanced Settings is on while it shows (plugin settings only show there)", adv != null and adv.button_pressed)
+	dock._setup_btn.pressed.emit()
+	await plugin.get_tree().process_frame
+	_check("the page works where it is: 🔑 opens the wizard inside Editor Settings, the Dock page stays closed",
+		card.visible and card.is_visible_in_tree() and dlg.is_ancestor_of(card) and not dock._settings.visible)
+	dock.show_setup(false)
+	if dlg != null:
+		dlg.hide()
+	await _wait(func(): return not dock.settings_lent(), 5.0)
+	_check("closing it gives the page back to the Dock and puts Advanced Settings back as it was",
+		not dock.settings_lent() and dock.settings_page().get_parent() == dock._settings
+		and (adv == null or adv.button_pressed == adv_before), {"lent": dock.settings_lent(), "advanced": adv.button_pressed if adv else null})
+	dock.show_setup(true)
+	_check("the Dock's own page still opens (the fallback and the wizard)", dock._settings.visible and card.visible)
+	dock.show_setup(false)
 	var egress_before: String = dock.egress_mode()
 
 	# ---- a cloud service: no key yet -------------------------------------------------------------
@@ -127,6 +171,14 @@ func run() -> Dictionary:
 	plugin.ipc.runtime_features = feats
 	dock.set_setup_available(true)
 	dock.show_setup(false)
+
+	# ---- the fallback: Editor Settings cannot be opened at the section ------------------------------------
+	var prev_in_editor: bool = dock.settings_in_editor
+	dock.settings_in_editor = false
+	dock.open_settings()
+	_check("without the Editor Settings route ⚙ opens the Dock's own page", dock._settings.visible)
+	dock._settings_btn.button_pressed = false
+	dock.settings_in_editor = prev_in_editor
 
 	# ---- put the developer's settings back ---------------------------------------------------------
 	plugin._on_egress_mode(egress_before)

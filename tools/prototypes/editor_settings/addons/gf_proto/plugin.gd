@@ -159,6 +159,61 @@ func _run() -> void:
 	report["f01_project_button_in_dialog"] = proj_btn != null and (proj_btn as Control).is_visible_in_tree()
 	report["f01_key_value_after"] = es.get_setting(KEYS[1])
 
+	# ---- F-05: lend a persistent panel; the inspector rebuilds; it must come back alive ---------------
+	var home := Control.new()
+	home.name = "GFProtoHome"
+	EditorInterface.get_base_control().add_child(home)
+	var precious := VBoxContainer.new()
+	precious.name = "GFProtoPrecious"
+	var pb := Button.new()
+	pb.text = "设置面板（借给编辑器设置）"
+	precious.add_child(pb)
+	home.add_child(precious)
+	insp.lend = precious
+	insp.home = home
+	if adv != null:
+		adv.button_pressed = true   # our section only shows with Advanced Settings on (F-03)
+		await _wait(10)
+	var proj_item: TreeItem = null
+	var model_item: TreeItem = null
+	var it2 := _find_section(dlg)
+	if it2 != null:
+		var ch2 := it2.get_first_child()
+		while ch2 != null:
+			if ch2.get_text(0).to_lower().contains("proto project"):
+				proj_item = ch2
+			if ch2.get_text(0).to_lower().contains("proto model"):
+				model_item = ch2
+			ch2 = ch2.get_next()
+	var f05 := []
+	if proj_item != null and model_item != null:
+		for k in 3:
+			proj_item.select(0)
+			await _wait(8)
+			f05.append(["lent", precious.get_parent() != null and precious.get_parent().name == "GFProtoHolder" and precious.is_visible_in_tree()])
+			model_item.select(0)
+			await _wait(8)
+			f05.append(["back", is_instance_valid(precious) and precious.get_parent() == home])
+		proj_item.select(0)
+		await _wait(8)
+	if adv != null:
+		adv.button_pressed = adv_before
+	dlg.hide()
+	await _wait(10)
+	var alive := is_instance_valid(precious)
+	report["f05_steps"] = f05
+	report["f05_after_close"] = {"alive": alive, "parent": (str(precious.get_parent().name) if alive and precious.get_parent() else ""),
+		"lends": insp.lends, "rescues": insp.rescues}
+	# reopen once more: lend again, then the editor closes everything
+	if alive:
+		var menu2 := get_node(NodePath(found["menu"])) as PopupMenu
+		menu2.id_pressed.emit(int(found["id"]))
+		await _wait(15)
+		if proj_item != null and is_instance_valid(proj_item):
+			proj_item.select(0)
+			await _wait(8)
+		report["f05_reopened_lent"] = is_instance_valid(precious) and precious.get_parent() != null and precious.get_parent().name == "GFProtoHolder"
+
 	# ---- F-04: the dialog window ---------------------------------------------------------------
 	var f0 := _frames
 	await _wait(10)

@@ -50,6 +50,7 @@ signal explain_error_requested(index: int)
 signal level_changed(level: String)            # M8: the execute permission level picked in the header
 signal exec_grant_revoke_requested()           # M8: withdraw "本项目一直允许"
 signal history_requested(before: String)       # M8 (2.13): session.list - "" for the newest page
+signal settings_requested()                    # M8 (FRONTEND.md 3): ⚙ with the Editor Settings route - plugin.gd opens it
 signal conversation_open_requested(session_id: String)   # M8 (2.13): session.history, then the chat is rebuilt
 
 var _dot: Label                              # the connection: ● (its reason in the tooltip and, offline, the hint line)
@@ -63,6 +64,12 @@ var _history_more: Button
 var _history_next := ""
 var _history_supported := false
 var _history_rows: Array[Button] = []
+var _settings_page: VBoxContainer             # the settings themselves; lent to Editor Settings while it shows them
+var _settings_head: HBoxContainer             # "设置 · 返回对话": the Dock page's own header
+var _settings_lent := false
+var settings_in_editor := false               # plugin.gd: ⚙ opens Godot's Editor Settings (FRONTEND.md 3.2)
+var _start_hint: HBoxContainer                # an empty chat and no model service that works: "打开设置"
+var _needs_setup := false
 const STATE_TEXT := {"WAITING_FOR_DEVELOPER": "等你决定", "ACTIVE": "进行中", "COMPLETED": "已完成", "FAILED": "未完成",
 	"CANCELLED": "已取消"}
 var _providers: OptionButton
@@ -146,7 +153,12 @@ func _init() -> void:
 	top.add_child(_title)
 	_settings_btn = _title_button("⚙", "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、审计报告、自主度")
 	_settings_btn.toggle_mode = true
-	_settings_btn.toggled.connect(func(on: bool): _show_settings(on))
+	_settings_btn.toggled.connect(func(on: bool):
+		if on and settings_in_editor:   # FRONTEND.md 3.2: the settings live in Godot's Editor Settings
+			_settings_btn.set_pressed_no_signal(false)
+			settings_requested.emit()
+			return
+		_show_settings(on))
 	top.add_child(_settings_btn)
 	_history_btn = _title_button("🕘", "过去的对话")
 	_history_btn.toggle_mode = true
@@ -158,6 +170,21 @@ func _init() -> void:
 	top.add_child(_new_btn)
 	add_child(top)
 	_set_dot()
+	_start_hint = HBoxContainer.new()
+	_start_hint.visible = false
+	var sh_text := Label.new()
+	sh_text.text = "还没有可以使用的模型服务"
+	sh_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sh_text.clip_text = true
+	sh_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sh_text.custom_minimum_size = Vector2(40, 0)
+	sh_text.add_theme_color_override("font_color", UI.ACCENT)
+	_start_hint.add_child(sh_text)
+	var sh_btn := UI.primary(Button.new())
+	sh_btn.text = "打开设置"
+	sh_btn.pressed.connect(open_settings)
+	_start_hint.add_child(sh_btn)
+	add_child(_start_hint)
 
 	# ✓ validate: in the composer, left of send (made here, placed there)
 	_validate_btn = Button.new()
@@ -212,7 +239,9 @@ func _init() -> void:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 8)
 	_settings.add_child(page)
+	_settings_page = page
 	var phead := HBoxContainer.new()
+	_settings_head = phead
 	var ptitle := Label.new()
 	ptitle.text = "设置"
 	ptitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -304,7 +333,7 @@ func _init() -> void:
 	_autonomy_btn.toggled.connect(func(on: bool):
 		autonomy.visible = on
 		if on:
-			_settings_btn.button_pressed = true)
+			_open_page_in_dock())
 	page.add_child(_autonomy_btn)
 	autonomy = AutonomyPanel.new()
 	autonomy.visible = false
@@ -601,7 +630,7 @@ func is_waiting() -> bool:
 func show_setup(on: bool) -> void:
 	setup_card.visible = on and _setup_available
 	if setup_card.visible:
-		_settings_btn.button_pressed = true
+		_open_page_in_dock()
 	elif on == false and _settings.visible and not autonomy.visible:
 		_settings_btn.button_pressed = false
 
@@ -619,6 +648,8 @@ func toggle_autonomy(on: bool) -> void:
 
 
 func _show_settings(on: bool) -> void:
+	if on and _settings_lent:
+		take_back_settings_page()
 	if on and _history.visible:
 		_history_btn.set_pressed_no_signal(false)
 		_history.visible = false
@@ -713,6 +744,9 @@ func set_providers(providers: Array, selected) -> void:
 			_providers.select(idx)
 	_updating_providers = false
 	setup_card.set_providers(providers, selected)
+	var usable := providers.filter(func(p): return p.get("available", false) and str(p.get("kind", "")) != "test")
+	var sel_ok := providers.any(func(p): return selected != null and str(p.get("id", "")) == str(selected) and p.get("available", false))
+	_needs_setup = not sel_ok and usable.is_empty()
 	_refresh_controls()
 
 
@@ -1107,6 +1141,7 @@ func _refresh_controls() -> void:
 	_providers.disabled = not _connected or _running or egress_waiting or _provider_ids.is_empty()
 	_new_btn.disabled = _running or _waiting
 	_history_btn.disabled = not _history_supported
+	_start_hint.visible = _connected and _needs_setup and log_text().strip_edges() == ""
 	for b in _history_rows:   # another conversation opens only when nothing runs or waits here
 		b.disabled = _running or _waiting or bool(b.get_meta("current", false))
 		b.tooltip_text = ("当前对话还在进行或在等你决定：完成或停止后再切换" if (_running or _waiting)
@@ -1209,6 +1244,61 @@ func set_conversation_title(text: String) -> void:
 ## A card's one-line outcome in a rebuilt conversation (session.history), as the chat leaves it when a card moves on.
 func card_line(text: String) -> void:
 	append("[color=#8a8f98]%s[/color]" % escape(text))
+
+
+# ---- settings in Godot's Editor Settings (FRONTEND.md 3.2, 6) -----------------------------------
+## ⚙ (and 打开设置): the Editor Settings route when the plugin has it, else the Dock's own page.
+func open_settings() -> void:
+	if settings_in_editor:
+		settings_requested.emit()
+	else:
+		_open_page_in_dock()
+
+
+## The Dock's own settings page (the fallback; and what the wizard and the autonomy panel open).
+func _open_page_in_dock() -> void:
+	if _settings_lent:
+		return   # shown in Editor Settings right now
+	if not _settings.visible:
+		_settings_btn.set_pressed_no_signal(true)
+		_show_settings(true)
+
+
+## Editor Settings shows the GodotForge section: the settings page goes there (one page - every widget keeps its
+## state and its connections); the Dock's page and its header step aside.
+func lend_settings_page(holder: Control) -> void:
+	if _settings.visible:
+		_settings_btn.set_pressed_no_signal(false)
+		_show_settings(false)
+	if _settings_page.get_parent() != null:
+		_settings_page.get_parent().remove_child(_settings_page)
+	_settings_head.visible = false
+	holder.add_child(_settings_page)
+	_settings_lent = true
+
+
+## The section is gone (another section, a rebuild, the dialog closed): the page comes home.
+func take_back_settings_page() -> void:
+	if not is_instance_valid(_settings_page):
+		return
+	if _settings_page.get_parent() != _settings:
+		if _settings_page.get_parent() != null:
+			_settings_page.get_parent().remove_child(_settings_page)
+		_settings.add_child(_settings_page)
+	_settings_head.visible = true
+	_settings_lent = false
+
+
+func settings_lent() -> bool:
+	return _settings_lent
+
+
+func settings_page() -> Control:
+	return _settings_page
+
+
+func start_hint_visible() -> bool:
+	return _start_hint.visible
 
 
 func set_history_supported(on: bool) -> void:

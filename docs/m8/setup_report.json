@@ -12,10 +12,57 @@
     },
     {
       "detail": {
-        "done": false,
-        "visible": true
+        "card": false,
+        "page": false
       },
-      "name": "the card opens by itself exactly when the wizard was never finished",
+      "name": "first run (FRONTEND.md 3.2): no settings open by themselves",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "no usable model service and an empty chat: a line offers 打开设置",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the line goes once the chat has something in it",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the section's placeholder setting is registered",
+      "ok": true
+    },
+    {
+      "detail": {
+        "holder": "GodotForgeSettings",
+        "lent": true,
+        "route": "editor"
+      },
+      "name": "⚙ opens Editor Settings at Godotforge > 设置 with GodotForge's settings page in it",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "Advanced Settings is on while it shows (plugin settings only show there)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the page works where it is: 🔑 opens the wizard inside Editor Settings, the Dock page stays closed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "advanced": false,
+        "lent": false
+      },
+      "name": "closing it gives the page back to the Dock and puts Advanced Settings back as it was",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the Dock's own page still opens (the fallback and the wizard)",
       "ok": true
     },
     {
@@ -176,12 +223,17 @@
       "ok": true
     },
     {
+      "detail": null,
+      "name": "without the Editor Settings route ⚙ opens the Dock's own page",
+      "ok": true
+    },
+    {
       "detail": "confirm",
       "name": "the project's egress mode is back to what it was",
       "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-22T04:55:36",
+  "generated_at": "2026-11-22T05:19:18",
   "ok": true
 }

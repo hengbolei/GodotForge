@@ -1,0 +1,276 @@
+{
+  "display": "headless",
+  "f01_all_names": [
+    "localization/editor_language",
+    "localization/editor_language",
+    "docks/dock_tab_style",
+    "docks/dock_tab_style",
+    "docks/bottom_dock_tab_style",
+    "docks/bottom_dock_tab_style",
+    "appearance/display_scale",
+    "appearance/display_scale",
+    "appearance/custom_display_scale",
+    "appearance/custom_display_scale",
+    "appearance/use_embedded_menu",
+    "appearance/use_embedded_menu",
+    "appearance/expand_to_title",
+    "appearance/expand_to_title",
+    "fonts/main_font_size",
+    "fonts/main_font_size",
+    "fonts/code_font_size",
+    "fonts/code_font_size",
+    "fonts/font_antialiasing",
+    "fonts/font_antialiasing",
+    "fonts/font_hinting",
+    "fonts/font_hinting",
+    "behavior/separate_distraction_mode",
+    "behavior/separate_distraction_mode",
+    "behavior/automatically_open_screenshots",
+    "behavior/automatically_open_screenshots",
+    "display/single_window_mode",
+    "display/single_window_mode",
+    "behavior/save_each_scene_on_quit",
+    "behavior/save_each_scene_on_quit",
+    "behavior/save_on_focus_loss",
+    "behavior/save_on_focus_loss",
+    "display/keep_screen_on",
+    "display/keep_screen_on",
+    "behavior/import_resources_when_unfocused",
+    "behavior/import_resources_when_unfocused",
+    "display/vsync_mode",
+    "display/vsync_mode",
+    "localization/editor_language",
+    "localization/editor_language"
+  ],
+  "f01_can_handle_objects": {
+    "SectionedInspectorFilter": 154
+  },
+  "f01_categories": [],
+  "f01_controls_built": 2,
+  "f01_key_row_in_dialog": false,
+  "f01_key_value_after": "",
+  "f01_parsed": [
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "this_project",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "this_project",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "this_project",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "api_key",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "this_project",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    },
+    {
+      "name": "this_project",
+      "object": "SectionedInspectorFilter",
+      "usage": 6
+    }
+  ],
+  "f01_project_button_in_dialog": false,
+  "f02_dialog_opened": true,
+  "f02_heading_selectable": false,
+  "f02_menu_item": {
+    "id": 35,
+    "index": 0,
+    "menu": "/root/@EditorNode@19507/@Panel@14/@VBoxContainer@15/@EditorTitleBar@16/@MenuBar@5179/Editor",
+    "shortcut": "Editor Settings...",
+    "text": "Editor Settings..."
+  },
+  "f02_parse_calls_after_select": 3,
+  "f02_search_box": true,
+  "f02_section_item": "Godotforge",
+  "f02_selected_after": "Proto Model",
+  "f02_subsections": [
+    {
+      "selectable": true,
+      "text": "Runtime"
+    },
+    {
+      "selectable": true,
+      "text": "Execute"
+    },
+    {
+      "selectable": true,
+      "text": "Provider"
+    },
+    {
+      "selectable": true,
+      "text": "Proto Model"
+    },
+    {
+      "selectable": true,
+      "text": "Proto Project"
+    },
+    {
+      "selectable": true,
+      "text": "模型服务"
+    }
+  ],
+  "f03_advanced_restored_to": false,
+  "f03_check_buttons": [
+    {
+      "pressed": false,
+      "text": "Advanced Settings"
+    }
+  ],
+  "f03_registered": [
+    {
+      "basic": false,
+      "name": "godotforge/runtime/python",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/runtime/script",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/execute/level",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/provider/selected",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/proto_model/selected",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/proto_model/api_key",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/proto_project/this_project",
+      "usage": 6
+    },
+    {
+      "basic": false,
+      "name": "godotforge/模型服务/当前模型",
+      "usage": 6
+    }
+  ],
+  "f03_sections_advanced": [
+    "界面",
+    "Asset Store",
+    "网络",
+    "停靠面板",
+    "文件系统",
+    "文本编辑器",
+    "各编辑器",
+    "导出",
+    "运行",
+    "调试器",
+    "版本控制",
+    "输入",
+    "项目管理器",
+    "Godotforge"
+  ],
+  "f03_sections_basic": [
+    "界面",
+    "Asset Store",
+    "网络",
+    "文件系统",
+    "文本编辑器",
+    "各编辑器",
+    "运行",
+    "调试器",
+    "版本控制",
+    "输入",
+    "项目管理器",
+    "导出"
+  ],
+  "f04_dialog": {
+    "always_on_top": false,
+    "embedded": true,
+    "exclusive": true,
+    "popup_window": false,
+    "transient": true,
+    "unfocusable": false
+  },
+  "f04_editor_kept_processing": true,
+  "f04_single_window_mode": false,
+  "f05_after_close": {
+    "alive": true,
+    "lends": 5,
+    "parent": "GFProtoHome",
+    "rescues": 5
+  },
+  "f05_reopened_lent": false,
+  "f05_steps": [
+    [
+      "lent",
+      true
+    ],
+    [
+      "back",
+      true
+    ],
+    [
+      "lent",
+      true
+    ],
+    [
+      "back",
+      true
+    ],
+    [
+      "lent",
+      true
+    ],
+    [
+      "back",
+      true
+    ]
+  ]
+}

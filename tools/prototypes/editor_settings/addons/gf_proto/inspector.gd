@@ -9,6 +9,10 @@ var categories: Array = []
 var built := 0                        # custom controls created
 var all_names: Array = []             # every property name handed to _parse_property (first 40)
 var parse_calls := 0
+var lend: Control = null      # F-05: a persistent panel lent to the inspector, given back when its placeholder goes
+var home: Node = null
+var lends := 0
+var rescues := 0
 
 
 func _can_handle(object: Object) -> bool:
@@ -46,6 +50,20 @@ func _parse_property(object: Object, type: Variant.Type, name: String, hint_type
 		add_custom_control(row)
 		built += 1
 		return true   # hide the stock editor: the value is never stored
+	if name.ends_with("this_project") and lend != null:
+		var holder := VBoxContainer.new()
+		holder.name = "GFProtoHolder"
+		if lend.get_parent() != null:
+			lend.get_parent().remove_child(lend)
+		holder.add_child(lend)
+		lends += 1
+		holder.tree_exiting.connect(func():
+			if is_instance_valid(lend) and lend.get_parent() == holder:
+				holder.remove_child(lend)
+				home.add_child(lend)
+				rescues += 1)
+		add_custom_control(holder)
+		return true
 	if name.ends_with("this_project"):
 		var b := Button.new()
 		b.name = "GFProtoProjectButton"

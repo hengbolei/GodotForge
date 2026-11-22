@@ -66,7 +66,7 @@ flowchart TB
 | UndoIntegration / ScriptBufferBridge / FileOps / DiffModel | `editing.gd`（一条 `AI:` Undo 动作、脚本缓冲区的复合编辑、新建文件、实际 diff）；`batch.gd`（批量事务的编辑器侧：`fs.status`、`fs.refresh`、候选区场景操作）；`paths.gd`（路径策略，与 Runtime 同一套规则） |
 | IndexScanner | EditorHost：`editor_host/src/scan.rs` |
 | DebuggerBridge | `debugger_bridge.gd`（`EditorDebuggerPlugin`）；探针本身在 `probe/godotforge_probe.gd`，注册与导出排除在 `probe_control.gd`（ADR-0006） |
-| AgentDock / StepPanel / QuestionCard / SettingsPage | `dock.gd`（M8 起为对话式面板：顶栏是状态、✓ 验证、＋ 新对话、⚙ 设置；对话流里是文字与卡片，等待的卡片在末尾，做完缩成一行；输入框下方是执行档位、模型与发送 / 停止；⚙ 打开的设置页暂时代替对话区）；`ui.gd`（卡片共用的样式：编号选项列表、❯ 主选项、折叠的“详情 ▸”、按键）；Dock 内的卡片：`plan_card.gd`、`step_card.gd`（修改组）、`question_card.gd`、`exec_card.gd`（执行授权）、`validation_card.gd`、`txn_card.gd`（批量事务）；`autonomy_panel.gd`（自主度与预算）；底部面板：`diff_panel.gd`（完整 diff）、`runtime_panel.gd`（运行时面板，M6） |
+| AgentDock / StepPanel / QuestionCard / SettingsPage | `dock.gd`（M8 起为对话式面板：顶栏是状态、✓ 验证、＋ 新对话、⚙ 设置；对话流里是文字与卡片，等待的卡片在末尾，做完缩成一行；输入框下方是执行档位、模型与发送 / 停止；⚙ 打开的设置页暂时代替对话区）；`ui.gd`（卡片共用的样式：编号选项列表、❯ 主选项、折叠的“详情 ▸”、按键）；Dock 内的卡片：`plan_card.gd`、`step_card.gd`（修改组）、`question_card.gd`、`exec_card.gd`（执行授权）、`validation_card.gd`、`txn_card.gd`（批量事务）；`autonomy_panel.gd`（自主度与预算）；`settings_editor.gd`（M8：Godot 编辑器设置中的 Godotforge › 设置一栏，借用 Dock 的设置页，FRONTEND.md 3.2）；底部面板：`diff_panel.gd`（完整 diff）、`runtime_panel.gd`（运行时面板，M6） |
 | Touchpoints | `touchpoints.gd`（M7）：场景树、文件系统、Inspector 属性的右键菜单（`EditorContextMenuPlugin`），预设动作与“改这个…”的小输入框；任务经 `plugin.gd` 的同一个 `_start_task` 进入 Dock 的对话，通知用 `EditorToaster`；代码编辑器的选区动作与报错入口（右键处有捕获到的报错时“修复这里的报错”）；AI 写入的行在我们自己的 gutter 中标记，文本再变化即清除；编辑器快捷键 Ctrl+Alt+Q（解释当前选中的内容）/ Ctrl+Alt+A（改当前选中的内容…，可在编辑器设置中改键）；卡片等待开发者而 GodotForge 面板不在眼前时发通知 |
 
 真实编辑器中的测试套件在 `m0/` ~ `m8/`，由 `scripts/` 下的脚本启动（第 8 节）。
