@@ -51,7 +51,7 @@
       "ok": true
     },
     {
-      "detail": "刺键\n计划（自动档，已自动确认）：速度 500，并加一个 dash 输入\n  ⎿ 计划 plan.propose ✓\n  ⎿ 提议 script.edit ✓\n按自主度设置自动应用 1 处修改（计划内）\n· 修改组：改速度（待审查）  ⎿ 查看 input.configure ✓\n提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n已拒绝修改组\n● 自动档：速度已改为 500；dash 输入需要你确认，你没有同意，所以没有加。\n计划还有第 2 步没有执行，已提醒 AI 继续\n计划还有第 2 步没有执行，已提醒 AI 继续\ntokens 输入 0 / 输出 0 · 模型调用 6 次\n",
+      "detail": "刺键\n计划（自动档，已自动确认）：速度 500，并加一个 dash 输入\n  ⎿ 计划 plan.propose ✓\n  ⎿ 提议 script.edit ✓\n按自主度设置自动应用 1 处修改（计划内）\n✓ 修改组：改速度（已应用）  ⎿ 查看 input.configure ✓\n提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n已拒绝修改组\n● 自动档：速度已改为 500；dash 输入需要你确认，你没有同意，所以没有加。\n计划还有第 2 步没有执行，已提醒 AI 继续\n计划还有第 2 步没有执行，已提醒 AI 继续\ntokens 输入 0 / 输出 0 · 模型调用 6 次\n",
       "name": "auto: the task ended",
       "ok": true
     },
@@ -90,6 +90,37 @@
     {
       "detail": null,
       "name": "Shift+Tab: auto -> manual",
+      "ok": true
+    },
+    {
+      "detail": [
+        {
+          "disabled": true,
+          "session_id": "sess-c9d0bc2d",
+          "text": "速度改 500，再加一个冲刺键"
+        },
+        {
+          "disabled": false,
+          "session_id": "sess-690fc555",
+          "text": "把速度调快一些"
+        },
+        {
+          "disabled": false,
+          "session_id": "sess-09f9ea66",
+          "text": "把速度改成 300"
+        }
+      ],
+      "name": "🕘: the three conversations of this run are listed, newest first; the current one is marked",
+      "ok": true
+    },
+    {
+      "detail": "\n❯ 把速度改成 300\n  ⎿ 提议 script.edit ✓\n● 手动档：已把速度改为 300（这组修改由你审查后应用）。\ntokens 输入 0 / 输出 0 · 模型调用 2 次\n✓ 修改组：修改 res://m8_levels/mover.gd（+1 -1 行）（已应用）\n",
+      "name": "opening the oldest: the chat is rebuilt from it (its words, the answer, the card outcome) and continues it",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "＋ afterwards: an empty chat, no conversation selected",
       "ok": true
     },
     {
@@ -171,6 +202,6 @@
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-21T16:46:35",
+  "generated_at": "2026-11-22T04:56:16",
   "ok": true
 }

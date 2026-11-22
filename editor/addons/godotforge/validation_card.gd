@@ -36,6 +36,18 @@ func state() -> String:
 	return _state
 
 
+## A new conversation (FRONTEND.md 4): forget the last report and hide; a run in progress is never reset.
+func reset() -> void:
+	if _state in ["starting", "running"]:
+		return
+	report_id = ""
+	report = {}
+	_state = "idle"
+	_progress = ""
+	visible = false
+	_render()
+
+
 ## The developer pressed "验证" and the request is on its way.
 func set_starting() -> void:
 	_state = "starting"

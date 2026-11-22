@@ -94,6 +94,8 @@ func _enter_tree() -> void:
 	dock.cancel_requested.connect(_on_cancel)
 	dock.provider_selected.connect(_on_provider_selected)
 	dock.new_conversation_requested.connect(_on_new_conversation)
+	dock.history_requested.connect(_on_history_requested)
+	dock.conversation_open_requested.connect(_on_conversation_open)
 	dock.egress_allowed.connect(_on_egress_allowed)
 	dock.egress_declined.connect(_on_egress_declined)
 	dock.egress_mode_changed.connect(_on_egress_mode)
@@ -370,6 +372,7 @@ func _on_connected(info: Dictionary) -> void:
 	dock.set_connected(true)
 	dock.set_setup_available(ipc.has_feature("setup"))
 	dock.set_level_supported(ipc.has_feature("levels"))
+	dock.set_history_supported(ipc.has_feature("conversations"))
 	_index_full_due = true
 	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
 		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
@@ -626,13 +629,7 @@ func _show_event(params: Dictionary) -> void:
 		"tool_started":
 			pass  # tool_finished carries the outcome
 		"tool_finished":
-			# edit tools never run directly: in suggest mode they are proposals for the change group
-			var tool_name := msg.get_slice(" ", 0)
-			var editing_tool := tool_name in ["script.edit", "script.create", "scene.create", "node.add", "node.set_property",
-				"node.reparent", "signal.connect", "script.attach", "resource.assign"]
-			var verb := "提议 " if editing_tool else ("提问 " if tool_name == "ask_developer" else
-				("计划 " if tool_name == "plan.propose" else "查看 "))
-			dock.tool_line(verb, msg)
+			dock.tool_line(_tool_verb(msg), msg)
 		"step_state":
 			dock.note(msg, "orange")   # e.g. the developer changed a file between steps (S-04)
 		"budget":
@@ -1108,6 +1105,64 @@ func _show_diff(item: Dictionary) -> void:
 
 func _on_new_conversation() -> void:
 	session_id = ""
+
+
+## The verb of a tool line: edit tools never run directly (proposals for the change group).
+static func _tool_verb(msg: String) -> String:
+	var tool_name := msg.get_slice(" ", 0)
+	if tool_name in ["script.edit", "script.create", "scene.create", "node.add", "node.set_property", "node.reparent",
+			"signal.connect", "script.attach", "resource.assign"]:
+		return "提议 "
+	return {"ask_developer": "提问 ", "plan.propose": "计划 "}.get(tool_name, "查看 ")
+
+
+## 🕘 (FRONTEND.md 4.2, protocol 2.13): this project's conversations, newest first; before: the next page.
+func _on_history_requested(before: String) -> void:
+	var params := {"limit": 50}
+	if before != "":
+		params["before"] = before
+	ipc.request("session.list", params, func(msg: Dictionary) -> void:
+		if msg.has("result"):
+			dock.show_history(msg["result"].get("sessions", []), msg["result"].get("next"), session_id, before != "")
+		else:
+			dock.note("读取过去的对话失败：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+
+
+## A past conversation was picked: the chat is rebuilt from its lines and later messages continue it.
+func _on_conversation_open(sid: String) -> void:
+	if dock.is_running() or dock.is_waiting():
+		return
+	ipc.request("session.history", {"session_id": sid}, func(msg: Dictionary) -> void:
+		if not msg.has("result"):
+			dock.note("打开对话失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			return
+		show_conversation(msg["result"]))
+
+
+## session.history result -> the chat, worded as the live chat words it.
+func show_conversation(h: Dictionary) -> void:
+	dock.clear_conversation()
+	session_id = str(h.get("session_id", ""))
+	_session_mode = "execute"
+	if h.get("truncated", false):
+		dock.note("（较早的内容太长，已省略）")
+	for item in h.get("items", []):
+		var text := str(item.get("text", ""))
+		match str(item.get("kind", "")):
+			"user":
+				var tp := str(item.get("touchpoint", ""))
+				dock.user_line(text, Touchpoints.WHERE.get(tp, "编辑器") if tp != "" else "")
+			"assistant":
+				dock.append_delta(text)
+				dock.end_answer()
+			"tool":
+				dock.tool_line(_tool_verb(text), text)
+			"note":
+				dock.note(text, "orange" if str(item.get("tone", "")) == "warning" else "gray")
+			"card":
+				dock.card_line(text)
+	dock.set_conversation_title(str(h.get("title", "")))
+	dock.show_chat()
 
 
 ## Question card (ask.answer, control plane): the developer's own answer.

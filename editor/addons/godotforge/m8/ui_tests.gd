@@ -328,6 +328,62 @@ func run() -> Dictionary:
 	d.set_connected(true)
 	d.set_status("Runtime: 已连接 (0.1.0-alpha) · 索引 52 个文件")
 
+	# ---- new conversation and past conversations (FRONTEND.md 4.2) --------------------------------
+	var hist_events := []
+	d.history_requested.connect(func(before): hist_events.append(["list", before]))
+	d.conversation_open_requested.connect(func(sid): hist_events.append(["open", sid]))
+	d.set_history_supported(false)
+	await _frames(1)
+	_check("🕘 is off when the Runtime has no `conversations`", d._history_btn.disabled)
+	d.set_history_supported(true)
+	d.user_line("加一个二段跳")
+	d.note("一条提示")
+	await _frames(1)
+	d._history_btn.button_pressed = true
+	await _settle()
+	_check("🕘 shows the past conversations instead of the chat and asks for the newest page",
+		d.history_visible() and not d._log.visible and hist_events == [["list", ""]], hist_events)
+	d.show_history([
+		{"session_id": "s-now", "title": "加一个二段跳", "mode": "execute", "state": "COMPLETED", "waiting": false, "running": false,
+			"updated_at": Time.get_datetime_string_from_system(true)},
+		{"session_id": "s-old", "title": "为什么角色不动？这是一条很长很长很长很长很长很长很长很长的第一条消息，用来检查省略", "mode": "execute",
+			"state": "COMPLETED", "waiting": false, "running": false, "updated_at": "2026-11-01T08:00:00Z"},
+		{"session_id": "s-wait", "title": "调一下跳跃高度", "mode": "execute", "state": "ACTIVE", "waiting": true, "running": false,
+			"updated_at": "2026-11-20T08:00:00Z"}], "2026-11-01T08:00:00Z|s-old", "s-now")
+	await _settle()
+	var rows: Array = d.history_rows()
+	_check("rows: the one waiting for you first; the current one cannot be opened again",
+		rows.size() == 3 and rows[0]["session_id"] == "s-wait" and rows[1]["session_id"] == "s-now" and rows[1]["disabled"]
+		and not rows[0]["disabled"], rows)
+	var bad4 := _unreachable(d)
+	var need4: Vector2 = d.get_combined_minimum_size()
+	_check("past conversations: every button reachable, the Dock still fits (long titles are shortened)",
+		bad4.is_empty() and need4.x <= SIZES[1].x + 0.5, {"unreachable": bad4, "need": need4})
+	_check("加载更多 is offered when there are older conversations", d._history_more.visible)
+	d._history_more.pressed.emit()
+	_check("加载更多 asks for the next page", hist_events.back() == ["list", "2026-11-01T08:00:00Z|s-old"], hist_events)
+	await _shot(d, "history_340")
+	d.set_running(true)
+	await _frames(1)
+	_check("while a task runs, no other conversation can be opened", d.history_rows().all(func(r): return r["disabled"]))
+	d.set_running(false)
+	await _frames(1)
+	d.press_history_row(2)
+	_check("clicking a row asks to open that conversation", hist_events.back() == ["open", "s-old"], hist_events)
+	d.show_chat()
+	await _frames(1)
+	d.card.show_step({"session_id": "s-now", "step_id": "st-x", "title": "旧的修改组", "state": "APPLIED", "items": []})
+	await _frames(1)
+	var card_was_shown: bool = d.card.visible
+	d._on_new_conversation()
+	await _settle()
+	_check("＋ new conversation: an empty chat, the title is 新对话, the chat is shown",
+		d.log_text().strip_edges() == "" and d.conversation_title() == "新对话" and d._log.visible and not d.history_visible()
+		and card_was_shown and not d.card.visible, d.log_text().left(80))
+	d.user_line("再看看跳跃")
+	d.card_line("✓ 修改组：冲刺脚本（已应用）")
+	_check("a rebuilt conversation shows card outcomes as one line", d.log_text().contains("✓ 修改组：冲刺脚本（已应用）"))
+
 	# ---- settings page ------------------------------------------------------------------------
 	d.show_egress_confirm("DeepSeek")
 	d._settings_btn.button_pressed = true

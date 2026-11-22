@@ -335,6 +335,114 @@
       "ok": true
     },
     {
+      "detail": null,
+      "name": "🕘 is off when the Runtime has no `conversations`",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "list",
+          ""
+        ],
+        [
+          "list",
+          "2026-11-01T08:00:00Z|s-old"
+        ],
+        [
+          "open",
+          "s-old"
+        ]
+      ],
+      "name": "🕘 shows the past conversations instead of the chat and asks for the newest page",
+      "ok": true
+    },
+    {
+      "detail": [
+        {
+          "disabled": false,
+          "session_id": "s-wait",
+          "text": "调一下跳跃高度"
+        },
+        {
+          "disabled": true,
+          "session_id": "s-now",
+          "text": "加一个二段跳"
+        },
+        {
+          "disabled": false,
+          "session_id": "s-old",
+          "text": "为什么角色不动？这是一条很长很长很长很长很长很长很长很长的第一条消息，用来检查省略"
+        }
+      ],
+      "name": "rows: the one waiting for you first; the current one cannot be opened again",
+      "ok": true
+    },
+    {
+      "detail": {
+        "need": "(275.0, 301.0)",
+        "unreachable": []
+      },
+      "name": "past conversations: every button reachable, the Dock still fits (long titles are shortened)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "加载更多 is offered when there are older conversations",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "list",
+          ""
+        ],
+        [
+          "list",
+          "2026-11-01T08:00:00Z|s-old"
+        ],
+        [
+          "open",
+          "s-old"
+        ]
+      ],
+      "name": "加载更多 asks for the next page",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "while a task runs, no other conversation can be opened",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "list",
+          ""
+        ],
+        [
+          "list",
+          "2026-11-01T08:00:00Z|s-old"
+        ],
+        [
+          "open",
+          "s-old"
+        ]
+      ],
+      "name": "clicking a row asks to open that conversation",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "＋ new conversation: an empty chat, the title is 新对话, the chat is shown",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "a rebuilt conversation shows card outcomes as one line",
+      "ok": true
+    },
+    {
       "detail": "▲ 有事等你决定：确认外发 · 返回对话",
       "name": "⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
       "ok": true
@@ -356,6 +464,6 @@
     }
   ],
   "display": "Windows",
-  "generated_at": "2026-11-21T06:39:29",
+  "generated_at": "2026-11-22T04:38:09",
   "ok": true
 }

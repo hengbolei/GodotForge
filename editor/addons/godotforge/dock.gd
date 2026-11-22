@@ -3,7 +3,8 @@ extends VBoxContainer
 ## AgentDock (M1 G1-4, M2 G2-4, M3 G3-1 / G3-3; laid out again in M8 after Codex / Claude Code):
 ##
 ##   title bar  ● connection · the conversation's name ··· ⚙ settings · 🕘 past conversations · ＋ new conversation
-##              (docs/design/FRONTEND.md 5.2)
+##              (docs/design/FRONTEND.md 5.2). ＋ empties the chat (the Runtime keeps the conversation); 🕘 shows this
+##              project's past conversations in the chat's place - open one and the chat is rebuilt from it (4.2)
 ##   chat       one scrolling stream: ❯ your messages, ● the AI's answers, ⎿ what it looked at or proposed, and the
 ##              cards. A card that needs you is a small card at the end of the chat - its options one under the other,
 ##              numbered; a batch of questions one question at a time. Once decided it shrinks to one line and stays
@@ -48,12 +49,22 @@ signal egress_last_requested()
 signal explain_error_requested(index: int)
 signal level_changed(level: String)            # M8: the execute permission level picked in the header
 signal exec_grant_revoke_requested()           # M8: withdraw "本项目一直允许"
+signal history_requested(before: String)       # M8 (2.13): session.list - "" for the newest page
+signal conversation_open_requested(session_id: String)   # M8 (2.13): session.history, then the chat is rebuilt
 
 var _dot: Label                              # the connection: ● (its reason in the tooltip and, offline, the hint line)
 var _title: Label                            # the conversation's name: its first message, "新对话" before that
 var _history_btn: Button                     # 🕘 past conversations (needs the Runtime's `conversations`, FRONTEND.md 4)
 var _status_text := ""
 var _conversation_title := ""
+var _history: ScrollContainer                # the past conversations page; replaces the chat while open
+var _history_list: VBoxContainer
+var _history_more: Button
+var _history_next := ""
+var _history_supported := false
+var _history_rows: Array[Button] = []
+const STATE_TEXT := {"WAITING_FOR_DEVELOPER": "等你决定", "ACTIVE": "进行中", "COMPLETED": "已完成", "FAILED": "未完成",
+	"CANCELLED": "已取消"}
 var _providers: OptionButton
 var _new_btn: Button
 var _settings_btn: Button
@@ -137,8 +148,10 @@ func _init() -> void:
 	_settings_btn.toggle_mode = true
 	_settings_btn.toggled.connect(func(on: bool): _show_settings(on))
 	top.add_child(_settings_btn)
-	_history_btn = _title_button("🕘", "过去的对话（需要新版 Runtime，尚未提供）")
-	_history_btn.disabled = true
+	_history_btn = _title_button("🕘", "过去的对话")
+	_history_btn.toggle_mode = true
+	_history_btn.disabled = true    # until the Runtime says it has `conversations`
+	_history_btn.toggled.connect(func(on: bool): _show_history(on))
 	top.add_child(_history_btn)
 	_new_btn = _title_button("＋", "新对话（之前的对话不再作为上下文）")
 	_new_btn.pressed.connect(_on_new_conversation)
@@ -300,6 +313,38 @@ func _init() -> void:
 	for c in page.find_children("*", "BaseButton", true, false):
 		if c is Button and not (c.get_parent() is GridContainer) and c != back:
 			_clip(c)   # long texts must not make the page (and the Dock) wider than its panel
+
+	# ---- past conversations (FRONTEND.md 4.2) --------------------------------------------------
+	_history = ScrollContainer.new()
+	_history.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_history.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_history.visible = false
+	var hpage := VBoxContainer.new()
+	hpage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hpage.add_theme_constant_override("separation", 6)
+	_history.add_child(hpage)
+	var hhead := HBoxContainer.new()
+	var htitle := Label.new()
+	htitle.text = "过去的对话"
+	htitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	htitle.add_theme_color_override("font_color", UI.ACCENT)
+	hhead.add_child(htitle)
+	var hback := Button.new()
+	hback.text = "‹ 返回对话"
+	hback.pressed.connect(func(): _history_btn.button_pressed = false)
+	hhead.add_child(hback)
+	hpage.add_child(hhead)
+	_history_list = VBoxContainer.new()
+	_history_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_history_list.add_theme_constant_override("separation", 4)
+	hpage.add_child(_history_list)
+	_history_more = Button.new()
+	_history_more.text = "加载更多"
+	_history_more.flat = true
+	_history_more.visible = false
+	_history_more.pressed.connect(func(): history_requested.emit(_history_next))
+	hpage.add_child(_history_more)
+	add_child(_history)
 
 	# ---- cards: in the chat ------------------------------------------------------------------
 	validation_card = ValidationCard.new()
@@ -574,8 +619,11 @@ func toggle_autonomy(on: bool) -> void:
 
 
 func _show_settings(on: bool) -> void:
+	if on and _history.visible:
+		_history_btn.set_pressed_no_signal(false)
+		_history.visible = false
 	_settings.visible = on
-	_log.visible = not on
+	_log.visible = not on and not _history.visible
 	if not on:
 		setup_card.visible = false
 		if _autonomy_btn.button_pressed:
@@ -1058,6 +1106,11 @@ func _refresh_controls() -> void:
 	# the confirmation card is about the selected provider: no switching while it is shown
 	_providers.disabled = not _connected or _running or egress_waiting or _provider_ids.is_empty()
 	_new_btn.disabled = _running or _waiting
+	_history_btn.disabled = not _history_supported
+	for b in _history_rows:   # another conversation opens only when nothing runs or waits here
+		b.disabled = _running or _waiting or bool(b.get_meta("current", false))
+		b.tooltip_text = ("当前对话还在进行或在等你决定：完成或停止后再切换" if (_running or _waiting)
+			else str(b.get_meta("title", "")))
 	_mode.disabled = _running or _waiting or not _level_supported
 	_explain_btn.disabled = not _connected or _running or egress_waiting or _errors.item_count == 0
 	_setup_btn.disabled = not _connected or not _setup_available or _running or _waiting
@@ -1121,6 +1174,145 @@ func _on_provider_item_selected(index: int) -> void:
 
 
 func _on_new_conversation() -> void:
-	append("[color=#8a8f98]—— 新对话 ——[/color]")
-	_set_conversation_title("")
+	clear_conversation()
 	new_conversation_requested.emit()
+	if _history.visible:
+		_history_btn.button_pressed = false
+	_input.grab_focus.call_deferred()
+
+
+# ---- conversations (FRONTEND.md 4) -----------------------------------------------------------
+## An empty chat for a new or another conversation: the text, the one-line history of cards and the undo buttons go;
+## the cards are hidden (none is waiting - ＋ and opening another conversation are off while one is).
+func clear_conversation() -> void:
+	for c in _action_box.get_children():
+		if c in [validation_card, plan_card, question_card, txn_card, card, exec_card, _egress_box]:
+			continue
+		_action_box.remove_child(c)
+		c.queue_free()
+	for c in [plan_card, question_card, txn_card, card, exec_card]:
+		(c as Control).visible = false
+	validation_card.reset()
+	_card_keys.clear()
+	_card_lines.clear()
+	_text = null
+	_answer_open = false
+	_at_end = true
+	_set_conversation_title("")
+	_refresh_controls()
+
+
+func set_conversation_title(text: String) -> void:
+	_set_conversation_title(text)
+
+
+## A card's one-line outcome in a rebuilt conversation (session.history), as the chat leaves it when a card moves on.
+func card_line(text: String) -> void:
+	append("[color=#8a8f98]%s[/color]" % escape(text))
+
+
+func set_history_supported(on: bool) -> void:
+	_history_supported = on
+	_history_btn.tooltip_text = "过去的对话" if on else "过去的对话（连接的 Runtime 版本较旧，不支持）"
+	if not on and _history.visible:
+		_history_btn.button_pressed = false
+	_refresh_controls()
+
+
+func _show_history(on: bool) -> void:
+	if on and _settings.visible:
+		_settings_btn.set_pressed_no_signal(false)
+		_show_settings(false)
+	_history.visible = on
+	_log.visible = not on and not _settings.visible
+	if on:
+		_history_next = ""
+		history_requested.emit("")
+	_refresh_controls()
+
+
+func history_visible() -> bool:
+	return _history.visible
+
+
+## session.list result: rows for the page (append: the next, older page). current: the conversation shown now.
+func show_history(sessions: Array, next, current: String, append := false) -> void:
+	if not append:
+		for c in _history_list.get_children():
+			_history_list.remove_child(c)
+			c.queue_free()
+		_history_rows.clear()
+	var rows := sessions.duplicate()
+	if not append:   # what waits for the developer first
+		rows.sort_custom(func(a, b): return bool(a.get("waiting", false)) and not bool(b.get("waiting", false)))
+	for s in rows:
+		var sid := str(s.get("session_id", ""))
+		var title := str(s.get("title", "")).strip_edges()
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 0)
+		var b := Button.new()
+		b.text = title if title != "" else "（没有内容）"
+		b.flat = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.custom_minimum_size = Vector2(60, 0)
+		b.set_meta("session_id", sid)
+		b.set_meta("title", title)
+		b.set_meta("current", sid == current)
+		b.pressed.connect(func(): conversation_open_requested.emit(sid))
+		box.add_child(b)
+		var state := "等你决定" if s.get("waiting", false) else ("进行中" if s.get("running", false)
+			else STATE_TEXT.get(str(s.get("state", "")), str(s.get("state", ""))))
+		var meta := Label.new()
+		meta.text = "%s · %s%s" % [_ago(str(s.get("updated_at", ""))), state, " · 当前对话" if sid == current else ""]
+		meta.clip_text = true
+		meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		meta.custom_minimum_size = Vector2(40, 0)
+		meta.add_theme_font_size_override("font_size", 11)
+		meta.add_theme_color_override("font_color", UI.ACCENT if s.get("waiting", false) else UI.DIM)
+		box.add_child(meta)
+		_history_list.add_child(box)
+		_history_rows.append(b)
+	if _history_list.get_child_count() == 0:
+		var empty := Label.new()
+		empty.text = "还没有过去的对话。发出第一条消息后，对话会出现在这里。"
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.custom_minimum_size = Vector2(80, 0)
+		empty.add_theme_color_override("font_color", UI.DIM)
+		_history_list.add_child(empty)
+	_history_next = str(next) if next != null else ""
+	_history_more.visible = _history_next != ""
+	_refresh_controls()
+
+
+## Test helpers: the rows on the page, and a click on one.
+func history_rows() -> Array:
+	return _history_rows.map(func(b): return {"session_id": b.get_meta("session_id"), "text": b.text, "disabled": b.disabled})
+
+
+func press_history_row(i: int) -> void:
+	if i >= 0 and i < _history_rows.size() and not _history_rows[i].disabled:
+		_history_rows[i].pressed.emit()
+
+
+## The chat is shown again (after a conversation was opened from the page).
+func show_chat() -> void:
+	if _history.visible:
+		_history_btn.button_pressed = false
+
+
+static func _ago(iso: String) -> String:
+	if iso.length() < 19:
+		return ""
+	var t := Time.get_unix_time_from_datetime_string(iso.substr(0, 19))
+	var s := int(Time.get_unix_time_from_system() - t)
+	if s < 60:
+		return "刚刚"
+	if s < 3600:
+		return "%d 分钟前" % (s / 60)
+	if s < 86400:
+		return "%d 小时前" % (s / 3600)
+	if s < 86400 * 30:
+		return "%d 天前" % (s / 86400)
+	return iso.substr(0, 10)

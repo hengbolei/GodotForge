@@ -161,6 +161,24 @@ func run() -> Dictionary:
 		es.erase(plugin.LEVEL_SETTING)
 	else:
 		es.set_setting(plugin.LEVEL_SETTING, saved_level)
+	# ---- past conversations through the real Runtime (2.13, FRONTEND.md 4.2) ----------------------------
+	var current_before: String = plugin.session_id
+	dock._history_btn.button_pressed = true
+	var listed: bool = await _wait(func(): return dock.history_rows().size() >= 3, 10.0)
+	var rows: Array = dock.history_rows()
+	_check("🕘: the three conversations of this run are listed, newest first; the current one is marked",
+		listed and dock.history_visible() and rows[0]["session_id"] == current_before and rows[0]["disabled"]
+		and rows[0]["text"] == "速度改 500，再加一个冲刺键" and rows.back()["text"] == "把速度改成 300", rows)
+	var oldest: Dictionary = rows.back()
+	dock.press_history_row(rows.size() - 1)
+	var opened: bool = await _wait(func(): return plugin.session_id == oldest["session_id"] and dock.conversation_title() == oldest["text"], 10.0)
+	_check("opening the oldest: the chat is rebuilt from it (its words, the answer, the card outcome) and continues it",
+		opened and not dock.history_visible() and dock.log_text().contains("❯ " + str(oldest["text"]))
+		and dock.log_text().contains("●") and dock.log_text().contains("修改组"), dock.log_text().left(300))
+	dock._on_new_conversation()
+	_check("＋ afterwards: an empty chat, no conversation selected", plugin.session_id == ""
+		and dock.log_text().strip_edges() == "" and dock.conversation_title() == "新对话")
+
 	# ---- classdb.describe (2.14, AGENT.md 7.1): classes the engine reference does not know --------------
 	var CD = load("res://addons/godotforge/classdb_describe.gd")
 	if ClassDB.class_exists("GfIndexScanner"):
