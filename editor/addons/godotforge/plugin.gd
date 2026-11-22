@@ -128,6 +128,9 @@ func _enter_tree() -> void:
 	dock.question_card.answered_batch.connect(_on_answer_batch)
 	dock.level_changed.connect(func(l: String): EditorInterface.get_editor_settings().set_setting(LEVEL_SETTING, l))
 	dock.exec_grant_revoke_requested.connect(_on_exec_grant_revoke)
+	dock.mcp_access_changed.connect(_on_mcp_access)
+	dock.mcp_copy_config_requested.connect(_on_mcp_copy_config)
+	dock.mcp_group_open_requested.connect(_on_mcp_group_open)
 	var es := EditorInterface.get_editor_settings()
 	if es.has_setting(LEVEL_SETTING) and not _test_run():
 		dock.set_level(str(es.get_setting(LEVEL_SETTING)))
@@ -210,6 +213,8 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m8/ui_tests.gd", "m8/ui_report")
 	if OS.get_environment("GODOTFORGE_TEST_M8_SETUP") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m8/setup_tests.gd", "m8/setup_report")
+	if OS.get_environment("GODOTFORGE_TEST_M9_MCP") == "1":
+		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd", "m9/mcp_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
@@ -388,6 +393,7 @@ func _on_connected(info: Dictionary) -> void:
 	dock.set_setup_available(ipc.has_feature("setup"))
 	dock.set_level_supported(ipc.has_feature("levels"))
 	dock.set_history_supported(ipc.has_feature("conversations"))
+	dock.set_mcp_supported(ipc.has_feature("mcp"))
 	_index_full_due = true
 	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
 		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
@@ -402,6 +408,8 @@ func _on_connected(info: Dictionary) -> void:
 			if msg["result"].has("budget"):
 				dock.autonomy.set_budget(msg["result"]["budget"])
 			dock.set_exec_project_granted(bool(msg["result"].get("exec_project_granted", false)))
+			if msg["result"].has("mcp"):
+				dock.set_mcp(msg["result"]["mcp"])
 	)
 
 
@@ -560,6 +568,14 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				ipc.resume_sequence = seq
 			_show_event(params)
 		"step.proposed":
+			var src := str(params.get("source", ""))
+			if src.begins_with("mcp:") and str(params.get("session_id", "")) != session_id:
+				# M9: an MCP client's change group, while another conversation is shown: a notice, not a switch
+				_mcp_groups[str(params["session_id"])] = params
+				dock.show_mcp_notice(src.trim_prefix("mcp:"), str(params["session_id"]), params.get("items", []).size())
+				_card_waiting("step:" + str(params.get("step_id", "")), "审查 %s（MCP）提交的修改" % src.trim_prefix("mcp:"))
+				refresh_mcp()
+				return
 			if params.has("plan_id"):
 				_adopt_waiting_session(params)
 			if dock.card.show_step(params):
@@ -570,6 +586,10 @@ func _on_notification(method: String, params: Dictionary) -> void:
 					_card_waiting("step:" + str(params.get("step_id", "")), "审查 %d 处修改" % params.get("items", []).size())
 		"step.state":
 			dock.card.update_step(params)
+			var decided := str(params.get("session_id", ""))
+			if _mcp_groups.has(decided) and str(_mcp_groups[decided].get("step_id", "")) == str(params.get("step_id", "")):
+				_mcp_groups.erase(decided)
+				dock.hide_mcp_notice()
 		"txn.proposed":
 			if params.has("plan_id"):
 				_adopt_waiting_session(params)
@@ -858,6 +878,8 @@ func _on_egress_mode(mode: String) -> void:
 		if msg.has("result"):
 			var m := str(msg["result"]["egress"]["mode"])
 			dock.set_egress_policy(m)
+			if msg["result"].has("mcp"):
+				dock.set_mcp(msg["result"]["mcp"])   # egress deny switches MCP off
 			dock.note({"deny": "本项目已禁止外发，只能使用本地模型",
 				"redact": "本项目允许外发，发送前脱敏（规则：%s）" % "、".join(msg["result"]["egress"].get("redact_rules", [])),
 				"confirm": "本项目允许外发（每个云端模型首次使用时确认）"}.get(m, m))
@@ -967,6 +989,65 @@ func _txn_request(method: String, txn_id: String, extra: Dictionary) -> void:
 			dock.txn_card.set_busy(false)
 			dock.note("没有提交：%s" % str(msg.get("error", {}).get("message", "")), "orange")
 	)
+
+
+## M9 (MCP.md 9): MCP access for this project (policy.update, control plane).
+func _on_mcp_access(access: String) -> void:
+	ipc.request("policy.update", {"mcp": {"access": access}, "origin": {"kind": "ui", "widget": "settings", "action": "mcp"}},
+		func(msg: Dictionary) -> void:
+			if msg.has("result"):
+				dock.set_mcp(msg["result"].get("mcp", {}))
+				dock.note({"off": "MCP 接入已关闭", "read": "MCP 接入已开启：只读",
+					"suggest": "MCP 接入已开启：只读 + 建议修改（修改由你审查后应用）"}.get(access, access))
+			else:
+				dock.note("MCP 接入没有更改：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+				refresh_mcp())
+
+
+## M9: the settings page's MCP section from policy.get (the connected clients change without the Dock knowing).
+func refresh_mcp() -> void:
+	if not ipc.is_open() or not ipc.has_feature("mcp"):
+		return
+	ipc.request("policy.get", {}, func(m: Dictionary) -> void:
+		if m.has("result") and m["result"].has("mcp"):
+			dock.set_mcp(m["result"]["mcp"]))
+
+
+var last_mcp_config := ""   # what 复制 MCP 配置 put on the clipboard (tests: headless has no clipboard)
+
+
+## The MCP client configuration ("mcpServers", the common format) to the clipboard. No token in it: the bridge
+## reads the project's endpoint file.
+func _on_mcp_copy_config() -> void:
+	var cfg: Dictionary = dock.mcp_config()
+	if cfg.is_empty():
+		dock.note("还没有 MCP 配置：请先连接 Runtime", "orange")
+		return
+	last_mcp_config = JSON.stringify({"mcpServers": {"godotforge": cfg}}, "  ")
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.clipboard_set(last_mcp_config)
+	dock.note("已复制 MCP 配置：粘贴到 MCP 客户端的配置中（%s）" % ("MCP 接入已开启" if dock.mcp_access() != "off" else "还需要在上面开启 MCP 接入"))
+
+
+var _mcp_groups: Dictionary = {}   # M9: session id -> step.proposed of an MCP client's group not shown yet
+
+
+## The notice's 查看: that MCP client's conversation opens, with its change group to review.
+func _on_mcp_group_open(sid: String) -> void:
+	if dock.is_running() or dock.is_waiting():
+		dock.note("当前对话还在进行，结束后再查看 MCP 客户端提交的修改", "orange")
+		return
+	ipc.request("session.history", {"session_id": sid}, func(msg: Dictionary) -> void:
+		if not msg.has("result"):
+			dock.note("打开对话失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			return
+		show_conversation(msg["result"])
+		dock.hide_mcp_notice()
+		var params: Dictionary = _mcp_groups.get(sid, {})
+		_mcp_groups.erase(sid)
+		if not params.is_empty() and dock.card.show_step(params):
+			dock.note("%s（MCP）提出了 %d 处修改，请在下方审查；点“查看”看完整的 diff" % [
+				str(params.get("source", "")).trim_prefix("mcp:"), params.get("items", []).size()]))
 
 
 ## Execution authorization card (exec.grant, control plane): the developer's own decision.
@@ -1142,6 +1223,7 @@ static func _tool_verb(msg: String) -> String:
 ## ⚙ (FRONTEND.md 3.2): Godot's Editor Settings at Godotforge > 设置. Opening it at a section relies on the editor's
 ## inner structure (settings_editor.gd): when that does not work, the Dock's own settings page opens instead.
 func open_settings() -> void:
+	refresh_mcp()   # M9: the connected MCP clients, as they are now
 	var why: String = await SettingsEditor.open(get_tree())
 	last_settings_route = "editor" if why == "" else "dock"
 	if why != "":

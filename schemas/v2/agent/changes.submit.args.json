@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/changes.submit.args.json",
+  "title": "changes.submit args",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "卡片标题：这组修改做什么"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "给开发者的说明：为什么这样改、怎么验证"
+    }
+  }
+}

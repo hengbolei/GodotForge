@@ -420,6 +420,10 @@
         }
       ]
     },
+    "McpAccess": {
+      "description": "MCP access for this project (M9, MCP.md 3): off, read tools only, or read tools and proposed changes.",
+      "enum": ["off", "read", "suggest"]
+    },
     "UiOrigin": {
       "description": "Control-plane requests must come from a real UI action in the editor.",
       "type": "object",

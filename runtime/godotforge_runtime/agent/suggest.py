@@ -658,6 +658,8 @@ class StepService:
     async def reject(self, session_id: str, step_id: str, reason: str = "") -> dict:
         step = self._load(session_id, step_id, "PROPOSED")
         step["state"] = "REJECTED"
+        if reason:
+            step["reason"] = reason[:500]   # M9: an MCP client reads it with changes.status
         return await self._finish(step, "", f"修改组「{step['title']}」被拒绝，没有应用。" + (f"原因：{reason}" if reason else ""))
 
     async def skip(self, session_id: str, step_id: str) -> dict:

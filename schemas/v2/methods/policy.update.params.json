@@ -67,6 +67,19 @@
     "exec_grant": {
       "const": "revoke",
       "description": "M8: withdraw this project's standing permission to run project code"
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access"
+      ],
+      "properties": {
+        "access": {
+          "$ref": "../common.json#/$defs/McpAccess"
+        }
+      },
+      "description": "M9: MCP access for this project"
     }
   },
   "anyOf": [
@@ -88,6 +101,11 @@
     {
       "required": [
         "exec_grant"
+      ]
+    },
+    {
+      "required": [
+        "mcp"
       ]
     }
   ]

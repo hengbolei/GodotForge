@@ -70,6 +70,11 @@
           "updated_at": {
             "type": "string",
             "maxLength": 32
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "M9: who started the session when not the Dock or a touchpoint, e.g. mcp:Claude Code"
           }
         }
       }

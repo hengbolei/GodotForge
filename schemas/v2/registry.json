@@ -1,6 +1,6 @@
 {
   "$comment": "GodotForge protocol registry: the single source for method and tool definitions. Runtime builds its tool manifest and validators from this file; contract tests check that both sides follow it.",
-  "protocol_version": "2.14.0-m8",
+  "protocol_version": "2.15.0-m9",
   "schema_version": "2.0",
   "features": {
     "suggest": { "since": "2.4", "description": "Suggest mode: change groups (edit.apply / edit.undo), step cards" },
@@ -15,7 +15,8 @@
     "levels": { "since": "2.12", "description": "Execute permission levels: task.start level (manual / plan / auto), exec.grant allow_project" },
     "ask_batch": { "since": "2.12", "description": "Several questions answered together: ask.question / ask.answer questions and answers" },
     "conversations": { "since": "2.13", "description": "Past conversations: session.list / session.history" },
-    "api_reference": { "since": "2.14", "description": "Engine API lookup of classes the reference does not know: classdb.describe (the editor's ClassDB, class_name scripts)" }
+    "api_reference": { "since": "2.14", "description": "Engine API lookup of classes the reference does not know: classdb.describe (the editor's ClassDB, class_name scripts)" },
+    "mcp": { "since": "2.15", "description": "MCP access (MCP.md): policy mcp, step.proposed / session.list source" }
   },
   "methods": {
     "session.hello":   { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
@@ -232,5 +233,24 @@
     "debug.undo":        { "executor": "editor", "risk_class": "debug", "model_visible": false, "m0_only": true, "modes": [],
                            "description": "测试：撤销当前场景历史中的最近一步。",
                            "args": "tools/debug.undo.args.json", "result": "tools/debug.undo.result.json" }
+  },
+  "agent_methods": {
+    "$comment": "The agent channel (MCP.md 4): MCP bridge -> Runtime only. Not part of the editor channel; an agent connection knows no other method.",
+    "agent.hello": { "params": "agent/agent.hello.params.json", "result": "agent/agent.hello.result.json" },
+    "agent.tools": { "params": "agent/agent.tools.params.json", "result": "agent/agent.tools.result.json" },
+    "agent.call":  { "params": "agent/agent.call.params.json", "result": "agent/agent.call.result.json" },
+    "agent.bye":   { "params": "agent/agent.bye.params.json" }
+  },
+  "agent_tools": {
+    "$comment": "Tools only an MCP session has (MCP.md 5.4): the change group the external agent builds is handed to the developer.",
+    "changes.preview": { "access": "suggest", "read_only": true,
+                         "description": "查看待提交的修改组：已提出但还没有提交给开发者的各项修改与 diff。",
+                         "args": "agent/changes.preview.args.json", "result": "agent/changes.preview.result.json" },
+    "changes.submit":  { "access": "suggest", "read_only": false,
+                         "description": "把待提交的修改组提交给开发者审查：编辑器中出现一张卡片，开发者应用或拒绝。提交前工程不会有任何改动；提交后用 changes_status 查看结果。",
+                         "args": "agent/changes.submit.args.json", "result": "agent/changes.submit.result.json" },
+    "changes.status":  { "access": "suggest", "read_only": true,
+                         "description": "查看一组已提交修改的状态（proposed / applied / rejected 等）；wait_seconds 可以等待开发者做出决定。",
+                         "args": "agent/changes.status.args.json", "result": "agent/changes.status.result.json" }
   }
 }

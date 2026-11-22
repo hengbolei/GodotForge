@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/agent.call.result.json",
+  "title": "agent.call result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "content",
+    "is_error"
+  ],
+  "properties": {
+    "content": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "text"
+            ],
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "data",
+              "mimeType"
+            ],
+            "properties": {
+              "type": {
+                "const": "image"
+              },
+              "data": {
+                "type": "string"
+              },
+              "mimeType": {
+                "type": "string",
+                "maxLength": 64
+              }
+            }
+          }
+        ]
+      }
+    },
+    "structured": {
+      "type": "object",
+      "description": "the same result as an object (MCP structuredContent)"
+    },
+    "is_error": {
+      "type": "boolean"
+    }
+  }
+}

@@ -68,6 +68,8 @@ def list_sessions(store, *, limit: int = 50, before: str | None = None, running:
         out.append({"session_id": sid, "title": without_context(title or "")[:200].strip(), "mode": mode,
                     "state": state, "waiting": sid in waiting or state == "WAITING_FOR_DEVELOPER",
                     "running": sid in running, "provider": provider, "created_at": created, "updated_at": updated})
+        if str(provider or "").startswith("mcp:"):   # M9: a session an MCP client drove (its provider column is the source)
+            out[-1]["source"] = provider[:80]
     nxt = f"{rows[-1][6]}|{rows[-1][0]}" if more and rows else None
     return {"sessions": out, "next": nxt}
 

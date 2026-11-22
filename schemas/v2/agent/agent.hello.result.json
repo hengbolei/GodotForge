@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/agent.hello.result.json",
+  "title": "agent.hello result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "access",
+    "source"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "pattern": "^mcp-[a-f0-9]{8,16}$",
+      "description": "created in the store on the first tool call"
+    },
+    "access": {
+      "enum": [
+        "read",
+        "suggest"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "runtime_version": {
+      "type": "string",
+      "maxLength": 64
+    }
+  }
+}

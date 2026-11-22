@@ -10,7 +10,7 @@ from pathlib import Path
 from .index import ProjectIndex
 
 SCHEMA_VERSION = 1
-STEP_META = ("in_run", "plan_id", "plan_step", "policy", "verification")   # optional step fields kept as JSON
+STEP_META = ("in_run", "plan_id", "plan_step", "policy", "verification", "reason", "source")   # optional step fields kept as JSON
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -216,6 +216,15 @@ class Store:
         with self.conn:
             self.conn.execute("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                               (key, json.dumps(value)))
+
+    # MCP access (M9, docs/design/MCP.md 3): off / read / suggest
+    def mcp_access(self) -> str:
+        access = self._meta_json("mcp_access", "off")
+        return access if access in ("off", "read", "suggest") else "off"
+
+    def set_mcp_access(self, access: str) -> str:
+        self._set_meta_json("mcp_access", access)
+        return self.mcp_access()
 
     def budget_limits(self) -> dict:
         return {"task": None, "day": None, "task_tokens": None, **self._meta_json("budget_limits", {})}

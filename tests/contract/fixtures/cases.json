@@ -7500,5 +7500,139 @@
    "script_path": "C:/x.gd",
    "truncated": false
   }
+ },
+ {
+  "name": "M9 policy.update switches MCP access",
+  "schema": "methods/policy.update.params.json",
+  "valid": true,
+  "instance": {
+   "mcp": {
+    "access": "suggest"
+   },
+   "origin": {
+    "kind": "ui",
+    "widget": "settings",
+    "action": "mcp"
+   }
+  }
+ },
+ {
+  "name": "M9 policy.update rejects an unknown MCP access",
+  "schema": "methods/policy.update.params.json",
+  "valid": false,
+  "instance": {
+   "mcp": {
+    "access": "write"
+   },
+   "origin": {
+    "kind": "ui",
+    "widget": "settings",
+    "action": "mcp"
+   }
+  }
+ },
+ {
+  "name": "M9 policy result with MCP clients",
+  "schema": "methods/policy.result.json",
+  "valid": true,
+  "instance": {
+   "egress": {
+    "mode": "confirm",
+    "granted": []
+   },
+   "mcp": {
+    "access": "read",
+    "available": true,
+    "clients": [
+     {
+      "name": "Claude Code",
+      "session_id": "mcp-0123456789",
+      "connected_at": "2026-11-22T10:00:00Z"
+     }
+    ],
+    "client_config": {
+     "command": "python.exe",
+     "args": [
+      "run.py",
+      "--mode",
+      "mcp",
+      "--project",
+      "C:/p"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "M9 step.proposed carries its source",
+  "schema": "methods/step.proposed.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "mcp-0123456789",
+   "step_id": "step-abc",
+   "title": "t",
+   "source": "mcp:Claude Code",
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.create",
+     "summary": "新建",
+     "status": "proposed",
+     "proposed": {
+      "kind": "text",
+      "path": "res://a.gd",
+      "before_sha256": null,
+      "after_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 1,
+      "removed": 0,
+      "new_file": true,
+      "unified": "+a\n"
+     }
+    }
+   ],
+   "undo_scope": {
+    "scene": false,
+    "script": false,
+    "files": true
+   }
+  }
+ },
+ {
+  "name": "M9 agent.hello needs the client name",
+  "schema": "agent/agent.hello.params.json",
+  "valid": false,
+  "instance": {
+   "token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "client": {},
+   "project_root": "C:/p"
+  }
+ },
+ {
+  "name": "M9 agent.call result with an image",
+  "schema": "agent/agent.call.result.json",
+  "valid": true,
+  "instance": {
+   "content": [
+    {
+     "type": "text",
+     "text": "{}"
+    },
+    {
+     "type": "image",
+     "data": "iVBOR",
+     "mimeType": "image/png"
+    }
+   ],
+   "is_error": false
+  }
+ },
+ {
+  "name": "M9 changes.status waits at most 50 seconds",
+  "schema": "agent/changes.status.args.json",
+  "valid": false,
+  "instance": {
+   "step_id": "step-abc",
+   "wait_seconds": 600
+  }
  }
 ]

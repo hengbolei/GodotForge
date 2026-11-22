@@ -147,6 +147,11 @@
         }
       },
       "description": "execute mode: the PolicyEngine's decision for this group"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "M9: who started the session when not the Dock or a touchpoint, e.g. mcp:Claude Code"
     }
   },
   "description": "A change group for review: one answer in suggest mode, one plan step in execute mode. The session waits for step.apply / reject / skip / takeover unless policy.level is auto. Re-sent unchanged when the editor reconnects while it is still waiting."

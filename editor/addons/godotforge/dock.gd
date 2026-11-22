@@ -50,6 +50,9 @@ signal egress_last_requested()
 signal explain_error_requested(index: int)
 signal level_changed(level: String)            # M8: the execute permission level picked in the header
 signal exec_grant_revoke_requested()           # M8: withdraw "本项目一直允许"
+signal mcp_access_changed(access: String)      # M9 (MCP.md 9): off / read / suggest, policy.update mcp
+signal mcp_copy_config_requested()             # M9: the client configuration to the clipboard
+signal mcp_group_open_requested(session_id: String)   # M9: "…（MCP）提交了一组修改 · 查看"
 signal history_requested(before: String)       # M8 (2.13): session.list - "" for the newest page
 signal settings_requested()                    # M8 (FRONTEND.md 3): ⚙ with the Editor Settings route - plugin.gd opens it
 signal conversation_open_requested(session_id: String)   # M8 (2.13): session.history, then the chat is rebuilt
@@ -107,6 +110,14 @@ var _mode: OptionButton      # the execute level picker (M8; the name stays for 
 var _mode_name := "execute"
 var _exec_grant_row: HBoxContainer
 var _exec_grant_label: Label
+const MCP_ACCESS := ["off", "read", "suggest"]
+var _mcp_nodes: Array[Control] = []           # M9: the settings section (hidden for a Runtime before 2.15)
+var _mcp_option: OptionButton
+var _mcp_clients: Label
+var _mcp_copy: Button
+var _mcp_config: Dictionary = {}
+var _mcp_notice: HBoxContainer                # M9: an MCP client submitted a change group for another conversation
+var _mcp_notice_sid := ""
 var _level_supported := true
 var card   # step_card.gd: the latest change group
 var txn_card   # txn_card.gd: the latest batch transaction (M4)
@@ -195,6 +206,23 @@ func _init() -> void:
 	sh_btn.pressed.connect(open_settings)
 	_start_hint.add_child(sh_btn)
 	add_child(_start_hint)
+	_mcp_notice = HBoxContainer.new()
+	_mcp_notice.name = "McpNotice"
+	_mcp_notice.visible = false
+	var mn_text := Label.new()
+	mn_text.name = "Text"
+	mn_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mn_text.clip_text = true
+	mn_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mn_text.custom_minimum_size = Vector2(40, 0)
+	mn_text.add_theme_color_override("font_color", UI.ACCENT)
+	_mcp_notice.add_child(mn_text)
+	var mn_btn := UI.primary(Button.new())
+	mn_btn.text = "查看"
+	mn_btn.tooltip_text = "打开这个 MCP 客户端的对话，审查它提交的修改"
+	mn_btn.pressed.connect(press_mcp_notice)
+	_mcp_notice.add_child(mn_btn)
+	add_child(_mcp_notice)
 
 	# ✓ validate: in the composer, left of send (made here, placed there)
 	_validate_btn = Button.new()
@@ -314,6 +342,33 @@ func _init() -> void:
 	revoke.pressed.connect(func(): exec_grant_revoke_requested.emit())
 	_exec_grant_row.add_child(revoke)
 	page.add_child(_exec_grant_row)
+
+	# M9 (MCP.md 9): external agents over MCP - off by default, per project
+	var mcp_head := _section("MCP 接入（外部 agent）")
+	_mcp_nodes.append(mcp_head)
+	_mcp_option = OptionButton.new()
+	_mcp_option.name = "McpAccess"
+	for t in ["关闭", "只读：可以读取工程", "只读 + 建议修改：修改由你审查后应用"]:
+		_mcp_option.add_item(t)
+	_mcp_option.tooltip_text = "Claude Code、Cursor 等 MCP 客户端经 GodotForge 读取本工程；它们提出的修改和 AI 的修改一样，由你在卡片上审查"
+	_mcp_option.item_selected.connect(func(i: int):
+		if not _setting_policy:
+			mcp_access_changed.emit(MCP_ACCESS[i]))
+	_mcp_nodes.append(_mcp_option)
+	var mcp_why := UI.label("MCP 客户端读到的内容会发给它使用的模型（按本工程的外发设置：脱敏时先脱敏，禁止外发时不能开启）。", UI.DIM)
+	mcp_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mcp_nodes.append(mcp_why)
+	_mcp_copy = Button.new()
+	_mcp_copy.name = "McpCopy"
+	_mcp_copy.text = "复制 MCP 配置"
+	_mcp_copy.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_mcp_copy.tooltip_text = "复制 MCP 客户端的服务器配置（JSON），粘贴到客户端的 MCP 设置中；其中没有密钥"
+	_mcp_copy.pressed.connect(func(): mcp_copy_config_requested.emit())
+	_mcp_nodes.append(_mcp_copy)
+	_mcp_clients = UI.label("", UI.DIM)
+	_mcp_nodes.append(_mcp_clients)
+	for n in _mcp_nodes:
+		page.add_child(n)
 
 	page.add_child(_section("运行中的游戏"))
 	_probe_label = UI.label("", UI.DIM)
@@ -718,6 +773,81 @@ func set_level_supported(on: bool) -> void:
 	_level_supported = on
 	_mode.tooltip_text = "权限档位（在输入框中按 Shift+Tab 切换）" if on else "这个版本的 Runtime 不支持权限档位：按计划 + 逐步审查运行"
 	_refresh_controls()
+
+
+## M9 (MCP.md 9): the policy's mcp part - the access, whether it can be on, the client configuration, the clients.
+func set_mcp(m: Dictionary) -> void:
+	var access := str(m.get("access", "off"))
+	_setting_policy = true
+	_mcp_option.select(maxi(0, MCP_ACCESS.find(access)))
+	_setting_policy = false
+	var available: bool = m.get("available", true)
+	_mcp_option.disabled = not available
+	_mcp_option.tooltip_text = _mcp_option.tooltip_text if available else "本工程设置为禁止外发，不能开启 MCP 接入"
+	_mcp_config = m.get("client_config", {})
+	_mcp_copy.disabled = _mcp_config.is_empty()
+	var names := PackedStringArray()
+	for c in m.get("clients", []):
+		names.append(str(c.get("name", "")))
+	if not names.is_empty():
+		_mcp_clients.text = "已连接：" + "、".join(names)
+	elif access != "off":
+		_mcp_clients.text = "已开启，还没有客户端连接"
+	else:
+		_mcp_clients.text = "" if available else "本工程禁止外发：MCP 接入不可用"
+
+
+## A Runtime before 2.15 has no MCP access: the section is hidden.
+func set_mcp_supported(on: bool) -> void:
+	for n in _mcp_nodes:
+		n.visible = on
+
+
+func mcp_access() -> String:
+	return MCP_ACCESS[maxi(0, _mcp_option.selected)]
+
+
+func mcp_config() -> Dictionary:
+	return _mcp_config
+
+
+func mcp_clients_text() -> String:
+	return _mcp_clients.text
+
+
+func mcp_section_visible() -> bool:
+	return _mcp_option.visible
+
+
+## As if the developer picked an MCP access in the settings page (tests).
+func press_mcp_access(access: String) -> void:
+	_mcp_option.select(MCP_ACCESS.find(access))
+	_mcp_option.item_selected.emit(MCP_ACCESS.find(access))
+
+
+func press_mcp_copy() -> void:
+	_mcp_copy.pressed.emit()
+
+
+## An MCP client submitted a change group while another conversation is shown.
+func show_mcp_notice(client: String, session_id: String, count: int) -> void:
+	_mcp_notice_sid = session_id
+	(_mcp_notice.get_node("Text") as Label).text = "%s（MCP）提交了 %d 处修改" % [client, count]
+	_mcp_notice.visible = true
+
+
+func hide_mcp_notice() -> void:
+	_mcp_notice.visible = false
+	_mcp_notice_sid = ""
+
+
+func mcp_notice_text() -> String:
+	return (_mcp_notice.get_node("Text") as Label).text if _mcp_notice.visible else ""
+
+
+func press_mcp_notice() -> void:
+	if not _mcp_notice_sid.is_empty():
+		mcp_group_open_requested.emit(_mcp_notice_sid)
 
 
 ## The project allowed running project code without asking (policy exec_project_granted).

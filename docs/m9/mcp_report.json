@@ -1,0 +1,188 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected to a Runtime with MCP access (feature mcp, 2.15)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "access": "off",
+        "visible": true
+      },
+      "name": "the settings page has the MCP section, off by default",
+      "ok": true
+    },
+    {
+      "detail": "已开启，还没有客户端连接",
+      "name": "switched on in the settings page (只读 + 建议修改)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the Dock says what was switched on",
+      "ok": true
+    },
+    {
+      "detail": {
+        "args": 5,
+        "command": true
+      },
+      "name": "复制 MCP 配置: the bridge command, no token",
+      "ok": true
+    },
+    {
+      "detail": "godotforge-test-client（MCP）提交了 1 处修改",
+      "name": "the client's change group arrives as a notice, not a switch",
+      "ok": true
+    },
+    {
+      "detail": "已连接：godotforge-test-client",
+      "name": "the settings page lists the connected client",
+      "ok": true
+    },
+    {
+      "detail": {
+        "session": "mcp-5c5ed8479c",
+        "state": "PROPOSED"
+      },
+      "name": "查看 opens the client's conversation with its change group",
+      "ok": true
+    },
+    {
+      "detail": "来自 godotforge-test-client（MCP 客户端）",
+      "name": "the card says who proposed it",
+      "ok": true
+    },
+    {
+      "detail": "\n❯ godotforge-test-client 经 MCP 连接了本工程\n  ⎿ 查看 editor.context ✓\n  ⎿ 查看 script.read INVALID_ARGUMENT\n  ⎿ 提议 script.create ✓\n  ⎿ 查看 changes.preview ✓\n● M9 测试：MCP 客户端提出的一个新脚本。\n  ⎿ 查看 changes.submit ✓\n· 修改组：新建 speed.gd（待审查）\ngodotforge-test-client（MCP）提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n",
+      "name": "the conversation shows what the client did",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing was written before review",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "应用 pressed",
+      "ok": true
+    },
+    {
+      "detail": "APPLIED",
+      "name": "applied by the developer",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the file the client proposed now exists",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the client finished",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: initialize",
+      "ok": true
+    },
+    {
+      "detail": [
+        "api_lookup",
+        "changes_preview",
+        "changes_status",
+        "changes_submit",
+        "editor_context",
+        "errors_read",
+        "input_configure",
+        "lsp_diagnostics",
+        "node_add",
+        "node_inspect",
+        "node_reparent",
+        "node_set_property",
+        "project_index",
+        "project_setting_set",
+        "resource_assign",
+        "runtime_capture",
+        "runtime_inspect",
+        "runtime_sample",
+        "scene_create",
+        "scene_inspect",
+        "script_attach",
+        "script_create",
+        "script_edit",
+        "script_read",
+        "signal_connect"
+      ],
+      "name": "client: tools/list: read, edit and changes_* tools; no execute-only or control-plane ones",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: editor_context returns the real editor's state",
+      "ok": true
+    },
+    {
+      "detail": "INVALID_ARGUMENT：参数不符合 Schema\n{\"details\": [\"path: 'C:/Windows/win.ini' does not match '^(res://(?!.*\\\\\\\\.\\\\\\\\.)[^\\\\\\\\\\\\\\\\]*\\\\\\\\.(gd|gdshader|tscn|tres|cfg|json|md|txt)|res://project\\\\\\\\.godot)$'\"]}",
+      "name": "client: a path outside the project is refused by the policy",
+      "ok": true
+    },
+    {
+      "detail": "{\"proposed\": true, \"item_id\": \"item-1\", \"summary\": \"新建 res://m9_mcp_test/speed.gd（4 行）\", \"message\": \"已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。\"}",
+      "name": "client: script_create becomes a proposal",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: changes_preview shows the pending group",
+      "ok": true
+    },
+    {
+      "detail": "step-d7e142d7f5",
+      "name": "client: changes_submit hands the group to the developer",
+      "ok": true
+    },
+    {
+      "detail": "applied",
+      "name": "client: changes_status reports the developer's decision: applied",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: the applied script reads back",
+      "ok": true
+    },
+    {
+      "detail": 0.0,
+      "name": "client: the bridge exits when the client closes stdin",
+      "ok": true
+    },
+    {
+      "detail": [
+        "changes.preview",
+        "changes.status",
+        "changes.submit",
+        "editor.context",
+        "script.create",
+        "script.read"
+      ],
+      "name": "client: the audit trail has the client's calls with their source",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: the developer's 应用 is audited as a decision",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "switched off again",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "ok": true
+}

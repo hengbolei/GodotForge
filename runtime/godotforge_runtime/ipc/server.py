@@ -49,6 +49,8 @@ def _redact(obj):
                 out[k] = "<redacted:api-key>"   # provider.set_key (M8)
             elif k == "root" and isinstance(v, str):
                 out[k] = "<redacted:project-root>"
+            elif k == "client_config":
+                out[k] = {"command": "<redacted:client-config>", "args": []}   # M9: this machine's Python and project paths"
             else:
                 out[k] = _redact(v)
         return out
@@ -100,6 +102,8 @@ class Runtime:
         self.selected_provider: dict[str, str] = {}   # editor instance -> provider id (survives reconnects)
         self.blobs = BlobStore()
         self.background: set[asyncio.Task] = set()     # e.g. transaction recovery when an editor connects (M4)
+        from ..mcp.hub import McpHub
+        self.mcp = McpHub(self)                        # M9: MCP access (docs/design/MCP.md)
 
     # ---- storage --------------------------------------------------------------
     def store_for(self, project_root: str) -> Store:
@@ -109,12 +113,18 @@ class Runtime:
 
     # ---- connection -----------------------------------------------------------
     async def handler(self, ws) -> None:
-        conn = EditorConnection(ws, make_recorder())
+        conn = EditorConnection(ws)   # the recorder is attached once the connection is known to be the editor's
         try:
             raw = await asyncio.wait_for(ws.recv(), 10)
-            conn.record_in(raw)
             msg = json.loads(raw)
             params = msg.get("params", {}) if isinstance(msg, dict) else {}
+            if isinstance(msg, dict) and msg.get("method") == "agent.hello":
+                # M9 (MCP.md 4): an MCP bridge. Served by its own dispatcher (not recorded: not the editor protocol);
+                # never becomes an editor connection.
+                await self.mcp.serve(ws, msg)
+                return
+            conn.recorder = make_recorder()
+            conn.record_in(raw)
             if msg.get("method") != "session.hello" or not secrets.compare_digest(str(params.get("token", "")), self.token):
                 await conn.respond_error(str(msg.get("id")), "AUTH_DENIED", "handshake rejected")
                 await ws.close()
@@ -153,6 +163,8 @@ class Runtime:
             from .. import api_reference
             api_reference.warm_up()   # M8 (AGENT.md 7.1): the first api.lookup should not wait for the build
             replayed = await link.attach(conn, resume.get("session_id"), int(resume.get("last_sequence") or 0))
+            self.mcp.sync(self._root(conn), store)          # M9: the MCP endpoint file follows the project's setting
+            await self.mcp.editor_connected(conn)           # change groups MCP sessions wait on are shown again
             if replayed:
                 self.log.info("resumed session %s: replayed %d events", resume.get("session_id"), replayed)
             # an interrupted batch commit is recovered (M4). In the background: it asks the editor to reload files,
@@ -363,9 +375,12 @@ class Runtime:
         from .. import budget, egress
         root = self._root(conn)
         grant = conn.store.record("exec_grant", "project")
-        return {"egress": {**conn.store.egress(), "redact_rules": egress.rule_names(root)},
-                "autonomy": policy_config.describe(root), "budget": budget.state(conn.store),
-                "exec_project_granted": grant is not None and grant["state"] == "GRANTED"}
+        out = {"egress": {**conn.store.egress(), "redact_rules": egress.rule_names(root)},
+               "autonomy": policy_config.describe(root), "budget": budget.state(conn.store),
+               "exec_project_granted": grant is not None and grant["state"] == "GRANTED"}
+        if conn.features is None or "mcp" in conn.features:   # M9 (2.15)
+            out["mcp"] = self.mcp.describe(root, conn.store)
+        return out
 
     @staticmethod
     def _budget_problem(b: dict) -> str | None:
@@ -486,8 +501,20 @@ class Runtime:
                 if problem:
                     await conn.respond_error(rid, "INVALID_ARGUMENT", problem)
                     return
+            mcp = params.get("mcp")
+            if mcp is not None and mcp["access"] != "off" and (e.get("mode") or conn.store.egress()["mode"]) == "deny":
+                await conn.respond_error(rid, "INVALID_ARGUMENT", "本工程设置为禁止外发，不能开启 MCP 接入（MCP 客户端读到的内容会发给它使用的模型）")
+                return
             if e:
                 self.log.info("egress policy updated: %s", conn.store.set_egress(e.get("mode"), e.get("granted")))
+                if e.get("mode") == "deny" and conn.store.mcp_access() != "off":
+                    self.mcp.sync(self._root(conn), conn.store)    # MCP goes off with egress deny (MCP.md 7)
+                    await self.mcp.disconnect(self._root(conn), "egress deny")
+            if mcp is not None and mcp["access"] != conn.store.mcp_access():
+                conn.store.set_mcp_access(mcp["access"])
+                self.mcp.sync(self._root(conn), conn.store)
+                await self.mcp.disconnect(self._root(conn), "MCP access changed")   # clients reconnect with the new access
+                self.log.info("MCP access: %s", mcp["access"])
             if "autonomy" in params:
                 a = params["autonomy"]
                 try:
@@ -506,8 +533,12 @@ class Runtime:
             from .. import conversations   # M8, 2.13 (FRONTEND.md 4): read-only, this project's own store
             if method == "session.list":
                 running = {sid for sid, task in self.tasks.items() if not task.done()}
-                await conn.respond(rid, conversations.list_sessions(conn.store, limit=int(params.get("limit", 50)),
-                                                                    before=params.get("before"), running=running))
+                listing = conversations.list_sessions(conn.store, limit=int(params.get("limit", 50)),
+                                                      before=params.get("before"), running=running)
+                if conn.features is not None and "mcp" not in conn.features:
+                    for s in listing["sessions"]:
+                        s.pop("source", None)   # 2.15
+                await conn.respond(rid, listing)
             else:
                 sid = str(params.get("session_id", ""))
                 h = conversations.history(conn.store, sid)
@@ -830,6 +861,7 @@ async def amain(mode: str, instance: str, report_path: Path | None, repeat: int 
     port = sock.getsockname()[1]
     async with serve(rt.handler, sock=sock, max_size=8 * 1024 * 1024):
         discovery.write(instance, port, rt.token)
+        rt.mcp.port = port
         log.info("listening on 127.0.0.1:%d (mode=%s, instance=%s, parent=%s)", port, mode, instance, parent_pid)
         watchdog = asyncio.create_task(rt.watchdog())
         try:
@@ -841,6 +873,7 @@ async def amain(mode: str, instance: str, report_path: Path | None, repeat: int 
         finally:
             watchdog.cancel()
             discovery.remove_if_ours(instance)
+            rt.mcp.shutdown()
             for s in rt.stores.values():
                 s.close()
     return rt.exit_code

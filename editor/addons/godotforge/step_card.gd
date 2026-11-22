@@ -79,6 +79,12 @@ func item(item_id: String) -> Dictionary:
 
 
 ## Execute mode: why the developer is asked beyond the usual review, or that it was applied automatically.
+## M9: who proposed the group when it was an MCP client ("" for the built-in agent).
+func source_text() -> String:
+	var source := str(step.get("source", ""))
+	return "来自 %s（MCP 客户端）" % source.trim_prefix("mcp:") if source.begins_with("mcp:") else ""
+
+
 func policy_text() -> String:
 	var p: Dictionary = step.get("policy", {})
 	if p.is_empty():
@@ -184,6 +190,8 @@ func _render() -> void:
 			UI.DIM if auto_applying else (UI.OK if state() == "APPLIED" else UI.DIM))
 		box.add_child(head)
 
+	if not source_text().is_empty():   # M9: proposed by an external agent over MCP
+		box.add_child(UI.label(source_text(), UI.DIM))
 	var why := policy_text()
 	if reviewing and not why.is_empty():
 		var cp := str(step.get("policy", {}).get("checkpoint", ""))

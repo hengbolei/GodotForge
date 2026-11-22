@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/changes.status.args.json",
+  "title": "changes.status args",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step_id"
+  ],
+  "properties": {
+    "step_id": {
+      "type": "string",
+      "pattern": "^step-[A-Za-z0-9_-]{1,40}$"
+    },
+    "wait_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50,
+      "description": "最多等这么多秒，直到开发者做出决定"
+    }
+  }
+}
