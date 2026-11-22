@@ -151,6 +151,11 @@ def test_write_check_finds_godot3_habits_and_missing_members(ref):
 
 def test_write_check_is_quiet_on_godot4_code_and_can_be_off(ref, monkeypatch):
     assert api_reference.check_code(GODOT4) == []
+    # a chain continued with "\": the engine's converter reads ".set_trans" as Godot 3's parent call (DeepSeek eval A04)
+    chained = ('extends Area2D\n\nfunc _collect() -> void:\n\tvar tween := create_tween()\n'
+               '\ttween.tween_property(self, "scale", Vector2.ZERO, 0.2) \\\n'
+               '\t\t.set_trans(Tween.TRANS_QUAD) \\\n\t\t.set_ease(Tween.EASE_IN)\n')
+    assert api_reference.check_code(chained) == []
     monkeypatch.setenv("GODOTFORGE_API_CHECK", "off")
     assert api_reference.check_code(GODOT3 + "\n# changed\n") == []
 

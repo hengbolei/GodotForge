@@ -619,6 +619,10 @@ def _converter_warnings(text: str) -> list[dict]:
         if m:
             old, new = m.group(1).strip(), m.group(2).strip()
             n = next((i + 1 for i, ln in enumerate(lines) if ln.strip() == old), 0)
+            if old.startswith(".") and n > 1 and lines[n - 2].rstrip().endswith("\\"):
+                # a method chain continued with "\" (".set_trans(...)" on its own line) is Godot 4; the converter
+                # reads a leading "." as Godot 3's parent call and suggests super. (M8 DeepSeek API eval, A04)
+                continue
             out.append({"line": n, "found": old, "suggestion": new.replace("\t", "; "), "source": "godot_3to4"})
     return out
 

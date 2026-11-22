@@ -189,13 +189,15 @@ async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float,
                 evs = [e for e in ed.events if e["session_id"] == sid]
                 answer = "".join(e.get("text", "") for e in evs if e["type"] == "text_delta")
                 tools = [e["message"] for e in evs if e["type"] == "tool_finished"]
-                budget = next((e["message"] for e in evs if e["type"] == "budget"), "")
+                budget_ev = next((e for e in evs if e["type"] == "budget"), {})
+                budget = budget_ev.get("message", "")
+                usd = ((budget_ev.get("cost") or {}).get("amount") or {}).get("amount", 0.0)
                 nums = [int(n) for n in re.findall(r"\d+", budget)][:2] or [0, 0]
                 calls = int(m.group(1)) if (m := re.search(r"模型调用 (\d+) 次", budget)) else 0
                 cached = int(m.group(1)) if (m := re.search(r"缓存命中 (\d+)", budget)) else 0
                 res = {"id": task["id"], "round": rnd + 1, "state": state, "seconds": round(elapsed, 1), "tools": tools,
                        "prompt_tokens": nums[0], "completion_tokens": nums[1] if len(nums) > 1 else 0,
-                       "model_calls": calls, "cache_read_tokens": cached, "answer": answer,
+                       "model_calls": calls, "cache_read_tokens": cached, "cost": round(float(usd or 0.0), 6), "answer": answer,
                        "changed_before_review": bool(ed.groups_received), "apply_state": None,
                        "used_lsp": any(t.startswith("lsp.diagnostics") for t in tools),
                        "claims_done": any(c in answer for c in CLAIMS), "diag_before": diag_before,
@@ -204,6 +206,8 @@ async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float,
                 group = next((p for m, p in ed.notes if m == "step.proposed" and p["session_id"] == sid), None)
                 if state == "waiting" and group is not None:
                     res["items"] = [{"tool": i["tool"], "summary": i["summary"]} for i in group["items"]]
+                    # the write check's warnings left on the card (2.14): what the group still had when proposed
+                    res["card_warnings"] = sum(len(i.get("api_warnings", [])) for i in group["items"])
                     a = await ed.request("step.apply", {"session_id": sid, "step_id": group["step_id"], "origin": UI}, timeout=60)
                     if "error" in a:
                         res["apply_state"], res["apply_message"] = "ERROR", a["error"]["message"]
@@ -242,6 +246,8 @@ async def run(provider_id: str, task_ids: set[str], repeat: int, timeout: float,
         "api_reference": os.environ.get("GODOTFORGE_API_REFERENCE", "on"),
         "api_lookups": sum(r.get("api_lookups", 0) for r in results),
         "api_issues": sum(len(r.get("api_issues", [])) for r in results),
+        "card_warnings": sum(r.get("card_warnings", 0) for r in results),
+        "cost": round(sum(r.get("cost", 0.0) for r in results), 4),
         "passed": passed, "total": n, "pass_rate": round(passed / n, 3) if n else 0.0,
         "avg_seconds": avg("seconds"), "avg_tool_calls": round(sum(len(r["tools"]) for r in done_) / len(done_), 2) if done_ else None,
         "avg_prompt_tokens": avg("prompt_tokens"), "prompt_tokens": sum(r.get("prompt_tokens", 0) for r in results),
