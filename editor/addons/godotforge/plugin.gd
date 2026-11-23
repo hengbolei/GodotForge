@@ -42,6 +42,11 @@ var session_id := ""          # current conversation; "" = the next question sta
 var providers: Array = []     # last provider.list result
 var scanner = null            # GfIndexScanner from the Rust EditorHost; null if the extension did not load
 var _index_full_due := false  # a full scan is owed to the Runtime (after each connect)
+## M9 G9-2: each completed scan as sent - {kind, sent_ms, batches, stats} (the last 50; m9/index_tests.gd measures them)
+var index_scans: Array = []
+var _index_batches := 0
+var _index_dirty_ms := -1       # when Godot first reported a change since the last incremental scan started
+var _scan_dirty_ms := -1
 var _index_dirty := false
 var _index_due := 0.0
 var index_files := 0
@@ -217,6 +222,8 @@ func _enter_tree() -> void:
 	if OS.get_environment("GODOTFORGE_TEST_M9_MCP") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd",
 			"m9/mcp_live_report" if OS.get_environment("GODOTFORGE_M9_CLIENT") != "" else "m9/mcp_report")
+	if OS.get_environment("GODOTFORGE_TEST_M9_INDEX") == "1":   # in a generated project (scripts/m9_index.ps1)
+		_run_suite.call_deferred("res://addons/godotforge/m9/index_tests.gd", "index_editor_suite")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
@@ -317,6 +324,8 @@ func _process(_delta: float) -> void:
 
 
 func _mark_index_dirty() -> void:
+	if not _index_dirty:
+		_index_dirty_ms = Time.get_ticks_msec()
 	_index_dirty = true
 	_index_due = Time.get_ticks_msec() / 1000.0 + INDEX_DEBOUNCE
 
@@ -332,18 +341,28 @@ func _index_step() -> void:
 			ipc.notify_raw("index.update", batch)
 		else:
 			_index_full_due = true  # the Runtime missed it: resend everything on the next connect
+		_index_batches += 1
 		if batch.contains("\"final\":true"):
 			index_files = scanner.file_count()
 			_show_status()
+			var head = JSON.parse_string(batch)
+			if head is Dictionary:
+				index_scans.append({"kind": str(head.get("kind", "")), "sent_ms": Time.get_ticks_msec(),
+					"batches": _index_batches, "stats": head.get("stats", {}), "dirty_ms": _scan_dirty_ms})
+				if index_scans.size() > 50:
+					index_scans.pop_front()
+			_index_batches = 0
 	if scanner.is_running() or not ipc.is_open():
 		return
 	if _index_full_due:
 		if scanner.start("res://", true):
 			_index_full_due = false
 			_index_dirty = false
+			_scan_dirty_ms = -1
 	elif _index_dirty and Time.get_ticks_msec() / 1000.0 >= _index_due:
 		if scanner.start("res://", false):
 			_index_dirty = false
+			_scan_dirty_ms = _index_dirty_ms
 
 
 var _runtime_version := ""
@@ -1411,6 +1430,8 @@ func _run_suite(path: String, report_name: String) -> void:
 	var report: Dictionary = await cls.new(self).run()
 	var out := ProjectSettings.globalize_path("res://").path_join("../docs/%s%s.json" % [report_name,
 		"" if DisplayServer.get_name() == "headless" else "_gui"]).simplify_path()
+	if OS.get_environment("GODOTFORGE_REPORT_DIR") != "":   # a suite run in another project (M9 G9-2)
+		out = OS.get_environment("GODOTFORGE_REPORT_DIR").path_join(report_name.get_file() + ".json")
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:

@@ -111,7 +111,7 @@ if ($Layer -in "fast", "all") {
 
 # ---- editor -------------------------------------------------------------------------
 if ($Layer -in "editor", "all") {
-    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel", "m7_touchpoints", "m7_lifecycle", "m8_setup", "m8_ui", "m8_levels", "m9_mcp") {
+    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel", "m7_touchpoints", "m7_lifecycle", "m8_setup", "m8_ui", "m8_levels", "m9_mcp", "m9_index") {
         Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
     }
     Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }

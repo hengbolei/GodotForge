@@ -37,6 +37,9 @@ class RefGraph:
     def __init__(self, index):
         self.conn = index.conn
         self.uids = {u: p for u, p in self.conn.execute("SELECT uid, path FROM index_files WHERE uid IS NOT NULL")}
+        self.path_uids: dict[str, list[str]] = {}
+        for u, p in self.uids.items():
+            self.path_uids.setdefault(p, []).append(u)
         self.known = {r[0] for r in self.conn.execute("SELECT path FROM index_files")}
 
     def resolve(self, dst: str) -> str:
@@ -51,7 +54,7 @@ class RefGraph:
         return sorted(out.items())
 
     def used_by(self, path: str) -> list[str]:
-        keys = [path] + [u for u, p in self.uids.items() if p == path]
+        keys = [path] + self.path_uids.get(path, [])
         rows = self.conn.execute(f"SELECT DISTINCT src FROM index_deps WHERE dst IN ({','.join('?' * len(keys))})", keys)
         return sorted(r[0] for r in rows if r[0] != path)
 

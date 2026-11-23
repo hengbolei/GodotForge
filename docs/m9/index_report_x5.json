@@ -1,0 +1,293 @@
+{
+  "ok": true,
+  "display": "headless",
+  "godot": "4.7.2-stable (official)",
+  "scale": 5,
+  "editor_run_seconds": 99.6,
+  "targets": null,
+  "values": {
+    "full_first_connect_to_sent_ms": 2922,
+    "incremental_notice_to_sent_ms": 1094,
+    "incremental_write_to_sent_ms": 2100,
+    "full_cached_start_to_sent_ms": 380,
+    "runtime_full_apply_ms": 283.9,
+    "runtime_incremental_apply_ms": 11.9,
+    "refs_depth1_ms": 9.33,
+    "refs_depth5_ms": 80.48,
+    "impact_ms": 22.1
+  },
+  "editor": {
+    "full_cached": {
+      "batches": 36,
+      "scan_ms": 70.423,
+      "start_to_sent_ms": 380
+    },
+    "full_first": {
+      "batches": 36,
+      "bytes": 63358666,
+      "connect_to_sent_ms": 2922,
+      "files": 7060,
+      "hashed": 7060,
+      "scan_ms": 2615.4528
+    },
+    "import_settled_ms": 75533,
+    "incremental": {
+      "debounce_ms": 1000,
+      "godot_rescans_needed": 0,
+      "notice_to_sent_ms_max": 1094,
+      "notice_to_sent_ms_median": 1083.0,
+      "runs": 5,
+      "scan_ms_median": 66.4296,
+      "write_to_sent_ms_max": 2100,
+      "write_to_sent_ms_median": 2077.0
+    }
+  },
+  "runtime": {
+    "files": 7060,
+    "edges": 14119,
+    "scans": {
+      "full": [
+        {
+          "kind": "full",
+          "batches": 36,
+          "files": 7060,
+          "apply_ms": 283.9,
+          "consistent": true,
+          "indexed": 7060
+        }
+      ],
+      "incremental_count": 6,
+      "incremental_apply_ms_median": 11.2,
+      "incremental_apply_ms_max": 11.9
+    },
+    "consistent": true,
+    "queries": {
+      "used_by_depth1": {
+        "median_ms": 8.95,
+        "max_ms": 9.33,
+        "refs_total_max": 15
+      },
+      "used_by_depth5": {
+        "median_ms": 56.21,
+        "max_ms": 80.48,
+        "refs_total_max": 1389
+      },
+      "uses_depth5": {
+        "median_ms": 12.91,
+        "max_ms": 15.3,
+        "refs_total_max": 107
+      }
+    },
+    "impact": {
+      "changed": [
+        "res://scenes/g3/n3.tscn",
+        "res://scripts/g3/s3.gd"
+      ],
+      "median_ms": 22.1,
+      "total": 272,
+      "listed": 20
+    }
+  },
+  "most_referenced": [
+    "res://scenes/g3/n3.tscn",
+    "res://scenes/g16/n16.tscn",
+    "res://scenes/g1/n1.tscn",
+    "res://scenes/g20/n45.tscn",
+    "res://scenes/g4/n4.tscn"
+  ],
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected to the Runtime",
+      "ok": true
+    },
+    {
+      "detail": {
+        "batches": 36,
+        "dirty_ms": -1,
+        "kind": "full",
+        "sent_ms": 13205,
+        "stats": {
+          "bytes": 63358666.0,
+          "elapsed_ms": 2615.4528,
+          "files": 7060.0,
+          "hashed": 7060.0,
+          "reused": 0.0,
+          "skipped_invalid": 0.0,
+          "skipped_sensitive": 0.0
+        }
+      },
+      "name": "the first full scan reached the Runtime",
+      "ok": true
+    },
+    {
+      "detail": {
+        "batches": 36,
+        "bytes": 63358666,
+        "connect_to_sent_ms": 2922,
+        "files": 7060,
+        "hashed": 7060,
+        "scan_ms": 2615.4528
+      },
+      "name": "1000+ resources indexed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "stats": {
+          "bytes": 63358683.0,
+          "elapsed_ms": 71.9163,
+          "files": 7060.0,
+          "hashed": 1.0,
+          "reused": 7059.0,
+          "skipped_invalid": 0.0,
+          "skipped_sensitive": 0.0
+        },
+        "write_to_sent_ms": 2080
+      },
+      "name": "incremental scan after changing res://scripts/g3/s3.gd: rehashed only what changed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "stats": {
+          "bytes": 63358684.0,
+          "elapsed_ms": 63.5648,
+          "files": 7060.0,
+          "hashed": 1.0,
+          "reused": 7059.0,
+          "skipped_invalid": 0.0,
+          "skipped_sensitive": 0.0
+        },
+        "write_to_sent_ms": 2059
+      },
+      "name": "incremental scan after changing res://scenes/g7/n7.tscn: rehashed only what changed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "stats": {
+          "bytes": 63358685.0,
+          "elapsed_ms": 70.465,
+          "files": 7060.0,
+          "hashed": 1.0,
+          "reused": 7059.0,
+          "skipped_invalid": 0.0,
+          "skipped_sensitive": 0.0
+        },
+        "write_to_sent_ms": 2043
+      },
+      "name": "incremental scan after changing res://data/g4/r4.tres: rehashed only what changed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "stats": {
+          "bytes": 63358702.0,
+          "elapsed_ms": 58.4854,
+          "files": 7060.0,
+          "hashed": 1.0,
+          "reused": 7059.0,
+          "skipped_invalid": 0.0,
+          "skipped_sensitive": 0.0
+        },
+        "write_to_sent_ms": 2077
+      },
+      "name": "incremental scan after changing res://scripts/g9/s9.gd: rehashed only what changed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "stats": {
+          "bytes": 63358703.0,
+          "elapsed_ms": 66.4296,
+          "files": 7060.0,
+          "hashed": 1.0,
+          "reused": 7059.0,
+          "skipped_invalid": 0.0,
+          "skipped_sensitive": 0.0
+        },
+        "write_to_sent_ms": 2100
+      },
+      "name": "incremental scan after changing res://scenes/g11/n11.tscn: rehashed only what changed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "debounce_ms": 1000,
+        "godot_rescans_needed": 0,
+        "notice_to_sent_ms_max": 1094,
+        "notice_to_sent_ms_median": 1083.0,
+        "runs": 5,
+        "scan_ms_median": 66.4296,
+        "write_to_sent_ms_max": 2100,
+        "write_to_sent_ms_median": 2077.0
+      },
+      "name": "every change was indexed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "bytes": 63358703.0,
+        "elapsed_ms": 70.423,
+        "files": 7060.0,
+        "hashed": 0.0,
+        "reused": 7060.0,
+        "skipped_invalid": 0.0,
+        "skipped_sensitive": 0.0
+      },
+      "name": "a full scan with the hash cache",
+      "ok": true
+    },
+    {
+      "name": "the Runtime's index matched the editor's revision after every scan",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "full_first_connect_to_sent_ms measured",
+      "ok": true,
+      "detail": 2922
+    },
+    {
+      "name": "incremental_notice_to_sent_ms measured",
+      "ok": true,
+      "detail": 1094
+    },
+    {
+      "name": "incremental_write_to_sent_ms measured",
+      "ok": true,
+      "detail": 2100
+    },
+    {
+      "name": "full_cached_start_to_sent_ms measured",
+      "ok": true,
+      "detail": 380
+    },
+    {
+      "name": "runtime_full_apply_ms measured",
+      "ok": true,
+      "detail": 283.9
+    },
+    {
+      "name": "runtime_incremental_apply_ms measured",
+      "ok": true,
+      "detail": 11.9
+    },
+    {
+      "name": "refs_depth1_ms measured",
+      "ok": true,
+      "detail": 9.33
+    },
+    {
+      "name": "refs_depth5_ms measured",
+      "ok": true,
+      "detail": 80.48
+    },
+    {
+      "name": "impact_ms measured",
+      "ok": true,
+      "detail": 22.1
+    }
+  ]
+}

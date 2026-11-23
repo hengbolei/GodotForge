@@ -194,8 +194,9 @@ fn walk(dir: &Path, root: &Path, out: &mut Vec<(String, std::path::PathBuf, fs::
         }
         let name = entry.file_name().to_string_lossy().to_string();
         let path = entry.path();
-        // symlink_metadata: never follow links or junctions out of the project
-        let Ok(meta) = fs::symlink_metadata(&path) else { continue };
+        // never follow links or junctions out of the project: DirEntry::metadata does not traverse symlinks, and on
+        // Windows it comes with the directory listing itself (no extra call per file - M9 G9-2, about 5x faster)
+        let Ok(meta) = entry.metadata() else { continue };
         if meta.file_type().is_symlink() || is_reparse_point(&meta) {
             continue;
         }
