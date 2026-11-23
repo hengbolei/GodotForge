@@ -339,6 +339,29 @@ def test_the_validation_copy_is_synced_incrementally(tmp_path):
     assert third["copied"] == 1 and third["removed"] == 1 and not (dst / "scripts/probe.gd").exists()
 
 
+def test_the_validation_copy_handles_paths_over_260_characters(tmp_path):
+    """A tool's cache deep under .godot/ (or anywhere) must not stop validation (seen in M9 P9-2 on Windows, where
+    the system-wide long-path setting is off by default)."""
+    proj = project(tmp_path)
+    deep = validation.long_path(proj).joinpath(".godot", "some_tool_cache", *(["a_rather_long_folder_name_" + str(i) for i in range(8)]))
+    deep.mkdir(parents=True)
+    (deep / "entry.json").write_text("{}", encoding="utf-8")
+    assert len(str(proj / ".godot/some_tool_cache") ) + 8 * 27 > 260
+    dst = tmp_path / "copy"
+    out = validation.sync_copy(proj, dst)
+    copied = validation.long_path(dst).joinpath(".godot", "some_tool_cache", *(["a_rather_long_folder_name_" + str(i) for i in range(8)]), "entry.json")
+    assert copied.read_text(encoding="utf-8") == "{}" and out["copied"] == out["files"]
+    assert validation.sync_copy(proj, dst)["copied"] == 0, "and incrementally"
+    # the failure seen first: short paths in the project, a copy whose own root is deep (the data folder)
+    far = tmp_path / ("d" * 120) / ("e" * 60) / "proj"
+    out = validation.sync_copy(proj, far)
+    assert out["copied"] == out["files"] and validation.long_path(far).joinpath(
+        ".godot", "some_tool_cache", *(["a_rather_long_folder_name_" + str(i) for i in range(8)]), "entry.json").exists()
+    if os.name == "nt":
+        assert str(validation.long_path(tmp_path)).startswith("\\\\?\\")
+        assert str(validation.long_path(Path("\\\\server\\share\\x"))).startswith("\\\\?\\UNC\\server")
+
+
 def test_the_driver_never_runs_from_the_developers_project(tmp_path):
     """Even if the project ships its own godotforge_tests/runner.gd, the copy gets the protected one."""
     proj = project(tmp_path, {"godotforge_tests/runner.gd": "extends SceneTree\nfunc _initialize():\n\tquit(0)\n"})

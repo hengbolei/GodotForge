@@ -51,7 +51,7 @@ DONE_MARKER = "GODOTFORGE_RUNNER_DONE"
 OWN_ADDON = "addons/godotforge"
 # Never copied: version control, editor state, caches the import rebuilds, GodotForge itself
 SKIP_TOP = {".git", ".hg", ".svn", "godotforge_tests"}
-SKIP_GODOT = {"editor", "shader_cache", "godotforge"}
+SKIP_GODOT = {"editor", "shader_cache", "godotforge", "godotforge_test"}   # godotforge_test: our own suites' data
 SKIP_NAMES = {"Thumbs.db", ".DS_Store"}
 CHECK_EXT = {".gd", ".tscn", ".tres", ".gdshader"}
 
@@ -272,9 +272,26 @@ def _skip(rel: tuple[str, ...]) -> bool:
     return False
 
 
+def long_path(p: Path) -> Path:
+    """On Windows, the extended-length form of an absolute path (prefixed with //?/ or //?/UNC/ in Windows'
+    backslash form): paths over 260 characters work without the system-wide long-path setting. Elsewhere, the
+    path as it is."""
+    if os.name != "nt":
+        return p
+    s = str(Path(os.path.abspath(p)))
+    if s.startswith("\\\\?\\"):
+        return Path(s)
+    if s.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + s[2:])
+    return Path("\\\\?\\" + s)
+
+
 def sync_copy(src: Path, dst: Path) -> dict:
     """Make dst mirror src (minus the skipped parts), copying only what changed (size or mtime). Files that are
-    gone from the project are removed, except the import products under .godot/ that the import keeps."""
+    gone from the project are removed, except the import products under .godot/ that the import keeps.
+    Works on extended-length paths, so a deep path in the project (a tool's cache under .godot/, say) does not
+    stop the copy at Windows' 260-character limit."""
+    src, dst = long_path(src), long_path(dst)
     seen: set[str] = set()
     copied = total = 0
     for dirpath, dirnames, filenames in os.walk(src):
