@@ -137,6 +137,8 @@ func _enter_tree() -> void:
 	dock.mcp_access_changed.connect(_on_mcp_access)
 	dock.mcp_copy_config_requested.connect(_on_mcp_copy_config)
 	dock.mcp_group_open_requested.connect(_on_mcp_group_open)
+	dock.skills_refresh_requested.connect(refresh_skills)
+	dock.skills_folder_open_requested.connect(_on_skills_folder_open)
 	var es := EditorInterface.get_editor_settings()
 	if es.has_setting(LEVEL_SETTING) and not _test_run():
 		dock.set_level(str(es.get_setting(LEVEL_SETTING)))
@@ -415,6 +417,8 @@ func _on_connected(info: Dictionary) -> void:
 	dock.set_level_supported(ipc.has_feature("levels"))
 	dock.set_history_supported(ipc.has_feature("conversations"))
 	dock.set_mcp_supported(ipc.has_feature("mcp"))
+	dock.set_skills_supported(ipc.has_feature("skills"))
+	refresh_skills()
 	_index_full_due = true
 	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
 		print("GodotForge test: dock online send_enabled=%s" % dock.is_send_enabled())
@@ -1026,6 +1030,27 @@ func _on_mcp_access(access: String) -> void:
 
 
 ## M9: the settings page's MCP section from policy.get (the connected clients change without the Dock knowing).
+## M9 A9-3 (AGENT.md 7.3.4): the Skills in the project, for the settings page and the /name hints.
+func refresh_skills() -> void:
+	if not ipc.is_open() or not ipc.has_feature("skills"):
+		return
+	ipc.request("skill.list", {}, func(m: Dictionary) -> void:
+		if m.has("result"):
+			dock.set_skills(m["result"]))
+
+
+const SKILLS_DIR := "res://godotforge/skills/"
+var last_opened_skills_dir := ""   # tests: headless cannot show a file manager
+
+
+func _on_skills_folder_open() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SKILLS_DIR))
+	last_opened_skills_dir = SKILLS_DIR
+	if DisplayServer.get_name() != "headless":
+		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(SKILLS_DIR), true)
+	refresh_skills()
+
+
 func refresh_mcp() -> void:
 	if not ipc.is_open() or not ipc.has_feature("mcp"):
 		return
@@ -1245,6 +1270,7 @@ static func _tool_verb(msg: String) -> String:
 ## inner structure (settings_editor.gd): when that does not work, the Dock's own settings page opens instead.
 func open_settings() -> void:
 	refresh_mcp()   # M9: the connected MCP clients, as they are now
+	refresh_skills()   # M9 A9-3: the folder may have changed
 	var why: String = await SettingsEditor.open(get_tree())
 	last_settings_route = "editor" if why == "" else "dock"
 	if why != "":

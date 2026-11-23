@@ -78,6 +78,10 @@
     {"path": "res://Addons/GodotForge/new.gd", "access": "write", "expect": "deny", "why": "the plugin, other case"},
     {"path": "res://addons/godotforge/", "access": "folder", "expect": "allow", "why": "listing the plugin is fine"},
     {"path": "res://godotforge.toml", "access": "write", "expect": "deny", "why": "a model must not raise its own autonomy"},
-    {"path": "res://GODOTFORGE.md", "access": "write", "expect": "deny", "why": "project memory is the developer's"}
+    {"path": "res://GODOTFORGE.md", "access": "write", "expect": "deny", "why": "project memory is the developer's"},
+    {"path": "res://godotforge/skills/enemy-setup.md", "access": "read", "expect": "allow", "why": "a Skill may be read"},
+    {"path": "res://godotforge/skills/enemy-setup.md", "access": "write", "expect": "deny", "why": "Skills are the developer's (M9)"},
+    {"path": "res://GodotForge/Skills/new.md", "access": "write", "expect": "deny", "why": "the Skills folder in another case"},
+    {"path": "res://godotforge/other.md", "access": "write", "expect": "allow", "why": "only the Skills folder is protected"}
   ]
 }

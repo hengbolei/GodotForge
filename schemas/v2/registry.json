@@ -1,6 +1,6 @@
 {
   "$comment": "GodotForge protocol registry: the single source for method and tool definitions. Runtime builds its tool manifest and validators from this file; contract tests check that both sides follow it.",
-  "protocol_version": "2.16.0-m9",
+  "protocol_version": "2.17.0-m9",
   "schema_version": "2.0",
   "features": {
     "suggest": { "since": "2.4", "description": "Suggest mode: change groups (edit.apply / edit.undo), step cards" },
@@ -17,7 +17,8 @@
     "conversations": { "since": "2.13", "description": "Past conversations: session.list / session.history" },
     "api_reference": { "since": "2.14", "description": "Engine API lookup of classes the reference does not know: classdb.describe (the editor's ClassDB, class_name scripts)" },
     "mcp": { "since": "2.15", "description": "MCP access (MCP.md): policy mcp, step.proposed / session.list source" },
-    "semantic_diff": { "since": "2.16", "description": "Semantic diff of a change group (AGENT.md 7.2): step.proposed semantic" }
+    "semantic_diff": { "since": "2.16", "description": "Semantic diff of a change group (AGENT.md 7.2): step.proposed semantic" },
+    "skills": { "since": "2.17", "description": "Skills in the project (AGENT.md 7.3): skill.list" }
   },
   "methods": {
     "session.hello":   { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
@@ -100,6 +101,8 @@
                          "params": "methods/validation.state.params.json" },
     "egress.last":     { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
                          "params": "methods/egress.last.params.json", "result": "methods/egress.last.result.json" },
+    "skill.list":      { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "skills",
+                         "params": "methods/skill.list.params.json", "result": "methods/skill.list.result.json" },
     "session.list":    { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "conversations",
                          "params": "methods/session.list.params.json", "result": "methods/session.list.result.json" },
     "session.history": { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "conversations",
@@ -156,6 +159,9 @@
     "project.refs":      { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
                            "description": "查询引用关系：谁引用了某个文件（used_by，例如哪些场景实例化了 enemy.tscn、挂了 player.gd），或它引用了谁（uses，并标出指向不存在文件的断开引用）。depth 大于 1 时做传递查询（改一个被多处使用的场景或脚本前，用它查影响范围）。",
                            "args": "tools/project.refs.args.json", "result": "tools/project.refs.result.json" },
+    "skill.load":        { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
+                           "description": "读取工程中的一个 Skill（开发者在 godotforge/skills/ 中写的某类任务的做法说明）的全文。任务与系统提示词列出的某个 Skill 相符时，先读取再动手。",
+                           "args": "tools/skill.load.args.json", "result": "tools/skill.load.result.json" },
     "lsp.diagnostics":   { "executor": "runtime", "risk_class": "read_project", "model_visible": true, "modes": ["ask", "suggest", "execute"],
                            "description": "用编辑器内置的 GDScript 语言服务检查脚本，返回报错与警告（行号、消息）。建议模式下检查的是加上本轮已提出修改之后的内容，可在提出修改后用它确认没有引入新错误。",
                            "args": "tools/lsp.diagnostics.args.json", "result": "tools/lsp.diagnostics.result.json" },

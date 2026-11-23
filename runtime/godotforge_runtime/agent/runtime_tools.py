@@ -37,6 +37,18 @@ async def project_refs(conn, args: dict, gateway=None) -> dict:
     return {**_epoch(conn), "indexed": True, "revision": revision, **found}
 
 
+async def skill_load(conn, args: dict, gateway=None) -> dict:
+    """AGENT.md 7.3.3: the full text of a Skill in the project."""
+    from .. import skills
+    root = ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
+    found, _ = skills.discover(root)
+    s = next((x for x in found if x.name == args["name"]), None)
+    if s is None:
+        names = "、".join(x.name for x in found) or "（没有）"
+        raise ToolError("INVALID_ARGUMENT", f"没有名为 {args['name']} 的 Skill。可用的：{names}")
+    return {**_epoch(conn), "name": s.name, "description": s.description, "text": s.text, "truncated": s.truncated}
+
+
 async def lsp_diagnostics(conn, args: dict, gateway=None) -> dict:
     path = args["path"]
     proposals = getattr(gateway, "proposals", None)
@@ -126,7 +138,7 @@ async def api_lookup(conn, args: dict, gateway=None) -> dict:
     return {**_epoch(conn), **found}
 
 
-HANDLERS = {"api.lookup": api_lookup, "project.index": project_index, "project.refs": project_refs, "lsp.diagnostics": lsp_diagnostics,
+HANDLERS = {"api.lookup": api_lookup, "project.index": project_index, "project.refs": project_refs, "skill.load": skill_load, "lsp.diagnostics": lsp_diagnostics,
             "plan.propose": plan_propose, "ask_developer": ask_developer, "validate.run": validate_run}
 
 

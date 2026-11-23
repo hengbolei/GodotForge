@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/skill.list.result.json",
+  "title": "skill.list result (AGENT.md 7.3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "folder",
+    "skills",
+    "problems"
+  ],
+  "properties": {
+    "folder": {
+      "const": "res://godotforge/skills/"
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "problems": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "files in the folder that cannot be used, and why",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "message"
+        ],
+        "properties": {
+          "file": {
+            "$ref": "../common.json#/$defs/ResPath"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    }
+  }
+}

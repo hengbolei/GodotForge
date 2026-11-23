@@ -419,6 +419,31 @@ func run() -> Dictionary:
 	d.card_line("✓ 修改组：冲刺脚本（已应用）")
 	_check("a rebuilt conversation shows card outcomes as one line", d.log_text().contains("✓ 修改组：冲刺脚本（已应用）"))
 
+	# ---- M9 A9-3: Skills - /name hints in the input box --------------------------------------
+	d.set_skills_supported(true)
+	d.set_skills({"folder": "res://godotforge/skills/", "skills": [
+		{"name": "enemy-setup", "description": "新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号"},
+		{"name": "save-format", "description": "存档格式（JSON，user://save.json）"}],
+		"problems": [{"file": "res://godotforge/skills/draft.md", "message": "开头缺少元数据（--- 之间的 name 与 description）"}]})
+	var skill_asks := [0]
+	d.skills_refresh_requested.connect(func(): skill_asks[0] += 1)
+	d.type_input("/")
+	_check("typing / lists the Skills under the input (and asks for the current list)",
+		d.skill_hint_text().contains("/enemy-setup") and d.skill_hint_text().contains("/save-format") and skill_asks[0] == 1, d.skill_hint_text())
+	d.type_input("/en")
+	_check("/en narrows to enemy-setup", d.skill_hint_text().begins_with("/enemy-setup — ") and not d.skill_hint_text().contains("save-format"),
+		d.skill_hint_text())
+	_key(d, KEY_TAB)
+	await _frames(1)
+	_check("Tab completes the name", d.input_text() == "/enemy-setup ", d.input_text())
+	d.type_input("/enemy-setup /sa")
+	_check("a second /name is hinted too", d.skill_hint_text().begins_with("/save-format"), d.skill_hint_text())
+	d.type_input("/zz")
+	_check("an unknown name is said at once", d.skill_hint_text() == "没有名为 zz 的 Skill", d.skill_hint_text())
+	d.type_input("把 /enemy-setup 用上")
+	_check("no hint when the text does not start with /", d.skill_hint_text() == "")
+	d.type_input("")
+
 	# ---- settings page ------------------------------------------------------------------------
 	d.show_egress_confirm("DeepSeek")
 	d._settings_btn.button_pressed = true
@@ -426,6 +451,8 @@ func run() -> Dictionary:
 	_check("⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
 		d._settings.visible and not d._log.visible and d.pending_card() == d._egress_box and d._back_banner.visible
 		and d._back_banner.text.contains("确认外发"), d._back_banner.text)
+	_check("settings: the Skills section lists them and says why a file cannot be used",
+		d.skills_text().contains("/enemy-setup — 新建敌人场景") and d.skills_text().contains("⚠ draft.md：开头缺少元数据"), d.skills_text())
 	var bad2 := _unreachable(d)
 	_check("settings: every button can be reached", bad2.is_empty(), bad2)
 	var need2: Vector2 = d.get_combined_minimum_size()

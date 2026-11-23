@@ -24,6 +24,16 @@
       "ok": true
     },
     {
+      "detail": "/m9-test-skill — M9 测试用的 Skill",
+      "name": "the settings page lists the project's Skill (skill.list, 2.17)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "打开 Skills 文件夹 opens godotforge/skills/",
+      "ok": true
+    },
+    {
       "detail": {
         "args": 5,
         "command": true
@@ -43,7 +53,7 @@
     },
     {
       "detail": {
-        "session": "mcp-ce21271cff",
+        "session": "mcp-e0f36f4601",
         "state": "PROPOSED"
       },
       "name": "查看 opens the client's conversation with its change group",
@@ -60,7 +70,7 @@
       "ok": true
     },
     {
-      "detail": "\n❯ godotforge-test-client 经 MCP 连接了本工程\n  ⎿ 查看 editor.context ✓\n  ⎿ 查看 script.read INVALID_ARGUMENT\n  ⎿ 提议 script.create ✓\n  ⎿ 查看 changes.preview ✓\n  ⎿ 查看 project.refs ✓\n● M9 测试：MCP 客户端提出的一个新脚本。\n  ⎿ 查看 changes.submit ✓\n· 修改组：新建 speed.gd（待审查）\ngodotforge-test-client（MCP）提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n",
+      "detail": "\n❯ godotforge-test-client 经 MCP 连接了本工程\n  ⎿ 查看 editor.context ✓\n  ⎿ 查看 skill.load ✓\n  ⎿ 查看 script.read INVALID_ARGUMENT\n  ⎿ 提议 script.create ✓\n  ⎿ 查看 changes.preview ✓\n  ⎿ 查看 project.refs ✓\n● M9 测试：MCP 客户端提出的一个新脚本。\n  ⎿ 查看 changes.submit ✓\n· 修改组：新建 speed.gd（待审查）\ngodotforge-test-client（MCP）提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n",
       "name": "the conversation shows what the client did",
       "ok": true
     },
@@ -121,7 +131,8 @@
         "script_create",
         "script_edit",
         "script_read",
-        "signal_connect"
+        "signal_connect",
+        "skill_load"
       ],
       "name": "client: tools/list: read, edit and changes_* tools; no execute-only or control-plane ones",
       "ok": true
@@ -129,6 +140,16 @@
     {
       "detail": null,
       "name": "client: editor_context returns the real editor's state",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: initialize lists the project's Skills (A9-3)",
+      "ok": true
+    },
+    {
+      "detail": "{\"new_epoch\": 1, \"name\": \"m9-test-skill\", \"description\": \"M9 测试用的 Skill\", \"text\": \"脚本一律放在 res://m9_mcp_test/ 下。\", \"truncated\": false}",
+      "name": "client: skill_load returns the Skill's text",
       "ok": true
     },
     {
@@ -185,7 +206,7 @@
       "ok": true
     },
     {
-      "detail": "step-8ea1e1da1a",
+      "detail": "step-25cc86fccc",
       "name": "client: changes_submit hands the group to the developer",
       "ok": true
     },
@@ -212,7 +233,8 @@
         "editor.context",
         "project.refs",
         "script.create",
-        "script.read"
+        "script.read",
+        "skill.load"
       ],
       "name": "client: the audit trail has the client's calls with their source",
       "ok": true

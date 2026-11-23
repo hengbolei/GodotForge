@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/skill.list.params.json",
+  "title": "skill.list params (M9, feature skills, 2.17)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

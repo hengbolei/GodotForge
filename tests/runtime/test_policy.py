@@ -28,7 +28,7 @@ CURRENT = "res://player.gd"
 # valid arguments for every model-visible tool; the edit tools get a target a plan can list
 ARGS = {
     "editor.context": {}, "scene.inspect": {}, "node.inspect": {"node_path": ".", "properties": ["position"]},
-    "script.read": {"path": CURRENT}, "errors.read": {}, "project.index": {}, "project.refs": {"path": CURRENT}, "lsp.diagnostics": {"path": CURRENT},
+    "script.read": {"path": CURRENT}, "errors.read": {}, "project.index": {}, "project.refs": {"path": CURRENT}, "skill.load": {"name": "enemy-setup"}, "lsp.diagnostics": {"path": CURRENT},
     "api.lookup": {"query": "Timer"},
     "node.add": {"parent_path": ".", "type": "Node2D", "name": "A"},
     "node.set_property": {"node_path": ".", "property": "position", "value": {"type": "Vector2", "x": 1, "y": 2}},
@@ -119,7 +119,7 @@ def test_every_combination_follows_the_rules(all_tools):
         assert (d.outcome, d.code, d.checkpoint) == want, (tool, mode, level, plan, current, d)
         checked += 1
         by_outcome[d.outcome] += 1
-    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1674   # 31 model tools (M9: project.refs)
+    assert checked == len(all_tools) * 3 * 3 * 3 * 2 == 1728   # 32 model tools (M9: project.refs, skill.load)
     assert all(by_outcome.values()), by_outcome
 
 

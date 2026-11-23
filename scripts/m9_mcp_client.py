@@ -105,6 +105,10 @@ def run(mcp: Mcp, check) -> None:
           and not {"plan_propose", "ask_developer", "validate_run", "game_run", "step_apply", "policy_update"} & names, sorted(names))
     ctx = mcp.call("editor_context")
     check("editor_context returns the real editor's state", not ctx["isError"] and "structuredContent" in ctx)
+    check("initialize lists the project's Skills (A9-3)", "- m9-test-skill：M9 测试用的 Skill" in init["result"].get("instructions", ""))
+    sk = mcp.call("skill_load", {"name": "m9-test-skill"})
+    check("skill_load returns the Skill's text", not sk["isError"] and "res://m9_mcp_test/" in sk["content"][0]["text"],
+          sk["content"][0]["text"][:200])
     out = mcp.call("script_read", {"path": "C:/Windows/win.ini"})
     check("a path outside the project is refused by the policy", out["isError"], out["content"][0]["text"][:200])
     out = mcp.call("script_create", {"path": PATH, "content": CONTENT})

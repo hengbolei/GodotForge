@@ -70,7 +70,7 @@ agent 通道与编辑器通道共用 Runtime 的回环 WebSocket 端口。连接
 
 | 类别 | 条件 | 例子 |
 |---|---|---|
-| 读工具 | 档位为“只读”或“只读 + 建议修改”；`modes` 含 `ask` | `editor.context`、`scene.inspect`、`node.inspect`、`script.read`、`errors.read`、`api.lookup`、`project.index`、`project.refs`（M9 A9-2）、`lsp.diagnostics`、`runtime.inspect` / `sample` / `capture`（游戏没在运行时返回对应错误） |
+| 读工具 | 档位为“只读”或“只读 + 建议修改”；`modes` 含 `ask` | `editor.context`、`scene.inspect`、`node.inspect`、`script.read`、`errors.read`、`api.lookup`、`project.index`、`project.refs`（M9 A9-2）、`skill.load`（M9 A9-3；`initialize` 的说明中列出工程的 Skills）、`lsp.diagnostics`、`runtime.inspect` / `sample` / `capture`（游戏没在运行时返回对应错误） |
 | 编辑工具 | 档位为“只读 + 建议修改”；`modes` 含 `suggest` | `node.add`、`node.set_property`、`script.edit`、`script.create`、`scene.create`、`node.reparent`、`signal.connect`、`script.attach`、`resource.assign`、`input.configure`、`project_setting.set` |
 | MCP 专用 | 档位为“只读 + 建议修改” | `changes.preview`、`changes.submit`、`changes.status`（5.4） |
 | 不映射 | — | `plan.propose`、`ask_developer`、`validate.run`、`game.*`、会改变游戏的 `runtime.*`（只在执行模式中）；`debug.*`（M0 专用）；全部控制面方法 |

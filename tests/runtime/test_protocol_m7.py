@@ -17,7 +17,7 @@ KINDS = ("scene_tree", "filesystem", "script_code", "inspector_property", "error
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.16.0-m9"
+    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.17.0-m9"
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 

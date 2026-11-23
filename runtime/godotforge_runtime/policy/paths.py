@@ -21,7 +21,8 @@ Protected areas:
   never (read or write): .godot/, .import/, .git/ and other VCS folders, .godotforge/, credentials and
                          private keys (export_credentials.cfg, .env, *.pem, *.key, id_rsa, *.keystore, ...)
   read-only:             the GodotForge plugin (addons/godotforge/), godotforge.toml (autonomy levels: a
-                         model must not raise its own), GODOTFORGE.md (project memory is the developer's)
+                         model must not raise its own), GODOTFORGE.md (project memory is the developer's),
+                         godotforge/skills/ (M9 Skills: instructions a later session would follow)
 
 The editor applies the same lexical rules again right before it writes (editor/addons/godotforge/paths.gd);
 the fixed attack set is tests/fixtures/path_attacks.json and both sides are tested against it."""
@@ -46,6 +47,7 @@ NO_ACCESS_PREFIX = (".env.",)
 NO_ACCESS_EXT = (".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".ppk", ".kdbx", ".gpg", ".asc")
 READ_ONLY_DIRS = ("addons/godotforge/", "godotforge_tests/")   # the plugin; the test driver's folder (M5)
 READ_ONLY_FILES = ("godotforge.toml", "godotforge.md")
+SKILLS_DIR = "godotforge/skills/"   # AGENT.md 7.3.2
 
 
 def _fold(s: str) -> str:
@@ -96,6 +98,8 @@ def _protected(rel: str, write: bool) -> str | None:
             return "GodotForge 的插件与测试驱动器不能由模型修改"
         if rel in READ_ONLY_FILES:
             return f"{name} 只能由开发者修改"
+        if probe.startswith(SKILLS_DIR):
+            return "Skills（godotforge/skills/）只能由开发者修改"
     return None
 
 

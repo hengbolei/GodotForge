@@ -99,6 +99,7 @@ class AgentLink:
 
 class Bridge:
     def __init__(self, project: str, out=None):
+        self.project = project
         self.link = AgentLink(project)
         self.out = out or sys.stdout.buffer
         self.calls = 0
@@ -106,6 +107,15 @@ class Bridge:
     def send(self, msg: dict) -> None:
         self.out.write((json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8"))
         self.out.flush()
+
+    def instructions(self) -> str:
+        """INSTRUCTIONS, plus the project's Skills (AGENT.md 7.3.5): an agent can load them with skill_load."""
+        from .. import skills
+        found, _ = skills.discover(self.project)
+        if not found:
+            return INSTRUCTIONS
+        return (INSTRUCTIONS + "工程中有开发者写的 Skills（某类任务的做法说明），任务相符时先用 skill_load 读取：\n"
+                + "\n".join(f"- {s.name}：{s.description}" for s in found))
 
     def reply(self, rid, result: dict) -> None:
         self.send({"jsonrpc": "2.0", "id": rid, "result": result})
@@ -130,7 +140,7 @@ class Bridge:
             self.link.client = {"name": str(info.get("name") or "MCP 客户端")[:64] or "MCP 客户端",
                                 **({"version": str(info["version"])[:64]} if info.get("version") else {})}
             self.reply(rid, {"protocolVersion": self.link.protocol, "capabilities": {"tools": {"listChanged": False}},
-                             "serverInfo": {"name": "godotforge", "version": __version__}, "instructions": INSTRUCTIONS})
+                             "serverInfo": {"name": "godotforge", "version": __version__}, "instructions": self.instructions()})
         elif method == "ping":
             self.reply(rid, {})
         elif method == "tools/list":

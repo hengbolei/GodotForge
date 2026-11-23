@@ -22,6 +22,8 @@ New-Item -ItemType Directory -Force $m9, $work, $data | Out-Null
 Get-ChildItem $work -File | Remove-Item
 if (Test-Path $report) { Remove-Item $report }
 if (Test-Path $testDir) { Remove-Item $testDir -Recurse -Force }
+$skillsDir = Join-Path $root "editor\godotforge"   # the suite writes a Skill there (A9-3); the dev project has none
+if (Test-Path $skillsDir) { Remove-Item $skillsDir -Recurse -Force }
 Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
 
 $env:GODOTFORGE_DATA_DIR = $data
@@ -63,6 +65,7 @@ if (-not $rt.HasExited) { $rt.Kill(); $rt.WaitForExit(5000) | Out-Null }
 $leftEndpoint = @(Get-ChildItem (Join-Path $data "mcp") -Filter *.json -ErrorAction SilentlyContinue)
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 if (Test-Path $testDir) { Remove-Item $testDir -Recurse -Force }
+if (Test-Path $skillsDir) { Remove-Item $skillsDir -Recurse -Force }
 
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "editor_stderr.log") -Tail 20; exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json

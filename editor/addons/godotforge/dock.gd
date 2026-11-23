@@ -53,6 +53,8 @@ signal exec_grant_revoke_requested()           # M8: withdraw "本项目一直�
 signal mcp_access_changed(access: String)      # M9 (MCP.md 9): off / read / suggest, policy.update mcp
 signal mcp_copy_config_requested()             # M9: the client configuration to the clipboard
 signal mcp_group_open_requested(session_id: String)   # M9: "…（MCP）提交了一组修改 · 查看"
+signal skills_refresh_requested()               # M9 A9-3 (AGENT.md 7.3.4): skill.list again
+signal skills_folder_open_requested()           # M9: 打开 godotforge/skills/
 signal history_requested(before: String)       # M8 (2.13): session.list - "" for the newest page
 signal settings_requested()                    # M8 (FRONTEND.md 3): ⚙ with the Editor Settings route - plugin.gd opens it
 signal conversation_open_requested(session_id: String)   # M8 (2.13): session.history, then the chat is rebuilt
@@ -112,6 +114,12 @@ var _exec_grant_row: HBoxContainer
 var _exec_grant_label: Label
 const MCP_ACCESS := ["off", "read", "suggest"]
 var _mcp_nodes: Array[Control] = []           # M9: the settings section (hidden for a Runtime before 2.15)
+var _skill_nodes: Array[Control] = []         # M9 A9-3: the Skills section (hidden for a Runtime before 2.17)
+var _skills: Array = []                       # skill.list skills: [{name, description}]
+var _skills_label: Label
+var _skills_open: Button
+var _skill_hint: Label                        # under the input: Skills matching a leading /name
+var _skills_asked_ms := -100000
 var _mcp_option: OptionButton
 var _mcp_clients: Label
 var _mcp_copy: Button
@@ -370,6 +378,23 @@ func _init() -> void:
 	for n in _mcp_nodes:
 		page.add_child(n)
 
+	# M9 A9-3 (AGENT.md 7.3): Skills - how-to notes in the project, loaded when a task needs them
+	_skill_nodes.append(_section("Skills（工程内的做法说明）"))
+	_skills_label = UI.label("", UI.DIM)
+	_skills_label.name = "SkillsList"
+	_skills_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_skill_nodes.append(_skills_label)
+	var skills_open := Button.new()
+	_skills_open = skills_open
+	skills_open.name = "SkillsOpen"
+	skills_open.text = "打开 Skills 文件夹"
+	skills_open.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	skills_open.tooltip_text = "godotforge/skills/ 中每个 .md 文件是一个 Skill：开头写 name 与 description。AI 需要时读取；也可以在输入框用 /名称 指定"
+	skills_open.pressed.connect(func(): skills_folder_open_requested.emit())
+	_skill_nodes.append(skills_open)
+	for n in _skill_nodes:
+		page.add_child(n)
+
 	page.add_child(_section("运行中的游戏"))
 	_probe_label = UI.label("", UI.DIM)
 	page.add_child(_probe_label)
@@ -495,7 +520,15 @@ func _init() -> void:
 	for s in ["normal", "focus", "read_only"]:
 		_input.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	_input.gui_input.connect(_on_input_key)
+	_input.text_changed.connect(_update_skill_hint)
 	cbox.add_child(_input)
+	_skill_hint = UI.label("", UI.DIM)
+	_skill_hint.name = "SkillHint"
+	_skill_hint.visible = false
+	_skill_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_skill_hint.clip_text = true
+	_skill_hint.custom_minimum_size = Vector2(40, 0)
+	cbox.add_child(_skill_hint)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 2)
 	bar.add_child(_mode)
@@ -795,6 +828,102 @@ func set_mcp(m: Dictionary) -> void:
 		_mcp_clients.text = "已开启，还没有客户端连接"
 	else:
 		_mcp_clients.text = "" if available else "本工程禁止外发：MCP 接入不可用"
+
+
+## M9 A9-3: skill.list - the Skills in the project and the files that cannot be used.
+func set_skills(r: Dictionary) -> void:
+	_skills = r.get("skills", [])
+	var lines := PackedStringArray()
+	for s in _skills:
+		lines.append("/%s — %s" % [str(s["name"]), str(s["description"])])
+	for p in r.get("problems", []):
+		lines.append("⚠ %s：%s" % [str(p["file"]).get_file(), str(p["message"])])
+	_skills_label.text = "\n".join(lines) if not lines.is_empty() else "还没有 Skill。在 godotforge/skills/ 中新建 .md 文件即可（开头写 name 与 description）。"
+	_update_skill_hint()
+
+
+func set_skills_supported(on: bool) -> void:
+	for n in _skill_nodes:
+		n.visible = on
+	if not on:
+		_skills = []
+		_update_skill_hint()
+
+
+func skills_text() -> String:
+	return _skills_label.text
+
+
+func skill_hint_text() -> String:
+	return _skill_hint.text if _skill_hint.visible else ""
+
+
+func press_skills_open() -> void:
+	_skills_open.pressed.emit()
+
+
+## The /name being typed at the start of the input (after any complete ones), or "" when not typing one.
+func _typing_skill() -> String:
+	var t := _input.text
+	if not t.begins_with("/"):
+		return "-"
+	var parts := t.split(" ")
+	var last := parts[parts.size() - 1]
+	for i in parts.size() - 1:   # every earlier word must be a /name too
+		if not parts[i].begins_with("/"):
+			return "-"
+	return last.substr(1) if last.begins_with("/") else "-"
+
+
+func _skill_matches(prefix: String) -> Array:
+	return _skills.filter(func(s): return str(s["name"]).begins_with(prefix))
+
+
+func _update_skill_hint() -> void:
+	if _skill_hint == null:
+		return
+	var typing := _typing_skill()
+	if typing == "-":
+		_skill_hint.visible = false
+		return
+	if Time.get_ticks_msec() - _skills_asked_ms > 5000:   # the folder may have changed since the last look
+		_skills_asked_ms = Time.get_ticks_msec()
+		skills_refresh_requested.emit()
+	var found := _skill_matches(typing)
+	if found.is_empty():
+		_skill_hint.text = ("没有名为 %s 的 Skill" % typing) if typing != "" else "工程中还没有 Skill（⚙ 设置 → Skills）"
+	else:
+		var bits := PackedStringArray()
+		for s in found.slice(0, 3):
+			bits.append("/%s — %s" % [str(s["name"]), str(s["description"])])
+		_skill_hint.text = "　".join(bits) + ("（Tab 补全）" if found.size() == 1 or typing != "" else "")
+		_skill_hint.tooltip_text = "\n".join(bits)
+	_skill_hint.visible = true
+
+
+## Tab while typing a /name: complete it to the first match. False when there is nothing to complete.
+func complete_skill() -> bool:
+	var typing := _typing_skill()
+	if typing == "-":
+		return false
+	var found := _skill_matches(typing)
+	if found.is_empty():
+		return false
+	var t := _input.text
+	_input.text = t.substr(0, t.length() - typing.length()) + str(found[0]["name"]) + " "
+	_input.set_caret_column(_input.text.length())
+	_update_skill_hint()
+	return true
+
+
+## As if the developer typed into the input box (tests).
+func type_input(text: String) -> void:
+	_input.text = text
+	_input.text_changed.emit()
+
+
+func input_text() -> String:
+	return _input.text
 
 
 ## A Runtime before 2.15 has no MCP access: the section is hidden.
@@ -1162,6 +1291,9 @@ func _on_input_key(event: InputEvent) -> void:
 				press_cancel()
 				_input.accept_event()
 		KEY_TAB:
+			if not k.shift_pressed and complete_skill():
+				_input.accept_event()
+				return
 			if k.shift_pressed:
 				if not _mode.disabled:
 					set_level(LEVELS[(LEVELS.find(level()) + 1) % LEVELS.size()])

@@ -531,6 +531,11 @@ class Runtime:
                 conn.store.save_record("exec_grant", "project", "", "REVOKED", {})
                 self.log.info("project-wide permission to run project code revoked")
             await conn.respond(rid, self._policy(conn))
+        elif method == "skill.list":   # M9 A9-3, 2.17 (AGENT.md 7.3.4)
+            from .. import skills
+            found, problems = skills.discover(((conn.hello or {}).get("project") or {}).get("root"))
+            await conn.respond(rid, {"folder": f"res://{skills.FOLDER}/", "skills": [skills.public(s) for s in found],
+                                     "problems": problems[:100]})
         elif method in ("session.list", "session.history"):
             from .. import conversations   # M8, 2.13 (FRONTEND.md 4): read-only, this project's own store
             if method == "session.list":

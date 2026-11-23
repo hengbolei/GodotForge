@@ -17,6 +17,7 @@ const NO_ACCESS_EXT := [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".p
 const KEY_PREFIXES := ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"]
 const READ_ONLY_DIRS := ["addons/godotforge/", "godotforge_tests/"]   # the plugin; the test driver's folder (M5)
 const READ_ONLY_FILES := ["godotforge.toml", "godotforge.md"]
+const SKILLS_DIR := "godotforge/skills/"   # M9 A9-3 (AGENT.md 7.3.2)
 
 
 ## Full-width ASCII (U+FF01..U+FF5E) to ASCII, then lower case: the file system ignores case, and a
@@ -82,6 +83,8 @@ static func _protected(rel: String, write: bool) -> String:
 				return "GodotForge 的插件与测试驱动器不能由模型修改"
 		if rel in READ_ONLY_FILES:
 			return "%s 只能由开发者修改" % name
+		if probe.begins_with(SKILLS_DIR):
+			return "Skills（godotforge/skills/）只能由开发者修改"
 	return ""
 
 

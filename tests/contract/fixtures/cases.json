@@ -7962,5 +7962,99 @@
     }
    ]
   }
+ },
+ {
+  "name": "M9 skill.list params are empty",
+  "schema": "methods/skill.list.params.json",
+  "valid": true,
+  "instance": {}
+ },
+ {
+  "name": "M9 skill.list result",
+  "schema": "methods/skill.list.result.json",
+  "valid": true,
+  "instance": {
+   "folder": "res://godotforge/skills/",
+   "skills": [
+    {
+     "name": "enemy-setup",
+     "description": "新建敌人场景的约定"
+    }
+   ],
+   "problems": [
+    {
+     "file": "res://godotforge/skills/draft.md",
+     "message": "开头缺少元数据"
+    }
+   ]
+  }
+ },
+ {
+  "name": "M9 skill.list: a name with capitals",
+  "schema": "methods/skill.list.result.json",
+  "valid": false,
+  "instance": {
+   "folder": "res://godotforge/skills/",
+   "skills": [
+    {
+     "name": "Enemy",
+     "description": "x"
+    }
+   ],
+   "problems": [
+    {
+     "file": "res://godotforge/skills/draft.md",
+     "message": "开头缺少元数据"
+    }
+   ]
+  }
+ },
+ {
+  "name": "M9 skill.list: another folder",
+  "schema": "methods/skill.list.result.json",
+  "valid": false,
+  "instance": {
+   "folder": "res://skills/",
+   "skills": [
+    {
+     "name": "enemy-setup",
+     "description": "新建敌人场景的约定"
+    }
+   ],
+   "problems": [
+    {
+     "file": "res://godotforge/skills/draft.md",
+     "message": "开头缺少元数据"
+    }
+   ]
+  }
+ },
+ {
+  "name": "M9 skill.load args",
+  "schema": "tools/skill.load.args.json",
+  "valid": true,
+  "instance": {
+   "name": "save-format"
+  }
+ },
+ {
+  "name": "M9 skill.load: a path is not a name",
+  "schema": "tools/skill.load.args.json",
+  "valid": false,
+  "instance": {
+   "name": "../secrets"
+  }
+ },
+ {
+  "name": "M9 skill.load result",
+  "schema": "tools/skill.load.result.json",
+  "valid": true,
+  "instance": {
+   "new_epoch": 1,
+   "name": "enemy-setup",
+   "description": "新建敌人场景的约定",
+   "text": "根节点 CharacterBody2D",
+   "truncated": false
+  }
  }
 ]

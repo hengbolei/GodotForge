@@ -10,6 +10,8 @@ extends RefCounted
 
 const WORK_ENV := "GODOTFORGE_M9_WORK"
 const TEST_DIR := "res://m9_mcp_test"
+const SKILL_DIR := "res://godotforge/skills/"
+const SKILL_NAME := "m9-test-skill"
 ## -Live (scripts/m9_mcp.ps1): a DeepSeek-driven agent instead of the scripted client - another name, file and pace
 var client_name := OS.get_environment("GODOTFORGE_M9_CLIENT") if OS.get_environment("GODOTFORGE_M9_CLIENT") != "" else "godotforge-test-client"
 var test_file := OS.get_environment("GODOTFORGE_M9_FILE") if OS.get_environment("GODOTFORGE_M9_FILE") != "" else "speed.gd"
@@ -56,6 +58,17 @@ func run() -> Dictionary:
 	ok = await _wait(func(): return dock.mcp_access() == "suggest" and dock.mcp_clients_text().begins_with("已开启"), 10.0)
 	_check("switched on in the settings page (只读 + 建议修改)", ok, dock.mcp_clients_text())
 	_check("the Dock says what was switched on", dock.log_text().contains("MCP 接入已开启"))
+
+	# M9 A9-3: a Skill in the project - the settings page lists it, the client loads it over MCP
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SKILL_DIR))
+	var sf := FileAccess.open(SKILL_DIR.path_join(SKILL_NAME + ".md"), FileAccess.WRITE)
+	sf.store_string("---\nname: %s\ndescription: M9 测试用的 Skill\n---\n脚本一律放在 res://m9_mcp_test/ 下。\n" % SKILL_NAME)
+	sf.close()
+	plugin.refresh_skills()
+	ok = await _wait(func(): return dock.skills_text().contains("/" + SKILL_NAME), 10.0)
+	_check("the settings page lists the project's Skill (skill.list, 2.17)", ok, dock.skills_text())
+	dock.press_skills_open()
+	_check("打开 Skills 文件夹 opens godotforge/skills/", plugin.last_opened_skills_dir == SKILL_DIR)
 
 	dock.press_mcp_copy()
 	var cfg = JSON.parse_string(plugin.last_mcp_config)

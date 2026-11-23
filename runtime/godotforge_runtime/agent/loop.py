@@ -197,6 +197,16 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     feats = editor_features(conn)   # M8: an older editor is not offered tools it cannot run
     by_fn = {to_fn_name(n): n for n in schemas.model_tools(mode, feats)}
     all_tools = [t for t in tool_manifest(mode, feats) if collab is not None or by_fn[t["function"]["name"]] not in COLLAB_TOOLS]
+    from .. import skills as skills_mod   # M9 A9-3 (AGENT.md 7.3): only a project with Skills gets the list and skill.load
+    found_skills, _ = skills_mod.discover(_project_root(conn))
+    if not found_skills:
+        all_tools = [t for t in all_tools if by_fn[t["function"]["name"]] != "skill.load"]
+    named, rest = skills_mod.split_prefix(text)
+    preloaded = [s for n in named for s in found_skills if s.name == n]
+    missing = [n for n in named if not any(s.name == n for s in found_skills)]
+    if named:
+        text = rest or text
+        trace["skills_named"] = named
     touch = tp_mod.describe(touchpoint)
     if touch:
         trace["touchpoint"] = f"{touchpoint.get('kind')}.{touchpoint.get('action')}"
@@ -212,6 +222,11 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     if memory:
         system += memory
         trace["project_memory_chars"] = len(memory)
+    system += skills_mod.catalogue(found_skills) + skills_mod.preload_note(preloaded)
+    if missing:
+        system += f"\n\n开发者用 / 指定的 Skill 不存在：{'、'.join(missing)}。在回答开头告诉开发者，然后照常完成任务。"
+    if found_skills:
+        trace["skills_listed"] = len(found_skills)
     context = ctxsel.compact_context(conn.context, hints)
     run_note = game_ctx.context_note(getattr(conn, "game", None) if not isinstance(conn, dict) else None)
     if run_note is not None:
@@ -511,6 +526,10 @@ class TextStream:
 
 MEMORY_FILE = "GODOTFORGE.md"
 MEMORY_MAX_CHARS = 6000
+
+
+def _project_root(conn) -> str | None:
+    return ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
 
 
 def project_memory(conn) -> str:
