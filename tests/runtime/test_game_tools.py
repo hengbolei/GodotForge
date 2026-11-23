@@ -33,7 +33,7 @@ async def start(ed, mode, text="看看跳跃"):
     return (await ed.start_task(text, mode=mode))["result"]["session_id"]
 
 
-async def ended(ed, sid, timeout=10.0):
+async def ended(ed, sid, timeout=30.0):
     e = await ed.wait_event(lambda e: e["session_id"] == sid and e["type"] == "session_state"
                             and e.get("message") in ("completed", "failed", "cancelled"), timeout)
     return e["message"]

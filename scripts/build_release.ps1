@@ -10,6 +10,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/build_release.ps1 [-SkipBuild]
 param([switch]$SkipBuild)
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 $addon = Join-Path $root "editor\addons\godotforge"
@@ -54,7 +55,7 @@ if ((Get-FileHash $embed -Algorithm SHA256).Hash -ne $embedSha) { throw "embedda
 $rt = Join-Path $out "runtime"
 New-Item -ItemType Directory -Force $rt | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $rt ".gdignore"), "", (New-Object System.Text.UTF8Encoding $false))
-Expand-Archive -Path $embed -DestinationPath (Join-Path $rt "python") -Force
+[IO.Compression.ZipFile]::ExtractToDirectory($embed, (Join-Path $rt "python"))   # the folder is new (stage removed above)
 # the embeddable Python reads its module path from python312._pth only (PYTHONPATH and the registry are ignored)
 [System.IO.File]::WriteAllText((Join-Path $rt "python\python312._pth"), "python312.zip`r`n.`r`n..\lib`r`n..`r`n", (New-Object System.Text.UTF8Encoding $false))
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
@@ -105,7 +106,9 @@ $pg = (Get-Content (Join-Path $sample "project.godot") -Raw -Encoding UTF8) -rep
 [System.IO.File]::WriteAllText((Join-Path $sample "project.godot"), $pg, (New-Object System.Text.UTF8Encoding $false))
 $zip = Join-Path $root "dist\godotforge-$version.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
-Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -CompressionLevel Optimal
+# .NET's ZipFile, not Compress-Archive: the same entries (paths relative to the stage folder, forward slashes) in
+# seconds instead of three minutes for 7000+ files
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
 Write-Host ("zip: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
 
 # 4. check: no test suite, and the plugin loads in a brand-new project

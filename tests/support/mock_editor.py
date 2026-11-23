@@ -59,7 +59,7 @@ class MockEditor:
         self._next = 0
 
     # ---- connection ---------------------------------------------------------
-    async def connect(self, timeout: float = 10.0) -> dict:
+    async def connect(self, timeout: float = 30.0) -> dict:
         disc = self.data_dir / "runtime" / f"{self.instance}.json"
         for _ in range(int(timeout * 20)):
             if disc.exists():
@@ -85,7 +85,7 @@ class MockEditor:
         if self._reader:
             await asyncio.gather(self._reader, return_exceptions=True)
 
-    async def request(self, method: str, params: dict, timeout: float = 10.0) -> dict:
+    async def request(self, method: str, params: dict, timeout: float = 30.0) -> dict:
         self._next += 1
         rid = f"e{self._next}"
         fut = asyncio.get_running_loop().create_future()
@@ -106,7 +106,8 @@ class MockEditor:
             params["level"] = level   # M8: execute permission level
         return await self.request("task.start", params)
 
-    async def wait_event(self, pred, timeout: float = 10.0) -> dict:
+    async def wait_event(self, pred, timeout: float = 30.0) -> dict:
+        # generous: ci.ps1 runs test files side by side with editor suites, and a step can take over 10 s under load
         for _ in range(int(timeout * 50)):
             for e in self.events:
                 if pred(e):

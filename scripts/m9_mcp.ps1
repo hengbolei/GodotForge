@@ -15,23 +15,24 @@ if ($Dsh) {
 }
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }
 $godot = Join-Path $root "engine\bin\$exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $m9 = Join-Path $root "docs\m9"
-$work = Join-Path $root "editor\.godot\godotforge_test\m9mcp"
+$work = Join-Path $editorDir ".godot\godotforge_test\m9mcp"
 $instance = "m9mcp"
 $data = Join-Path $env:TEMP ("gf_m9mcp_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 $report = Join-Path $m9 $(if ($Dsh) { "dsh_report.json" } elseif ($Live) { "mcp_live_report.json" } elseif ($Gui) { "mcp_report_gui.json" } else { "mcp_report.json" })
 $rec = Join-Path $root $(if ($Dsh) { "tests\contract\recordings\m9_mcp_dsh.jsonl" } elseif ($Live) { "tests\contract\recordings\m9_mcp_live.jsonl" } else { "tests\contract\recordings\m9_mcp.jsonl" })
-$testDir = Join-Path $root "editor\m9_mcp_test"
+$testDir = Join-Path $editorDir "m9_mcp_test"
 New-Item -ItemType Directory -Force $m9, $work, $data | Out-Null
 Get-ChildItem $work -File | Remove-Item
 if (Test-Path $report) { Remove-Item $report }
 if (Test-Path $testDir) { Remove-Item $testDir -Recurse -Force }
-$skillsDir = Join-Path $root "editor\godotforge"   # the suite writes a Skill there (A9-3); the dev project has none
+$skillsDir = Join-Path $editorDir "godotforge"   # the suite writes a Skill there (A9-3); the dev project has none
 if (Test-Path $skillsDir) { Remove-Item $skillsDir -Recurse -Force }
-Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $editorDir ".godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
 
 $env:GODOTFORGE_DATA_DIR = $data
 $env:GODOTFORGE_DEFAULT_PROVIDER = "fake"
@@ -62,7 +63,7 @@ $client = Start-Process -FilePath $clientPy -ArgumentList $clientScript,"--work"
 $env:GODOTFORGE_INSTANCE = $instance
 $env:GODOTFORGE_TEST_M9_MCP = "1"
 $env:GODOTFORGE_M9_WORK = $work
-$edArgs = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
+$edArgs = @("--editor", "--path", "`"$($editorDir)`"")
 if (-not $Gui) { $edArgs = @("--headless") + $edArgs }
 if ($Live) { Remove-Item Env:DEEPSEEK_API_KEY }   # the client has it; the editor and its Runtime do not need it
 $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList $edArgs -PassThru `

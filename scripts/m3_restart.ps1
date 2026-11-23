@@ -8,6 +8,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m3_restart.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $m3 = Join-Path $root "docs\m3"
@@ -16,8 +17,8 @@ $data = Join-Path $env:TEMP ("gf_restart_" + [guid]::NewGuid().ToString("N").Sub
 $work = Join-Path $data "work"
 New-Item -ItemType Directory -Force $m3, $work | Out-Null
 foreach ($n in "restart_report_phase1.json", "restart_report_phase2.json") { Remove-Item (Join-Path $m3 $n) -ErrorAction SilentlyContinue }
-Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
-Remove-Item (Join-Path $root "editor\m3_restart") -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $editorDir ".godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $editorDir "m3_restart") -Recurse -Force -ErrorAction SilentlyContinue
 
 $env:GODOTFORGE_DATA_DIR = $data
 $env:GODOTFORGE_FAKE_SCRIPT = Join-Path $root "tests\fixtures\m3_restart_fake_script.json"
@@ -41,7 +42,7 @@ function Start-Runtime([string]$tag) {
 
 function Start-Editor([string]$phase) {
     $env:GODOTFORGE_TEST_RESTART_PHASE = $phase
-    $p = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
+    $p = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$($editorDir)`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "editor_$phase.out.log") -RedirectStandardError (Join-Path $work "editor_$phase.err.log")
     $null = $p.Handle
     return $p
@@ -79,7 +80,7 @@ foreach ($phase in "1", "2") {
     foreach ($c in $r.checks) { Write-Host ("[{0}] {1}" -f $(if ($c.ok) { "PASS" } else { "FAIL" }), $c.name) }
     $ok = $ok -and [bool]$r.ok
 }
-Remove-Item (Join-Path $root "editor\m3_restart") -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $editorDir "m3_restart") -Recurse -Force -ErrorAction SilentlyContinue
 if ($ok) { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
 Write-Host ("overall: {0}" -f $(if ($ok) { "PASS" } else { "FAIL (logs in the temp work folder)" }))
 if ($ok) { exit 0 } else { exit 1 }

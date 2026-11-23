@@ -25,8 +25,9 @@ def edit(old="var speed := 200", new="var speed := 300", path=P):
     return {"name": "script.edit", "arguments": {"path": path, "old_text": old, "new_text": new}}
 
 
-async def note(ed, method, pred=lambda p: True, timeout=10.0):
-    """The newest notification of `method` matching pred (waits for it)."""
+async def note(ed, method, pred=lambda p: True, timeout=30.0):
+    """The newest notification of `method` matching pred (waits for it). The limit is generous: ci.ps1 runs test
+    files side by side, and a step after a validation run or a Runtime restart can take over 10 s under that load."""
     for _ in range(int(timeout * 20)):
         hits = [p for m, p in ed.notes if m == method and pred(p)]
         if hits:
@@ -40,7 +41,7 @@ async def start(ed, text="把速度改快一点"):
     return r["result"]["session_id"]
 
 
-async def ended(ed, sid, timeout=10.0):
+async def ended(ed, sid, timeout=30.0):
     e = await ed.wait_event(lambda e: e["session_id"] == sid and e["type"] == "session_state"
                             and e.get("message") in ("completed", "failed", "cancelled"), timeout)
     return e["message"]

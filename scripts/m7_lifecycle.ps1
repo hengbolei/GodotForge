@@ -6,19 +6,20 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m7_lifecycle.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $m7 = Join-Path $root "docs\m7"
-$work = Join-Path $root "editor\.godot\godotforge_test"
+$work = Join-Path $editorDir ".godot\godotforge_test"
 $report = Join-Path $m7 "lifecycle_report.json"
-$checker = Join-Path $root "editor\addons\godotforge_lifecycle_check"
-$life = Join-Path $root "editor\m7_life"
+$checker = Join-Path $editorDir "addons\godotforge_lifecycle_check"
+$life = Join-Path $editorDir "m7_life"
 New-Item -ItemType Directory -Force $m7, $work | Out-Null
 if (Test-Path $report) { Remove-Item $report }
-Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $editorDir ".godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
 
-$projectGodot = Join-Path $root "editor\project.godot"
+$projectGodot = Join-Path $editorDir "project.godot"
 $projectBytes = [System.IO.File]::ReadAllBytes($projectGodot)
-$presets = Join-Path $root "editor\export_presets.cfg"
+$presets = Join-Path $editorDir "export_presets.cfg"
 $presetsBytes = if (Test-Path $presets) { [System.IO.File]::ReadAllBytes($presets) } else { $null }
 $ed = $null
 try {
@@ -35,7 +36,7 @@ try {
     [System.IO.File]::WriteAllText($projectGodot, $text.Replace($line, 'enabled=PackedStringArray("res://addons/godotforge_lifecycle_check/plugin.cfg")'), $u)
 
     $env:GODOTFORGE_INSTANCE = "m7life"      # an external Runtime that never comes: GodotForge does not launch one
-    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless", "--editor", "--path", "`"$(Join-Path $root 'editor')`"" -PassThru `
+    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless", "--editor", "--path", "`"$($editorDir)`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "m7life_stdout.log") -RedirectStandardError (Join-Path $work "m7life_stderr.log")
     $null = $ed.Handle
     if (-not $ed.WaitForExit(240000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

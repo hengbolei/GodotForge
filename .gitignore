@@ -32,6 +32,7 @@ editor/scripts/m1_s01_probe.gd.uid
 
 # Local CI output
 .ci/
+/editor_ci*/
 editor/m2_test/
 editor/m2_review/
 editor/scripts/m2_s02_probe.gd

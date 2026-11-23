@@ -212,7 +212,8 @@ def build(godot: Path, out: Path, docs: Path | None = None) -> dict:
     import zipfile
     t0 = time.monotonic()
     version = _engine_version(godot)
-    with tempfile.TemporaryDirectory(prefix="gf_doctool_") as tmp:
+    # cleanup errors ignored: a build still running when the process exits must not end in a traceback
+    with tempfile.TemporaryDirectory(prefix="gf_doctool_", ignore_cleanup_errors=True) as tmp:
         if docs is not None:
             with zipfile.ZipFile(docs) as z:
                 for n in z.namelist():

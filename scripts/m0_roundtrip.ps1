@@ -2,6 +2,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m0_roundtrip.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $m0 = Join-Path $root "docs\m0"
@@ -14,7 +15,7 @@ if (Test-Path $report) { Remove-Item $report }
 if (Test-Path $disc) { Remove-Item $disc }
 
 # Test isolation: the editor restores the previous session's open scenes from editor_layout.cfg.
-$edState = Join-Path $root "editor\.godot\editor"
+$edState = Join-Path $editorDir ".godot\editor"
 if (Test-Path $edState) {
     Remove-Item (Join-Path $edState "editor_layout.cfg") -ErrorAction SilentlyContinue
     Get-ChildItem $edState -Filter "*.cfg" | Where-Object { $_.Name -match '^(T\d_\d|m0_roundtrip)\.tscn-(editstate|folding)-' } | Remove-Item
@@ -22,10 +23,10 @@ if (Test-Path $edState) {
 
 # Fresh throwaway scene for every run.
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-[System.IO.File]::WriteAllText((Join-Path $root "editor\scenes\m0_roundtrip.tscn"), "[gd_scene format=3]`n`n[node name=`"Player`" type=`"CharacterBody2D`"]`n", $utf8)
+[System.IO.File]::WriteAllText((Join-Path $editorDir "scenes\m0_roundtrip.tscn"), "[gd_scene format=3]`n`n[node name=`"Player`" type=`"CharacterBody2D`"]`n", $utf8)
 
 # The M3 project.godot checks write the real project.godot: keep its exact bytes and put them back afterwards.
-$projectGodot = Join-Path $root "editor\project.godot"
+$projectGodot = Join-Path $editorDir "project.godot"
 $projectGodotBytes = [System.IO.File]::ReadAllBytes($projectGodot)
 
 $env:GODOTFORGE_RECORD = Join-Path $root "tests\contract\recordings\m0_roundtrip.jsonl"
@@ -42,7 +43,7 @@ while (-not (Test-Path $disc)) {
 $env:GODOTFORGE_M0_AUTOQUIT = "1"
 $env:GODOTFORGE_TEST_TOOLS = "1"   # this run drives the editor with the debug.* tools
 $env:GODOTFORGE_INSTANCE = $instance
-$ed = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" `
+$ed = Start-Process -FilePath $godot -ArgumentList "--headless","--editor","--path","`"$($editorDir)`"" `
     -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $m0 "editor_stdout.log") -RedirectStandardError (Join-Path $m0 "editor_stderr.log")
 if (-not $ed.WaitForExit(120000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }
 if (-not $rt.WaitForExit(15000)) { $rt.Kill(); Write-Host "runtime TIMEOUT" }

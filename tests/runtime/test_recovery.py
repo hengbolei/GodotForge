@@ -34,7 +34,7 @@ async def _stop_runtime(rt) -> None:
     await asyncio.sleep(0.1)
 
 
-async def _ended(ed, sid, timeout=10.0):
+async def _ended(ed, sid, timeout=30.0):
     e = await ed.wait_event(lambda e: e["session_id"] == sid and e["type"] == "session_state"
                             and e.get("message") in ("completed", "failed", "cancelled"), timeout)
     return e["message"]

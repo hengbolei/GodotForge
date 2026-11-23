@@ -21,6 +21,9 @@
 #           M7 tasks started only from touchpoints (scene tree explain, code fix reviewed and undone, DeepSeek)
 # After every layer: a secret scan of logs, recordings and reports for the real API keys.
 #
+# Speed (fast + editor, about 17-19 min one step after another before): the release build, the Python tests, the
+# M5 validation eval and three lanes of editor suites run side by side (see "side by side" below); each parallel step's
+# full output is in .ci/logs/.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
 # Exit code 0 only if every step passed. Editor runs refresh committed test artifacts
 # (docs/m0, docs/m1 reports and tests/contract/recordings); review them before committing.
@@ -58,7 +61,8 @@ function SecretScan([string]$label) {
         $paths = @(
             (Join-Path $root "tests\contract\recordings"), (Join-Path $root "benchmarks\reports"),
             (Join-Path $root "docs"), (Join-Path $env:LOCALAPPDATA "GodotForge\logs"),
-            (Join-Path $root "editor\.godot\godotforge_test")
+            (Join-Path $root "editor\.godot\godotforge_test"), (Join-Path $root "editor_ci2\.godot\godotforge_test"),
+            (Join-Path $root "editor_ci3\.godot\godotforge_test"), (Join-Path $root ".ci\logs")
         ) | Where-Object { Test-Path $_ }
         $files = Get-ChildItem $paths -Recurse -File -Include *.jsonl, *.json, *.log, *.md -ErrorAction SilentlyContinue
         $hits = 0
@@ -73,14 +77,49 @@ function SecretScan([string]$label) {
     }
 }
 
+# ---- side by side --------------------------------------------------------------------
+# The long steps run in parallel (each with its output in a log file, not a pipe): the release build, the Python tests
+# (scripts/ci_pytest.py, a pool of pytest processes), the M5 validation eval, and the editor suites in three lanes
+# (scripts/ci_lane.ps1), each lane on its own copy of the dev project next to editor/ (the suites find the repo by
+# res://../). The suites that start the game under the editor's debugger (m0_behavior, m6_*) share a lane.
+$lanes = @(
+    @{ dir = "editor";     suites = @("m0_roundtrip", "m0_behavior", "m6_runtime", "m6_feel", "m1_lifecycle", "m3_restart", "m2_edit", "m8_setup") },
+    @{ dir = "editor_ci2"; suites = @("m9_index", "m5_validation", "m2_review", "m1_dock", "m1_dock -NoExtension") },
+    @{ dir = "editor_ci3"; suites = @("m3_execute", "m7_touchpoints", "m8_levels", "m9_mcp", "m7_lifecycle", "m8_ui") }
+)
+$suiteNames = @{ "m1_dock -NoExtension" = "m1_dock without the EditorHost extension (degraded)" }
+$logs = Join-Path $root ".ci\logs"
+Remove-Item $logs -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $logs | Out-Null
+$jobs = New-Object System.Collections.ArrayList
+
+function Start-Bg([string]$name, [string]$exe, [string[]]$argList, [string]$laneDir = "") {
+    $log = Join-Path $logs (($name -replace '[^\w]+', '_') + ".log")
+    $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+    $null = $p.Handle
+    Write-Host "  started: $name" -ForegroundColor DarkCyan
+    [void]$jobs.Add([pscustomobject]@{ name = $name; proc = $p; log = $log; t0 = Get-Date; lane = $laneDir })
+}
+function Show-Tail([string]$name, [string]$log, [bool]$ok, [double]$secs) {
+    Write-Host ""
+    Write-Host "=== $name" -ForegroundColor Cyan
+    $(if ($log) { Get-Content $log -Tail 12 -ErrorAction SilentlyContinue }) | ForEach-Object { Write-Host "    $_" }
+    if (-not $ok -and $log -and (Test-Path $log)) {
+        # the failed checks themselves, wherever they are in the log (.ci/logs is replaced by the next run)
+        Select-String -Path $log -Pattern '\[FAIL\]|^FAIL|^E  |FAILED|TIMEOUT|Exception|SCRIPT ERROR' | Select-Object -First 25 |
+            ForEach-Object { Write-Host "    ! $($_.Line)" -ForegroundColor Yellow }
+    }
+    Write-Host ("--- {0} ({1}s)" -f $(if ($ok) { "PASS" } else { "FAIL" }), $secs) -ForegroundColor $(if ($ok) { "Green" } else { "Red" })
+    [void]$steps.Add([pscustomobject]@{ step = $name; ok = $ok; seconds = $secs })
+}
+$ps = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File")
+
 # ---- fast ---------------------------------------------------------------------------
 if ($Layer -in "fast", "all") {
     # EditorHost is built and installed first: Python tests that open real Godot with the plugin (the export
     # check) copy the installed library, so testing before the build would test the previous one.
     Step "rust: EditorHost unit tests" { Push-Location (Join-Path $root "editor_host"); cargo test --release -q; $c = $LASTEXITCODE; Pop-Location; $global:LASTEXITCODE = $c }
     Step "rust: build EditorHost and install into the dev project" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\build_editor_host.ps1") }
-    Step "release: build the plugin package and load it in a new project" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\build_release.ps1") }
-    Step "python: unit + contract tests" { & $py -m pytest (Join-Path $root "tests") -q -p no:cacheprovider }
     # --check-only parses each file with the project's class names; it does not load autoloads,
     # which the plugin does not use. It catches the type-inference error that once stopped the
     # whole plugin from loading (M1 step 7).
@@ -106,16 +145,56 @@ if ($Layer -in "fast", "all") {
         Write-Output "$($errs.Count) script errors"
         $global:LASTEXITCODE = [int]($errs.Count -gt 0)
     }
-    SecretScan "fast"
+    Start-Bg "release: build the plugin package and load it in a new project" "powershell.exe" ($ps + "`"$(Join-Path $root 'scripts\build_release.ps1')`"")
+    # with the editor layer, the contract tests run once afterwards, on the traffic the suites just recorded
+    # (the suites rewrite the recordings meanwhile)
+    $pyRel = if ($Layer -eq "all") { @("tests\runtime") } else { @("tests") }
+    $pyPaths = @($pyRel | ForEach-Object { "`"$(Join-Path $root $_)`"" })
+    Start-Bg $(if ($Layer -eq "all") { "python: unit tests (parallel)" } else { "python: unit + contract tests (parallel)" }) $py (@("`"$(Join-Path $root 'scripts\ci_pytest.py')`"") + $pyPaths)
 }
 
 # ---- editor -------------------------------------------------------------------------
 if ($Layer -in "editor", "all") {
-    foreach ($s in "m0_roundtrip", "m1_lifecycle", "m0_behavior", "m1_dock", "m2_edit", "m2_review", "m3_execute", "m3_restart", "m5_validation", "m6_runtime", "m6_feel", "m7_touchpoints", "m7_lifecycle", "m8_setup", "m8_ui", "m8_levels", "m9_mcp", "m9_index") {
-        Step "editor: $s" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$s.ps1") }
+    # every copy first: once a lane runs, editor/ is in use (a fresh mirror, its import cache included; robocopy:
+    # below 8 is success)
+    $ready = @{}
+    foreach ($l in $lanes) {
+        $ready[$l.dir] = $true
+        if ($l.dir -eq "editor") { continue }
+        & robocopy (Join-Path $root "editor") (Join-Path $root $l.dir) /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null
+        if ($LASTEXITCODE -ge 8) { $ready[$l.dir] = $false; Show-Tail "editor lane $($l.dir): copy of editor/ failed (robocopy $LASTEXITCODE)" "" $false 0 }
     }
-    Step "editor: m1_dock without the EditorHost extension (degraded)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\m1_dock.ps1") -NoExtension }
-    Step "m5: S-06 / A-08 validation eval (pinned Godot, no model)" { & $py (Join-Path $root "benchmarks\evaluator\run_validation.py") --report (Join-Path $root "docs\m5\validation_eval.json") }
+    foreach ($l in $lanes | Where-Object { $ready[$_.dir] }) {
+        $dir = Join-Path $root $l.dir
+        $laneArgs = $ps + @("`"$(Join-Path $root 'scripts\ci_lane.ps1')`"", "-Project", "`"$dir`"", "-OutDir", "`"$(Join-Path $logs $l.dir)`"", "-Suites", "`"$($l.suites -join ',')`"")
+        Start-Bg "editor lane $($l.dir)" "powershell.exe" $laneArgs $l.dir
+    }
+    Start-Bg "m5: S-06 / A-08 validation eval (pinned Godot, no model)" $py @("`"$(Join-Path $root 'benchmarks\evaluator\run_validation.py')`"", "--report", "`"$(Join-Path $root 'docs\m5\validation_eval.json')`"")
+}
+
+# ---- wait for the parallel steps ---------------------------------------------------------
+foreach ($j in $jobs) {
+    $j.proc.WaitForExit()
+    if ((Test-Path "$($j.log).err") -and (Get-Item "$($j.log).err").Length -gt 0) { Get-Content "$($j.log).err" | Add-Content $j.log }
+    Remove-Item "$($j.log).err" -ErrorAction SilentlyContinue
+    $secs = [math]::Round(((Get-Date) - $j.t0).TotalSeconds, 1)
+    if (-not $j.lane) { Show-Tail $j.name $j.log ($j.proc.ExitCode -eq 0) $secs; continue }
+    Write-Host ""
+    Write-Host "=== $($j.name): done after ${secs}s" -ForegroundColor DarkCyan
+    $res = Join-Path (Join-Path $logs $j.lane) "results.jsonl"
+    $done = @(if (Test-Path $res) { Get-Content $res | ForEach-Object { $_ | ConvertFrom-Json } })
+    foreach ($r in $done) {
+        $n = if ($suiteNames.ContainsKey($r.suite)) { $suiteNames[$r.suite] } else { $r.suite }
+        Show-Tail "editor: $n" $r.log ([bool]$r.ok) ([double]$r.seconds)
+    }
+    $lane = $lanes | Where-Object { $_.dir -eq $j.lane }
+    foreach ($s in $lane.suites | Where-Object { $_ -notin @($done | ForEach-Object { $_.suite }) }) {
+        Show-Tail "editor: $s (lane ended before it ran)" $j.log $false 0
+    }
+}
+if ($Layer -in "fast", "all") { SecretScan "fast" }
+
+if ($Layer -in "editor", "all") {
     Step "editor: behaviour report has no failed check" {
         $n = (Get-Content (Join-Path $root "docs\m0\behavior_report.json") -Raw | Select-String -AllMatches '": false').Matches.Count
         Write-Output "$n failed checks"
@@ -123,6 +202,7 @@ if ($Layer -in "editor", "all") {
     }
     Step "contract: fresh recordings from both sides" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
     SecretScan "editor"
+    foreach ($l in $lanes | Where-Object { $_.dir -ne "editor" }) { Remove-Item (Join-Path $root $l.dir) -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # ---- models -------------------------------------------------------------------------

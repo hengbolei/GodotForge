@@ -11,6 +11,7 @@
 param([string]$Provider = "fake", [switch]$Window)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $m6 = Join-Path $root "docs\m6"
@@ -18,13 +19,13 @@ $report = Join-Path $m6 ("feel_report_" + $Provider + ".json")
 $instance = "m6feel"
 $data = Join-Path $env:TEMP ("gf_m6feel_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 $work = Join-Path $data "work"
-$feel = Join-Path $root "editor\m6_feel"
+$feel = Join-Path $editorDir "m6_feel"
 New-Item -ItemType Directory -Force $work, $m6 | Out-Null
 if (Test-Path $report) { Remove-Item $report }
-Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $editorDir ".godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
 Remove-Item $feel -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root "benchmarks\fixtures\m6_feel") $feel -Recurse
-$projectGodot = Join-Path $root "editor\project.godot"
+$projectGodot = Join-Path $editorDir "project.godot"
 $projectGodotBytes = [System.IO.File]::ReadAllBytes($projectGodot)
 
 if ($Provider -eq "deepseek" -and -not $env:DEEPSEEK_API_KEY) { $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User") }
@@ -46,7 +47,7 @@ try {
     $env:GODOTFORGE_INSTANCE = $instance
     $env:GODOTFORGE_TEST_M6_FEEL = $Provider
     if ($Window) { $env:GODOTFORGE_TEST_M6_WINDOW = "1" } else { Remove-Item Env:GODOTFORGE_TEST_M6_WINDOW -ErrorAction SilentlyContinue }
-    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$(Join-Path $root 'editor')`"" -PassThru `
+    $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList "--headless","--editor","--path","`"$($editorDir)`"" -PassThru `
         -RedirectStandardOutput (Join-Path $work "editor_stdout.log") -RedirectStandardError (Join-Path $work "editor_stderr.log")
     $null = $ed.Handle
     if (-not $ed.WaitForExit(1800000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }

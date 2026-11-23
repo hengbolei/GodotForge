@@ -5,22 +5,23 @@
 param([switch]$Gui, [switch]$Capture)   # -Capture: the game runs with a window, so a real screenshot is checked
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }
 $godot = Join-Path $root "engine\bin\$exe"
 $m6 = Join-Path $root "docs\m6"
-$work = Join-Path $root "editor\.godot\godotforge_test"
+$work = Join-Path $editorDir ".godot\godotforge_test"
 $report = Join-Path $m6 $(if ($Capture) { "runtime_report_capture.json" } elseif ($Gui) { "runtime_report_gui.json" } else { "runtime_report.json" })
 New-Item -ItemType Directory -Force $m6, $work | Out-Null
 if (Test-Path $report) { Remove-Item $report }
-Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
-$projectGodot = Join-Path $root "editor\project.godot"
+Remove-Item (Join-Path $editorDir ".godot\editor\editor_layout.cfg") -ErrorAction SilentlyContinue
+$projectGodot = Join-Path $editorDir "project.godot"
 $projectGodotBytes = [System.IO.File]::ReadAllBytes($projectGodot)
 $ed = $null
 try {
     $env:GODOTFORGE_INSTANCE = "m6test"      # an external Runtime that never comes: the plugin does not launch one
     $env:GODOTFORGE_TEST_M6 = "1"
     if ($Capture) { $env:GODOTFORGE_TEST_M6_CAPTURE = "1" } else { Remove-Item Env:GODOTFORGE_TEST_M6_CAPTURE -ErrorAction SilentlyContinue }
-    $edArgs = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
+    $edArgs = @("--editor", "--path", "`"$($editorDir)`"")
     if (-not $Gui) { $edArgs = @("--headless") + $edArgs }
     $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList $edArgs -PassThru `
         -RedirectStandardOutput (Join-Path $work "m6_stdout.log") -RedirectStandardError (Join-Path $work "m6_stderr.log")
@@ -29,7 +30,7 @@ try {
 } finally {
     if ($ed -and -not $ed.HasExited) { $ed.Kill() }
     [System.IO.File]::WriteAllBytes($projectGodot, $projectGodotBytes)
-    Remove-Item (Join-Path $root "editor\m6_runtime") -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $editorDir "m6_runtime") -Recurse -Force -ErrorAction SilentlyContinue
 }
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "m6_stderr.log") -Tail 20; exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json

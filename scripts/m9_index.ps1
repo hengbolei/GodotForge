@@ -8,6 +8,7 @@
 param([int]$Scale = 1, [switch]$Keep)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $m9 = Join-Path $root "docs\m9"
@@ -22,7 +23,7 @@ New-Item -ItemType Directory -Force $m9, $work, $data | Out-Null
 # the sample project, with the plugin (and its EditorHost extension) copied in
 & $py (Join-Path $root "scripts\m9_bigproject.py") $big --scale $Scale
 if ($LASTEXITCODE -ne 0) { throw "generator failed" }
-Copy-Item (Join-Path $root "editor\addons") (Join-Path $big "addons") -Recurse
+Copy-Item (Join-Path $editorDir "addons") (Join-Path $big "addons") -Recurse
 Add-Content (Join-Path $big "project.godot") "`n[editor_plugins]`n`nenabled=PackedStringArray(`"res://addons/godotforge/plugin.cfg`")`n" -Encoding UTF8
 
 $env:GODOTFORGE_DATA_DIR = $data
