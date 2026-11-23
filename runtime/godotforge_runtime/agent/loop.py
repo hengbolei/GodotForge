@@ -41,7 +41,7 @@ MODE_PROMPTS = {
     "ask": ("当前是问答模式：只能读取，不能修改任何东西。"
             "回答时引用具体的文件路径与行号（如 res://player.gd:12）以及节点路径。"
             "需要看代码时用 script.read，需要看报错时用 errors.read；"
-            "找文件或查“谁引用了某个文件”时用 project.index；检查脚本有没有语法或类型错误用 lsp.diagnostics。"),
+            "找文件时用 project.index；查“谁引用了某个文件”（场景实例、挂载的脚本、断开的引用）用 project.refs；检查脚本有没有语法或类型错误用 lsp.diagnostics。"),
     "suggest": ("当前是建议模式：可以调用修改工具提出修改，但修改不会立即生效——本轮提出的所有修改组成一个修改组，"
                 "由开发者审查后决定是否应用。提出修改前先读取最新内容（script.read / scene.inspect）。"
                 "script.edit 的 old_text 必须从 script.read 结果中逐字复制（去掉每行开头的行号和制表符），且在文件中只出现一次；"

@@ -98,7 +98,15 @@ func _fill(dock) -> void:
 				"api_warnings": [{"line": 41, "found": "move_and_slide", "suggestion": "move_and_slide(velocity, Vector2.UP) → move_and_slide()（Godot 4 中速度放在 velocity 属性里）", "source": "godot_3to4"},
 					{"line": 57, "found": "Input.is_action_down", "suggestion": "Input 没有 is_action_down，是不是 is_action_pressed？", "source": "reference"}]},
 			{"item_id": "i2", "tool": "node.add", "summary": "在 Player 下添加 CooldownLabel（Label）", "status": "proposed"}],
-		"undo_scope": {"script": true, "scene": true}})
+		"undo_scope": {"script": true, "scene": true},
+		"semantic": {"scenes": [{"path": "res://scenes/player.tscn", "new": false, "nodes": [{"node_path": "CooldownLabel",
+				"changes": [{"what": "added", "type": "Label"}, {"what": "property", "property": "position", "value": "Vector2(0, -48)"}]}]}],
+			"scripts": [{"path": LONG, "new": false, "symbols": [{"kind": "export", "name": "dash_speed_multiplier", "change": "added"},
+				{"kind": "export", "name": "dash_duration", "change": "added"}, {"kind": "func", "name": "_dash", "change": "added"},
+				{"kind": "func", "name": "_physics_process", "change": "changed"}]}],
+			"impact": [{"path": "res://scenes/main.tscn", "kind": "instance", "via": "res://scenes/player.tscn"},
+				{"path": "res://scenes/levels/level_02_with_a_rather_long_name.tscn", "kind": "instance", "via": "res://scenes/player.tscn"}],
+			"impact_total": 3}})
 	dock.exec_card.show_request({"request_id": "r1", "session_id": "s", "tool": "validate.run", "project_option": true,
 		"summary": "运行验证：L1~L4，包括已确认的两个功能测试", "levels": ["L1", "L2", "L3", "L4"], "tests": ["test-dash-speed", "test-cooldown-label"]})
 	dock.set_running(false)
@@ -206,6 +214,17 @@ func run() -> Dictionary:
 	d.exec_card.set_state("DENIED")
 	await _settle()
 	_check("the change group is now the card that waits (it stays where it appeared in the chat)", d.pending_card() == d.card)
+	var sem_line: String = d.card.semantic_summary()
+	_check("semantic diff (2.16, G9-1): one summary line under the title", sem_line ==
+		"1 个场景 · 1 个节点 · 脚本：+导出变量 2、+函数 1、~函数 1 · 影响 3 个文件", sem_line)
+	var sem_detail: PackedStringArray = d.card.semantic_lines()
+	_check("semantic diff details: per node and per declaration, folded", sem_detail.has("    CooldownLabel：新增（Label）；position = Vector2(0, -48)")
+		and sem_detail.has("    ~ 函数 _physics_process") and d.card.find_children("SemanticDetail", "", true, false).size() == 1
+		and not d.card.find_children("SemanticDetail", "", true, false)[0].is_visible_in_tree(), sem_detail)
+	var opened: Array = []
+	d.card.open_requested.connect(func(p): opened.append(p))
+	_check("an affected file opens from the card", d.card.open_impact(1) and opened == ["res://scenes/levels/level_02_with_a_rather_long_name.tscn"]
+		and not d.card.open_impact(2), opened)
 	var warn_lines: PackedStringArray = d.card.api_warning_lines()
 	_check("API warnings (2.14) show on the change group: the first one in view, the rest folded",
 		warn_lines.size() == 2 and warn_lines[0].contains("第 41 行") and d.card.find_children("*", "Label", true, false).any(

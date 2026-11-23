@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import re
 
-ALWAYS = {"scene.inspect", "node.inspect", "script.read", "errors.read", "project.index", "lsp.diagnostics",
+ALWAYS = {"scene.inspect", "node.inspect", "script.read", "errors.read", "project.index", "project.refs", "lsp.diagnostics",
           "script.edit", "script.create", "node.add", "node.set_property", "signal.connect", "script.attach"}
 ON_DEMAND = {
     "scene.create": re.compile(r"新建场景|创建场景|新场景|\.tscn|scene", re.I),

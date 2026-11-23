@@ -265,7 +265,7 @@ def test_the_agent_channel_knows_nothing_but_its_own_methods(env):
         async def hello(token, method="agent.hello"):
             ws = await connect(url)
             params = {"token": token, "client": CLIENT, "project_root": "C:/mock/project"} if method == "agent.hello" else \
-                {"protocol_version": "2.15.0-m9", "token": token, "editor_instance_id": "x", "godot_version": "mock",
+                {"protocol_version": "2.16.0-m9", "token": token, "editor_instance_id": "x", "godot_version": "mock",
                  "capabilities": [], "resume": {"session_id": None, "last_sequence": 0}, "project": {"root": "C:/mock/project", "project_id": "x"}}
             await ws.send(json.dumps({"jsonrpc": "2.0", "id": "h", "method": method, "params": params}))
             return ws, json.loads(await ws.recv())

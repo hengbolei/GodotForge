@@ -78,6 +78,9 @@ func run() -> Dictionary:
 	_check("查看 opens the client's conversation with its change group", ok and plugin.session_id.begins_with("mcp-"),
 		{"session": plugin.session_id, "state": dock.card.state()})
 	_check("the card says who proposed it", dock.card.source_text().contains(client_name), dock.card.source_text())
+	var sem_line: String = dock.card.semantic_summary()
+	_check("the card shows the semantic diff (2.16, G9-1): the new script's declarations", sem_line.contains("脚本：")
+		and dock.card.find_children("SemanticSummary", "Label", true, false).size() == 1, sem_line)
 	_check("the conversation shows what the client did", dock.log_text().contains("script.create"), dock.log_text().right(400))
 	_check("nothing was written before review", not FileAccess.file_exists(TEST_DIR.path_join(test_file)))
 	_check("应用 pressed", dock.card.press("apply"))

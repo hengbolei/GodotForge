@@ -95,7 +95,7 @@ def test_ask_session_reads_code_and_answers(env):
         # the model saw only read tools, and the script text with line numbers
         # (the fake profile is a 32k-context "normal" model: editor.context is left out, the context is in the question)
         assert set(fake.calls[0]["tools"]) == {"scene__inspect", "node__inspect", "script__read", "errors__read",
-                                               "project__index", "lsp__diagnostics",
+                                               "project__index", "project__refs", "lsp__diagnostics",
                                                "runtime__inspect", "runtime__sample", "runtime__capture",   # M6: read the running game
                                                "api__lookup"}   # M8: the engine API reference
         tool_msgs = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"]

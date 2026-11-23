@@ -7634,5 +7634,333 @@
    "step_id": "step-abc",
    "wait_seconds": 600
   }
+ },
+ {
+  "name": "M9 step.proposed carries a semantic diff",
+  "schema": "methods/step.proposed.params.json",
+  "valid": true,
+  "instance": {
+   "session_id": "mcp-0123456789",
+   "step_id": "step-abc",
+   "title": "t",
+   "source": "mcp:Claude Code",
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.create",
+     "summary": "新建",
+     "status": "proposed",
+     "proposed": {
+      "kind": "text",
+      "path": "res://a.gd",
+      "before_sha256": null,
+      "after_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 1,
+      "removed": 0,
+      "new_file": true,
+      "unified": "+a\n"
+     }
+    }
+   ],
+   "undo_scope": {
+    "scene": false,
+    "script": false,
+    "files": true
+   },
+   "semantic": {
+    "scenes": [
+     {
+      "path": "res://scenes/player.tscn",
+      "new": false,
+      "nodes": [
+       {
+        "node_path": "Hitbox",
+        "changes": [
+         {
+          "what": "added",
+          "type": "Area2D"
+         },
+         {
+          "what": "signal",
+          "signal": "body_entered",
+          "target": ".",
+          "method": "_on_hit"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "scripts": [
+     {
+      "path": "res://player.gd",
+      "new": false,
+      "symbols": [
+       {
+        "kind": "func",
+        "name": "_on_hit",
+        "change": "added"
+       }
+      ]
+     },
+     {
+      "path": "res://odd.gd",
+      "new": false,
+      "unparsed": true,
+      "symbols": []
+     }
+    ],
+    "impact": [
+     {
+      "path": "res://scenes/main.tscn",
+      "kind": "instance",
+      "via": "res://scenes/player.tscn"
+     }
+    ],
+    "impact_total": 1
+   }
+  }
+ },
+ {
+  "name": "M9 semantic diff: unknown symbol kind",
+  "schema": "methods/step.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "mcp-0123456789",
+   "step_id": "step-abc",
+   "title": "t",
+   "source": "mcp:Claude Code",
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.create",
+     "summary": "新建",
+     "status": "proposed",
+     "proposed": {
+      "kind": "text",
+      "path": "res://a.gd",
+      "before_sha256": null,
+      "after_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 1,
+      "removed": 0,
+      "new_file": true,
+      "unified": "+a\n"
+     }
+    }
+   ],
+   "undo_scope": {
+    "scene": false,
+    "script": false,
+    "files": true
+   },
+   "semantic": {
+    "scenes": [
+     {
+      "path": "res://scenes/player.tscn",
+      "new": false,
+      "nodes": [
+       {
+        "node_path": "Hitbox",
+        "changes": [
+         {
+          "what": "added",
+          "type": "Area2D"
+         },
+         {
+          "what": "signal",
+          "signal": "body_entered",
+          "target": ".",
+          "method": "_on_hit"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "scripts": [
+     {
+      "path": "res://player.gd",
+      "new": false,
+      "symbols": [
+       {
+        "kind": "method",
+        "name": "_on_hit",
+        "change": "added"
+       }
+      ]
+     },
+     {
+      "path": "res://odd.gd",
+      "new": false,
+      "unparsed": true,
+      "symbols": []
+     }
+    ],
+    "impact": [
+     {
+      "path": "res://scenes/main.tscn",
+      "kind": "instance",
+      "via": "res://scenes/player.tscn"
+     }
+    ],
+    "impact_total": 1
+   }
+  }
+ },
+ {
+  "name": "M9 semantic diff: impact_total required",
+  "schema": "methods/step.proposed.params.json",
+  "valid": false,
+  "instance": {
+   "session_id": "mcp-0123456789",
+   "step_id": "step-abc",
+   "title": "t",
+   "source": "mcp:Claude Code",
+   "items": [
+    {
+     "item_id": "item-1",
+     "tool": "script.create",
+     "summary": "新建",
+     "status": "proposed",
+     "proposed": {
+      "kind": "text",
+      "path": "res://a.gd",
+      "before_sha256": null,
+      "after_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "added": 1,
+      "removed": 0,
+      "new_file": true,
+      "unified": "+a\n"
+     }
+    }
+   ],
+   "undo_scope": {
+    "scene": false,
+    "script": false,
+    "files": true
+   },
+   "semantic": {
+    "scenes": [
+     {
+      "path": "res://scenes/player.tscn",
+      "new": false,
+      "nodes": [
+       {
+        "node_path": "Hitbox",
+        "changes": [
+         {
+          "what": "added",
+          "type": "Area2D"
+         },
+         {
+          "what": "signal",
+          "signal": "body_entered",
+          "target": ".",
+          "method": "_on_hit"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "scripts": [
+     {
+      "path": "res://player.gd",
+      "new": false,
+      "symbols": [
+       {
+        "kind": "func",
+        "name": "_on_hit",
+        "change": "added"
+       }
+      ]
+     },
+     {
+      "path": "res://odd.gd",
+      "new": false,
+      "unparsed": true,
+      "symbols": []
+     }
+    ],
+    "impact": [
+     {
+      "path": "res://scenes/main.tscn",
+      "kind": "instance",
+      "via": "res://scenes/player.tscn"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "M9 project.refs args",
+  "schema": "tools/project.refs.args.json",
+  "valid": true,
+  "instance": {
+   "path": "res://scenes/player.tscn",
+   "direction": "uses",
+   "depth": 3,
+   "limit": 20
+  }
+ },
+ {
+  "name": "M9 project.refs needs a path",
+  "schema": "tools/project.refs.args.json",
+  "valid": false,
+  "instance": {
+   "depth": 2
+  }
+ },
+ {
+  "name": "M9 project.refs result",
+  "schema": "tools/project.refs.result.json",
+  "valid": true,
+  "instance": {
+   "new_epoch": 1,
+   "indexed": true,
+   "revision": "rev-0123456789abcdef",
+   "path": "res://scenes/main.tscn",
+   "direction": "uses",
+   "exists": true,
+   "total": 2,
+   "truncated": false,
+   "refs": [
+    {
+     "path": "res://scenes/player.tscn",
+     "kind": "instance",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "res://player.gd",
+     "kind": "script",
+     "depth": 2,
+     "via": "res://scenes/player.tscn",
+     "missing": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "M9 project.refs result: unknown reference kind",
+  "schema": "tools/project.refs.result.json",
+  "valid": false,
+  "instance": {
+   "new_epoch": 1,
+   "indexed": true,
+   "revision": "rev-0123456789abcdef",
+   "path": "res://a.gd",
+   "direction": "used_by",
+   "exists": true,
+   "total": 1,
+   "truncated": false,
+   "refs": [
+    {
+     "path": "res://b.gd",
+     "kind": "preload",
+     "depth": 1
+    }
+   ]
+  }
  }
 ]

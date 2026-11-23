@@ -324,7 +324,11 @@ class AgentSession:
                 diff = json.dumps(proposed, ensure_ascii=False)[:4000]
             items.append({"item_id": i["item_id"], "tool": i["tool"], "summary": i["summary"],
                           "targets": [t for t in i.get("targets", []) if t], "diff": diff[:20000]})
-        return {"items": items, "waiting_step": self.waiting["step_id"] if self.waiting else None}
+        out = {"items": items, "waiting_step": self.waiting["step_id"] if self.waiting else None}
+        sem = self.builder.semantic() if self.builder is not None and self.builder.items else None
+        if sem is not None:
+            out["semantic"] = sem
+        return out
 
     async def _submit(self, args: dict) -> dict:
         self._gateway()

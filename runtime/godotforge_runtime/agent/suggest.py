@@ -387,6 +387,12 @@ class ChangeGroupBuilder:
                 **({"in_run": True} if in_run else {})}
         params = {"session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
                   "items": [card_item(i, self.conn) for i in self.items], "undo_scope": undo_scope(self.items), **(extra or {})}
+        sem = self.semantic()
+        if sem is not None:
+            step["semantic"] = sem
+            features = getattr(self.conn, "features", None)
+            if features is None or "semantic_diff" in features:
+                params["semantic"] = sem
         step["ask_method"] = "step.proposed"
         if choose_track(self.items) == "batch":
             proposed = await self._batch(step, extra or {})
@@ -399,6 +405,17 @@ class ChangeGroupBuilder:
         await self.conn.notify(step["ask_method"], params)
         return step
 
+
+    def semantic(self) -> dict | None:
+        """The group's semantic diff (AGENT.md 7.2.2); None when it cannot be computed (never blocks the group)."""
+        from .. import semantic
+        try:
+            store = getattr(self.conn, "store", None)
+            return semantic.group_diff(self.items, self.original, self.virtual, getattr(store, "index", None))
+        except Exception:
+            import logging
+            logging.getLogger("godotforge.semantic").exception("semantic diff failed")
+            return None
 
     async def _api_warnings(self) -> None:
         """The engine API check (AGENT.md 7.1.4) on the card: for each script this group changes, the lines it adds

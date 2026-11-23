@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/project.refs.result.json",
+  "title": "project.refs result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "indexed",
+    "revision",
+    "path",
+    "direction",
+    "exists",
+    "total",
+    "truncated",
+    "refs"
+  ],
+  "properties": {
+    "indexed": {
+      "type": "boolean",
+      "description": "false until the first scan of this project has arrived"
+    },
+    "revision": {
+      "anyOf": [
+        {
+          "$ref": "../common.json#/$defs/IndexRevision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "path": {
+      "$ref": "../common.json#/$defs/ResPath"
+    },
+    "direction": {
+      "enum": [
+        "used_by",
+        "uses"
+      ]
+    },
+    "exists": {
+      "type": "boolean",
+      "description": "path is in the index"
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "refs": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "kind",
+          "depth"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common.json#/$defs/DepRef"
+          },
+          "kind": {
+            "$ref": "../common.json#/$defs/RefKind"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "via": {
+            "$ref": "../common.json#/$defs/ResPath",
+            "description": "depth > 1: the file this one was reached through"
+          },
+          "missing": {
+            "type": "boolean",
+            "description": "uses: the referenced file is not in the project"
+          }
+        }
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

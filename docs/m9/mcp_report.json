@@ -43,7 +43,7 @@
     },
     {
       "detail": {
-        "session": "mcp-b1a123b03c",
+        "session": "mcp-ce21271cff",
         "state": "PROPOSED"
       },
       "name": "查看 opens the client's conversation with its change group",
@@ -55,7 +55,12 @@
       "ok": true
     },
     {
-      "detail": "\n❯ godotforge-test-client 经 MCP 连接了本工程\n  ⎿ 查看 editor.context ✓\n  ⎿ 查看 script.read INVALID_ARGUMENT\n  ⎿ 提议 script.create ✓\n  ⎿ 查看 changes.preview ✓\n● M9 测试：MCP 客户端提出的一个新脚本。\n  ⎿ 查看 changes.submit ✓\n· 修改组：新建 speed.gd（待审查）\ngodotforge-test-client（MCP）提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n",
+      "detail": "脚本：+父类 1、+变量 1",
+      "name": "the card shows the semantic diff (2.16, G9-1): the new script's declarations",
+      "ok": true
+    },
+    {
+      "detail": "\n❯ godotforge-test-client 经 MCP 连接了本工程\n  ⎿ 查看 editor.context ✓\n  ⎿ 查看 script.read INVALID_ARGUMENT\n  ⎿ 提议 script.create ✓\n  ⎿ 查看 changes.preview ✓\n  ⎿ 查看 project.refs ✓\n● M9 测试：MCP 客户端提出的一个新脚本。\n  ⎿ 查看 changes.submit ✓\n· 修改组：新建 speed.gd（待审查）\ngodotforge-test-client（MCP）提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n",
       "name": "the conversation shows what the client did",
       "ok": true
     },
@@ -104,6 +109,7 @@
         "node_reparent",
         "node_set_property",
         "project_index",
+        "project_refs",
         "project_setting_set",
         "resource_assign",
         "runtime_capture",
@@ -141,7 +147,45 @@
       "ok": true
     },
     {
-      "detail": "step-1710cf7836",
+      "detail": {
+        "impact": [],
+        "impact_total": 0.0,
+        "scenes": [],
+        "scripts": [
+          {
+            "new": true,
+            "path": "res://m9_mcp_test/speed.gd",
+            "symbols": [
+              {
+                "change": "added",
+                "kind": "extends",
+                "name": "Node"
+              },
+              {
+                "change": "added",
+                "kind": "var",
+                "name": "speed"
+              }
+            ]
+          }
+        ]
+      },
+      "name": "client: changes_preview has the semantic diff (A9-2): the new script's declarations",
+      "ok": true
+    },
+    {
+      "detail": [
+        {
+          "depth": 1.0,
+          "kind": "script",
+          "path": "res://addons/godotforge/plugin.gd"
+        }
+      ],
+      "name": "client: project_refs over the real index: plugin.gd uses ipc_client.gd (a script reference)",
+      "ok": true
+    },
+    {
+      "detail": "step-8ea1e1da1a",
       "name": "client: changes_submit hands the group to the developer",
       "ok": true
     },
@@ -166,6 +210,7 @@
         "changes.status",
         "changes.submit",
         "editor.context",
+        "project.refs",
         "script.create",
         "script.read"
       ],

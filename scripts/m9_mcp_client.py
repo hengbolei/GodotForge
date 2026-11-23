@@ -112,6 +112,14 @@ def run(mcp: Mcp, check) -> None:
           out["content"][0]["text"][:200])
     prev = mcp.call("changes_preview")["structuredContent"]
     check("changes_preview shows the pending group", len(prev["items"]) == 1 and "speed := 300" in prev["items"][0]["diff"])
+    sem = prev.get("semantic") or {}
+    check("changes_preview has the semantic diff (A9-2): the new script's declarations",
+          [s["symbols"] for s in sem.get("scripts", [])] == [[{"kind": "extends", "name": "Node", "change": "added"},
+                                                               {"kind": "var", "name": "speed", "change": "added"}]], sem)
+    refs = mcp.call("project_refs", {"path": "res://addons/godotforge/ipc_client.gd"})
+    found = [] if refs["isError"] else refs["structuredContent"]["refs"]
+    check("project_refs over the real index: plugin.gd uses ipc_client.gd (a script reference)",
+          {"path": "res://addons/godotforge/plugin.gd", "kind": "script", "depth": 1} in found, found[:5])
     sub = mcp.call("changes_submit", {"title": "新建 speed.gd", "summary": "M9 测试：MCP 客户端提出的一个新脚本。"})
     step_id = sub["structuredContent"]["step_id"]
     check("changes_submit hands the group to the developer", sub["structuredContent"]["state"] == "proposed", step_id)

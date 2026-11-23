@@ -24,6 +24,19 @@ async def project_index(conn, args: dict, gateway=None) -> dict:
     return {**_epoch(conn), "indexed": True, "revision": revision, **found}
 
 
+async def project_refs(conn, args: dict, gateway=None) -> dict:
+    """AGENT.md 7.2.1: references of a file, either way, optionally transitive."""
+    from .. import semantic
+    index = conn.store.index
+    revision = index.stored_revision()
+    direction = args.get("direction", "used_by")
+    if revision is None:
+        return {**_epoch(conn), "indexed": False, "revision": None, "path": args["path"], "direction": direction,
+                "exists": False, "total": 0, "truncated": False, "refs": []}
+    found = semantic.refs(index, args["path"], direction, int(args.get("depth", 1)), int(args.get("limit", 50)))
+    return {**_epoch(conn), "indexed": True, "revision": revision, **found}
+
+
 async def lsp_diagnostics(conn, args: dict, gateway=None) -> dict:
     path = args["path"]
     proposals = getattr(gateway, "proposals", None)
@@ -113,7 +126,7 @@ async def api_lookup(conn, args: dict, gateway=None) -> dict:
     return {**_epoch(conn), **found}
 
 
-HANDLERS = {"api.lookup": api_lookup, "project.index": project_index, "lsp.diagnostics": lsp_diagnostics,
+HANDLERS = {"api.lookup": api_lookup, "project.index": project_index, "project.refs": project_refs, "lsp.diagnostics": lsp_diagnostics,
             "plan.propose": plan_propose, "ask_developer": ask_developer, "validate.run": validate_run}
 
 

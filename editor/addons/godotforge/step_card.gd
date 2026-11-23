@@ -13,6 +13,7 @@ signal takeover_requested(step_id: String)
 signal undo_requested(step_id: String)
 signal skip_requested(step_id: String)
 signal diff_requested(item: Dictionary)
+signal open_requested(path: String)   # M9 G9-1: a file the group reaches (impact), or one it changes
 
 const STATE_TEXT := {"PROPOSED": "待审查", "APPLIED": "已应用", "REJECTED": "已拒绝", "TAKEN_OVER": "你自己修改",
 	"UNDONE": "已撤销", "PARTIALLY_UNDONE": "部分撤销", "FAILED": "应用失败，项目没有变化",
@@ -139,6 +140,93 @@ func api_warning_lines() -> PackedStringArray:
 	return out
 
 
+## M9 G9-1 (2.16, AGENT.md 7.2.3): the group's semantic diff in one line, e.g.
+## "2 个场景 · 3 个节点 · 脚本：+2 函数、1 处信号 · 影响 4 个文件"; "" without one.
+const SYMBOL_TEXT := {"func": "函数", "signal": "信号", "export": "导出变量", "var": "变量", "const": "常量",
+	"enum": "枚举", "class": "内部类", "extends": "父类", "class_name": "类名"}
+const CHANGE_MARK := {"added": "+", "removed": "−", "changed": "~"}
+
+
+func semantic_summary() -> String:
+	var sem = step.get("semantic")
+	if not (sem is Dictionary):
+		return ""
+	var parts: PackedStringArray = []
+	var scenes: Array = sem.get("scenes", [])
+	if not scenes.is_empty():
+		var nodes := 0
+		for s in scenes:
+			nodes += s.get("nodes", []).size()
+		parts.append("%d 个场景 · %d 个节点" % [scenes.size(), nodes])
+	var counts := {}
+	var order: Array = []
+	var unparsed := false
+	for sc in sem.get("scripts", []):
+		unparsed = unparsed or sc.get("unparsed", false)
+		for sym in sc.get("symbols", []):
+			var key := "%s%s" % [CHANGE_MARK.get(sym["change"], ""), SYMBOL_TEXT.get(sym["kind"], sym["kind"])]
+			if not counts.has(key):
+				order.append(key)
+				counts[key] = 0
+			counts[key] += 1
+	if not order.is_empty():
+		var bits: PackedStringArray = []
+		for k in order:
+			bits.append("%s %d" % [k, counts[k]])
+		parts.append("脚本：" + "、".join(bits))
+	elif unparsed or not sem.get("scripts", []).is_empty():
+		parts.append("脚本：%d 个（见 diff）" % sem.get("scripts", []).size())
+	var total := int(sem.get("impact_total", 0))
+	if total > 0:
+		parts.append("影响 %d 个文件" % total)
+	return " · ".join(parts)
+
+
+## The details, one line each: per scene and node, per script and declaration.
+func semantic_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var sem = step.get("semantic")
+	if not (sem is Dictionary):
+		return out
+	for s in sem.get("scenes", []):
+		out.append("%s%s" % [str(s["path"]), "（新建）" if s.get("new", false) else ""])
+		for n in s.get("nodes", []):
+			var bits: PackedStringArray = []
+			for c in n.get("changes", []):
+				bits.append(_change_text(c))
+			out.append("    %s：%s" % [str(n["node_path"]), "；".join(bits)])
+	for sc in sem.get("scripts", []):
+		out.append("%s%s" % [str(sc["path"]), "（新建）" if sc.get("new", false) else ""])
+		if sc.get("unparsed", false):
+			out.append("    有无法解析的顶层代码，见 diff")
+		for sym in sc.get("symbols", []):
+			out.append("    %s %s %s" % [CHANGE_MARK.get(sym["change"], "?"), SYMBOL_TEXT.get(sym["kind"], sym["kind"]), str(sym["name"])])
+	return out
+
+
+func impact() -> Array:
+	var sem = step.get("semantic")
+	return sem.get("impact", []) if sem is Dictionary else []
+
+
+static func _change_text(c: Dictionary) -> String:
+	match str(c.get("what", "")):
+		"added":
+			return "新增（%s）" % str(c.get("type", ""))
+		"moved":
+			return "移到 %s" % str(c.get("to", ""))
+		"property":
+			return "%s = %s" % [str(c.get("property", "")), str(c.get("value", ""))]
+		"signal":
+			return "连接 %s → %s.%s()" % [str(c.get("signal", "")), str(c.get("target", "")), str(c.get("method", ""))]
+		"script":
+			return "挂载 %s" % str(c.get("script", ""))
+	return str(c)
+
+
+const KIND_TEXT := {"instance": "实例化", "script": "挂载 / 引用脚本", "scene": "加载场景", "resource": "引用资源"}
+
+
 # ---- test helpers (the same paths a click takes) ------------------------------------------
 func set_included(item_id: String, on: bool) -> void:
 	if _checks.has(item_id):
@@ -155,6 +243,14 @@ func press(action: String) -> bool:
 
 func open_diff(item_id: String) -> void:
 	diff_requested.emit(item(item_id))
+
+
+func open_impact(index: int) -> bool:
+	var found := impact()
+	if index < 0 or index >= found.size():
+		return false
+	open_requested.emit(str(found[index]["path"]))
+	return true
 
 
 # ---- rendering -------------------------------------------------------------------------------
@@ -196,6 +292,33 @@ func _render() -> void:
 	if reviewing and not why.is_empty():
 		var cp := str(step.get("policy", {}).get("checkpoint", ""))
 		box.add_child(UI.label(why, UI.WARN if cp != "" else UI.DIM))
+
+	var sem_line := semantic_summary()
+	if not sem_line.is_empty():   # M9 G9-1: what the group does, by scene / node and script declaration
+		var head_sem := UI.label("改动概要：" + sem_line, UI.DIM)
+		head_sem.name = "SemanticSummary"
+		box.add_child(head_sem)
+		var detail := VBoxContainer.new()
+		detail.name = "SemanticDetail"
+		var lines := semantic_lines()
+		if not lines.is_empty():
+			detail.add_child(UI.label("\n".join(lines), UI.DIM))
+		var found := impact()
+		if not found.is_empty():
+			detail.add_child(UI.label("引用了这些改动的文件（可能受影响）：", UI.DIM))
+			for i in found.size():
+				var r: Dictionary = found[i]
+				var link := LinkButton.new()
+				link.text = str(r["path"])
+				link.tooltip_text = "%s，经由 %s；点击打开" % [KIND_TEXT.get(r.get("kind", ""), str(r.get("kind", ""))), str(r.get("via", ""))]
+				link.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+				var p := str(r["path"])
+				link.pressed.connect(func(): open_requested.emit(p))
+				detail.add_child(link)
+			var more := int(step["semantic"].get("impact_total", 0)) - found.size()
+			if more > 0:
+				detail.add_child(UI.label("另有 %d 个未列出" % more, UI.DIM))
+		box.add_child(UI.details(detail, "改动与影响"))
 
 	var warned := api_warning_lines()
 	if not warned.is_empty():

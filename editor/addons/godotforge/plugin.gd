@@ -120,6 +120,7 @@ func _enter_tree() -> void:
 	dock.plan_card.reject_requested.connect(func(plan_id): _plan_request("plan.reject", plan_id, {}))
 	dock.autonomy.level_changed.connect(_on_autonomy_changed)
 	dock.card.diff_requested.connect(_show_diff)
+	dock.card.open_requested.connect(func(path: String): _open_issue(path, 1))   # M9 G9-1: impact links
 	dock.txn_card.approve_requested.connect(func(txn_id, sha): _txn_request("txn.approve", txn_id, {"candidate_sha256": sha}))
 	dock.txn_card.discard_requested.connect(func(txn_id): _txn_request("txn.discard", txn_id, {}))
 	dock.txn_card.restore_requested.connect(func(txn_id, action): _txn_request("txn.restore", txn_id, {"action": action}))

@@ -46,6 +46,10 @@
         "string",
         "null"
       ]
+    },
+    "semantic": {
+      "$ref": "../common.json#/$defs/SemanticDiff",
+      "description": "the semantic diff of the pending changes (AGENT.md 7.2.2), when there are any"
     }
   }
 }

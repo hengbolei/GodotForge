@@ -389,7 +389,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 
 **Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
 - **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
-- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12、`conversations` 2.13、`api_reference` 2.14、`mcp` 2.15）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
+- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12、`conversations` 2.13、`api_reference` 2.14、`mcp` 2.15、`semantic_diff` 2.16）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
 - **Runtime 一侧**：握手结果带 `features`（共同功能）；模型只会看到连接的编辑器支持的工具（工具在注册表中标明所需的 `feature`）；即使模型调用了也被拒绝（`UNSUPPORTED_OPERATION`，说明需要哪个功能、从哪个版本起），请求不会到达编辑器；编辑器不支持的模式（`task.start` 的 `mode`）被拒绝；编辑器不支持批量事务时修改组留在编辑器中应用。
 - **编辑器一侧**：使用握手结果中的 `features`；旧 Runtime 没有这一项时，按其协议版本与编辑器内的功能表副本（`ipc_client.gd` 的 `FEATURE_SINCE`，合同测试保证与注册表一致）推算；Runtime 不支持的功能（例如触点）不发出，改为提示更新。
 - 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
@@ -408,6 +408,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.10.0 | M6 | 运行中的游戏（5.8）：`game.*` / `runtime.*`、`game.state`、探针消息 `probe.json` |
 | 2.11.0 | M7 | 从触点发起的任务（5.9）：`task.start` 的 `touchpoint`；错误码 `SESSION_BUSY` |
 | 2.15.0 | M9 | MCP 接入（[MCP.md](MCP.md)，功能 `mcp`）：`policy.get` / `policy.update` 的 `mcp`（档位 off / read / suggest、可否开启、已连接的客户端、客户端配置）；`step.proposed` 与 `session.list` 条目的 `source`（如 `mcp:Claude Code`）；agent 通道的方法与 MCP 专用工具 `changes.*` 写入注册表的 `agent_methods` / `agent_tools`，不属于编辑器通道 |
+| 2.16.0 | M9 | 语义层 v2（[AGENT.md](AGENT.md) 7.2，功能 `semantic_diff`）：`step.proposed` 的 `semantic`（按场景 / 节点与脚本顶层声明汇总的改动，以及引用了这些文件的其他文件）；模型工具 `project.refs`（引用关系、传递查询、断开的引用；Runtime 执行，不经过编辑器）；MCP `changes.preview` 的结果同样带 `semantic` |
 | 2.14.0 | M8 | 引擎 API 参考（AGENT.md 7.1）：`classdb.describe`（功能 `api_reference`），Runtime 的参考中没有的类向编辑器查询；`step.proposed` 的项可带 `api_warnings`（写入检查的提醒，显示在修改组卡片上） |
 | 2.13.0 | M8 | 过去的对话（FRONTEND.md 4）：`session.list`、`session.history`（功能 `conversations`）；开发者每次发起任务时的原话按会话记录（`turn`），用于在历史中放回原处 |
 | 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`）；执行模式的权限档位与本项目运行授权（功能 `levels`）；一次问多个问题（功能 `ask_batch`） |

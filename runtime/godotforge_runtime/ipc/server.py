@@ -312,6 +312,8 @@ class Runtime:
                 method = "step.proposed"
                 params = {"session_id": sid, "step_id": id_, "title": s["title"], "items": [public_item(i) for i in s["items"]],
                           "undo_scope": undo_scope(s["items"]), **{k: s[k] for k in ("plan_id", "plan_step", "policy") if k in s}}
+                if s.get("semantic") and "semantic_diff" in (getattr(conn, "features", None) or ()):
+                    params["semantic"] = s["semantic"]
                 if s.get("track") == "batch":   # a batch transaction: its card is txn.proposed (M4)
                     from ..txn import TxnError, service_for
                     try:

@@ -362,6 +362,60 @@ DESIGN 8.4 要求“引擎 API 参考需与锁定的 Godot 版本匹配，不能
 - DeepSeek 上的对比（经开发者同意，[api_eval](../m8/api_eval/README.md) 的“DeepSeek”一节）：关闭 15/16、打开 16/16；关闭时唯一的失败是检查的误报——引擎的 3→4 转换器把以 `\` 续行、以 `.` 开头的方法链当成 Godot 3 的父类调用。已在 `api_reference.py` 中排除，修正后两边都是 16/16。DeepSeek 本身很少写出 Godot 3 写法；打开后它在 16 次中 14 次主动查询，用时多约 2 秒、费用多约 40%（每次仍不到 0.002 美元）。默认保持打开。
 - 评测器分别记录每次运行的费用与卡片上的提醒数（`card_warnings`）。
 
+### 7.2 语义层 v2：引用图与语义 diff（M9 A9-2，2026-11-22）
+
+**问题**：
+- 到 M8 为止，索引只记录“文件 A 依赖哪些文件”，`project.index` 能反查一层引用。
+- 模型改一个被多处实例化的场景或脚本时，看不到会波及哪些场景。
+- 修改组卡片逐项列出改动；场景改动已经是结构化的（节点、属性、连接），但脚本只有文本 diff。开发者要读 diff 才知道改了哪些函数、信号、导出变量，也看不到这组修改会影响到哪些文件。
+
+**原则**：
+- 不改扫描器与 `index.update`：边的类别在 Runtime 中按两端的文件类型推断。依赖图仍是可从工程重建的派生数据。
+- 只读，与 `project.index` 一样不列出敏感文件（DESIGN 11.2）。
+- 语义 diff 是对审查的说明，不改变应用、撤销与策略；文本 diff 照旧保留。
+
+#### 7.2.1 引用图
+
+边 `src → dst` 的类别：
+
+| 类别 | 条件 |
+|---|---|
+| `instance` | src 是场景（.tscn / .scn），dst 是场景：场景实例 |
+| `script` | dst 是脚本（.gd / .cs） |
+| `scene` | src 不是场景，dst 是场景（脚本中 `preload` / `load` 场景） |
+| `resource` | 其他（纹理、材质、`.tres` 等） |
+
+- `uid://` 引用解析为路径；解析不到、或指向的文件已不存在的引用记为**断开的引用**（`missing`）。
+- 新工具 `project.refs`（`read_project`，Runtime 执行，三种模式都可用；MCP 的“只读”档同样提供）：
+  - 参数：`path`；`direction`：`used_by`（默认，谁引用它）或 `uses`（它引用谁）；`depth`：1～5（默认 1，传递查询）；`limit`（默认 50，至多 200）。
+  - 结果：`refs[]` 每项为 `path`、`kind`、`depth`、`via`（depth > 1 时，经由的上一个文件）；`uses` 方向还有 `missing`。另有 `total`、`truncated`、索引的 `revision`。
+  - 用途：改场景或脚本前查影响范围；找断开的引用。
+
+#### 7.2.2 修改组的语义 diff
+
+修改组生成时（`step.proposed`），Runtime 汇总整组改动，附在 `semantic`（功能 `semantic_diff`，协议 2.16）：
+
+| 部分 | 内容 |
+|---|---|
+| `scenes[]` | 每个场景：`path`、`new`（本组新建）、`nodes[]`；每个节点：`node_path` 与 `changes[]`（`added` 类型、`moved` 新位置、`property` 名称与新值、`signal` 信号→目标方法、`script` 新脚本）。来自各项的提案 diff，按场景、节点归并 |
+| `scripts[]` | 每个脚本：`path`、`new`、`symbols[]`；每项为 `kind`（`extends` / `class_name` / `signal` / `func` / `var` / `export` / `const` / `enum` / `class`）、`name`、`change`（`added` / `removed` / `changed`）。比较本组修改前后的**顶层声明**：函数比较签名与函数体，其他比较声明行 |
+| `impact` | 不在本组中、但引用了本组改动文件的文件（经引用图，传递至多 3 层），每项 `path`、`kind`、`via`；至多 20 项，另给 `impact_total` |
+
+- 符号解析用行级规则（不跑语言服务）：只认缩进为 0 的声明；解析失败时该脚本只给 `unparsed: true`，卡片照旧显示文本 diff。
+- 批量事务（`txn.proposed`）的卡片暂不附语义 diff，与 `api_warnings` 相同。
+- 旧编辑器（没有 `semantic_diff`）收不到这个字段。
+- MCP 的 `changes.preview` 同样返回 `semantic`，外部 agent 提交前能看到影响范围。
+
+#### 7.2.3 卡片（G9-1）
+
+卡片标题下加一行摘要，例如“2 个场景 · 3 个节点 · 脚本：+2 函数、1 处信号 · 影响 4 个文件”；展开后按场景 / 脚本列出，影响到的文件可以点击打开。
+
+#### 7.2.4 测试
+
+- 引用图：四种类别、`uid://` 解析、断开的引用、传递查询的深度与环、敏感文件不列出。
+- 语义 diff：场景项的归并；脚本符号的增删改（含函数体改动、只改注释或空行不算改动、解析失败）；影响范围的传递与上限；旧编辑器不收到字段。
+- 真实编辑器：一个被两个场景实例化的场景，改它的脚本与节点，卡片显示符号变化与两个受影响的场景。
+
 ## 8. TransactionService 与文件操作账本
 
 ### 8.1 轨道 A：文件操作账本

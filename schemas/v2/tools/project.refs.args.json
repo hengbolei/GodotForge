@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/project.refs.args.json",
+  "title": "project.refs arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path"
+  ],
+  "properties": {
+    "path": {
+      "description": "the res:// file to look up",
+      "$ref": "../common.json#/$defs/ResPath"
+    },
+    "direction": {
+      "enum": [
+        "used_by",
+        "uses"
+      ],
+      "default": "used_by",
+      "description": "used_by: files that reference path; uses: files path references"
+    },
+    "depth": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 1,
+      "description": "1 = direct references; more = follow references transitively"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+    }
+  }
+}

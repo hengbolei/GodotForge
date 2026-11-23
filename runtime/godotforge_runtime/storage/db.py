@@ -10,7 +10,7 @@ from pathlib import Path
 from .index import ProjectIndex
 
 SCHEMA_VERSION = 1
-STEP_META = ("in_run", "plan_id", "plan_step", "policy", "verification", "reason", "source")   # optional step fields kept as JSON
+STEP_META = ("in_run", "plan_id", "plan_step", "policy", "verification", "reason", "source", "semantic")   # optional step fields kept as JSON
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
