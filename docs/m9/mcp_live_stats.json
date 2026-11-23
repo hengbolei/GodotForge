@@ -1,0 +1,14 @@
+{
+  "note": "Transcribed from the client's printed output of the run (scripts/m9_mcp.ps1 -Live, 2026-11-22); the stats file itself was cleared by the next scripted run. The model's final reply is not kept (it reported the change as applied).",
+  "model": "deepseek-chat",
+  "tools_offered": 25,
+  "turns": 8,
+  "tokens_in": 60678,
+  "cached_in": 52224,
+  "tokens_out": 1008,
+  "cost": 0.004252,
+  "currency": "USD",
+  "seconds": 30.0,
+  "last_state": "applied",
+  "calls": ["editor_context", "api_lookup", "api_lookup", "api_lookup", "script_create", "lsp_diagnostics", "changes_submit", "changes_status", "script_read"]
+}

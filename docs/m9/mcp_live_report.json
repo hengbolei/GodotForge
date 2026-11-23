@@ -1,0 +1,143 @@
+{
+  "checks": [
+    {
+      "detail": null,
+      "name": "connected to a Runtime with MCP access (feature mcp, 2.15)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "access": "off",
+        "visible": true
+      },
+      "name": "the settings page has the MCP section, off by default",
+      "ok": true
+    },
+    {
+      "detail": "已开启，还没有客户端连接",
+      "name": "switched on in the settings page (只读 + 建议修改)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the Dock says what was switched on",
+      "ok": true
+    },
+    {
+      "detail": {
+        "args": 5,
+        "command": true
+      },
+      "name": "复制 MCP 配置: the bridge command, no token",
+      "ok": true
+    },
+    {
+      "detail": "godotforge-deepseek-agent（MCP）提交了 1 处修改",
+      "name": "the client's change group arrives as a notice, not a switch",
+      "ok": true
+    },
+    {
+      "detail": "已连接：godotforge-deepseek-agent",
+      "name": "the settings page lists the connected client",
+      "ok": true
+    },
+    {
+      "detail": {
+        "session": "mcp-ba0435f314",
+        "state": "PROPOSED"
+      },
+      "name": "查看 opens the client's conversation with its change group",
+      "ok": true
+    },
+    {
+      "detail": "来自 godotforge-deepseek-agent（MCP 客户端）",
+      "name": "the card says who proposed it",
+      "ok": true
+    },
+    {
+      "detail": "amage(amount: int)：扣减，用 maxi 保证不低于 0；降到 0 时发 died（仅一次）。\n- heal(amount: int)：增加，用 mini 保证不超过 max_health。\n- 两个方法对 amount <= 0 直接返回，避免负伤害变成治疗。\n\n验证：把脚本挂到任意 Node 上，运行后 health 应为 100；调用 take_damage(150) 后 health 为 0 且 died 只触发一次；heal(50) 后 health 为 50，再 heal(999) 后为 100。LSP 检查 0 错误 0 警告。\n  ⎿ 查看 changes.submit ✓\n· 修改组：新建 health.gd（生命值组件）（待审查）\ngodotforge-deepseek-agent（MCP）提出了 1 处修改，请在下方审查；点“查看”看完整的 diff\n",
+      "name": "the conversation shows what the client did",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "nothing was written before review",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "应用 pressed",
+      "ok": true
+    },
+    {
+      "detail": "APPLIED",
+      "name": "applied by the developer",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the file the client proposed now exists",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the client finished",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: initialize",
+      "ok": true
+    },
+    {
+      "detail": [
+        "editor_context",
+        "api_lookup",
+        "api_lookup",
+        "api_lookup",
+        "script_create",
+        "lsp_diagnostics",
+        "changes_submit",
+        "changes_status",
+        "script_read"
+      ],
+      "name": "client: the model submitted its change group (changes_submit)",
+      "ok": true
+    },
+    {
+      "detail": "applied",
+      "name": "client: the model waited for the developer and saw: applied",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "client: the applied script does what was asked",
+      "ok": true
+    },
+    {
+      "detail": 0.0,
+      "name": "client: the bridge exits when the client closes stdin",
+      "ok": true
+    },
+    {
+      "detail": {
+        "audited": 10.0,
+        "calls": 10.0
+      },
+      "name": "client: every call of the agent is audited with its source",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "client: the developer's 应用 is audited as a decision",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "switched off again",
+      "ok": true
+    }
+  ],
+  "display": "headless",
+  "ok": true
+}

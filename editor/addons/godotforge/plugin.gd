@@ -214,7 +214,8 @@ func _enter_tree() -> void:
 	if OS.get_environment("GODOTFORGE_TEST_M8_SETUP") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m8/setup_tests.gd", "m8/setup_report")
 	if OS.get_environment("GODOTFORGE_TEST_M9_MCP") == "1":
-		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd", "m9/mcp_report")
+		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd",
+			"m9/mcp_live_report" if OS.get_environment("GODOTFORGE_M9_CLIENT") != "" else "m9/mcp_report")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)

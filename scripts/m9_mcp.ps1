@@ -2,8 +2,10 @@
 # a model). The editor plays the developer through the Dock's controls; a separate process plays an external agent:
 # it starts the bridge exactly as the editor's "复制 MCP 配置" says and does a suggest-mode task over MCP's stdio.
 # The Runtime is real (Fake model, unused). The test script the client proposes is removed afterwards.
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/m9_mcp.ps1 [-Gui]
-param([switch]$Gui)
+# -Live: the external agent is driven by DeepSeek (scripts/m9_mcp_deepseek.py; paid). DEEPSEEK_API_KEY is read from the
+# user environment and given to that process only. Reports: docs/m9/mcp_live_report.json and mcp_live_stats.json.
+# Usage: powershell -ExecutionPolicy Bypass -File scripts/m9_mcp.ps1 [-Gui] [-Live]
+param([switch]$Gui, [switch]$Live)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }
@@ -13,8 +15,8 @@ $m9 = Join-Path $root "docs\m9"
 $work = Join-Path $root "editor\.godot\godotforge_test\m9mcp"
 $instance = "m9mcp"
 $data = Join-Path $env:TEMP ("gf_m9mcp_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
-$report = Join-Path $m9 $(if ($Gui) { "mcp_report_gui.json" } else { "mcp_report.json" })
-$rec = Join-Path $root "tests\contract\recordings\m9_mcp.jsonl"
+$report = Join-Path $m9 $(if ($Live) { "mcp_live_report.json" } elseif ($Gui) { "mcp_report_gui.json" } else { "mcp_report.json" })
+$rec = Join-Path $root $(if ($Live) { "tests\contract\recordings\m9_mcp_live.jsonl" } else { "tests\contract\recordings\m9_mcp.jsonl" })
 $testDir = Join-Path $root "editor\m9_mcp_test"
 New-Item -ItemType Directory -Force $m9, $work, $data | Out-Null
 Get-ChildItem $work -File | Remove-Item
@@ -38,7 +40,12 @@ while (-not (Test-Path $disc)) {
 Remove-Item Env:GODOTFORGE_RECORD   # the client's bridge is not the editor protocol
 
 # the external agent: waits for the configuration the editor copies
-$client = Start-Process -FilePath $py -ArgumentList (Join-Path $root "scripts\m9_mcp_client.py"),"--work",$work -NoNewWindow -PassThru `
+if ($Live) {
+    $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User")
+    $env:GODOTFORGE_M9_CLIENT = "godotforge-deepseek-agent"; $env:GODOTFORGE_M9_FILE = "health.gd"; $env:GODOTFORGE_M9_WAIT = "400"
+}
+$clientScript = Join-Path $root $(if ($Live) { "scripts\m9_mcp_deepseek.py" } else { "scripts\m9_mcp_client.py" })
+$client = Start-Process -FilePath $py -ArgumentList $clientScript,"--work",$work -NoNewWindow -PassThru `
     -RedirectStandardOutput (Join-Path $work "client_stdout.log") -RedirectStandardError (Join-Path $work "client_stderr.log")
 
 $env:GODOTFORGE_INSTANCE = $instance
@@ -46,10 +53,11 @@ $env:GODOTFORGE_TEST_M9_MCP = "1"
 $env:GODOTFORGE_M9_WORK = $work
 $edArgs = @("--editor", "--path", "`"$(Join-Path $root 'editor')`"")
 if (-not $Gui) { $edArgs = @("--headless") + $edArgs }
+if ($Live) { Remove-Item Env:DEEPSEEK_API_KEY }   # the client has it; the editor and its Runtime do not need it
 $ed = Start-Process -FilePath $godot -NoNewWindow -ArgumentList $edArgs -PassThru `
     -RedirectStandardOutput (Join-Path $work "editor_stdout.log") -RedirectStandardError (Join-Path $work "editor_stderr.log")
 $null = $ed.Handle
-if (-not $ed.WaitForExit(300000)) { $ed.Kill(); Write-Host "editor TIMEOUT" }
+if (-not $ed.WaitForExit($(if ($Live) { 900000 } else { 300000 }))) { $ed.Kill(); Write-Host "editor TIMEOUT" }
 if (-not $client.WaitForExit(20000)) { $client.Kill(); Write-Host "client TIMEOUT" }
 if (-not $rt.HasExited) { $rt.Kill(); $rt.WaitForExit(5000) | Out-Null }
 $leftEndpoint = @(Get-ChildItem (Join-Path $data "mcp") -Filter *.json -ErrorAction SilentlyContinue)
@@ -59,6 +67,8 @@ if (Test-Path $testDir) { Remove-Item $testDir -Recurse -Force }
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "editor_stderr.log") -Tail 20; exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($c in $r.checks) { Write-Host ("[{0}] {1}{2}" -f $(if ($c.ok) { "PASS" } else { "FAIL" }), $c.name, $(if (-not $c.ok -and $c.detail) { "  " + ($c.detail | ConvertTo-Json -Compress -Depth 3) } else { "" })) }
+$stats = Join-Path $work "m9_live_stats.json"
+if ($Live -and (Test-Path $stats)) { Copy-Item $stats (Join-Path $m9 "mcp_live_stats.json") -Force }
 $noEndpoint = $leftEndpoint.Count -eq 0
 Write-Host ("[{0}] no MCP endpoint file left behind after MCP was switched off" -f $(if ($noEndpoint) { "PASS" } else { "FAIL" }))
 $ok = $r.ok -and $noEndpoint

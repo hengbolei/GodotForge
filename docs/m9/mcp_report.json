@@ -43,7 +43,7 @@
     },
     {
       "detail": {
-        "session": "mcp-5c5ed8479c",
+        "session": "mcp-b1a123b03c",
         "state": "PROPOSED"
       },
       "name": "查看 opens the client's conversation with its change group",
@@ -141,7 +141,7 @@
       "ok": true
     },
     {
-      "detail": "step-d7e142d7f5",
+      "detail": "step-1710cf7836",
       "name": "client: changes_submit hands the group to the developer",
       "ok": true
     },

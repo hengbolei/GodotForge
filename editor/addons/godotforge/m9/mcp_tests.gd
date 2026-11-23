@@ -10,6 +10,10 @@ extends RefCounted
 
 const WORK_ENV := "GODOTFORGE_M9_WORK"
 const TEST_DIR := "res://m9_mcp_test"
+## -Live (scripts/m9_mcp.ps1): a DeepSeek-driven agent instead of the scripted client - another name, file and pace
+var client_name := OS.get_environment("GODOTFORGE_M9_CLIENT") if OS.get_environment("GODOTFORGE_M9_CLIENT") != "" else "godotforge-test-client"
+var test_file := OS.get_environment("GODOTFORGE_M9_FILE") if OS.get_environment("GODOTFORGE_M9_FILE") != "" else "speed.gd"
+var wait_s := float(OS.get_environment("GODOTFORGE_M9_WAIT")) if OS.get_environment("GODOTFORGE_M9_WAIT") != "" else 90.0
 
 var plugin
 var checks: Array = []
@@ -63,26 +67,26 @@ func run() -> Dictionary:
 	f.store_string(plugin.last_mcp_config)   # the client starts exactly this
 	f.close()
 
-	ok = await _wait(func(): return dock.mcp_notice_text() != "", 90.0)
+	ok = await _wait(func(): return dock.mcp_notice_text() != "", wait_s)
 	_check("the client's change group arrives as a notice, not a switch", ok and dock.mcp_notice_text().contains("（MCP）"),
 		dock.mcp_notice_text())
-	ok = await _wait(func(): return dock.mcp_clients_text().contains("godotforge-test-client"), 5.0)
+	ok = await _wait(func(): return dock.mcp_clients_text().contains(client_name), 5.0)
 	_check("the settings page lists the connected client", ok, dock.mcp_clients_text())
 
 	dock.press_mcp_notice()
 	ok = await _wait(func(): return dock.card.state() == "PROPOSED", 10.0)
 	_check("查看 opens the client's conversation with its change group", ok and plugin.session_id.begins_with("mcp-"),
 		{"session": plugin.session_id, "state": dock.card.state()})
-	_check("the card says who proposed it", dock.card.source_text().contains("godotforge-test-client"), dock.card.source_text())
+	_check("the card says who proposed it", dock.card.source_text().contains(client_name), dock.card.source_text())
 	_check("the conversation shows what the client did", dock.log_text().contains("script.create"), dock.log_text().right(400))
-	_check("nothing was written before review", not FileAccess.file_exists(TEST_DIR.path_join("speed.gd")))
+	_check("nothing was written before review", not FileAccess.file_exists(TEST_DIR.path_join(test_file)))
 	_check("应用 pressed", dock.card.press("apply"))
 	ok = await _wait(func(): return dock.card.state() == "APPLIED", 15.0)
 	_check("applied by the developer", ok, dock.card.state())
-	_check("the file the client proposed now exists", FileAccess.file_exists(TEST_DIR.path_join("speed.gd")))
+	_check("the file the client proposed now exists", FileAccess.file_exists(TEST_DIR.path_join(test_file)))
 
 	var result_path := work.path_join("m9_client_result.json")
-	ok = await _wait(func(): return FileAccess.file_exists(result_path), 90.0)
+	ok = await _wait(func(): return FileAccess.file_exists(result_path), wait_s)
 	var client = _read_json(result_path)
 	_check("the client finished", ok and client is Dictionary)
 	if client is Dictionary:
