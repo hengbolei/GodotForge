@@ -207,7 +207,7 @@ flowchart LR
 | P6-1 | 调试探针完整版：inspect / sample / inject_input / capture / set_temp；导出排除插件 | 探针 v1 | P5-2 | 已完成（导出排除改为导出预设的排除过滤器，A-12） |
 | P8-1 | 安装器与启动器；首次运行向导；卸载清理 | 安装包 | G8-1 | 已完成（M8：发布 zip 附带嵌入式 Python，复制即用） |
 | P9-1 | 外部 agent 经 MCP 接入验证 | 接入报告 | A9-1 | 已完成（2026-11-22）：脚本客户端（CI）与 DeepSeek 驱动的 agent 都在真实编辑器中完成建议模式任务（[docs/m9](m9/README.md) 5.3） |
-| P9-2 | 外部框架适配评估（如 DeepSeek Harness） | 评估报告 | A9-1 | 未开始 |
+| P9-2 | 外部框架适配评估（如 DeepSeek Harness） | 评估报告 | A9-1 | 已完成（2026-11-23）：不做进程内适配，经 MCP 接入；实测 DeepSeek Harness 完成建议模式任务（[docs/m9](m9/frameworks_eval.md)） |
 | P10-1 | 许可证与 THIRD_PARTY_NOTICES 审查 | 许可文件 | — | 未开始 |
 | P12-1 | 交互轨迹导出工具（开发者显式选择、脱敏、许可记录） | 导出工具 | — | 未开始 |
 

@@ -1,0 +1,57 @@
+{
+  "framework": "DeepSeek Harness (dsh)",
+  "profile": "sdk-minimal + patch",
+  "dsh_version": "0.2.2rc2",
+  "dsh_cli": "0.2.2-rc.5",
+  "model": "deepseek-v4-flash",
+  "root_events": 49,
+  "seconds": 18.2,
+  "finish_reason": "completed",
+  "final_text": "已成功创建 `res://m9_mcp_test/health.gd`（符合 m9-test-skill 的目录约定，使用 Godot 4 语法，LSP 检查 0 错误 0 警告），开发者已应用该修改，修改组中的 `item-1` 状态为 applied。",
+  "event_types": {
+    "agent/inbox/spliced": 2,
+    "turn/start": 1,
+    "step/start": 7,
+    "system/message": 1,
+    "user/message": 2,
+    "request/header": 1,
+    "request/context": 1,
+    "session/title": 1,
+    "assistant/message": 7,
+    "tool/call": 9,
+    "tool/result": 9,
+    "step/end": 7,
+    "turn/end": 1
+  },
+  "tool_calls": [],
+  "usage": {
+    "input": 9465,
+    "output": 1081,
+    "cache_read": 51200,
+    "steps": 7,
+    "note": "Summed afterwards from dsh's own session log (assistant/message usage); the run's script looked for other field names. Fixed in scripts/m9_dsh_eval.py."
+  },
+  "godotforge_audit": [
+    "editor.context",
+    "skill.load",
+    "api.lookup",
+    "project.index",
+    "script.create",
+    "lsp.diagnostics",
+    "changes.preview",
+    "changes.submit",
+    "changes.status"
+  ],
+  "network": {
+    "seen": {
+      "connect api.deepseek.com:443": 4,
+      "dns api.deepseek.com": 4
+    },
+    "other": [],
+    "hook_active": true
+  },
+  "cost_estimate": {
+    "usd": 0.004538,
+    "note": "At the deepseek-chat prices in providers/profiles.py; deepseek-v4-flash's own price not checked."
+  }
+}

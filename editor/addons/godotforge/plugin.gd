@@ -222,8 +222,10 @@ func _enter_tree() -> void:
 	if OS.get_environment("GODOTFORGE_TEST_M8_SETUP") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m8/setup_tests.gd", "m8/setup_report")
 	if OS.get_environment("GODOTFORGE_TEST_M9_MCP") == "1":
-		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd",
-			"m9/mcp_live_report" if OS.get_environment("GODOTFORGE_M9_CLIENT") != "" else "m9/mcp_report")
+		var m9_report := OS.get_environment("GODOTFORGE_M9_REPORT")   # P9-2: the dsh check has its own report
+		if m9_report == "":
+			m9_report = "m9/mcp_live_report" if OS.get_environment("GODOTFORGE_M9_CLIENT") != "" else "m9/mcp_report"
+		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd", m9_report)
 	if OS.get_environment("GODOTFORGE_TEST_M9_INDEX") == "1":   # in a generated project (scripts/m9_index.ps1)
 		_run_suite.call_deferred("res://addons/godotforge/m9/index_tests.gd", "index_editor_suite")
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":

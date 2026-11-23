@@ -4,8 +4,15 @@
 # The Runtime is real (Fake model, unused). The test script the client proposes is removed afterwards.
 # -Live: the external agent is driven by DeepSeek (scripts/m9_mcp_deepseek.py; paid). DEEPSEEK_API_KEY is read from the
 # user environment and given to that process only. Reports: docs/m9/mcp_live_report.json and mcp_live_stats.json.
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/m9_mcp.ps1 [-Gui] [-Live]
-param([switch]$Gui, [switch]$Live)
+# -Dsh (P9-2, docs/m9/frameworks_eval.md): the external agent is DeepSeek Harness with its own loop, connected over MCP
+# (scripts/m9_dsh_eval.py; paid). It runs with -DshPython, the Python of a temporary venv with deepseek-harness-sdk
+# (or $env:GODOTFORGE_DSH_PYTHON). Reports: docs/m9/dsh_report.json and dsh_stats.json.
+# Usage: powershell -ExecutionPolicy Bypass -File scripts/m9_mcp.ps1 [-Gui] [-Live | -Dsh [-DshPython <path>]]
+param([switch]$Gui, [switch]$Live, [switch]$Dsh, [string]$DshPython = $env:GODOTFORGE_DSH_PYTHON)
+if ($Dsh) {
+    if (-not $DshPython -or -not (Test-Path $DshPython)) { throw "-Dsh needs -DshPython (a venv with deepseek-harness-sdk)" }
+    $Live = $true
+}
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }
@@ -15,8 +22,8 @@ $m9 = Join-Path $root "docs\m9"
 $work = Join-Path $root "editor\.godot\godotforge_test\m9mcp"
 $instance = "m9mcp"
 $data = Join-Path $env:TEMP ("gf_m9mcp_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
-$report = Join-Path $m9 $(if ($Live) { "mcp_live_report.json" } elseif ($Gui) { "mcp_report_gui.json" } else { "mcp_report.json" })
-$rec = Join-Path $root $(if ($Live) { "tests\contract\recordings\m9_mcp_live.jsonl" } else { "tests\contract\recordings\m9_mcp.jsonl" })
+$report = Join-Path $m9 $(if ($Dsh) { "dsh_report.json" } elseif ($Live) { "mcp_live_report.json" } elseif ($Gui) { "mcp_report_gui.json" } else { "mcp_report.json" })
+$rec = Join-Path $root $(if ($Dsh) { "tests\contract\recordings\m9_mcp_dsh.jsonl" } elseif ($Live) { "tests\contract\recordings\m9_mcp_live.jsonl" } else { "tests\contract\recordings\m9_mcp.jsonl" })
 $testDir = Join-Path $root "editor\m9_mcp_test"
 New-Item -ItemType Directory -Force $m9, $work, $data | Out-Null
 Get-ChildItem $work -File | Remove-Item
@@ -46,8 +53,10 @@ if ($Live) {
     $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User")
     $env:GODOTFORGE_M9_CLIENT = "godotforge-deepseek-agent"; $env:GODOTFORGE_M9_FILE = "health.gd"; $env:GODOTFORGE_M9_WAIT = "400"
 }
-$clientScript = Join-Path $root $(if ($Live) { "scripts\m9_mcp_deepseek.py" } else { "scripts\m9_mcp_client.py" })
-$client = Start-Process -FilePath $py -ArgumentList $clientScript,"--work",$work -NoNewWindow -PassThru `
+if ($Dsh) { $env:GODOTFORGE_M9_CLIENT = "dsh-mcp-client"; $env:GODOTFORGE_M9_REPORT = "m9/dsh_report" }
+$clientScript = Join-Path $root $(if ($Dsh) { "scripts\m9_dsh_eval.py" } elseif ($Live) { "scripts\m9_mcp_deepseek.py" } else { "scripts\m9_mcp_client.py" })
+$clientPy = if ($Dsh) { $DshPython } else { $py }
+$client = Start-Process -FilePath $clientPy -ArgumentList $clientScript,"--work",$work -NoNewWindow -PassThru `
     -RedirectStandardOutput (Join-Path $work "client_stdout.log") -RedirectStandardError (Join-Path $work "client_stderr.log")
 
 $env:GODOTFORGE_INSTANCE = $instance
@@ -71,7 +80,10 @@ if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($c in $r.checks) { Write-Host ("[{0}] {1}{2}" -f $(if ($c.ok) { "PASS" } else { "FAIL" }), $c.name, $(if (-not $c.ok -and $c.detail) { "  " + ($c.detail | ConvertTo-Json -Compress -Depth 3) } else { "" })) }
 $stats = Join-Path $work "m9_live_stats.json"
-if ($Live -and (Test-Path $stats)) { Copy-Item $stats (Join-Path $m9 "mcp_live_stats.json") -Force }
+if ($Live -and -not $Dsh -and (Test-Path $stats)) { Copy-Item $stats (Join-Path $m9 "mcp_live_stats.json") -Force }
+$dshStats = Join-Path $work "m9_dsh_stats.json"
+if ($Dsh -and (Test-Path $dshStats)) { Copy-Item $dshStats (Join-Path $m9 "dsh_stats.json") -Force }
+if ($Dsh) { Remove-Item Env:GODOTFORGE_M9_REPORT, Env:GODOTFORGE_M9_CLIENT -ErrorAction SilentlyContinue }
 $noEndpoint = $leftEndpoint.Count -eq 0
 Write-Host ("[{0}] no MCP endpoint file left behind after MCP was switched off" -f $(if ($noEndpoint) { "PASS" } else { "FAIL" }))
 $ok = $r.ok -and $noEndpoint
