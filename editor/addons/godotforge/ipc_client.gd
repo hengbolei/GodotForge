@@ -42,11 +42,21 @@ func _init() -> void:
 	project_root = ProjectSettings.globalize_path("res://")
 
 
+## The per-user data directory; the same rule as the Runtime's platforms.data_dir_for() (M9 G9-2), so each finds
+## the other's discovery files: Windows %LOCALAPPDATA%; macOS ~/Library/Application Support; Linux
+## $XDG_DATA_HOME (absolute only), else ~/.local/share.
 static func data_dir() -> String:
 	var override := OS.get_environment("GODOTFORGE_DATA_DIR")
 	if not override.is_empty():
 		return override
-	return OS.get_environment("LOCALAPPDATA").path_join("GodotForge")
+	var home := OS.get_environment("USERPROFILE") if OS.get_name() == "Windows" else OS.get_environment("HOME")
+	if OS.get_name() == "Windows":
+		var local := OS.get_environment("LOCALAPPDATA")
+		return (local if not local.is_empty() else home).path_join("GodotForge")
+	if OS.get_name() == "macOS":
+		return home.path_join("Library/Application Support").path_join("GodotForge")
+	var xdg := OS.get_environment("XDG_DATA_HOME")
+	return (xdg if xdg.is_absolute_path() else home.path_join(".local/share")).path_join("GodotForge")
 
 
 func discovery_path() -> String:

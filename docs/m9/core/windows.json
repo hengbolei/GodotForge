@@ -1,0 +1,820 @@
+{
+ "ok": true,
+ "platform": {
+  "system": "Windows",
+  "release": "11",
+  "machine": "AMD64",
+  "python": "3.12.10",
+  "godot": "4.7.2.stable.official.ed1daf0bf"
+ },
+ "minutes": 3.2,
+ "finished": "2026-11-24T16:22:18",
+ "steps": [
+  {
+   "step": "rust: EditorHost unit tests",
+   "ok": true,
+   "seconds": 1.3,
+   "detail": "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s"
+  },
+  {
+   "step": "rust: build EditorHost and install into the dev project",
+   "ok": true,
+   "seconds": 0.5,
+   "detail": "copied editor_host.dll (release, x86_64-pc-windows-gnu, Windows) -> <repo>\\editor\\addons\\godotforge\\bin"
+  },
+  {
+   "step": "python: unit tests (parallel)",
+   "ok": true,
+   "seconds": 93.8,
+   "detail": "585 passed, 1 skipped in 93.7s (45 files, 8 workers)"
+  },
+  {
+   "step": "gdscript: static check (godot --check-only)",
+   "ok": true,
+   "seconds": 17.8,
+   "detail": "51 scripts checked, 0 with errors"
+  },
+  {
+   "step": "editor: m0_roundtrip",
+   "ok": true,
+   "seconds": 6.6,
+   "detail": "56/56 checks",
+   "checks": [
+    {
+     "name": "editor.context",
+     "ok": true
+    },
+    {
+     "name": "debug.scene_open",
+     "ok": true
+    },
+    {
+     "name": "scene.inspect",
+     "ok": true
+    },
+    {
+     "name": "node.add Hurtbox",
+     "ok": true
+    },
+    {
+     "name": "node.set_property position=(16,0)",
+     "ok": true
+    },
+    {
+     "name": "node.inspect expect (16,0)",
+     "ok": true
+    },
+    {
+     "name": "debug.undo (set_property)",
+     "ok": true
+    },
+    {
+     "name": "node.inspect expect (0,0) after undo",
+     "ok": true
+    },
+    {
+     "name": "stale base_epoch rejected",
+     "ok": true
+    },
+    {
+     "name": "invalid type rejected",
+     "ok": true
+    },
+    {
+     "name": "wrong value type rejected",
+     "ok": true
+    },
+    {
+     "name": "node.set_property position=(12,4)",
+     "ok": true
+    },
+    {
+     "name": "set_property with a fixed request_id",
+     "ok": true
+    },
+    {
+     "name": "same request_id again: earlier outcome, not applied twice",
+     "ok": true
+    },
+    {
+     "name": "editor epoch did not move on the resend",
+     "ok": true
+    },
+    {
+     "name": "same request_id with different arguments rejected",
+     "ok": true
+    },
+    {
+     "name": "debug.scene_save",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: every edit tool in one group",
+     "ok": true
+    },
+    {
+     "name": "group 1 landed in the scene",
+     "ok": true
+    },
+    {
+     "name": "script edit is in the editor buffer (unsaved), disk untouched",
+     "ok": true
+    },
+    {
+     "name": "script.read serves res://project.godot (input map, autoloads)",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: input action + project setting, saved to project.godot",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: an unknown key name is refused before project.godot changes",
+     "ok": true
+    },
+    {
+     "name": "project.godot untouched by the refused group",
+     "ok": true
+    },
+    {
+     "name": "edit.undo: both settings restored (the action is gone, the width is back)",
+     "ok": true
+    },
+    {
+     "name": "save the scene",
+     "ok": true
+    },
+    {
+     "name": "close the scene",
+     "ok": true
+    },
+    {
+     "name": "reopen the scene",
+     "ok": true
+    },
+    {
+     "name": "after reopening: nodes, owners, script, shape and signal are intact",
+     "ok": true
+    },
+    {
+     "name": "shape resource still assigned after reopening",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: a later operation fails -> earlier ones rolled back",
+     "ok": true
+    },
+    {
+     "name": "nothing of the failed group remains",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: a stale script hash is refused before anything changes",
+     "ok": true
+    },
+    {
+     "name": "still nothing changed",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: second edit of a script builds on the first; edit of a script created in the group",
+     "ok": true
+    },
+    {
+     "name": "both edits landed in the buffer",
+     "ok": true
+    },
+    {
+     "name": "the created script was edited in its buffer",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: group to undo",
+     "ok": true
+    },
+    {
+     "name": "edit.undo: every part undone",
+     "ok": true
+    },
+    {
+     "name": "after undo: node gone, buffer restored, file deleted",
+     "ok": true
+    },
+    {
+     "name": "buffer back to the text before the group",
+     "ok": true
+    },
+    {
+     "name": "edit.apply: group whose script is changed afterwards",
+     "ok": true
+    },
+    {
+     "name": "a later change to the same script (stands in for the developer)",
+     "ok": true
+    },
+    {
+     "name": "edit.undo: scene part undone, changed script skipped (never overwritten)",
+     "ok": true
+    },
+    {
+     "name": "the later change is still there",
+     "ok": true
+    },
+    {
+     "name": "the same edit.undo resent: the earlier reply, nothing undone twice",
+     "ok": true
+    },
+    {
+     "name": "editor.context has M1 fields",
+     "ok": true
+    },
+    {
+     "name": "script.read plugin.cfg",
+     "ok": true
+    },
+    {
+     "name": "script.read line range",
+     "ok": true
+    },
+    {
+     "name": "script.read outside project rejected by editor",
+     "ok": true
+    },
+    {
+     "name": "script.read binary extension rejected by editor",
+     "ok": true
+    },
+    {
+     "name": "errors.read captures the engine error from the headless save",
+     "ok": true
+    },
+    {
+     "name": "index: full scan received from the editor",
+     "ok": true
+    },
+    {
+     "name": "index: saved scene re-hashed by an incremental scan",
+     "ok": true
+    },
+    {
+     "name": "index: project.index finds references and filters",
+     "ok": true
+    },
+    {
+     "name": "scene file contains Hurtbox at (12,4)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "editor: m1_lifecycle",
+   "ok": true,
+   "seconds": 18.7,
+   "detail": "11/11 checks",
+   "checks": [
+    {
+     "name": "A1 the plugin launched the Runtime in the default data directory and connected (Runtime pid 16520)",
+     "ok": true
+    },
+    {
+     "name": "A2 the editor exited cleanly",
+     "ok": true
+    },
+    {
+     "name": "A3 the Runtime logged its shutdown",
+     "ok": true
+    },
+    {
+     "name": "A4 the Runtime process is gone",
+     "ok": true
+    },
+    {
+     "name": "A5 the discovery file is removed",
+     "ok": true
+    },
+    {
+     "name": "B1 first connection",
+     "ok": true
+    },
+    {
+     "name": "B2 the editor is still alive after the Runtime was killed (Runtime pid 31056)",
+     "ok": true
+    },
+    {
+     "name": "B3 the editor reconnected to a relaunched Runtime (quit after the 2nd connection)",
+     "ok": true
+    },
+    {
+     "name": "B4 the Runtime log shows a connection after the relaunch",
+     "ok": true
+    },
+    {
+     "name": "B5 the relaunched Runtime exited with the editor (discovery file removed)",
+     "ok": true
+    },
+    {
+     "name": "B6 the Dock showed offline with sending disabled, then online again (online/true -> offline/false -> online/true)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "editor: m1_dock",
+   "ok": true,
+   "seconds": 10.1,
+   "detail": "24/24 checks",
+   "checks": [
+    {
+     "name": "connected and provider list shown",
+     "ok": true
+    },
+    {
+     "name": "default provider selected in picker",
+     "ok": true
+    },
+    {
+     "name": "debug.* tools refused outside test runs (G2-1)",
+     "ok": true
+    },
+    {
+     "name": "running state shown while answering",
+     "ok": true
+    },
+    {
+     "name": "streamed answer completed",
+     "ok": true
+    },
+    {
+     "name": "answer arrived in several deltas",
+     "ok": true
+    },
+    {
+     "name": "tool use is shown, under the answer (⎿ … ✓)",
+     "ok": true
+    },
+    {
+     "name": "model text is not interpreted as BBCode",
+     "ok": true
+    },
+    {
+     "name": "conversation id kept for follow-ups",
+     "ok": true
+    },
+    {
+     "name": "cancel stops the answer",
+     "ok": true
+    },
+    {
+     "name": "partial answer stays visible",
+     "ok": true
+    },
+    {
+     "name": "follow-up used the same conversation",
+     "ok": true
+    },
+    {
+     "name": "no text after cancel",
+     "ok": true
+    },
+    {
+     "name": "captured script error listed in the Dock picker",
+     "ok": true
+    },
+    {
+     "name": "asking about the picked error sends its message and location",
+     "ok": true
+    },
+    {
+     "name": "provider switched from the picker",
+     "ok": true
+    },
+    {
+     "name": "choice saved in editor settings",
+     "ok": true
+    },
+    {
+     "name": "picker reflects the Runtime's selection",
+     "ok": true
+    },
+    {
+     "name": "cloud provider asks for confirmation before sending",
+     "ok": true
+    },
+    {
+     "name": "declining sends nothing",
+     "ok": true
+    },
+    {
+     "name": "allowing remembers the grant and sends the held question",
+     "ok": true
+    },
+    {
+     "name": "project switch disables cloud providers",
+     "ok": true
+    },
+    {
+     "name": "switch off re-enables them",
+     "ok": true
+    },
+    {
+     "name": "new conversation clears the conversation id",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "editor: m2_edit",
+   "ok": true,
+   "seconds": 5.2,
+   "detail": "29/29 checks",
+   "checks": [
+    {
+     "name": "test scene open",
+     "ok": true
+    },
+    {
+     "name": "scene group applied",
+     "ok": true
+    },
+    {
+     "name": "one Undo entry named after the group",
+     "ok": true
+    },
+    {
+     "name": "ONE real Ctrl+Z removes the whole group (A, A/B, the position)",
+     "ok": true
+    },
+    {
+     "name": "Ctrl+Shift+Z redoes it: nodes, owners and value intact",
+     "ok": true
+    },
+    {
+     "name": "script group applied to the buffer, disk untouched",
+     "ok": true
+    },
+    {
+     "name": "ONE real Ctrl+Z in the script editor restores the text",
+     "ok": true
+    },
+    {
+     "name": "Ctrl+Shift+Z re-applies the edit",
+     "ok": true
+    },
+    {
+     "name": "path attack set: the editor agrees with every case",
+     "ok": true
+    },
+    {
+     "name": "a change to the plugin is refused by the editor; nothing written",
+     "ok": true
+    },
+    {
+     "name": "a junction leading out of the project is refused (read and create); nothing written outside",
+     "ok": true
+    },
+    {
+     "name": "scene.inspect reads a scene that is not open, without opening it",
+     "ok": true
+    },
+    {
+     "name": "a group changing another scene opens it, applies there, and returns to the developer's scene",
+     "ok": true
+    },
+    {
+     "name": "one Undo entry per scene, each in that scene's own history",
+     "ok": true
+    },
+    {
+     "name": "edit.undo undoes both scenes and stays in the developer's scene",
+     "ok": true
+    },
+    {
+     "name": "a failed cross-scene group rolls back, closes the scene it opened, keeps the developer's scene",
+     "ok": true
+    },
+    {
+     "name": "scene.create then a node in the new scene, one group",
+     "ok": true
+    },
+    {
+     "name": "candidate.scene changes the scene text: new node and property, the original child and its script kept",
+     "ok": true
+    },
+    {
+     "name": "candidate.scene runs no project code (the non-@tool script stayed inactive)",
+     "ok": true
+    },
+    {
+     "name": "candidate.scene keeps the scene's uid, leaves the file, the open scenes and the active scene alone",
+     "ok": true
+    },
+    {
+     "name": "candidate.scene: a failing operation names its index; a new scene can be built from scene.create",
+     "ok": true
+    },
+    {
+     "name": "fs.status: unsaved scene, clean open scene, closed file",
+     "ok": true
+    },
+    {
+     "name": "fs.refresh reloads the clean open scene with the committed content and skips the unsaved one",
+     "ok": true
+    },
+    {
+     "name": "fs.unsaved: the open scene's live tree, packed, with its own uid; nothing saved",
+     "ok": true
+    },
+    {
+     "name": "fs.unsaved: the script buffer, not the file on disk",
+     "ok": true
+    },
+    {
+     "name": "typed values: a polygon of 4 points and a new RectangleShape2D 32×32 in one group",
+     "ok": true
+    },
+    {
+     "name": "refused: scripts, scenes, non-resources, a resource of the wrong class, nested new resources",
+     "ok": true
+    },
+    {
+     "name": "script.read of a CRLF script: no \\r, hashed as the editor holds it",
+     "ok": true
+    },
+    {
+     "name": "script.edit with \\n old_text applies to the CRLF script",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "editor: m5_validation",
+   "ok": true,
+   "seconds": 18.7,
+   "detail": "26/26 checks",
+   "checks": [
+    {
+     "name": "connected",
+     "ok": true
+    },
+    {
+     "name": "validation card idle with a 验证 button",
+     "ok": true
+    },
+    {
+     "name": "authorization card: what runs, where, why; 本会话允许 / 拒绝, no 'always'",
+     "ok": true
+    },
+    {
+     "name": "nothing runs before the developer decides",
+     "ok": true
+    },
+    {
+     "name": "while waiting: cancel available, sending not",
+     "ok": true
+    },
+    {
+     "name": "本会话允许 pressed",
+     "ok": true
+    },
+    {
+     "name": "card collapses to the decision",
+     "ok": true
+    },
+    {
+     "name": "validation card shows progress while it runs",
+     "ok": true
+    },
+    {
+     "name": "report shown: passed, each level, and 未做功能验证 (no L4)",
+     "ok": true
+    },
+    {
+     "name": "task ended; the model's summary says no functional validation",
+     "ok": true
+    },
+    {
+     "name": "plan card shows the test in words, and that it is locked once confirmed",
+     "ok": true
+    },
+    {
+     "name": "确认计划 pressed",
+     "ok": true
+    },
+    {
+     "name": "confirmed plan: the test shown as locked",
+     "ok": true
+    },
+    {
+     "name": "a new session asks again, now with L4 and the confirmed test",
+     "ok": true
+    },
+    {
+     "name": "L4 failed: the card names the failed assertion; functional validation was done",
+     "ok": true
+    },
+    {
+     "name": "then the repair question: 验证没有通过，选择修复方向",
+     "ok": true
+    },
+    {
+     "name": "回答 pressed",
+     "ok": true
+    },
+    {
+     "name": "the model stops as asked and says why",
+     "ok": true
+    },
+    {
+     "name": "nothing was changed",
+     "ok": true
+    },
+    {
+     "name": "📄 shows the session's audit report: requirement, plan with the test, the repair question and answer, validation, cost",
+     "ok": true
+    },
+    {
+     "name": "the title menu's 复制会话 ID copies this conversation's ID (M8)",
+     "ok": true
+    },
+    {
+     "name": "验证 pressed",
+     "ok": true
+    },
+    {
+     "name": "a developer run starts at once (the click is the authorization); 取消验证 offered",
+     "ok": true
+    },
+    {
+     "name": "parse error reported with its real file and line",
+     "ok": true
+    },
+    {
+     "name": "clicking the problem opens the script at that line",
+     "ok": true
+    },
+    {
+     "name": "script editor shows broken.gd at line 4",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "editor: m9_mcp",
+   "ok": true,
+   "seconds": 11.4,
+   "detail": "36/36 checks",
+   "checks": [
+    {
+     "name": "connected to a Runtime with MCP access (feature mcp, 2.15)",
+     "ok": true
+    },
+    {
+     "name": "the settings page has the MCP section, off by default",
+     "ok": true
+    },
+    {
+     "name": "switched on in the settings page (只读 + 建议修改)",
+     "ok": true
+    },
+    {
+     "name": "the Dock says what was switched on",
+     "ok": true
+    },
+    {
+     "name": "the settings page lists the project's Skill (skill.list, 2.17)",
+     "ok": true
+    },
+    {
+     "name": "打开 Skills 文件夹 opens godotforge/skills/",
+     "ok": true
+    },
+    {
+     "name": "复制 MCP 配置: the bridge command, no token",
+     "ok": true
+    },
+    {
+     "name": "the client's change group arrives as a notice, not a switch",
+     "ok": true
+    },
+    {
+     "name": "the settings page lists the connected client",
+     "ok": true
+    },
+    {
+     "name": "查看 opens the client's conversation with its change group",
+     "ok": true
+    },
+    {
+     "name": "the card says who proposed it",
+     "ok": true
+    },
+    {
+     "name": "the card shows the semantic diff (2.16, G9-1): the new script's declarations",
+     "ok": true
+    },
+    {
+     "name": "the conversation shows what the client did",
+     "ok": true
+    },
+    {
+     "name": "nothing was written before review",
+     "ok": true
+    },
+    {
+     "name": "应用 pressed",
+     "ok": true
+    },
+    {
+     "name": "applied by the developer",
+     "ok": true
+    },
+    {
+     "name": "the file the client proposed now exists",
+     "ok": true
+    },
+    {
+     "name": "the client finished",
+     "ok": true
+    },
+    {
+     "name": "client: initialize",
+     "ok": true
+    },
+    {
+     "name": "client: tools/list: read, edit and changes_* tools; no execute-only or control-plane ones",
+     "ok": true
+    },
+    {
+     "name": "client: editor_context returns the real editor's state",
+     "ok": true
+    },
+    {
+     "name": "client: initialize lists the project's Skills (A9-3)",
+     "ok": true
+    },
+    {
+     "name": "client: skill_load returns the Skill's text",
+     "ok": true
+    },
+    {
+     "name": "client: a path outside the project is refused by the policy",
+     "ok": true
+    },
+    {
+     "name": "client: script_create becomes a proposal",
+     "ok": true
+    },
+    {
+     "name": "client: changes_preview shows the pending group",
+     "ok": true
+    },
+    {
+     "name": "client: changes_preview has the semantic diff (A9-2): the new script's declarations",
+     "ok": true
+    },
+    {
+     "name": "client: project_refs over the real index: plugin.gd uses ipc_client.gd (a script reference)",
+     "ok": true
+    },
+    {
+     "name": "client: changes_submit hands the group to the developer",
+     "ok": true
+    },
+    {
+     "name": "client: changes_status reports the developer's decision: applied",
+     "ok": true
+    },
+    {
+     "name": "client: the applied script reads back",
+     "ok": true
+    },
+    {
+     "name": "client: the bridge exits when the client closes stdin",
+     "ok": true
+    },
+    {
+     "name": "client: the audit trail has the client's calls with their source",
+     "ok": true
+    },
+    {
+     "name": "client: the developer's 应用 is audited as a decision",
+     "ok": true
+    },
+    {
+     "name": "switched off again",
+     "ok": true
+    },
+    {
+     "name": "no MCP endpoint file left behind after MCP was switched off",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "contract: fresh recordings from both sides",
+   "ok": true,
+   "seconds": 6.2,
+   "detail": "541 passed in 5.78s"
+  }
+ ]
+}

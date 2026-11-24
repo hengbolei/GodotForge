@@ -27,7 +27,9 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 [-Layer fast|editor|all] [-Models]
 # Exit code 0 only if every step passed. Editor runs refresh committed test artifacts
 # (docs/m0, docs/m1 reports and tests/contract/recordings); review them before committing.
-param([ValidateSet("fast", "editor", "all")][string]$Layer = "all", [switch]$Models)
+# -Core: also run scripts/ci_core.py (the cross-platform core driver used on Linux / macOS, M9) after the editor layer,
+# its suites only, so that it keeps working where it is not the main CI.
+param([ValidateSet("fast", "editor", "all")][string]$Layer = "all", [switch]$Models, [switch]$Core)
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
@@ -201,6 +203,7 @@ if ($Layer -in "editor", "all") {
         $global:LASTEXITCODE = [int]($n -gt 0)
     }
     Step "contract: fresh recordings from both sides" { & $py -m pytest (Join-Path $root "tests\contract") -q -p no:cacheprovider }
+    if ($Core) { Step "core: cross-platform driver (scripts/ci_core.py, suites only)" { & $py (Join-Path $root "scripts\ci_core.py") --skip-build --skip-unit } }
     SecretScan "editor"
     foreach ($l in $lanes | Where-Object { $_.dir -ne "editor" }) { Remove-Item (Join-Path $root $l.dir) -Recurse -Force -ErrorAction SilentlyContinue }
 }

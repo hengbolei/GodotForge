@@ -7,3 +7,6 @@ reloadable = true
 [libraries]
 
 windows.editor.x86_64 = "res://addons/godotforge/bin/editor_host.dll"
+linux.editor.x86_64 = "res://addons/godotforge/bin/libeditor_host.x86_64.so"
+linux.editor.arm64 = "res://addons/godotforge/bin/libeditor_host.arm64.so"
+macos.editor = "res://addons/godotforge/bin/libeditor_host.dylib"

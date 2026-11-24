@@ -108,7 +108,13 @@ static func check_on_disk(path: String, write := false) -> String:
 			var root := ProjectSettings.globalize_path(SCHEME).simplify_path()
 			var real := target if target.is_absolute_path() else ProjectSettings.globalize_path(cur).path_join(target)
 			real = real.replace("\\", "/").trim_prefix("//?/").simplify_path()
-			if not (real + "/").to_lower().begins_with((root + "/").to_lower()):
+			# case-insensitive on Windows only, as the Runtime's os.path.normcase (M9: Linux paths differ by case)
+			var a := real + "/"
+			var b := root + "/"
+			if OS.get_name() == "Windows":
+				a = a.to_lower()
+				b = b.to_lower()
+			if not a.begins_with(b):
 				return "路径经过链接指向工程之外"
 		cur = next
 	return ""

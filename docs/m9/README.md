@@ -48,8 +48,8 @@
 | 6 | G9-2 / A9-2 | 1000 个以上资源的样例工程；首次与增量索引的测量与优化；定下增量目标 | 已完成（见 5.5） |
 | 7 | A9-3 | 自定义 Skills / 工具扩展接口 | 已完成（见 5.6）：只做 Skills，自定义工具暂不做 |
 | 8 | P9-2 | 外部框架适配评估报告 | 已完成（[frameworks_eval.md](frameworks_eval.md)）：不做进程内适配；实测 DeepSeek Harness 经 MCP、用它自己的循环完成建议模式任务 |
-| 9 | G9-2 | 跨平台：代码改为跨平台；Linux / macOS 真机验证（届时决定方式） | 未开始 |
-| 10 | — | CI 更新；退出标准验收 | 未开始 |
+| 9 | G9-2 | 跨平台：代码改为跨平台；Linux / macOS 真机验证（届时决定方式） | 代码与核心集成测试驱动已完成（见 5.8）；真机验证见 5.9 |
+| 10 | — | CI 更新；退出标准验收 | CI 提速已完成（见 5.8 末尾）；验收见 5.9 |
 
 ## 5. 记录
 
@@ -242,3 +242,63 @@
   - 请求头中的匿名用户 ID 与会话 ID 仍会发出。
 - **框架一侧的问题**：PyPI 上 Windows 版 SDK 自带的运行时（0.2.2rc2）不能加载原生模块 `koffi`，无法真实调用 DeepSeek；改用 npm 包（需要 Node ≥ 24.9，依赖 1.13 GB）。
 - 框架只装在临时目录，不进入仓库与发布包；报告与录制不含本机路径。
+
+### 5.8 跨平台（G9-2，2026-11-24）
+
+按开始时的决定，平台相关的代码先改成跨平台，并在 Windows 上测试；真机验证见 5.9。
+
+**Runtime**（`runtime/godotforge_runtime/platforms.py`，三个平台的规则都在任意一台机器上测试）：
+- **数据目录**：Windows `%LOCALAPPDATA%\GodotForge`；macOS `~/Library/Application Support/GodotForge`；Linux `$XDG_DATA_HOME/GodotForge`（只认绝对路径），否则 `~/.local/share/GodotForge`。
+  - 编辑器一侧（`ipc_client.gd`）用同一条规则，Runtime 的发现文件才能被找到。
+  - `GODOTFORGE_DATA_DIR` 仍然优先。
+- **固定的 Godot**：按平台取 `engine/bin` 中的文件名（Linux x86_64 / arm64、macOS `Godot.app`）。
+  - 三个平台的官方 4.7.2 发布包已下载，用发布页的 SHA512-SUMS 校验，引擎文件的 SHA-256 记入 `toolchain.lock.json`（`godot.other_platforms`）。
+  - `scripts/fetch_godot.py` 按锁文件下载并校验后放入 `engine/bin`。
+- **凭据库**（`credentials.py`）：
+  - macOS 用登录钥匙串（`/usr/bin/security`，服务名 GodotForge，账户为密钥名）。
+  - Linux 用 Secret Service（`secret-tool`，需要会话总线）；没有时与以前一样，只读环境变量。
+  - 密钥只经标准输入交给这两个工具，不出现在命令行参数中（参数对其他进程可见）。
+  - 含引号、反斜杠或换行的值不保存。钥匙串的交互模式可能不报告失败，所以写入后读回核对。
+- **进程管理**：验证进程在 POSIX 上放进独立的会话与进程组，超时、取消或输出超限时整组结束；父进程监视与进程探测本来就是跨平台的。
+  - **与 Windows 的差别**：Windows 的作业对象还限制整个进程树的内存，POSIX 上没有这一项。`RLIMIT_AS` 限制的是虚拟内存，会误伤 Godot，所以没有用。
+
+**编辑器插件**：
+- Runtime 的 Python：开发环境 `runtime/.venv/bin/python`（Windows 仍为 `Scripts\python.exe`）；发布包自带的 Python 在 POSIX 上为 `runtime/python/bin/python3`。
+- 路径检查只在 Windows 上忽略大小写，与 Runtime 的 `os.path.normcase` 一致（Linux 的路径区分大小写）。
+- 编辑套件中“链接指向工程之外”的检查：Windows 用目录联接，其他平台用符号链接（两者都不需要特权）。以前在非 Windows 上直接跳过。
+- `editor_host.gdextension` 登记了 Linux（x86_64、arm64）与 macOS 的库。没有对应的库时，插件按 M1 的降级方式运行。
+
+**EditorHost**：
+- `scripts/build_editor_host.py`：在任意平台构建并装入开发工程；`--check --target` 只做类型检查。
+- 在这台 Windows 机器上，对 `x86_64-unknown-linux-gnu`、`aarch64-apple-darwin`、`x86_64-apple-darwin` 的类型检查都通过。链接需要在目标平台上做。
+
+**核心集成测试驱动**（`scripts/ci_core.py`，Linux / macOS 的入口，Windows 上也能跑）：
+- EditorHost 单元测试与构建；Python 单元测试；GDScript 静态检查。
+- 真实编辑器（无界面）的 6 个套件：
+  - `m0_roundtrip`：协议往返；
+  - `m1_lifecycle`：插件自己启动 Runtime，使用默认数据目录，所以检验两侧的平台规则一致；Runtime 被杀后重启并重连；
+  - `m1_dock`：Dock 中的任务；
+  - `m2_edit`：修改组、一次 Undo、路径策略与链接；
+  - `m5_validation`：授权与验证的进程树；
+  - `m9_mcp`：MCP 的 stdio 桥接。
+- 最后在新录制的流量上跑合同测试。
+- 报告写到 `docs/m9/core/<平台>.json`，不含本机路径；凭据一律用进程内的测试存储。
+- 在这台 Windows 机器上全部通过，用时 3.3 分钟：[core/windows.json](core/windows.json)。
+- `scripts/ci.ps1 -Core` 在 Windows 的 CI 中也跑这个驱动的套件部分，免得它在 Windows 上没人跑、慢慢失效。
+
+在 Linux / macOS 上运行（需要 Python 3.12、Rust、git）：
+
+```
+python3.12 -m venv runtime/.venv
+runtime/.venv/bin/pip install -r runtime/requirements.txt -r runtime/requirements-dev.txt
+runtime/.venv/bin/python scripts/fetch_godot.py
+runtime/.venv/bin/python scripts/ci_core.py
+```
+
+**发布包**：仍只有 Windows 版（自带 Windows 的嵌入式 Python）。Linux / macOS 的发布包需要另外的独立 Python 与签名（macOS），转入 M10。
+
+**CI 提速**（同期完成，提交 `46c465e`）：完整 CI 从约 19 分钟降到约 2.5 分钟，30 个步骤都在。
+- 发布包的 zip 改用 .NET 的 ZipFile。
+- Python 测试改为 8 个进程并行。
+- 编辑器套件分 3 路并行，每路使用自己的工程副本。
+- 并行后暴露出的定时问题已修正：测试辅助函数的等待上限，以及 `m1_lifecycle` 读取 Runtime 的 pid 的时机。

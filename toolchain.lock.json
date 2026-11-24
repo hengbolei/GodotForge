@@ -15,6 +15,30 @@
       }
     },
     "source": "copied from local install C:/Users/<user>/AppData/Local/Programs/Godot (official build)",
+    "other_platforms": {
+      "linux-x86_64": {
+        "path": "engine/bin/Godot_v4.7.2-stable_linux.x86_64",
+        "sha256": "8D106CBE6144C2DC7E881D61D2429C1A8A76E6B22EF48BD5E48DCF934953F71E",
+        "size": 146414384,
+        "archive": "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip",
+        "archive_sha512": "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+      },
+      "linux-arm64": {
+        "path": "engine/bin/Godot_v4.7.2-stable_linux.arm64",
+        "sha256": "3FCB80F4FE794E3859360EB641D8C41D8FFE2C2E54BA1981E55A76851D5ED1F4",
+        "size": 137953888,
+        "archive": "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.arm64.zip",
+        "archive_sha512": "dd59918da086bd49bde2f5450b5e567ff8650cbde9abbd7b8f4ca1197ff8c609baa38834666d032deafb47099078d7822279e2a0e06e5665745468f26533e7e2"
+      },
+      "macos-universal": {
+        "path": "engine/bin/Godot.app/Contents/MacOS/Godot",
+        "sha256": "C7CCCBF8FB143E34E02FD6521E09BE2C2B974F0D5DB080B19071C9C570718CCF",
+        "size": 351312912,
+        "archive": "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip",
+        "archive_sha512": "38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b9818255d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca"
+      }
+    },
+    "other_platforms_note": "M9 G9-2: the official 4.7.2-stable release builds (archives checked against the release's SHA512-SUMS.txt on 2026-11-24); sha256 / size are of the engine binary inside. Unpack into engine/bin (macOS: Godot.app). scripts/fetch_godot.py downloads and checks them.",
     "docs": {
       "file": "godot-docs-4.7.2-stable.zip",
       "source": "https://github.com/godotengine/godot (tag 4.7.2-stable; sparse checkout of doc/classes/*.xml, modules/*/doc_classes/*.xml, LICENSE.txt, COPYRIGHT.txt)",

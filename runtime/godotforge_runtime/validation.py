@@ -235,16 +235,16 @@ _bin_hash: dict[tuple, str] = {}
 def godot_binary() -> Path | None:
     """The fixed Godot executable: the one the editor runs (passed by the launcher as GODOTFORGE_GODOT), its
     console build when it sits next to it (same engine, output on the console), else the pinned development
-    binary in engine/bin."""
+    binary in engine/bin (its file name per platform: platforms.godot_binary_names)."""
+    from .platforms import pinned_godot
     env = os.environ.get("GODOTFORGE_GODOT")
     if env:
         p = Path(env)
-        console = p.with_name(p.stem + "_console" + p.suffix)
+        console = p.with_name(p.stem + "_console" + p.suffix)   # Windows only: other builds have no console twin
         if not p.stem.endswith("_console") and console.is_file():
             return console
         return p if p.is_file() else None
-    p = Path(__file__).resolve().parents[2] / "engine" / "bin" / "Godot_v4.7.2-stable_win64_console.exe"
-    return p if p.is_file() else None
+    return pinned_godot(Path(__file__).resolve().parents[2] / "engine" / "bin")
 
 
 def binary_sha256(p: Path) -> str:

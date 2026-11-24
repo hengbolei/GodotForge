@@ -1,7 +1,12 @@
 """API keys: environment variable first, then the operating-system credential store.
 
 Windows: Credential Manager, generic credential "GodotForge:<NAME>" (e.g. GodotForge:ANTHROPIC_API_KEY),
-via advapi32 CredReadW / CredWriteW / CredDeleteW. Other platforms: environment variables only for now.
+via advapi32 CredReadW / CredWriteW / CredDeleteW.
+macOS (M9): the login keychain, generic password service "GodotForge", account <NAME>, via /usr/bin/security.
+Linux (M9): the Secret Service (GNOME Keyring, KWallet ...), attributes service=GodotForge account=<NAME>, via
+secret-tool (libsecret); without it, or without a session bus, there is no store and keys come from the environment.
+On macOS and Linux the value goes to the tool on standard input, never as an argument (arguments are visible to
+other processes).
 
 Rules (DESIGN 11.3, AGENT.md 6.4):
 - a key is read only when a request is about to be sent, and is registered with the log redactor;
@@ -11,7 +16,11 @@ Rules (DESIGN 11.3, AGENT.md 6.4):
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
+
+from pathlib import Path
 
 from . import logs
 
@@ -67,8 +76,34 @@ class CredentialStoreError(RuntimeError):
     pass
 
 
+SERVICE = "GodotForge"
+SECURITY = "/usr/bin/security"
+
+
+def _backend() -> str | None:
+    if _memory():
+        return "memory"
+    if sys.platform == "win32":
+        return "windows"
+    if sys.platform == "darwin":
+        return "keychain" if os.path.exists(SECURITY) else None
+    # the Secret Service is reached over the user's session bus
+    if shutil.which("secret-tool") and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return "secret_service"
+    return None
+
+
+def _run(argv: list[str], stdin: str | None = None) -> tuple[int, str]:
+    """A credential tool (security / secret-tool), output captured; replaced in tests."""
+    try:
+        r = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise CredentialStoreError(f"{Path(argv[0]).name}: {type(e).__name__}") from None
+    return r.returncode, r.stdout
+
+
 def store_available() -> bool:
-    return _memory() or sys.platform == "win32"
+    return _backend() is not None
 
 
 def _target(name: str) -> str:
@@ -78,10 +113,25 @@ def _target(name: str) -> str:
 
 
 def _store_read(name: str) -> str | None:
-    if _memory():
+    b = _backend()
+    if b == "memory":
         return _MEMORY.get(_target(name))
-    if not store_available():
+    if b is None:
         return None
+    if b == "keychain":
+        _target(name)
+        code, out = _run([SECURITY, "find-generic-password", "-s", SERVICE, "-a", name, "-w"])
+        if code == 44:                                    # errSecItemNotFound
+            return None
+        if code != 0:
+            raise CredentialStoreError(f"security find-generic-password failed ({code})")
+        return out.rstrip("\n") or None
+    if b == "secret_service":
+        _target(name)
+        code, out = _run(["secret-tool", "lookup", "service", SERVICE, "account", name])
+        if code != 0:                                     # 1: not found
+            return None
+        return out.rstrip("\n") or None
     ptr = ctypes.POINTER(_CREDENTIAL)()
     if not _CredReadW(_target(name), CRED_TYPE_GENERIC, 0, ctypes.byref(ptr)):
         err = ctypes.get_last_error()
@@ -98,12 +148,30 @@ def _store_read(name: str) -> str | None:
 
 def store_write(name: str, value: str) -> None:
     """Save a key in the OS credential store (the first-run wizard via provider.set_key, M8; the setup CLI)."""
-    if not store_available():
+    b = _backend()
+    if b is None:
         raise CredentialStoreError("no OS credential store on this platform")
     if not value:
         raise ValueError("empty credential")
-    if _memory():
+    if b == "memory":
         _MEMORY[_target(name)] = value
+        return
+    if b in ("keychain", "secret_service") and any(c in value for c in '"\\\n\r'):
+        raise ValueError("a key with quotes, backslashes or line breaks cannot be stored")
+    if b == "keychain":
+        _target(name)
+        # security -i reads commands from standard input: the value never appears in an argument list
+        cmd = f'add-generic-password -U -s {SERVICE} -a {name} -l "{TARGET_PREFIX}{name}" -w "{value}"\n'
+        code, _ = _run([SECURITY, "-i"], cmd)
+        # interactive mode may report a failed command only in its output: read the item back
+        if code != 0 or _store_read(name) != value:
+            raise CredentialStoreError(f"security add-generic-password failed ({code})")
+        return
+    if b == "secret_service":
+        _target(name)
+        code, _ = _run(["secret-tool", "store", "--label", TARGET_PREFIX + name, "service", SERVICE, "account", name], value)
+        if code != 0:
+            raise CredentialStoreError(f"secret-tool store failed ({code})")
         return
     data = value.encode("utf-16-le")
     buf = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
@@ -120,10 +188,23 @@ def store_write(name: str, value: str) -> None:
 
 
 def store_delete(name: str) -> bool:
-    if _memory():
+    b = _backend()
+    if b == "memory":
         return _MEMORY.pop(_target(name), None) is not None
-    if not store_available():
+    if b is None:
         return False
+    if b == "keychain":
+        _target(name)
+        code, _ = _run([SECURITY, "delete-generic-password", "-s", SERVICE, "-a", name])
+        if code not in (0, 44):
+            raise CredentialStoreError(f"security delete-generic-password failed ({code})")
+        return code == 0
+    if b == "secret_service":
+        existed = _store_read(name) is not None
+        code, _ = _run(["secret-tool", "clear", "service", SERVICE, "account", name])
+        if code != 0:
+            raise CredentialStoreError(f"secret-tool clear failed ({code})")
+        return existed
     if _CredDeleteW(_target(name), CRED_TYPE_GENERIC, 0):
         return True
     err = ctypes.get_last_error()
@@ -179,7 +260,7 @@ def cli(action: str, name: str | None) -> int:
             print("未输入，已取消")
             return 1
         store_write(name, value)
-        print(f"已保存到系统凭据库：{TARGET_PREFIX}{name}")
+        print(f"已保存到系统凭据库：{TARGET_PREFIX}{name}" if sys.platform == "win32" else f"已保存到系统凭据库：{SERVICE} / {name}")
         return 0
     if action == "delete":
         print("已删除" if store_delete(name) else "凭据库中没有这一项")

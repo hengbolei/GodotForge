@@ -87,16 +87,19 @@ func _path_policy(ex) -> void:
 		not r.get("ok", true) and r.get("gf_code", "") == "PATH_OUTSIDE_PROJECT" and not FileAccess.file_exists(bad),
 		r)
 
-	# a junction from the project to a folder outside it (Windows: no privilege needed)
-	if OS.get_name() != "Windows":
-		return
+	# a link from the project to a folder outside it: a junction on Windows, a symbolic link elsewhere (neither
+	# needs a privilege)
 	var outside := OS.get_temp_dir().path_join("godotforge_m4_outside")
 	DirAccess.make_dir_recursive_absolute(outside)
 	var f := FileAccess.open(outside.path_join("victim.gd"), FileAccess.WRITE)
 	f.store_string("# outside\n")
 	f.close()
 	var link := ProjectSettings.globalize_path("res://m4_link")
-	OS.execute("cmd", ["/c", "mklink", "/J", link.replace("/", "\\"), outside.replace("/", "\\")])
+	var windows := OS.get_name() == "Windows"
+	if windows:
+		OS.execute("cmd", ["/c", "mklink", "/J", link.replace("/", "\\"), outside.replace("/", "\\")])
+	else:
+		DirAccess.open("res://").create_link(outside, link)
 	var made := DirAccess.dir_exists_absolute(link)
 	if made:
 		var read_why: String = Paths.check_on_disk("res://m4_link/victim.gd")
@@ -105,7 +108,10 @@ func _path_policy(ex) -> void:
 		_check("a junction leading out of the project is refused (read and create); nothing written outside",
 			not read_why.is_empty() and not r.get("ok", true) and not FileAccess.file_exists(outside.path_join("new.gd")),
 			{"read": read_why, "create": r})
-		OS.execute("cmd", ["/c", "rmdir", link.replace("/", "\\")])   # removes the junction only
+		if windows:
+			OS.execute("cmd", ["/c", "rmdir", link.replace("/", "\\")])   # removes the junction only
+		else:
+			OS.execute("rm", [link])   # the link only (no trailing slash: rm never follows it)
 	else:
 		_check("a junction leading out of the project is refused", false, "could not create the junction")
 	DirAccess.remove_absolute(outside.path_join("victim.gd"))

@@ -17,9 +17,10 @@ def resource_path(*parts: str) -> Path:
 
 
 def data_dir() -> Path:
-    """User-local data directory. GODOTFORGE_DATA_DIR overrides it (tests)."""
+    """User-local data directory (per platform: platforms.data_dir_for). GODOTFORGE_DATA_DIR overrides it (tests)."""
+    from .platforms import default_data_dir
     env = os.environ.get("GODOTFORGE_DATA_DIR")
-    base = Path(env) if env else Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "GodotForge"
+    base = Path(env) if env else default_data_dir()
     base.mkdir(parents=True, exist_ok=True)
     return base
 

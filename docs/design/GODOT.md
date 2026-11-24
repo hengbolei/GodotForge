@@ -224,7 +224,7 @@ M2 实现（`editing.gd`）：修改组先校验全部、再按顺序执行（�
 - **语言选型（M0）：** 已确定 Rust + godot-rust/gdext（[ADR-0001](../adr/ADR-0001-gdextension-rust-gdext.md)）。
 - **首次打开时的退出崩溃（M6 发现并修复）：** 插件被禁用、但 EditorHost 的库仍在工程中时，第一次用编辑器打开或导入这个工程（还没有 `.godot` 目录），编辑器退出时崩溃。原因是 Godot 4.7.2 自身的竞争：扩展在首次扫描中途加载，编辑器在工作线程上重新生成帮助文档并延迟安排最后一步；编辑器很快退出时，这一步在文档数据释放之后才执行。EditorHost 在编辑器中加载后延迟一帧等待该线程结束（`settle_editor_docs`），使这一步在编辑器仍存在时执行。在扩展的关闭回调里做不行——那时编辑器已被销毁。`tests/runtime/test_export.py` 覆盖（M6 5.7）。
 - **版本绑定：** GDExtension 绑定库版本与锁定的 Godot 版本匹配；`.gdextension` 文件声明最低兼容版本。
-- **平台：** M1–M8 只构建 Windows x86_64（debug / release）；M9 增加 Linux / macOS。
+- **平台：** M1–M8 只构建 Windows x86_64（debug / release）。M9 起，`scripts/build_editor_host.py` 在 Linux（x86_64、arm64）与 macOS 上构建，库名见 `editor_host.gdextension`；发布包仍只有 Windows 版（M9 5.8）。
 - **分发：** 二进制放在 `addons/godotforge/bin/`，不提交到主仓库（CI 产物或 Git LFS）。
 - **只在编辑器中加载：** EditorHost 声明为编辑器专用，不进入游戏运行与导出产物。
 

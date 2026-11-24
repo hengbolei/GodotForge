@@ -7,7 +7,6 @@ extends RefCounted
 const SETTING_PYTHON := "godotforge/runtime/python"
 const SETTING_SCRIPT := "godotforge/runtime/script"
 const BACKOFF := [2.0, 5.0, 10.0, 30.0]
-const BUNDLED_PYTHON := "res://addons/godotforge/runtime/python/python.exe"   # a release's own Python (M8)
 const BUNDLED_SCRIPT := "res://addons/godotforge/runtime/run.py"
 
 var pid := -1
@@ -20,10 +19,22 @@ static func _repo_path(rel: String) -> String:
 	return ProjectSettings.globalize_path("res://").path_join(rel).simplify_path()
 
 
+## A release's own Python (M8): the embeddable Python on Windows; a standalone Python's bin/ elsewhere (M9).
+static func bundled_python() -> String:
+	if OS.get_name() == "Windows":
+		return "res://addons/godotforge/runtime/python/python.exe"
+	return "res://addons/godotforge/runtime/python/bin/python3"
+
+
+## The development setup's virtual environment (runtime/.venv): Scripts\python.exe on Windows, bin/python elsewhere.
+static func venv_python() -> String:
+	return _repo_path("../runtime/.venv/Scripts/python.exe" if OS.get_name() == "Windows" else "../runtime/.venv/bin/python")
+
+
 static func ensure_settings() -> void:
 	var es := EditorInterface.get_editor_settings()
 	if not es.has_setting(SETTING_PYTHON):
-		es.set_setting(SETTING_PYTHON, _repo_path("../runtime/.venv/Scripts/python.exe"))
+		es.set_setting(SETTING_PYTHON, venv_python())
 	if not es.has_setting(SETTING_SCRIPT):
 		es.set_setting(SETTING_SCRIPT, _repo_path("../runtime/run.py"))
 	for key in [SETTING_PYTHON, SETTING_SCRIPT]:
@@ -46,7 +57,7 @@ func ensure(ipc) -> String:
 	var script := str(es.get_setting(SETTING_SCRIPT))
 	# A release (M8) carries its own Python and Runtime inside the plugin: that one is used, from this project's own
 	# plugin folder (editor settings are shared by every project, so they keep the developer's setup instead)
-	var bundled_python := ProjectSettings.globalize_path(BUNDLED_PYTHON)
+	var bundled_python := ProjectSettings.globalize_path(bundled_python())
 	var bundled_script := ProjectSettings.globalize_path(BUNDLED_SCRIPT)
 	if FileAccess.file_exists(bundled_python) and FileAccess.file_exists(bundled_script):
 		python = bundled_python
