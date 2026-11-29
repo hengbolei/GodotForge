@@ -3,8 +3,9 @@
 # 4.7.2 exe into one folder the new account can read (for example C:\Users\Public\GodotForgeTrial), sign in to the
 # new account, and run:
 #   powershell -ExecutionPolicy Bypass -File C:\Users\Public\GodotForgeTrial\alpha_trial.ps1
-# The script does what INSTALL.md section 2 steps 1-3 say (unpack, copy the plugin into sample/, open it in Godot)
-# and times every step. You follow INSTALL.md from step 4 on (enable the plugin, the setup card) and TESTING.md
+# The script does what INSTALL.md section 2 steps 1-4 say (unpack, install.ps1 into sample/ - since M10 G10-1 that
+# installs the shared Runtime and enables the plugin -, open it in Godot) and times every step. You follow INSTALL.md
+# from step 5 on (the panel, the setup card) and TESTING.md
 # (the three execute permission levels); the script notices the connection and the saved model setting by itself and
 # asks you to press Enter after each step. It writes trial_result.json next to the unpacked files; bring that file back.
 # Saved as UTF-8 with BOM: Windows PowerShell 5.1 reads a file without one in the ANSI code page (Chinese prompts).
@@ -51,22 +52,23 @@ Mark "account is new to GodotForge (no data folder, no saved key, no trial folde
     ("Python on PATH: " + $(if ($py.Count) { $py -join ", " } else { "none" }))
 if (Test-Path $Dest) { throw "$Dest exists: use a fresh account or pass -Dest" }
 
-# INSTALL.md 2.1-2.2: unpack, copy the plugin into the sample project
+# INSTALL.md 2.1-2.3: unpack, install into the sample project (what install.cmd does)
 Expand-Archive -Path $Zip -DestinationPath $Dest
 $sample = Join-Path $Dest "sample"
-Copy-Item (Join-Path $Dest "addons\godotforge") (Join-Path $sample "addons\godotforge") -Recurse
-Mark "unpacked and plugin copied into sample/" (Test-Path (Join-Path $sample "addons\godotforge\plugin.cfg")) $Dest
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dest "install.ps1") -Project $sample
+$installed = ($LASTEXITCODE -eq 0) -and (Test-Path (Join-Path $sample "addons\godotforge\plugin.cfg"))
+Mark "unpacked and installed into sample/ (install.ps1)" $installed $Dest
 
-# INSTALL.md 2.3: open it in Godot
+# INSTALL.md 2.4: open it in Godot (the plugin is already enabled)
 $ed = Start-Process -FilePath $Godot -ArgumentList "--editor", "--path", "`"$sample`"" -PassThru
 Mark "Godot opened on sample/"
 Write-Host ""
-Write-Host "Now follow INSTALL.md from step 2.4: Project > Project Settings > Plugins, enable GodotForge." -ForegroundColor Cyan
+Write-Host "Now follow INSTALL.md from step 2.5: the GodotForge panel at the top right." -ForegroundColor Cyan
 
-# INSTALL.md 2.4-2.5: the plugin starts its own Runtime, which connects
-Mark "plugin enabled, bundled Runtime connected" (WaitLog "editor connected" "the GodotForge panel to say 已连接" 900)
-$bundled = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -like "$sample*" }).Count -gt 0
-Mark "the Runtime is the bundled python.exe" $bundled
+# INSTALL.md 2.5: the plugin starts the shared Runtime, which connects
+Mark "plugin enabled, shared Runtime connected" (WaitLog "editor connected" "the GodotForge panel to say 已连接" 900)
+$shared = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -like "$data\app\*" }).Count -gt 0
+Mark "the Runtime is the shared python.exe (data folder, app\)" $shared
 
 # INSTALL.md 3: the setup card (a key or the local endpoint)
 Write-Host "Now the setup card (INSTALL.md section 3): save a key or the local model address, then 完成." -ForegroundColor Cyan

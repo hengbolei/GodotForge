@@ -10,23 +10,27 @@ GodotForge 是 Godot 编辑器里的 AI 助手：回答关于工程的问题，�
 |---|---|
 | 系统 | Windows 10 或 11，64 位 |
 | Godot | **4.7.2 稳定版**，标准版（不是 .NET 版）。从 godotengine.org 的下载页获取，解压即可运行 |
-| 磁盘 | 每个装了插件的工程约 60 MB |
+| 磁盘 | Runtime 约 60 MB（每台电脑只装一次，所有工程共用）；每个工程中的插件约 4 MB |
 | 模型（三选一） | **DeepSeek** 的 API Key（platform.deepseek.com 注册后在“API Keys”中创建，按用量付费）<br>**Anthropic** 的 API Key（console.anthropic.com）<br>**本地模型**：本机运行的 OpenAI 兼容服务，例如 llama.cpp 的 `llama-server`（内容不离开这台电脑） |
 
-**不需要**安装 Python 或其他任何东西：插件自带它需要的运行环境。GodotForge 不改注册表、不写系统环境变量，也不需要管理员权限。
+**不需要**安装 Python 或其他任何东西：发布包自带它需要的运行环境。GodotForge 不改注册表、不写系统环境变量，也不需要管理员权限。
 
 ## 2. 安装
 
 1. **解压** `godotforge-0.1.0-alpha.zip`，得到：
+   - `install.cmd` / `remove.cmd`：把插件装进工程、从工程移除。
    - `addons/godotforge/`：插件本身。
+   - `runtime/`：Runtime 和它自带的 Python，由 `install.cmd` 装到你的电脑上。
    - `sample/`：一个很小的平台跳跃示例工程，用来试用（见 [TESTING.md](TESTING.md)）。
    - 本说明及其他文档。
-2. **把插件复制进工程**：把整个 `addons/godotforge/` 目录复制到你的工程根目录下，即 `你的工程/addons/godotforge/`。
-   - 工程根目录就是 `project.godot` 所在的目录。
-   - 已经有 `addons/` 目录时，把 `godotforge/` 放进去即可。
-   - 先试示例工程的话，复制到 `sample/addons/godotforge/`。
-3. **用 Godot 4.7.2 打开工程**。第一次打开时 Godot 会导入资源，稍等片刻。
-4. **启用插件**：**项目 → 项目设置 → 插件**，在 GodotForge 一行勾选“启用”。
+2. **先关闭这个工程**（Godot 正打开它时，安装会停下并提示你）。
+3. **装进工程**：把工程的文件夹（`project.godot` 所在的文件夹）**拖到 `install.cmd` 上**；也可以双击 `install.cmd`，在弹出的窗口里选择工程文件夹。它会：
+   - 第一次运行时，把 Runtime 装到 `%LOCALAPPDATA%\GodotForge\app\0.1.0-alpha\`。以后再装别的工程，这一步会跳过。
+   - 把 `addons/godotforge/` 复制进工程，并在 `project.godot` 中启用插件。
+   - 窗口最后显示“完成”即成功，按任意键关闭。
+
+   要装进更多工程，对每个工程重复这一步即可；API Key 和设置所有工程共用，不用重新设置。先试示例工程的话，把 `sample` 文件夹拖到 `install.cmd` 上。
+4. **用 Godot 4.7.2 打开工程**。第一次打开时 Godot 会导入资源，稍等片刻。插件已经启用，不需要再去项目设置里勾选。
 5. **看右上方的 GodotForge 面板**（Dock，和“场景”“导入”在同一组标签里）。面板左上角的圆点在几秒内变成绿色；鼠标悬停在圆点上，会显示：
    `Runtime: 已连接 (0.1.0-alpha) · 索引 N 个文件`
    第一次启动可能要 10 秒左右。
@@ -63,7 +67,10 @@ GodotForge 是 Godot 编辑器里的 AI 助手：回答关于工程的问题，�
 
 | 现象 | 处理 |
 |---|---|
-| 插件列表里没有 GodotForge | 检查目录层级：应该是 `工程/addons/godotforge/plugin.cfg`，而不是多套了一层 `addons/godotforge/addons/...` 或 `godotforge-0.1.0-alpha/...` |
+| `install.cmd` 显示“失败：…” | 按提示处理：工程正在 Godot 中打开时先关闭它；选错文件夹时重新选择 `project.godot` 所在的文件夹；Runtime 正被另一个打开的工程使用时，先关闭所有 Godot 工程 |
+| 双击 `install.cmd` 后窗口一闪而过，或被安全软件拦截 | 在发布包的文件夹中右键 → 在终端中打开，运行 `powershell -ExecutionPolicy Bypass -File install.ps1 -Project "你的工程文件夹"` |
+| 插件列表里没有 GodotForge | 检查目录层级：应该是 `工程/addons/godotforge/plugin.cfg`，而不是多套了一层 `addons/godotforge/addons/...` 或 `godotforge-0.1.0-alpha/...`。手动复制插件的话，也要先运行一次 `install.cmd`，否则会提示找不到 Runtime |
+| 面板提示“找不到 Runtime 0.1.0-alpha：请运行发布包中的 install.cmd” | 这台电脑上还没有装 Runtime（例如插件是手动复制进来的）：把这个工程拖到 `install.cmd` 上运行一次 |
 | 圆点一直是橙色或红色，输入框下方的提示是“启动中…”或“离线（…）” | 等 20 秒；仍不行时关闭并重新打开工程。括号中的原因与 `%LOCALAPPDATA%\GodotForge\logs\` 下最新的日志请附在反馈里 |
 | 圆点是橙色，悬停显示“工程索引不可用” | 插件自带的编辑器扩展没有加载，功能可用但找文件会慢一些。请确认 Godot 是 4.7.2 标准版，并把“输出”面板中以 GodotForge 开头的信息附在反馈里 |
 | 模型在列表里是灰色的 | 鼠标悬停可以看到原因，常见的是还没有 Key，或本地服务没有启动。到 ⚙ → 🔑 模型服务与 API Key… 设置 |
@@ -71,4 +78,4 @@ GodotForge 是 Godot 编辑器里的 AI 助手：回答关于工程的问题，�
 
 ## 6. 卸载
 
-见 [UNINSTALL.md](UNINSTALL.md)：禁用插件，删除 `addons/godotforge/`；Key 和数据目录可以选择清理。
+见 [UNINSTALL.md](UNINSTALL.md)：把工程拖到 `remove.cmd` 上即可从这个工程移除；Key、Runtime 和数据目录可以选择清理。

@@ -1,12 +1,15 @@
-# M8 release build (G8-1, P8-1): the plugin as it goes into a release - EditorHost built with the "dist" profile
-# (symbols stripped), the plugin's own files only (no test suites m0/ ... m7/), and the Runtime with its own Python:
+# Release build (M8 G8-1, P8-1; layout M10 G10-1): the plugin as it goes into a release - EditorHost built with the
+# "dist" profile (symbols stripped), the plugin's own files only (no test suites m0/ ... m7/), and the Runtime with its
+# own Python in runtime/ at the top of the zip (M10: installed once per machine and shared by every project):
 # the official Windows embeddable Python 3.12 (dist/cache, downloaded once with the developer's consent, SHA-256 in
 # toolchain.lock.json) plus the Runtime's dependencies copied from runtime/.venv (scripts/bundle_deps.py). A manifest
-# lists every file's SHA-256; the zip is dist/godotforge-<version>.zip. Next to addons/ the zip holds the tester
-# documents (docs/alpha: install, trial guide, feedback template, uninstall) and sample/, a small project to try
-# the three modes on (benchmarks/fixtures/ask_basic: the player does not move).
-# Then a check in a copy of sample/ with no Python on PATH: plugin enabled, EditorHost loaded, no script error,
-# and the plugin starts the bundled Runtime itself and connects to it.
+# lists every file's SHA-256; the zip is dist/godotforge-<version>.zip. Next to addons/ and runtime/ the zip holds
+# install.ps1 with install.cmd / remove.cmd (scripts/release), the tester documents (docs/alpha: install, trial
+# guide, feedback template, uninstall) and sample/, a small project to try the three modes on
+# (benchmarks/fixtures/ask_basic: the player does not move).
+# Then a check in a copy of sample/ with no Python on PATH: installed with install.ps1, plugin enabled, EditorHost
+# loaded, no script error, and the plugin starts the shared Runtime itself and connects to it; installing again keeps
+# the Runtime, and -Remove takes the plugin out.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/build_release.ps1 [-SkipBuild]
 param([switch]$SkipBuild)
 $ErrorActionPreference = "Stop"
@@ -47,12 +50,13 @@ foreach ($f in $files) {
 New-Item -ItemType Directory -Force (Join-Path $out "bin") | Out-Null
 Copy-Item $dll (Join-Path $out "bin\editor_host.dll")
 
-# 2b. the Runtime with its own Python (P8-1), in addons/godotforge/runtime/ - .gdignore: Godot does not scan it
+# 2b. the Runtime with its own Python (P8-1), in runtime/ next to addons/ (M10: install.ps1 puts it in the data
+# directory, app/<version>/). .gdignore: Godot does not scan it if someone copies it into a project anyway
 $embed = Join-Path $root "dist\cache\python-3.12.10-embed-amd64.zip"
 $embedSha = "4ACBED6DD1C744B0376E3B1CF57CE906F9DC9E95E68824584C8099A63025A3C3"   # also in toolchain.lock.json
 if (-not (Test-Path $embed)) { throw "missing $embed (python.org, python-3.12.10-embed-amd64.zip; see docs/m8 5.3)" }
 if ((Get-FileHash $embed -Algorithm SHA256).Hash -ne $embedSha) { throw "embeddable Python: SHA-256 differs from toolchain.lock.json" }
-$rt = Join-Path $out "runtime"
+$rt = Join-Path $stage "runtime"
 New-Item -ItemType Directory -Force $rt | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $rt ".gdignore"), "", (New-Object System.Text.UTF8Encoding $false))
 [IO.Compression.ZipFile]::ExtractToDirectory($embed, (Join-Path $rt "python"))   # the folder is new (stage removed above)
@@ -85,17 +89,28 @@ Copy-Item $docsZip[0].FullName (Join-Path $rt "godot_docs")
 & (Join-Path $rt "python\python.exe") -m compileall -q -j 0 --invalidation-mode unchecked-hash (Join-Path $rt "lib") (Join-Path $rt "godotforge_runtime") | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "compileall failed" }
 
-# 3. manifest
-$entries = Get-ChildItem $out -Recurse -File | Sort-Object FullName | ForEach-Object {
-    [pscustomobject][ordered]@{ path = "addons/godotforge/" + $_.FullName.Substring($out.Length + 1).Replace("\", "/"); size = $_.Length;
-                sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+# 3. manifest; release.json tells the plugin which shared Runtime it goes with, and install.ps1 whether the copy
+# already installed is this build (a hash of every Runtime file)
+function Get-Entries([string]$dir, [string]$prefix) {
+    Get-ChildItem $dir -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
+        [pscustomobject][ordered]@{ path = $prefix + $_.FullName.Substring($dir.Length + 1).Replace("\", "/"); size = $_.Length;
+                    sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+    }
 }
-$manifest = [ordered]@{ name = "GodotForge"; version = $version; godot = "4.7.2"; python = "3.12.10 (embeddable, amd64)";
+$rtEntries = @(Get-Entries $rt "runtime/")
+$sha = [Security.Cryptography.SHA256]::Create()
+$build = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes((($rtEntries | ForEach-Object { "$($_.path) $($_.size) $($_.sha256)" }) -join "`n")))) -replace "-", "").Substring(0, 16)
+$releaseInfo = [ordered]@{ version = $version; runtime = $version; build = $build }
+[System.IO.File]::WriteAllText((Join-Path $out "release.json"), ($releaseInfo | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
+foreach ($f in "install.ps1", "install.cmd", "remove.cmd") { Copy-Item (Join-Path $root "scripts\release\$f") $stage }
+$entries = @(Get-Entries $out "addons/godotforge/") + $rtEntries
+$manifest = [ordered]@{ name = "GodotForge"; version = $version; build = $build; godot = "4.7.2"; python = "3.12.10 (embeddable, amd64)";
               python_packages = @($deps); files = @($entries) }
 [System.IO.File]::WriteAllText((Join-Path $stage "release_manifest.json"), ($manifest | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))
 $total = ($entries | Measure-Object -Property size -Sum).Sum
-Write-Host ("{0} files, {1:N1} MB (EditorHost {2:N1} MB, Runtime with Python {3:N1} MB, {4} packages)" -f $entries.Count, ($total / 1MB),
-    ((Get-Item $dll).Length / 1MB), ((Get-ChildItem $rt -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), $deps.Count)
+Write-Host ("{0} files, {1:N1} MB (plugin {5:N1} MB with EditorHost {2:N1} MB; Runtime with Python {3:N1} MB, {4} packages; build {6})" -f $entries.Count, ($total / 1MB),
+    ((Get-Item $dll).Length / 1MB), ((Get-ChildItem $rt -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), $deps.Count,
+    ((Get-ChildItem $out -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), $build)
 # the tester documents and the sample project (plugin not enabled in it: enabling is an install step)
 foreach ($d in "INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md") { Copy-Item (Join-Path $root "docs\alpha\$d") $stage }
 $sample = Join-Path $stage "sample"
@@ -116,18 +131,19 @@ $bad = @($entries | Where-Object { ($_.path -match '/m\d+/' -or $_.path -match '
 if ($bad.Count -gt 0) { throw "test files in the release: $($bad.path -join ', ')" }
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $check = Join-Path $env:TEMP ("gf_release_check_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
-# the sample project with the plugin copied in and enabled, as INSTALL.md says
+# the sample project, installed with install.ps1 as INSTALL.md says (the shared Runtime goes into the check's own
+# data directory)
 Copy-Item $sample $check -Recurse
-New-Item -ItemType Directory -Force (Join-Path $check "addons") | Out-Null
-Copy-Item $out (Join-Path $check "addons") -Recurse
-[System.IO.File]::AppendAllText((Join-Path $check "project.godot"),
-    "`n[editor_plugins]`n`nenabled=PackedStringArray(`"res://addons/godotforge/plugin.cfg`")`n", (New-Object System.Text.UTF8Encoding $false))
+$data = Join-Path $check "gfdata"
+$env:GODOTFORGE_DATA_DIR = $data
+$installOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $stage "install.ps1") -Project $check 2>&1 | Out-String
+$installCode = $LASTEXITCODE
+Write-Host ($installOut.Trim() -replace "(?m)^", "  [install] ")
+$appDir = Join-Path $data "app\$version"
 # as on a tester's machine: no Python on PATH, no Python variables; the plugin launches the bundled Runtime itself
 Remove-Item Env:GODOTFORGE_INSTANCE, Env:PYTHONPATH, Env:PYTHONHOME, Env:VIRTUAL_ENV -ErrorAction SilentlyContinue
 $savedPath = $env:PATH
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-$data = Join-Path $check "gfdata"
-$env:GODOTFORGE_DATA_DIR = $data
 $log = Join-Path $check "editor.log"
 $p = Start-Process -FilePath $godot -NoNewWindow -PassThru -ArgumentList "--headless", "--path", "`"$check`"", "--import" `
     -RedirectStandardOutput (Join-Path $check "import.log") -RedirectStandardError (Join-Path $check "import_err.log")
@@ -146,7 +162,7 @@ while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
     if ($rlogs.Count -gt 0 -and (Select-String -Path $rlogs.FullName -Pattern "editor connected" -Quiet)) {
         $connected = $true
         $connectSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
-        $procs = Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*$check*runtime*python*python.exe*" -or $_.ExecutablePath -like "$check*" }
+        $procs = Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -like "$appDir\python\*" }
         $bundledPython = @($procs).Count -gt 0
         break
     }
@@ -165,17 +181,26 @@ Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.Ex
 # the project index leaves the bundled Runtime out (.gdignore): a one-file project stays small
 $indexed = -1
 $scanLine = Select-String -Path (Join-Path $data "logs\runtime-*.log") -Pattern "index full scan done: (\d+) files" -ErrorAction SilentlyContinue | Select-Object -Last 1
-if ($scanLine) { $indexed = [int]$scanLine.Matches[0].Groups[1].Value }$env:PATH = $savedPath
+if ($scanLine) { $indexed = [int]$scanLine.Matches[0].Groups[1].Value }
+$env:PATH = $savedPath
+# installing again keeps the shared Runtime and does not enable the plugin twice; -Remove takes it out again
+$markerTime = [IO.File]::GetLastWriteTimeUtc((Join-Path $appDir ".installed"))
+$again = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $stage "install.ps1") -Project $check 2>&1 | Out-String
+$againOk = ($LASTEXITCODE -eq 0) -and ([IO.File]::GetLastWriteTimeUtc((Join-Path $appDir ".installed")) -eq $markerTime) -and (([regex]::Matches([IO.File]::ReadAllText((Join-Path $check "project.godot")), [regex]::Escape("res://addons/godotforge/plugin.cfg"))).Count -eq 1)
+$removed = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $stage "install.ps1") -Project $check -Remove 2>&1 | Out-String
+$removeOk = ($LASTEXITCODE -eq 0) -and -not (Test-Path (Join-Path $check "addons\godotforge")) -and -not ([IO.File]::ReadAllText((Join-Path $check "project.godot")).Contains("godotforge")) -and (Test-Path (Join-Path $appDir "run.py"))
+if (-not $againOk) { Write-Host ($again.Trim() -replace "(?m)^", "  [install again] ") }
+if (-not $removeOk) { Write-Host ($removed.Trim() -replace "(?m)^", "  [remove] ") }
 Remove-Item Env:GODOTFORGE_DATA_DIR -ErrorAction SilentlyContinue
 $editorCode = 0
 $text = (Get-Content (Join-Path $check "import.log"), (Join-Path $check "import_err.log"), $log, (Join-Path $check "editor_err.log") -Raw -ErrorAction SilentlyContinue) -join "`n"
 $problems = @($text -split "`n" | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|Failed to load|Can''t open dynamic library|EditorHost extension not loaded|ERROR:.*(GDExtension|extension)' -and $_ -notmatch 'leaked|still in use' })
 Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host ("sample project (no Python on PATH): import exit {0}, problems {1}, bundled Runtime started and connected: {2} in {4}s (bundled python.exe: {3})" -f $importCode, $problems.Count, $connected, $bundledPython, $connectSeconds)
+Write-Host ("sample project (no Python on PATH): install exit {5}, import exit {0}, problems {1}, shared Runtime started and connected: {2} in {4}s (its python.exe: {3}); install again {6}, remove {7}" -f $importCode, $problems.Count, $connected, $bundledPython, $connectSeconds, $installCode, $againOk, $removeOk)
 $problems | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
-Write-Host ("project index: {0} files (the bundled Runtime is not indexed)" -f $indexed)
-$docs = @("INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md", "sample\project.godot", "sample\scripts\player.gd") | Where-Object { -not (Test-Path (Join-Path $stage $_)) }
+Write-Host ("project index: {0} files" -f $indexed)
+$docs = @("INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md", "install.ps1", "install.cmd", "remove.cmd", "addons\godotforge\release.json", "runtime\run.py", "sample\project.godot", "sample\scripts\player.gd") | Where-Object { -not (Test-Path (Join-Path $stage $_)) }
 if ($docs.Count -gt 0) { Write-Host "missing from the release: $($docs -join ', ')"; Write-Host "release check: FAIL"; exit 1 }
-if ($importCode -ne 0 -or $problems.Count -gt 0 -or -not $connected -or -not $bundledPython -or $indexed -lt 0 -or $indexed -gt 200) { Write-Host "release check: FAIL"; exit 1 }
+if ($installCode -ne 0 -or -not $againOk -or -not $removeOk -or (Test-Path (Join-Path $out "runtime")) -or $importCode -ne 0 -or $problems.Count -gt 0 -or -not $connected -or -not $bundledPython -or $indexed -lt 0 -or $indexed -gt 200) { Write-Host "release check: FAIL"; exit 1 }
 Write-Host "release check: PASS"
 exit 0

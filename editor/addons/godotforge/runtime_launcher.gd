@@ -8,6 +8,8 @@ const SETTING_PYTHON := "godotforge/runtime/python"
 const SETTING_SCRIPT := "godotforge/runtime/script"
 const BACKOFF := [2.0, 5.0, 10.0, 30.0]
 const BUNDLED_SCRIPT := "res://addons/godotforge/runtime/run.py"
+## Written by the release build (M10, G10-1): which shared Runtime this plugin goes with. Not in the repository.
+const RELEASE_INFO := "res://addons/godotforge/release.json"
 
 var pid := -1
 var last_error := ""
@@ -24,6 +26,27 @@ static func bundled_python() -> String:
 	if OS.get_name() == "Windows":
 		return "res://addons/godotforge/runtime/python/python.exe"
 	return "res://addons/godotforge/runtime/python/bin/python3"
+
+
+## The release this plugin came from ({} in the repository): {"version", "runtime", "build"}.
+static func release_info() -> Dictionary:
+	if not FileAccess.file_exists(RELEASE_INFO):
+		return {}
+	var info = JSON.parse_string(FileAccess.get_file_as_string(RELEASE_INFO))
+	return info if info is Dictionary else {}
+
+
+## From M10 on a release installs its Runtime once per machine (install.ps1), shared by every project the plugin is
+## in: <data directory>/app/<runtime version>/, the same layout as addons/godotforge/runtime/ in an M8 release.
+## Returns [python, run.py], or [] when this plugin is not from such a release.
+static func shared_runtime(data_dir: String) -> Array:
+	var info := release_info()
+	var ver := str(info.get("runtime", ""))
+	if ver.is_empty() or ver.contains("/") or ver.contains("\\") or ver.contains(".."):
+		return []
+	var dir := data_dir.path_join("app").path_join(ver)
+	var py := dir.path_join("python/python.exe" if OS.get_name() == "Windows" else "python/bin/python3")
+	return [py, dir.path_join("run.py")]
 
 
 ## The development setup's virtual environment (runtime/.venv): Scripts\python.exe on Windows, bin/python elsewhere.
@@ -59,9 +82,18 @@ func ensure(ipc) -> String:
 	# plugin folder (editor settings are shared by every project, so they keep the developer's setup instead)
 	var bundled_python := ProjectSettings.globalize_path(bundled_python())
 	var bundled_script := ProjectSettings.globalize_path(BUNDLED_SCRIPT)
+	var shared := shared_runtime(ipc.data_dir())
 	if FileAccess.file_exists(bundled_python) and FileAccess.file_exists(bundled_script):
 		python = bundled_python
 		script = bundled_script
+	elif not shared.is_empty():
+		# a release plugin uses its own shared Runtime only (never the developer's settings)
+		python = shared[0]
+		script = shared[1]
+		if not FileAccess.file_exists(python) or not FileAccess.file_exists(script):
+			last_error = "找不到 Runtime %s：请运行发布包中的 install.cmd" % release_info().get("runtime", "")
+			_schedule_retry(now)
+			return "missing"
 	if not FileAccess.file_exists(python) or not FileAccess.file_exists(script):
 		last_error = "找不到 Runtime（编辑器设置 %s / %s）" % [SETTING_PYTHON, SETTING_SCRIPT]
 		_schedule_retry(now)

@@ -1,13 +1,12 @@
 # 卸载 GodotForge 与清理数据（Alpha）
 
-GodotForge 不安装任何系统组件，不改注册表，不写系统环境变量。插件、Runtime 和它自带的 Python 都在工程的 `addons/godotforge/` 目录里。
+GodotForge 不安装任何系统组件，不改注册表，不写系统环境变量。插件在每个工程的 `addons/godotforge/` 目录里；Runtime 和它自带的 Python 在你的数据目录 `%LOCALAPPDATA%\GodotForge\app\` 里，所有工程共用。
 
 ## 1. 从一个工程中移除
 
-1. 在 Godot 中打开 **项目 → 项目设置 → 插件**，取消启用 GodotForge。
-   - 如果装过运行时探针，禁用时会自动从 `project.godot` 移除自动加载项 `GodotForgeProbe`。
-   - Runtime 随编辑器一起退出。
-2. 关闭编辑器，删除工程中的 `addons/godotforge/` 目录。
+1. 关闭这个工程（Runtime 随编辑器一起退出）。
+2. 把工程的文件夹拖到发布包中的 **`remove.cmd`** 上（或双击它再选择工程）。它会删除 `addons/godotforge/`，并在 `project.godot` 中停用插件、移除运行时探针的自动加载项 `GodotForgeProbe`（如果装过）。共用的 Runtime 保留，其他工程还能用。
+   - 不用 `remove.cmd` 也可以：在 Godot 中 **项目 → 项目设置 → 插件** 取消启用 GodotForge（探针的自动加载项会随之移除），关闭编辑器后删除 `addons/godotforge/` 目录。
 3. 工程里可能还有以下文件，按需要处理：
 
 | 文件 | 来源 | 处理 |
@@ -33,6 +32,7 @@ GodotForge 不会在你的脚本、场景或资源里留下标记。AI 做过的
 |---|---|
 | `projects/` | 每个工程的会话记录、审计记录、修改历史，以及外发记录（最近发往云端模型的内容） |
 | `logs/` | Runtime 日志（日志中不含 API Key） |
+| `app/` | 共用的 Runtime 和它自带的 Python，每个版本一个子目录（约 60 MB） |
 | `runtime/` | 运行中的 Runtime 的发现文件 |
 | `profiles/` | 模型能力的本地记录 |
 | `settings.json` | 首次设置向导里填写的本地模型地址 |
