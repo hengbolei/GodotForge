@@ -30,6 +30,154 @@ def _attrs(line: str) -> dict:
     return dict(_ATTR.findall(line))
 
 
+_RES_TYPE = {"gd": "Script", "tscn": "PackedScene", "png": "Texture2D", "svg": "Texture2D", "jpg": "Texture2D",
+             "webp": "Texture2D", "wav": "AudioStream", "ogg": "AudioStream", "mp3": "AudioStream", "gdshader": "Shader"}
+
+
+class TscnText:
+    """Just enough of the text scene format to apply the scene tools the way the editor would save them."""
+
+    def __init__(self, text: str):
+        self.lines = text.split("\n")
+
+    # where things are
+    def _node_paths(self) -> list[tuple[int, str]]:
+        out = []
+        for i, line in enumerate(self.lines):
+            if line.startswith("[node"):
+                a = _attrs(line)
+                parent = a.get("parent")
+                out.append((i, "." if parent is None else (a["name"] if parent == "." else f"{parent}/{a['name']}")))
+        return out
+
+    def _node(self, path: str) -> int:
+        for i, p in self._node_paths():
+            if p == path:
+                return i
+        raise ValueError("NODE_NOT_FOUND", f"no node {path}")
+
+    def _section_end(self, i: int) -> int:
+        j = i + 1
+        while j < len(self.lines) and not self.lines[j].startswith("["):
+            j += 1
+        while j > i + 1 and not self.lines[j - 1].strip():
+            j -= 1
+        return j
+
+    def _first(self, prefix: str) -> int | None:
+        return next((i for i, l in enumerate(self.lines) if l.startswith(prefix)), None)
+
+    # values
+    def _new_id(self, kind: str) -> str:
+        n = 1
+        while any(f'id="{kind}_ai{n}"' in l for l in self.lines):
+            n += 1
+        return f"{kind}_ai{n}"
+
+    def _ext(self, path: str) -> str:
+        for l in self.lines:
+            if l.startswith("[ext_resource") and _attrs(l).get("path") == path:
+                return _attrs(l)["id"]
+        rid = self._new_id("ext")
+        line = f'[ext_resource type="{_RES_TYPE.get(path.rsplit(".", 1)[-1], "Resource")}" path="{path}" id="{rid}"]'
+        last = max((i for i, l in enumerate(self.lines) if l.startswith("[ext_resource")), default=None)
+        at = last + 1 if last is not None else 1
+        self.lines[at:at] = ([""] if last is None else []) + [line]
+        return rid
+
+    def _value(self, v: dict) -> str:
+        t = v["type"]
+        if t == "Vector2":
+            return f"Vector2({float(v['x'])!r}, {float(v['y'])!r})"
+        if t == "Color":
+            return f"Color({float(v['r'])!r}, {float(v['g'])!r}, {float(v['b'])!r}, {float(v.get('a', 1.0))!r})"
+        if t == "int":
+            return str(int(v["value"]))
+        if t == "float":
+            return repr(float(v["value"]))
+        if t == "bool":
+            return "true" if v["value"] else "false"
+        if t == "String":
+            return '"' + str(v["value"]).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+        if t == "PackedVector2Array":
+            return "PackedVector2Array(" + ", ".join(f"{float(p['x'])!r}, {float(p['y'])!r}" for p in v["items"]) + ")"
+        if t == "Resource":   # a new embedded resource (node.set_property, M5)
+            sid = self._new_id("sub")
+            section = [f'[sub_resource type="{v["class"]}" id="{sid}"]'] + [
+                f"{k} = {self._value(pv)}" for k, pv in (v.get("properties") or {}).items()] + [""]
+            at = self._first("[node")
+            at = at if at is not None else len(self.lines)
+            self.lines[at:at] = section
+            return f'SubResource("{sid}")'
+        raise ValueError("INVALID_ARGUMENT", f"value type {t}")
+
+    def _set(self, node_path: str, prop: str, raw: str) -> None:
+        i = self._node(node_path)
+        end = self._section_end(i)
+        for j in range(i + 1, end):
+            if self.lines[j].split(" = ", 1)[0] == prop:
+                self.lines[j] = f"{prop} = {raw}"
+                return
+        self.lines.insert(end, f"{prop} = {raw}")
+
+    # the tools
+    def apply(self, tool: str, a: dict) -> str:
+        if tool == "node.add":
+            parent = a.get("parent_path", ".")
+            if parent != ".":
+                self._node(parent)
+            path = a["name"] if parent == "." else f"{parent}/{a['name']}"
+            if any(p == path for _, p in self._node_paths()):
+                raise ValueError("INVALID_ARGUMENT", f"{path} already exists")
+            at = self._first("[connection")
+            block = [f'[node name="{a["name"]}" type="{a["type"]}" parent="{parent}"]', ""]
+            if at is None:
+                while self.lines and not self.lines[-1].strip():
+                    self.lines.pop()
+                self.lines += [""] + block
+            else:
+                self.lines[at:at] = block
+        elif tool == "node.set_property":
+            self._node(a["node_path"])
+            self._set(a["node_path"], a["property"], self._value(a["value"]))
+        elif tool == "script.attach":
+            self._node(a["node_path"])
+            self._set(a["node_path"], "script", f'ExtResource("{self._ext(a["script_path"])}")')
+        elif tool == "resource.assign":
+            self._node(a["node_path"])
+            self._set(a["node_path"], a["property"], f'ExtResource("{self._ext(a["resource_path"])}")')
+        elif tool == "signal.connect":
+            self._node(a["source_path"])
+            self._node(a["target_path"])
+            while self.lines and not self.lines[-1].strip():
+                self.lines.pop()
+            self.lines += ["", f'[connection signal="{a["signal"]}" from="{a["source_path"]}" to="{a["target_path"]}" method="{a["method"]}"]', ""]
+        elif tool == "node.reparent":
+            old, new_parent = a["node_path"], a["new_parent_path"]
+            i = self._node(old)
+            if new_parent != ".":
+                self._node(new_parent)
+            name = old.rsplit("/", 1)[-1]
+            new = name if new_parent == "." else f"{new_parent}/{name}"
+            for j, p in self._node_paths():
+                if p == old:
+                    self.lines[j] = re.sub(r'parent="[^"]*"', f'parent="{new_parent}"', self.lines[j])
+                elif p.startswith(old + "/"):
+                    par = _attrs(self.lines[j])["parent"]
+                    self.lines[j] = self.lines[j].replace(f'parent="{par}"', f'parent="{new + par[len(old):]}"')
+            for j, l in enumerate(self.lines):
+                if l.startswith("[connection"):
+                    for key in ("from", "to"):
+                        v = _attrs(l).get(key, "")
+                        if v == old or v.startswith(old + "/"):
+                            l = l.replace(f'{key}="{v}"', f'{key}="{new + v[len(old):]}"')
+                    self.lines[j] = l
+        else:
+            raise ValueError("UNSUPPORTED_OPERATION", tool)
+        text = "\n".join(self.lines)
+        return text if text.endswith("\n") else text + "\n"
+
+
 class FixtureEditor(MockEditor):
     def __init__(self, data_dir: Path, instance: str, project_dir: Path):
         super().__init__(data_dir, instance, project_root=str(project_dir).replace("\\", "/"))
@@ -121,12 +269,18 @@ class FixtureEditor(MockEditor):
 
     # ---- scene edits (execute-mode evaluation) -------------------------------------------
     def scene_op(self, tool: str, a: dict) -> dict:
-        """A scene edit inside a change group. The eval does not grade scenes (scripts and project.godot are
-        graded with the language server); the edit is recorded (self.scene_ops) and answered with the diff an
-        editor would report, so the Runtime's proposal / actual comparison holds."""
+        """A scene edit inside a change group: applied to the .tscn text (M10), so the model's next scene.inspect /
+        node.inspect sees what it was told was applied - as in the real editor - and the scene is graded with the
+        other changed files (L1~L2 load it in the pinned Godot). Recorded in self.scene_ops; answered with the
+        diff an editor would report, so the Runtime's proposal / actual comparison holds. Before M10 the edit was
+        only recorded: the model saw its node "applied" yet missing, retried and gave up (execute_v2 E02 / E04)."""
         self.scene_ops = getattr(self, "scene_ops", [])
         self.scene_ops.append((tool, a))
         scene = a.get("scene_path") or self.active_scene
+        if tool != "scene.create":
+            if scene not in self.scripts or not scene.endswith(".tscn"):
+                raise ValueError("INVALID_ARGUMENT", f"no scene {scene}")
+            self.scripts[scene] = TscnText(self.scripts[scene]).apply(tool, a)
         if tool == "scene.create":
             self.scripts[a["path"]] = f'[gd_scene format=3]\n\n[node name="{a["root_name"]}" type="{a["root_type"]}"]\n'
             fop = {"op": "create", "path": a["path"], "before_sha256": None,

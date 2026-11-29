@@ -242,7 +242,7 @@
           "properties": { "type": { "const": "joypad_button" }, "button": { "type": "integer", "minimum": 0, "maximum": 20 } } }
       ]
     },
-    "TestId": {"type": "string", "pattern": "^test-[A-Za-z0-9_-]{1,40}$"},
+    "TestId": {"type": "string", "pattern": "^test-[A-Za-z0-9_-]{1,40}$", "description": "starts with test-, then letters, digits, _ or - (up to 40), e.g. test-dash or test-game-over"},
     "ReportId": {"type": "string", "pattern": "^val-[A-Za-z0-9_-]{1,40}$"},
     "ValidationLevel": {"enum": ["L1", "L2", "L3", "L4"], "description": "DESIGN 10.1: L1 structure, L2 engine (parse, load), L3 run (start, lifecycle, runtime errors), L4 function (assertions of a confirmed test plan)"},
     "TestStatus": {"enum": ["passed", "failed", "skipped", "blocked", "error"], "description": "DESIGN 7.7. skipped / blocked / error are never counted as passed"},
