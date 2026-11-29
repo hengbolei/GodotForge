@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.scene_open.result.json",
+  "title": "debug.scene_open result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "active_scene"
+  ],
+  "properties": {
+    "active_scene": {
+      "$ref": "../common.json#/$defs/OptionalResPath"
+    }
+  },
+  "unevaluatedProperties": false
+}

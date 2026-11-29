@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/tool.invoke.result.json",
+  "title": "tool.invoke result (common part)",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "description": "Tool-specific fields are validated against tools/<tool>.result.json."
+}

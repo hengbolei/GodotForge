@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/input.configure.args.json",
+  "title": "input.configure arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "action",
+    "events"
+  ],
+  "properties": {
+    "action": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "input action name, e.g. dash"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "../common.json#/$defs/InputEvent"
+      }
+    },
+    "mode": {
+      "enum": [
+        "replace",
+        "add"
+      ],
+      "default": "replace",
+      "description": "replace the action's bindings, or add to them"
+    },
+    "deadzone": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

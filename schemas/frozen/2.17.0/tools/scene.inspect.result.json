@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/scene.inspect.result.json",
+  "title": "scene.inspect result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "scene_path",
+    "nodes"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/ResPath"
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "name",
+          "type",
+          "owner_ok",
+          "script"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common.json#/$defs/NodePath"
+          },
+          "name": {
+            "$ref": "../common.json#/$defs/NodeName"
+          },
+          "type": {
+            "$ref": "../common.json#/$defs/ClassName"
+          },
+          "owner_ok": {
+            "type": "boolean"
+          },
+          "script": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

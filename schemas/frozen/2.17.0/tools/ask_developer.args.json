@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/ask_developer.args.json",
+  "title": "ask_developer arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "one decision per question"
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "items": {
+        "$ref": "../common.json#/$defs/AskOption"
+      }
+    },
+    "recommended": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,24}$",
+      "description": "id of the option you would pick"
+    },
+    "allow_free_text": {
+      "type": "boolean",
+      "default": true
+    },
+    "checkpoint": {
+      "enum": [
+        "CP-DECISION",
+        "CP-CLARIFY",
+        "CP-REPAIR"
+      ],
+      "default": "CP-DECISION",
+      "description": "CP-DECISION: a design choice with several reasonable answers; CP-CLARIFY: the request is ambiguous"
+    },
+    "context_refs": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "description": "related files (res://...) or node paths"
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "items": {
+        "$ref": "../common.json#/$defs/AskItem"
+      },
+      "description": "all design questions at once, each with 2-4 options; the developer answers them together"
+    }
+  },
+  "description": "One question (question + options), or - when the connected editor supports it - all open questions at once in questions (2-5). Exactly one of the two forms."
+}

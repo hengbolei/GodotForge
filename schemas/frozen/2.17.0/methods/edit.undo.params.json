@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/edit.undo.params.json",
+  "title": "edit.undo params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "group_id",
+    "undo"
+  ],
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "pattern": "^grp-[A-Za-z0-9_-]{1,40}$"
+    },
+    "undo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_actions",
+        "scripts",
+        "file_ops"
+      ],
+      "properties": {
+        "scene_actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scene_path",
+              "undo_label"
+            ],
+            "properties": {
+              "scene_path": {
+                "$ref": "../common.json#/$defs/ResPath"
+              },
+              "undo_label": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "description": "one EditorUndoRedoManager action per scene touched (Ctrl+Z in the scene editor)"
+        },
+        "scripts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "after_sha256"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "../common.json#/$defs/ScriptPath"
+              },
+              "after_sha256": {
+                "$ref": "../common.json#/$defs/Sha256"
+              }
+            }
+          },
+          "description": "scripts edited in the script editor's buffer (Ctrl+Z in the script editor)"
+        },
+        "file_ops": {
+          "type": "array",
+          "items": {
+            "$ref": "../common.json#/$defs/FileOp"
+          },
+          "description": "files created or written outside the Undo history (file-operation ledger)"
+        },
+        "project_settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "before",
+              "after_sha256"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "setting path; input/<action> for an input action"
+              },
+              "before": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20000,
+                "description": "the value before the group, in Godot's text form (var_to_str); null = it was not set"
+              },
+              "after_sha256": {
+                "$ref": "../common.json#/$defs/Sha256",
+                "description": "project.godot right after the group"
+              }
+            }
+          },
+          "description": "project.godot settings changed by the group (input.configure, project_setting.set; M3). Saved at once, not in the editor's Undo history: undone by edit.undo only while project.godot still has after_sha256."
+        }
+      }
+    }
+  },
+  "description": "Undo an applied group. Each part is undone only if it is still exactly as the group left it: the scene's latest Undo action has this label, the script buffer still has after_sha256, a created file still has its after_sha256. Anything else is skipped and reported (never overwritten)."
+}

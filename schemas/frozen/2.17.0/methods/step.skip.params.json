@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/step.skip.params.json",
+  "title": "step.skip params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "step_id",
+    "origin"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "step_id": {
+      "$ref": "../common.json#/$defs/StepId"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    }
+  },
+  "description": "Execute mode: do not apply this step and go on with the next one."
+}

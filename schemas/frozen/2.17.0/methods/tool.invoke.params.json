@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/tool.invoke.params.json",
+  "title": "tool.invoke params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "tool",
+    "arguments"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../common.json#/$defs/SchemaVersion"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Idempotency key."
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "step_id": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "^[a-z_]+(\\.[a-z_]+)+$"
+    },
+    "arguments": {
+      "type": "object",
+      "description": "Validated separately against tools/<tool>.args.json."
+    },
+    "base_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "undo_label": {
+      "type": "string",
+      "maxLength": 200
+    }
+  }
+}

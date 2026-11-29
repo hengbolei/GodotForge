@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/node.add.args.json",
+  "title": "node.add arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "parent_path",
+    "type",
+    "name"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/OptionalResPath",
+      "description": "res:// path of the scene; omit or '' for the active scene. Another scene (existing, or created earlier in the same group) is opened in the editor automatically when the change is applied; each scene gets its own Undo entry."
+    },
+    "parent_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "type": {
+      "$ref": "../common.json#/$defs/ClassName",
+      "description": "Godot node class, e.g. Area2D"
+    },
+    "name": {
+      "$ref": "../common.json#/$defs/NodeName"
+    }
+  }
+}

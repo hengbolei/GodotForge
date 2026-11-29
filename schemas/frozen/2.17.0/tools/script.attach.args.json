@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.attach.args.json",
+  "title": "script.attach arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_path",
+    "script_path"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/OptionalResPath",
+      "description": "res:// path of the scene; omit or '' for the active scene. Another scene (existing, or created earlier in the same group) is opened in the editor automatically when the change is applied; each scene gets its own Undo entry."
+    },
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "script_path": {
+      "$ref": "../common.json#/$defs/ScriptPath"
+    }
+  }
+}

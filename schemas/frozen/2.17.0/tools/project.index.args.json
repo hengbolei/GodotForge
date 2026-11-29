@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/project.index.args.json",
+  "title": "project.index arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "path_prefix": { "description": "only files under this res:// folder, e.g. res://scenes/", "$ref": "../common.json#/$defs/ResPath" },
+    "extension": { "description": "only this file extension, without the dot, e.g. tscn", "type": "string", "pattern": "^[a-z0-9]{1,10}$" },
+    "references": { "description": "only files that reference this res:// path (scenes using a script, scripts preloading a scene, ...)", "$ref": "../common.json#/$defs/ResPath" },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+  }
+}

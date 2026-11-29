@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/step.proposed.params.json",
+  "title": "step.proposed params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "step_id",
+    "title",
+    "items",
+    "undo_scope"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "step_id": {
+      "$ref": "../common.json#/$defs/StepId"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "tool",
+          "summary",
+          "status"
+        ],
+        "properties": {
+          "item_id": {
+            "$ref": "../common.json#/$defs/ItemId"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "applied",
+              "excluded",
+              "failed",
+              "undone",
+              "skipped"
+            ]
+          },
+          "proposed": {
+            "$ref": "../common.json#/$defs/DiffItem",
+            "description": "diff computed by the Runtime before applying"
+          },
+          "actual": {
+            "$ref": "../common.json#/$defs/DiffItem",
+            "description": "diff reported by the editor after applying"
+          },
+          "mismatch": {
+            "type": "boolean",
+            "description": "true if the actual change differs from the proposal"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "api_warnings": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "M8 (feature api_reference, 2.14; AGENT.md 7.1.4): lines this group adds or changes that are Godot 3 habits or call members the class does not have. Information for the review, never a refusal",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["line", "found", "suggestion"],
+              "properties": {
+                "line": { "type": "integer", "minimum": 0, "description": "line in the script after the change; 0 = not located" },
+                "found": { "type": "string", "maxLength": 500 },
+                "suggestion": { "type": "string", "maxLength": 1000 },
+                "source": { "type": "string", "maxLength": 40 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "undo_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene",
+        "script",
+        "files"
+      ],
+      "properties": {
+        "scene": {
+          "type": "boolean"
+        },
+        "script": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "boolean"
+        }
+      },
+      "description": "which undo mechanisms applying this group will involve (shown to the developer)"
+    },
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "plan_step": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based index of the plan step this group belongs to"
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "ask",
+            "auto"
+          ],
+          "description": "ask: waits for the developer; auto: applied at once (step.state APPLIED follows)"
+        },
+        "checkpoint": {
+          "enum": [
+            "CP-SCOPE",
+            "CP-IMPACT"
+          ],
+          "description": "why the developer is asked beyond the normal review"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "description": "execute mode: the PolicyEngine's decision for this group"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "M9: who started the session when not the Dock or a touchpoint, e.g. mcp:Claude Code"
+    },
+    "semantic": { "$ref": "../common.json#/$defs/SemanticDiff" }
+  },
+  "description": "A change group for review: one answer in suggest mode, one plan step in execute mode. The session waits for step.apply / reject / skip / takeover unless policy.level is auto. Re-sent unchanged when the editor reconnects while it is still waiting."
+}

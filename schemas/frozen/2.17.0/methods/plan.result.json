@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/plan.result.json",
+  "title": "plan.confirm / plan.revise / plan.reject result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plan_id",
+    "state"
+  ],
+  "properties": {
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "state": {
+      "enum": [
+        "PROPOSED",
+        "CONFIRMED",
+        "REVISION_REQUESTED",
+        "REJECTED",
+        "COMPLETED",
+        "ABANDONED"
+      ]
+    }
+  }
+}

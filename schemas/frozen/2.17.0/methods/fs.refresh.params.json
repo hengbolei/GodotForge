@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/fs.refresh.params.json",
+  "title": "fs.refresh params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "paths"
+  ],
+  "properties": {
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "$ref": "../common.json#/$defs/ResPath"
+      }
+    },
+    "reload_scenes": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "description": "After a commit (or a restore): the editor re-imports these files and reloads open scenes that are not modified."
+}

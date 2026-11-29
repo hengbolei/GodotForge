@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/editor.context.result.json",
+  "title": "editor.context result",
+  "allOf": [
+    { "$ref": "../common.json#/$defs/ToolResultBase" },
+    { "$ref": "../common.json#/$defs/EditorContext" }
+  ],
+  "unevaluatedProperties": false
+}

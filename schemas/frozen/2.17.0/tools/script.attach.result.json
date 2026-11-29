@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.attach.result.json",
+  "title": "script.attach result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "node_path",
+    "undo_label",
+    "diff"
+  ],
+  "properties": {
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "undo_label": {
+      "type": "string"
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "script_attach"
+            }
+          }
+        }
+      ],
+      "description": "actual change, as applied"
+    }
+  },
+  "unevaluatedProperties": false
+}

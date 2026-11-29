@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/common.json",
+  "title": "GodotForge v2 common definitions",
+  "$defs": {
+    "MessageId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Always a string: GDScript's JSON parser turns integers into floats, which breaks id matching."
+    },
+    "SchemaVersion": { "type": "string", "pattern": "^2\\.\\d+$" },
+    "ProtocolVersion": { "type": "string", "pattern": "^2\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$" },
+    "Epoch": { "type": "integer", "minimum": 0 },
+    "ResPath": { "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*$", "maxLength": 512, "description": "res:// path; no backslashes, no .. segments" },
+    "ProviderId": { "type": "string", "pattern": "^[a-z0-9_\\-]+$", "maxLength": 64 },
+    "EgressMode": { "enum": ["confirm", "redact", "deny"], "description": "confirm: content is sent as it is, each cloud provider needs a one-time confirmation per project (DESIGN 11.3 allow); redact: the same, but secrets, e-mail addresses, local paths and the project's own patterns are replaced before anything is sent; deny: no project content leaves this machine" },
+    "EgressPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "granted"],
+      "properties": {
+        "mode": { "$ref": "#/$defs/EgressMode" },
+        "granted": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/ProviderId" } },
+        "redact_rules": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 64 },
+                          "description": "names of the redaction rules in force (built-in and from godotforge.toml); read-only" }
+      }
+    },
+    "ScriptPath": { "type": "string", "pattern": "^res://(?!.*\\.\\.)[^\\\\]*\\.(gd|gdshader)$", "maxLength": 512, "description": "res:// path of a GDScript or shader file" },
+    "Sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "StepId": { "type": "string", "pattern": "^step-[A-Za-z0-9_-]{1,40}$" },
+    "ItemId": { "type": "string", "pattern": "^item-[0-9]{1,4}$" },
+    "BlobRef": { "type": "string", "pattern": "^blob-[0-9a-f]{64}$", "description": "sha256 of the payload; fetched with blob.get" },
+    "FileOp": {
+      "description": "A file-level change that is NOT in the editor's Undo history; the Runtime's file-operation ledger undoes it (DESIGN 9.2).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path", "before_sha256", "after_sha256"],
+      "properties": {
+        "op": { "enum": ["create", "write", "delete"] },
+        "path": { "$ref": "#/$defs/ResPath" },
+        "before_sha256": { "anyOf": [ { "$ref": "#/$defs/Sha256" }, { "type": "null" } ], "description": "null: the file did not exist" },
+        "after_sha256": { "anyOf": [ { "$ref": "#/$defs/Sha256" }, { "type": "null" } ], "description": "null: the file no longer exists" }
+      }
+    },
+    "DiffItem": {
+      "description": "One reviewable change (GODOT.md 4.6). Proposal diffs are computed by the Runtime from the tool arguments; actual diffs come back from the editor after applying.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "path", "before_sha256", "after_sha256", "added", "removed", "new_file"],
+          "properties": {
+            "kind": { "const": "text" },
+            "path": { "$ref": "#/$defs/ResPath" },
+            "before_sha256": { "anyOf": [ { "$ref": "#/$defs/Sha256" }, { "type": "null" } ] },
+            "after_sha256": { "$ref": "#/$defs/Sha256" },
+            "added": { "type": "integer", "minimum": 0 },
+            "removed": { "type": "integer", "minimum": 0 },
+            "new_file": { "type": "boolean" },
+            "unified": { "type": "string", "maxLength": 65536, "description": "unified diff (3 lines of context); omitted when large, then blob_ref is given" },
+            "blob_ref": { "$ref": "#/$defs/BlobRef" }
+          } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "scene_path", "node_path", "type"],
+          "properties": { "kind": { "const": "node_add" }, "scene_path": { "$ref": "#/$defs/ResPath" },
+                          "node_path": { "$ref": "#/$defs/NodePath" }, "type": { "$ref": "#/$defs/ClassName" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "scene_path", "from_path", "to_path"],
+          "properties": { "kind": { "const": "node_move" }, "scene_path": { "$ref": "#/$defs/ResPath" },
+                          "from_path": { "$ref": "#/$defs/NodePath" }, "to_path": { "$ref": "#/$defs/NodePath" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "scene_path", "node_path", "property", "old", "new"],
+          "properties": { "kind": { "const": "property" }, "scene_path": { "$ref": "#/$defs/ResPath" },
+                          "node_path": { "$ref": "#/$defs/NodePath" }, "property": { "$ref": "#/$defs/PropertyName" },
+                          "old": { "description": "null in a proposal when the current value is not known", "$ref": "#/$defs/TypedValueOut" },
+                          "new": { "$ref": "#/$defs/TypedValueOut" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "scene_path", "source_path", "signal", "target_path", "method"],
+          "properties": { "kind": { "const": "signal_connect" }, "scene_path": { "$ref": "#/$defs/ResPath" },
+                          "source_path": { "$ref": "#/$defs/NodePath" }, "signal": { "$ref": "#/$defs/PropertyName" },
+                          "target_path": { "$ref": "#/$defs/NodePath" }, "method": { "$ref": "#/$defs/PropertyName" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "scene_path", "node_path", "old_script", "new_script"],
+          "properties": { "kind": { "const": "script_attach" }, "scene_path": { "$ref": "#/$defs/ResPath" },
+                          "node_path": { "$ref": "#/$defs/NodePath" },
+                          "old_script": { "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "const": "" } ] },
+                          "new_script": { "$ref": "#/$defs/ScriptPath" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "path", "root_type", "root_name"],
+          "properties": { "kind": { "const": "scene_create" }, "path": { "$ref": "#/$defs/ResPath" },
+                          "root_type": { "$ref": "#/$defs/ClassName" }, "root_name": { "$ref": "#/$defs/NodeName" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "name", "old", "new"],
+          "properties": { "kind": { "const": "project_setting" }, "name": { "type": "string", "maxLength": 200 },
+                          "old": { "description": "null when the setting was not set", "$ref": "#/$defs/TypedValueOut" },
+                          "new": { "$ref": "#/$defs/TypedValueOut" } } },
+        { "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "events_before", "events_after"],
+          "properties": { "kind": { "const": "input_action" }, "action": { "type": "string", "maxLength": 64 },
+                          "events_before": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 80 },
+                                             "description": "human-readable bindings before; empty for a new action" },
+                          "events_after": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 80 } } } }
+      ]
+    },
+    "Diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "column", "severity", "message"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "severity": { "enum": ["error", "warning", "info", "hint"] },
+        "message": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "Verification": {
+      "description": "After applying a change group: GDScript diagnostics of every script it edited or created, from the editor's language server (A2-3). available=false means not verified - never 'no errors'.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "scripts"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "message": { "type": "string", "maxLength": 2000 },
+        "scripts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "errors_before", "errors_after", "warnings_after", "diagnostics"],
+            "properties": {
+              "path": { "$ref": "#/$defs/ScriptPath" },
+              "errors_before": { "type": ["integer", "null"], "minimum": 0, "description": "null for a new file" },
+              "errors_after": { "type": "integer", "minimum": 0 },
+              "warnings_after": { "type": "integer", "minimum": 0 },
+              "diagnostics": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Diagnostic" }, "description": "errors after applying (first 20)" }
+            }
+          }
+        }
+      }
+    },
+    "PlanId": { "type": "string", "pattern": "^plan-[A-Za-z0-9_-]{1,40}$" },
+    "QuestionId": { "type": "string", "pattern": "^q-[A-Za-z0-9_-]{1,40}$" },
+    "Checkpoint": { "enum": ["CP-PLAN", "CP-DECISION", "CP-CLARIFY", "CP-SCOPE", "CP-IMPACT", "CP-EXEC", "CP-REPAIR", "CP-EGRESS"],
+                    "description": "DESIGN 4.2" },
+    "AutonomyLevel": { "enum": ["auto", "ask", "never"], "description": "auto: run; ask: show and wait for the developer; never: refuse" },
+    "AutonomyLevels": {
+      "description": "Autonomy level per kind of operation (DESIGN 4.4). Missing keys fall back to the next layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "read_project": { "$ref": "#/$defs/AutonomyLevel" },
+        "edit_current_script": { "$ref": "#/$defs/AutonomyLevel" },
+        "edit_other_script": { "$ref": "#/$defs/AutonomyLevel" },
+        "create_file": { "$ref": "#/$defs/AutonomyLevel" },
+        "scene_edit": { "$ref": "#/$defs/AutonomyLevel" },
+        "modify_project_godot": { "$ref": "#/$defs/AutonomyLevel" },
+        "autoload_change": { "$ref": "#/$defs/AutonomyLevel" },
+        "delete": { "$ref": "#/$defs/AutonomyLevel" },
+        "run_game": { "$ref": "#/$defs/AutonomyLevel" },
+        "repair_after_failure": { "$ref": "#/$defs/AutonomyLevel" }
+      }
+    },
+    "AutonomyPolicy": {
+      "description": "effective = built-in hard rules, then the stricter of project (godotforge.toml) and user level (never > ask > auto).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "user", "effective", "hard_rules"],
+      "properties": {
+        "project": { "$ref": "#/$defs/AutonomyLevels" },
+        "user": { "$ref": "#/$defs/AutonomyLevels" },
+        "effective": { "allOf": [ { "$ref": "#/$defs/AutonomyLevels" } ], "minProperties": 10, "description": "every key present" },
+        "hard_rules": { "type": "array", "items": { "$ref": "#/$defs/Checkpoint" }, "description": "checkpoints no configuration can relax" }
+      }
+    },
+    "PlanStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "short name of the step; when missing, the start of detail is used" },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "files": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/ResPath" },
+                   "description": "scripts, scenes and other files this step creates or modifies (res://project.godot for input map / project settings). Anything else needs a new confirmation (CP-SCOPE)." }
+      }
+    },
+    "PlanStepState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "title", "files", "status"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "maxLength": 200 },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "files": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/ResPath" } },
+        "status": { "enum": ["pending", "running", "done", "skipped", "failed"] }
+      }
+    },
+    "AskItem": {
+      "description": "One question of a batched ask_developer / ask.question (M8, feature ask_batch).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "options"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "options": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "$ref": "#/$defs/AskOption" } },
+        "recommended": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "allow_free_text": { "type": "boolean" }
+      }
+    },
+    "AskItemAnswer": {
+      "description": "The developer's answer to one question of a batch: an option, free text, or both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "option_id": { "type": ["string", "null"] },
+        "text": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "AskOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "pros": { "type": "string", "maxLength": 500 },
+        "cons": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "InputEvent": {
+      "description": "One binding of an input action.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["type", "key"],
+          "properties": { "type": { "const": "key" },
+                          "key": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,24}$", "description": "Godot key name: A, Space, Left, Enter, Shift, F1, ..." } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "button"],
+          "properties": { "type": { "const": "mouse_button" }, "button": { "enum": ["left", "right", "middle"] } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "button"],
+          "properties": { "type": { "const": "joypad_button" }, "button": { "type": "integer", "minimum": 0, "maximum": 20 } } }
+      ]
+    },
+    "TestId": {"type": "string", "pattern": "^test-[A-Za-z0-9_-]{1,40}$"},
+    "ReportId": {"type": "string", "pattern": "^val-[A-Za-z0-9_-]{1,40}$"},
+    "ValidationLevel": {"enum": ["L1", "L2", "L3", "L4"], "description": "DESIGN 10.1: L1 structure, L2 engine (parse, load), L3 run (start, lifecycle, runtime errors), L4 function (assertions of a confirmed test plan)"},
+    "TestStatus": {"enum": ["passed", "failed", "skipped", "blocked", "error"], "description": "DESIGN 7.7. skipped / blocked / error are never counted as passed"},
+    "TestKey": {"type": "string", "pattern": "^[A-Za-z0-9_]{1,24}$", "description": "a key name as Godot reads it (OS.find_keycode_from_string): W, A, S, D, Up, Left, Space, Shift, Enter, ..."},
+    "TestValueRef": {"type": "object", "additionalProperties": false, "required": ["node", "property"], "properties": {"node": {"type": "string", "maxLength": 512, "description": "node path from the tested scene's root; '.' is the root"}, "property": {"type": "string", "minLength": 1, "maxLength": 128}, "component": {"enum": ["x", "y", "z", "w", "length"], "description": "for vectors: one component, or the length"}}},
+    "TestStep": {"description": "One step of a declarative test plan (M5). Frames are physics frames at the plan's fixed rate. Keys are real key events (Input.parse_input_event), so the project's InputMap is what is tested.", "oneOf": [{"type": "object", "additionalProperties": false, "required": ["do", "frames"], "properties": {"do": {"const": "wait"}, "frames": {"type": "integer", "minimum": 1, "maximum": 3600}}}, {"type": "object", "additionalProperties": false, "required": ["do", "keys", "frames"], "properties": {"do": {"const": "press"}, "keys": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/TestKey"}}, "frames": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "held for this many physics frames, then released"}}}, {"type": "object", "additionalProperties": false, "required": ["do", "name", "node", "property"], "properties": {"do": {"const": "record"}, "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"}, "node": {"type": "string", "maxLength": 512}, "property": {"type": "string", "minLength": 1, "maxLength": 128}, "component": {"enum": ["x", "y", "z", "w", "length"]}}}, {"type": "object", "additionalProperties": false, "required": ["do", "id", "label", "node", "property", "op"], "properties": {"do": {"const": "assert"}, "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"}, "label": {"type": "string", "minLength": 1, "maxLength": 200, "description": "what it checks, in the developer's words"}, "node": {"type": "string", "maxLength": 512}, "property": {"type": "string", "minLength": 1, "maxLength": 128}, "component": {"enum": ["x", "y", "z", "w", "length"]}, "minus": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "a recorded value: the assertion is about (current - recorded), i.e. the change"}, "op": {"enum": ["eq", "ne", "lt", "le", "gt", "ge", "approx", "exists"]}, "expect": {"description": "a literal, or another property times a factor (e.g. speed * 0.5 for half a second of movement)", "anyOf": [{"type": ["number", "boolean", "string", "null"]}, {"type": "object", "additionalProperties": false, "required": ["from"], "properties": {"from": {"$ref": "#/$defs/TestValueRef"}, "times": {"type": "number"}}}]}, "tolerance": {"type": "number", "minimum": 0, "description": "approx: allowed difference"}, "relative": {"type": "boolean", "description": "approx: tolerance is a fraction of the expected value"}}}]},
+    "TestPlan": {"description": "A declarative L4 test (M5): proposed by the model in the plan, confirmed by the developer, then protected - the model cannot change it. Run by the protected test driver (runner.gd) in a validation copy of the project, never as model-written code.", "type": "object", "additionalProperties": false, "required": ["test_id", "title", "scene", "steps"], "properties": {"test_id": {"$ref": "#/$defs/TestId"}, "title": {"type": "string", "minLength": 1, "maxLength": 200}, "scene": {"$ref": "#/$defs/ResPath"}, "physics_fps": {"type": "integer", "minimum": 10, "maximum": 240, "default": 60}, "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0}, "timeout_s": {"type": "integer", "minimum": 1, "maximum": 120, "default": 30}, "steps": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"$ref": "#/$defs/TestStep"}}}},
+    "AssertionResult": {"type": "object", "additionalProperties": false, "required": ["id", "label", "status"], "properties": {"id": {"type": "string", "maxLength": 32}, "label": {"type": "string", "maxLength": 200}, "status": {"$ref": "#/$defs/TestStatus"}, "actual": {}, "expected": {}, "message": {"type": "string", "maxLength": 1000}}},
+    "TestResult": {"type": "object", "additionalProperties": false, "required": ["test_id", "level", "status"], "properties": {"test_id": {"type": "string", "maxLength": 64}, "title": {"type": "string", "maxLength": 200}, "level": {"$ref": "#/$defs/ValidationLevel"}, "status": {"$ref": "#/$defs/TestStatus"}, "duration_ms": {"type": "integer", "minimum": 0}, "assertions": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/AssertionResult"}}, "message": {"type": "string", "maxLength": 2000}}},
+    "ValidationIssue": {"type": "object", "additionalProperties": false, "required": ["level", "kind", "message"], "properties": {"level": {"$ref": "#/$defs/ValidationLevel"}, "kind": {"enum": ["structure", "parse_error", "load_error", "script_error", "runtime_error", "engine_error", "timeout", "cancelled", "missing_marker", "warning"]}, "message": {"type": "string", "maxLength": 2000}, "file": {"type": "string", "maxLength": 512, "description": "res:// path of the file the engine reported"}, "line": {"type": "integer", "minimum": 0}, "column": {"type": "integer", "minimum": 0}}},
+    "ValidationReport": {"description": "DESIGN 7.7 (M5). overall_status is passed only if every level that was asked for ran and passed, the completion marker arrived and no critical item was skipped, blocked or timed out (R-10); exit code 0 alone never makes a pass.", "type": "object", "additionalProperties": false, "required": ["report_id", "overall_status", "levels", "tests", "issues", "functional_validation", "summary"], "properties": {"report_id": {"$ref": "#/$defs/ReportId"}, "target": {"type": "object", "additionalProperties": false, "required": [], "properties": {"editor_epoch": {"$ref": "#/$defs/Epoch"}, "candidate_sha256": {"$ref": "#/$defs/Sha256"}, "project_sha256": {"$ref": "#/$defs/Sha256", "description": "hash of the validation copy's files"}}}, "engine": {"type": "object", "additionalProperties": false, "required": [], "properties": {"version": {"type": "string", "maxLength": 100}, "binary_sha256": {"$ref": "#/$defs/Sha256"}}}, "test_plan_sha256": {"anyOf": [{"$ref": "#/$defs/Sha256"}, {"type": "null"}]}, "overall_status": {"enum": ["passed", "failed", "error", "incomplete", "timed_out", "cancelled"]}, "levels": {"type": "object", "additionalProperties": false, "required": [], "properties": {"L1": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"enum": ["passed", "failed", "skipped", "not_run", "error"]}, "checked": {"type": "integer", "minimum": 0}}}, "L2": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"enum": ["passed", "failed", "skipped", "not_run", "error"]}, "checked": {"type": "integer", "minimum": 0}}}, "L3": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"enum": ["passed", "failed", "skipped", "not_run", "error"]}, "checked": {"type": "integer", "minimum": 0}}}, "L4": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"enum": ["passed", "failed", "skipped", "not_run", "error"]}, "checked": {"type": "integer", "minimum": 0}}}}}, "tests": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/TestResult"}}, "issues": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/ValidationIssue"}}, "exit_code": {"type": ["integer", "null"]}, "timed_out": {"type": "boolean"}, "cancelled": {"type": "boolean"}, "seed": {"type": ["integer", "null"]}, "duration_ms": {"type": "integer", "minimum": 0}, "functional_validation": {"type": "boolean", "description": "false: no L4 assertion ran - the report must say 'no functional validation', never 'verified' (DESIGN 10.2)"}, "summary": {"type": "string", "maxLength": 2000}}},
+    "RunId": {"type": "string", "pattern": "^run-[A-Za-z0-9_-]{1,40}$", "description": "M6: one run of the game started from the editor (by the developer or by the AI)"},
+    "GameTarget": {"type": "object", "additionalProperties": false, "required": ["node_path", "property"], "properties": {"node_path": {"$ref": "#/$defs/NodePath"}, "property": {"type": "string", "minLength": 1, "maxLength": 128}, "component": {"enum": ["x", "y", "z", "w", "length"]}}, "description": "M6: a property of a node in the running game; node_path is relative to the current scene's root"},
+    "SampleSeries": {"type": "object", "additionalProperties": false, "required": ["node_path", "property", "values"], "properties": {"node_path": {"type": "string", "maxLength": 512}, "property": {"type": "string", "maxLength": 128}, "component": {"enum": ["x", "y", "z", "w", "length"]}, "values": {"type": "array", "maxItems": 2400, "items": {"type": ["number", "null"]}, "description": "one value per sample; null where the node or property was missing"}, "min": {"type": ["number", "null"]}, "max": {"type": ["number", "null"]}, "mean": {"type": ["number", "null"]}, "first": {"type": ["number", "null"]}, "last": {"type": ["number", "null"]}, "error": {"type": "string", "maxLength": 500}}, "description": "M6: a property sampled over time (numbers: vectors need a component)"},
+    "GameInputStep": {"description": "M6: one step of input injected into the running game (real key events, through its InputMap)", "oneOf": [{"type": "object", "additionalProperties": false, "required": ["do", "frames"], "properties": {"do": {"const": "wait"}, "frames": {"type": "integer", "minimum": 1, "maximum": 600}}}, {"type": "object", "additionalProperties": false, "required": ["do", "keys", "frames"], "properties": {"do": {"const": "press"}, "keys": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/TestKey"}}, "frames": {"type": "integer", "minimum": 1, "maximum": 600}}}]},
+    "TxnId": { "type": "string", "pattern": "^txn-[A-Za-z0-9_-]{1,40}$" },
+    "TxnState": { "enum": ["PREPARED", "STAGED", "PREVIEWED", "APPROVED", "SNAPSHOTTED", "APPLYING", "VERIFYING", "COMMITTED", "DISCARDED", "CANCELLED", "ROLLING_BACK", "ROLLED_BACK", "RECOVERY_REQUIRED", "CONFLICTED"],
+                  "description": "DESIGN 9.3. Before commit: PREPARED / STAGED / PREVIEWED / APPROVED; commit: SNAPSHOTTED -> APPLYING -> VERIFYING -> COMMITTED; not applied: DISCARDED / CANCELLED; failed while applying: ROLLING_BACK -> ROLLED_BACK; cannot be restored safely: RECOVERY_REQUIRED; the project changed under it: CONFLICTED" },
+    "TxnFile": {
+      "description": "One file of a batch transaction, as staged in the candidate workspace.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "op", "before_sha256", "after_sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/ResPath" },
+        "op": { "enum": ["create", "modify"], "description": "the first version neither deletes files nor directories" },
+        "before_sha256": { "anyOf": [ { "$ref": "#/$defs/Sha256" }, { "type": "null" } ], "description": "null: the file does not exist in the project" },
+        "after_sha256": { "$ref": "#/$defs/Sha256" },
+        "size": { "type": "integer", "minimum": 0 },
+        "diff": { "$ref": "#/$defs/DiffItem", "description": "text diff of the staged file (scenes too: .tscn is text)" },
+        "status": { "enum": ["staged", "applied", "restored", "kept", "failed"], "description": "set from APPLYING on" },
+        "message": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "Money": {
+      "type": "object", "additionalProperties": false, "required": ["amount", "currency"],
+      "properties": { "amount": { "type": "number", "minimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" } }
+    },
+    "BudgetLimits": {
+      "description": "Spending limits for this project. Priced providers count money (cache hits at their reduced price); providers without a price count tokens. null: no limit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "task": { "anyOf": [ { "$ref": "#/$defs/Money" }, { "type": "null" } ] },
+        "day": { "anyOf": [ { "$ref": "#/$defs/Money" }, { "type": "null" } ] },
+        "task_tokens": { "type": ["integer", "null"], "minimum": 1, "description": "for providers without a price" }
+      }
+    },
+    "BudgetState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limits", "today"],
+      "properties": {
+        "limits": { "$ref": "#/$defs/BudgetLimits" },
+        "today": {
+          "type": "object", "additionalProperties": false, "required": ["date", "tokens"],
+          "properties": { "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                          "spent": { "anyOf": [ { "$ref": "#/$defs/Money" }, { "type": "null" } ] },
+                          "tokens": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "Redaction": {
+      "type": "object", "additionalProperties": false, "required": ["rule", "count"],
+      "properties": { "rule": { "type": "string", "maxLength": 64 }, "count": { "type": "integer", "minimum": 1 } }
+    },
+    "UidRef": { "type": "string", "pattern": "^uid://[A-Za-z0-9_]+$", "maxLength": 64, "description": "Godot resource uid" },
+    "DepRef": { "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "$ref": "#/$defs/UidRef" } ], "description": "a referenced resource: res:// path, or uid:// when only the uid is written" },
+    "IndexRevision": { "type": "string", "pattern": "^rev-[0-9a-f]{16}$", "description": "SHA-256 over the sorted (path, sha256) pairs of the index, first 16 hex digits" },
+    "RefKind": { "enum": ["instance", "script", "scene", "resource"], "description": "kind of a reference src -> dst (AGENT.md 7.2.1): instance = a scene instancing a scene; script; scene = a non-scene loading a scene; resource = anything else" },
+    "SemanticDiff": {"type": "object", "additionalProperties": false, "required": ["scenes", "scripts", "impact", "impact_total"], "description": "M9 (feature semantic_diff, 2.16; AGENT.md 7.2.2): what a change group does, by scene / node and by the top-level declarations of scripts, and the files outside the group that reference what it changes", "properties": {"scenes": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["path", "new", "nodes"], "properties": {"path": {"$ref": "#/$defs/ResPath"}, "new": {"type": "boolean"}, "nodes": {"type": "array", "maxItems": 50, "items": {"type": "object", "additionalProperties": false, "required": ["node_path", "changes"], "properties": {"node_path": {"$ref": "#/$defs/NodePath"}, "changes": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["what"], "properties": {"what": {"enum": ["added", "moved", "property", "signal", "script"]}, "type": {"$ref": "#/$defs/ClassName"}, "to": {"$ref": "#/$defs/NodePath"}, "property": {"$ref": "#/$defs/PropertyName"}, "value": {"type": "string", "maxLength": 80, "description": "the new value, shortened for display"}, "signal": {"$ref": "#/$defs/PropertyName"}, "target": {"$ref": "#/$defs/NodePath"}, "method": {"$ref": "#/$defs/PropertyName"}, "script": {"$ref": "#/$defs/ResPath"}}}}}}}}}}, "scripts": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["path", "new", "symbols"], "properties": {"path": {"$ref": "#/$defs/ResPath"}, "new": {"type": "boolean"}, "unparsed": {"type": "boolean", "description": "a top-level line was not understood: no symbols, see the text diff"}, "symbols": {"type": "array", "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "required": ["kind", "name", "change"], "properties": {"kind": {"enum": ["extends", "class_name", "signal", "export", "const", "enum", "var", "func", "class"]}, "name": {"type": "string", "maxLength": 200, "description": "for extends / class_name: the class; empty for an unnamed enum"}, "change": {"enum": ["added", "removed", "changed"]}}}}}}}, "impact": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["path", "kind", "via"], "properties": {"path": {"$ref": "#/$defs/ResPath"}, "kind": {"$ref": "#/$defs/RefKind"}, "via": {"$ref": "#/$defs/ResPath", "description": "the file it references (directly or through others) on the way to the group"}}}}, "impact_total": {"type": "integer", "minimum": 0}}},
+    "IndexEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size", "mtime_ms", "sha256", "deps"],
+      "properties": {
+        "path": { "$ref": "#/$defs/ResPath" },
+        "size": { "type": "integer", "minimum": 0 },
+        "mtime_ms": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "uid": { "$ref": "#/$defs/UidRef" },
+        "deps": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/DepRef" } }
+      }
+    },
+    "OptionalResPath": {
+      "description": "A res:// path, or empty string meaning 'none / the current scene'.",
+      "anyOf": [ { "$ref": "#/$defs/ResPath" }, { "const": "" } ]
+    },
+    "NodePath": {
+      "description": "Path relative to the scene root. '.' is the root. No absolute paths, no ':' property sub-paths.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(\\.|[^/:][^:]*)$"
+    },
+    "NodeName": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^.:@/\"%]+$" },
+    "ClassName": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+    "PropertyName": { "type": "string", "maxLength": 128, "pattern": "^[a-z_][a-z0-9_/]*$" },
+    "ErrorCode": {
+      "enum": [
+        "PROTOCOL_INCOMPATIBLE", "AUTH_DENIED", "INVALID_ARGUMENT", "PATH_OUTSIDE_PROJECT",
+        "DIRTY_RESOURCE", "EDITOR_STATE_CHANGED", "REVISION_CONFLICT", "UNSUPPORTED_OPERATION",
+        "POLICY_DENIED", "POLICY_REQUIRES_APPROVAL", "DEVELOPER_DECLINED", "EGRESS_DENIED",
+        "EDITOR_DISCONNECTED", "TIMEOUT", "ENGINE_ERROR", "PROVIDER_ERROR", "MODEL_UNAVAILABLE",
+        "VALIDATION_FAILED", "BUDGET_EXCEEDED", "RECOVERY_REQUIRED", "EDITOR_BUSY", "IO_ERROR",
+        "SESSION_BUSY"
+      ]
+    },
+    "TypedScalarIn": {
+      "description": "A Godot Variant sent to the editor: the scalar types (M0) and, from M5, an array of 2D points.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "x", "y"],
+          "properties": { "type": { "const": "Vector2" }, "x": { "type": "number" }, "y": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "r", "g", "b"],
+          "properties": {
+            "type": { "const": "Color" }, "r": { "type": "number" }, "g": { "type": "number" },
+            "b": { "type": "number" }, "a": { "type": "number" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "int" }, "value": { "type": "integer" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "float" }, "value": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "bool" }, "value": { "type": "boolean" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "value"],
+          "properties": { "type": { "const": "String" }, "value": { "type": "string", "maxLength": 10000 } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "items"],
+          "properties": {
+            "type": { "const": "PackedVector2Array" },
+            "items": { "type": "array", "maxItems": 1024,
+                       "items": { "type": "object", "additionalProperties": false, "required": ["x", "y"],
+                                  "properties": { "x": { "type": "number" }, "y": { "type": "number" } } } }
+          }
+        }
+      ]
+    },
+    "TypedValueIn": {
+      "description": "A value for node.set_property / project_setting.set: a scalar, or (M5, node.set_property only) a new embedded resource of an instantiable Resource class with its initial properties - e.g. the RectangleShape2D a CollisionShape2D needs. Its properties are scalars (no nesting). Scripts, scenes and extensions cannot be created this way.",
+      "oneOf": [
+        { "$ref": "#/$defs/TypedScalarIn" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "class"],
+          "properties": {
+            "type": { "const": "Resource" },
+            "class": { "$ref": "#/$defs/ClassName" },
+            "properties": { "type": "object", "maxProperties": 32,
+                            "propertyNames": { "$ref": "#/$defs/PropertyName" },
+                            "additionalProperties": { "$ref": "#/$defs/TypedScalarIn" } }
+          }
+        }
+      ]
+    },
+    "TypedValueOut": {
+      "description": "A Godot Variant reported by the editor: the input types plus null, Object references and an opaque fallback.",
+      "anyOf": [
+        { "$ref": "#/$defs/TypedValueIn" },
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "class", "path"],
+          "properties": { "type": { "const": "Object" }, "class": { "type": "string" }, "path": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "repr"],
+          "properties": { "type": { "type": "string" }, "repr": { "type": "string" } }
+        }
+      ]
+    },
+    "McpAccess": {
+      "description": "MCP access for this project (M9, MCP.md 3): off, read tools only, or read tools and proposed changes.",
+      "enum": ["off", "read", "suggest"]
+    },
+    "UiOrigin": {
+      "description": "Control-plane requests must come from a real UI action in the editor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "widget", "action"],
+      "properties": { "kind": { "const": "ui" }, "widget": { "type": "string" }, "action": { "type": "string" } }
+    },
+    "TouchpointAction": {
+      "description": "A touchpoint's preset action (M7): explain -> ask mode; fix / change -> suggest mode (or execute when the Dock is already in execute mode). change carries the developer's words in note.",
+      "enum": ["explain", "fix", "change"]
+    },
+    "Touchpoint": {
+      "description": "Where a task started outside the Dock (M7, I7-1) and what it is about. The target is part of the task's context and is selected first (A7-1). One shape per kind, told apart by kind.",
+      "oneOf": [
+        {
+          "description": "Scene tree: right-click on one or more nodes of the edited scene.",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "scene", "nodes"],
+          "properties": {
+            "kind": { "const": "scene_tree" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "scene": { "$ref": "#/$defs/ResPath" },
+            "nodes": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/NodePath" } }
+          }
+        },
+        {
+          "description": "FileSystem dock: right-click on one or more files or folders.",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "paths"],
+          "properties": {
+            "kind": { "const": "filesystem" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "paths": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/ResPath" } }
+          }
+        },
+        {
+          "description": "Code editor: right-click in a script, on the selected lines (or the line under the caret).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "path", "from_line", "to_line", "text"],
+          "properties": {
+            "kind": { "const": "script_code" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "path": { "$ref": "#/$defs/ResPath" },
+            "from_line": { "type": "integer", "minimum": 1 },
+            "to_line": { "type": "integer", "minimum": 1 },
+            "text": { "type": "string", "maxLength": 4000, "description": "The selected text as the script editor holds it (possibly unsaved)" }
+          }
+        },
+        {
+          "description": "Inspector: right-click on a property of the edited node (scene + node) or resource (resource).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "property", "value"],
+          "properties": {
+            "kind": { "const": "inspector_property" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "scene": { "$ref": "#/$defs/ResPath" },
+            "node": { "$ref": "#/$defs/NodePath" },
+            "resource": { "$ref": "#/$defs/ResPath" },
+            "property": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "value": { "type": "string", "maxLength": 1000, "description": "The current value as text (for display and context; edits still go through node.set_property)" }
+          },
+          "anyOf": [ { "required": ["scene", "node"] }, { "required": ["resource"] } ]
+        },
+        {
+          "description": "An engine error picked outside the Dock (error entry).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action", "error"],
+          "properties": {
+            "kind": { "const": "error" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" },
+            "error": { "$ref": "#/$defs/ErrorRecord" }
+          }
+        },
+        {
+          "description": "Keyboard shortcut: the target is whatever the editor context already says (current script and selection, selected nodes).",
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "action"],
+          "properties": {
+            "kind": { "const": "shortcut" }, "action": { "$ref": "#/$defs/TouchpointAction" },
+            "note": { "$ref": "#/$defs/TouchpointNote" }
+          }
+        }
+      ],
+      "if": { "type": "object", "properties": { "action": { "const": "change" } }, "required": ["action"] },
+      "then": { "required": ["note"] }
+    },
+    "TouchpointNote": {
+      "description": "What the developer typed into the touchpoint's small prompt. Required for action change.",
+      "type": "string", "minLength": 1, "maxLength": 2000
+    },
+    "ScriptCursor": {
+      "description": "The script open in the script editor and where the developer is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "cursor_line", "cursor_column", "selection", "unsaved"],
+      "properties": {
+        "path": { "$ref": "#/$defs/ResPath" },
+        "cursor_line": { "type": "integer", "minimum": 1, "description": "1-based" },
+        "cursor_column": { "type": "integer", "minimum": 1, "description": "1-based" },
+        "selection": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["from_line", "to_line", "text"],
+              "properties": {
+                "from_line": { "type": "integer", "minimum": 1 },
+                "to_line": { "type": "integer", "minimum": 1 },
+                "text": { "type": "string", "maxLength": 4000 }
+              }
+            }
+          ]
+        },
+        "unsaved": { "type": "boolean" }
+      }
+    },
+    "ErrorRecord": {
+      "description": "An error or warning captured from the engine log (OS.add_logger).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "message", "file", "line", "function", "script_backtrace"],
+      "properties": {
+        "kind": { "enum": ["error", "warning", "script", "shader"] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "file": { "type": "string", "description": "Engine source file or res:// script path" },
+        "line": { "type": "integer", "minimum": 0 },
+        "function": { "type": "string" },
+        "script_backtrace": {
+          "type": "array", "maxItems": 16,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["file", "line", "function"],
+            "properties": { "file": { "type": "string" }, "line": { "type": "integer" }, "function": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "EditorContext": {
+      "description": "Editor state. Used by context.update and the editor.context tool. Open (no additionalProperties) so it can be combined; users close it with unevaluatedProperties.",
+      "type": "object",
+      "required": ["epoch", "active_scene", "selection", "open_scenes"],
+      "properties": {
+        "epoch": { "$ref": "#/$defs/Epoch" },
+        "active_scene": { "$ref": "#/$defs/OptionalResPath" },
+        "selection": { "type": "array", "items": { "$ref": "#/$defs/NodePath" } },
+        "open_scenes": {
+          "type": "array", "items": { "$ref": "#/$defs/OptionalResPath" },
+          "description": "May contain '' (observed in the GUI editor after closing all scenes)."
+        },
+        "current_script": { "anyOf": [ { "type": "null" }, { "$ref": "#/$defs/ScriptCursor" } ], "description": "Added in 2.1 (optional)." },
+        "recent_errors": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/ErrorRecord" }, "description": "Added in 2.1 (optional). Newest last." }
+      }
+    },
+    "ToolResultBase": {
+      "description": "Fields every successful editor tool result carries.",
+      "type": "object",
+      "required": ["new_epoch"],
+      "properties": {
+        "new_epoch": { "$ref": "#/$defs/Epoch" },
+        "exec_us": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

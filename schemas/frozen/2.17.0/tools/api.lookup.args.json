@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/api.lookup.args.json",
+  "title": "api.lookup arguments",
+  "description": "Look up the Godot engine API of the developer's own engine version (AGENT.md 7.1): runs in the Runtime, read-only, offline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["query"],
+  "properties": {
+    "query": {
+      "description": "a class (CharacterBody2D), a member (CharacterBody2D.move_and_slide, Input.is_action_pressed), a global function (lerp), or English keywords (one way collision). English names only.",
+      "type": "string", "minLength": 1, "maxLength": 200
+    },
+    "detail": {
+      "description": "brief (default): signatures in short; full: every member of the class",
+      "enum": ["brief", "full"]
+    }
+  }
+}

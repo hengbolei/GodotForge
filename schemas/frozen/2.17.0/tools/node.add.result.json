@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/node.add.result.json",
+  "title": "node.add result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "node_path",
+    "undo_label"
+  ],
+  "properties": {
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "undo_label": {
+      "type": "string"
+    },
+    "diff": {
+      "allOf": [ { "$ref": "../common.json#/$defs/DiffItem" }, { "properties": { "kind": { "const": "node_add" } } } ],
+      "description": "actual change (required for results of edit.apply from M2 step 3 on)"
+    }
+  },
+  "unevaluatedProperties": false
+}

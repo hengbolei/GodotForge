@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/exec.grant.params.json",
+  "title": "exec.grant params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "request_id",
+    "origin",
+    "decision"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^exec-[A-Za-z0-9_-]{1,40}$"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "decision": {
+      "enum": [
+        "allow_session",
+        "allow_project",
+        "deny"
+      ],
+      "description": "allow_session: this session may run project code without asking again; allow_project (M8): this project, from now on, until revoked in the settings"
+    }
+  }
+}

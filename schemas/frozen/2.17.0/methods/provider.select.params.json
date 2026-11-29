@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.select.params.json",
+  "title": "provider.select params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["provider_id", "origin"],
+  "properties": {
+    "provider_id": { "type": "string" },
+    "origin": { "$ref": "../common.json#/$defs/UiOrigin" }
+  }
+}

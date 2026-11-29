@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/edit.undo.result.json",
+  "title": "edit.undo result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "group_id",
+    "parts",
+    "new_epoch"
+  ],
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "pattern": "^grp-[A-Za-z0-9_-]{1,40}$"
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "target",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "scene",
+              "script",
+              "file",
+              "project_setting"
+            ]
+          },
+          "target": {
+            "$ref": "../common.json#/$defs/ResPath"
+          },
+          "status": {
+            "enum": [
+              "undone",
+              "skipped"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    }
+  }
+}

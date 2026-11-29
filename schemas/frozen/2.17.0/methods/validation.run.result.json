@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/validation.run.result.json",
+  "title": "validation.run result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id"
+  ],
+  "properties": {
+    "report_id": {
+      "$ref": "../common.json#/$defs/ReportId"
+    }
+  }
+}

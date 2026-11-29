@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/node.set_property.result.json",
+  "title": "node.set_property result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "node_path",
+    "old",
+    "new",
+    "undo_label"
+  ],
+  "properties": {
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "old": {
+      "$ref": "../common.json#/$defs/TypedValueOut"
+    },
+    "new": {
+      "$ref": "../common.json#/$defs/TypedValueOut"
+    },
+    "undo_label": {
+      "type": "string"
+    },
+    "diff": {
+      "allOf": [ { "$ref": "../common.json#/$defs/DiffItem" }, { "properties": { "kind": { "const": "property" } } } ],
+      "description": "actual change (required for results of edit.apply from M2 step 3 on)"
+    }
+  },
+  "unevaluatedProperties": false
+}

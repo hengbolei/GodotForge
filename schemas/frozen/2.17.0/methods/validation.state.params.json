@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/validation.state.params.json",
+  "title": "validation.state params",
+  "description": "A validation's progress and, when done, its report (M5).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id",
+    "state"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "report_id": {
+      "$ref": "../common.json#/$defs/ReportId"
+    },
+    "state": {
+      "enum": [
+        "running",
+        "done"
+      ]
+    },
+    "level": {
+      "$ref": "../common.json#/$defs/ValidationLevel"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "report": {
+      "$ref": "../common.json#/$defs/ValidationReport"
+    }
+  }
+}

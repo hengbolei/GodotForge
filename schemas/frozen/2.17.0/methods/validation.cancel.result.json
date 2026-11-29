@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/validation.cancel.result.json",
+  "title": "validation.cancel result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id",
+    "state"
+  ],
+  "properties": {
+    "report_id": {
+      "$ref": "../common.json#/$defs/ReportId"
+    },
+    "state": {
+      "enum": [
+        "CANCELLED",
+        "FINISHED"
+      ]
+    }
+  }
+}

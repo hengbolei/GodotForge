@@ -15,7 +15,7 @@ ACT = ("game.run", "game.stop", "runtime.inject_input", "runtime.set_temp", "run
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.17.0-m9"
+    assert PROTOCOL_VERSION == schemas.registry()["protocol_version"] == "2.17.0"
     assert f'PROTOCOL_VERSION := "{PROTOCOL_VERSION}"' in (REPO / "editor/addons/godotforge/ipc_client.gd").read_text(encoding="utf-8")
 
 

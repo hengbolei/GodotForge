@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/txn.proposed.params.json",
+  "title": "txn.proposed params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "txn_id",
+    "title",
+    "files",
+    "candidate_sha256"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "txn_id": {
+      "$ref": "../common.json#/$defs/TxnId"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "candidate_sha256": {
+      "$ref": "../common.json#/$defs/Sha256",
+      "description": "hash of the candidate shown; txn.approve sends it back unchanged"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "$ref": "../common.json#/$defs/TxnFile"
+      }
+    },
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "plan_step": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "validation": {
+      "type": "object",
+      "description": "checks run on the candidate before the preview (e.g. GDScript diagnostics)"
+    }
+  },
+  "description": "A batch transaction staged in the candidate workspace and ready for review (PREVIEWED). Nothing in the project has changed. The session waits for txn.approve / txn.discard; re-sent unchanged on reconnect."
+}

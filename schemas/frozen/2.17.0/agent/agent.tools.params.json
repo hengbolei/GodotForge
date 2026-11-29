@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/agent.tools.params.json",
+  "title": "agent.tools params",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

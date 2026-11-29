@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.history.params.json",
+  "title": "session.history params",
+  "description": "M8 (2.13, feature conversations; FRONTEND.md 4): one conversation, as lines the Dock can show again - the developer's words, the AI's answers, tool lines, notes and the cards' one-line outcomes. Not the prompts, not tool results in full. Read-only; a card that still waits is re-sent the usual way (session resume), not here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  }
+}

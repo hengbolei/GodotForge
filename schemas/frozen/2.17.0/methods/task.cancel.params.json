@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/task.cancel.params.json",
+  "title": "task.cancel params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["session_id", "origin"],
+  "properties": {
+    "session_id": { "type": "string" },
+    "origin": { "$ref": "../common.json#/$defs/UiOrigin" }
+  }
+}

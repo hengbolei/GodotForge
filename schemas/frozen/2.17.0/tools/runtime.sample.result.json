@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.sample.result.json",
+  "title": "runtime.sample result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "hz",
+    "seconds",
+    "series"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "hz": {
+      "type": "number"
+    },
+    "seconds": {
+      "type": "number"
+    },
+    "frames": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "series": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "../common.json#/$defs/SampleSeries"
+      }
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the editor's execution time (every editor tool result)"
+    }
+  }
+}

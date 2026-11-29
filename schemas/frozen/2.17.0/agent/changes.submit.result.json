@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/changes.submit.result.json",
+  "title": "changes.submit result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step_id",
+    "state"
+  ],
+  "properties": {
+    "step_id": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "proposed",
+        "applied",
+        "rejected",
+        "skipped",
+        "taken_over",
+        "undone",
+        "partially_undone",
+        "conflicted",
+        "failed"
+      ]
+    },
+    "message": {
+      "type": "string"
+    }
+  }
+}

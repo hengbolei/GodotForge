@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/game.stop.result.json",
+  "title": "game.stop result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "state"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "state": {
+      "enum": [
+        "stopped"
+      ]
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the editor's execution time (every editor tool result)"
+    }
+  }
+}

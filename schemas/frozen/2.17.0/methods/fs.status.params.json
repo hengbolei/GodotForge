@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/fs.status.params.json",
+  "title": "fs.status params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "paths"
+  ],
+  "properties": {
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "$ref": "../common.json#/$defs/ResPath"
+      }
+    }
+  },
+  "description": "Before a commit: which of these files are open in the editor and which have unsaved changes (R-02)."
+}

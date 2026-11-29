@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.list.params.json",
+  "title": "session.list params",
+  "description": "M8 (2.13, feature conversations; FRONTEND.md 4): this project's past conversations, most recently updated first. Read-only; nothing leaves this machine. Page with `before` (the `next` of the previous page).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Default 50."
+    },
+    "before": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Opaque cursor: the `next` of the previous result."
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.undo.result.json",
+  "title": "debug.undo result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "undone",
+    "action"
+  ],
+  "properties": {
+    "undone": {
+      "type": "boolean"
+    },
+    "action": {
+      "type": "string"
+    }
+  },
+  "unevaluatedProperties": false
+}

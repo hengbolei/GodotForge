@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/envelope.json",
+  "title": "GodotForge v2 JSON-RPC envelope",
+  "description": "Every WebSocket text frame between EditorHost and Runtime is exactly one of these.",
+  "oneOf": [
+    { "$ref": "#/$defs/Request" },
+    { "$ref": "#/$defs/Response" },
+    { "$ref": "#/$defs/Notification" }
+  ],
+  "$defs": {
+    "Method": { "type": "string", "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$" },
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "common.json#/$defs/MessageId" },
+        "method": { "$ref": "#/$defs/Method" },
+        "params": { "type": "object" }
+      }
+    },
+    "Notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "method"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "method": { "$ref": "#/$defs/Method" },
+        "params": { "type": "object" }
+      }
+    },
+    "Response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "common.json#/$defs/MessageId" },
+        "result": { "type": "object" },
+        "error": { "$ref": "#/$defs/ErrorObject" }
+      },
+      "oneOf": [ { "required": ["result"] }, { "required": ["error"] } ]
+    },
+    "ErrorObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer" },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gf_code", "retryable"],
+          "properties": {
+            "gf_code": { "$ref": "common.json#/$defs/ErrorCode" },
+            "retryable": { "type": "boolean" },
+            "details": { "type": "object" }
+          }
+        }
+      }
+    }
+  }
+}

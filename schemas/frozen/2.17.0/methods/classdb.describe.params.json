@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/classdb.describe.params.json",
+  "title": "classdb.describe params",
+  "description": "M8 (2.14, feature api_reference; AGENT.md 7.1): a class the engine API reference does not know - one an installed GDExtension or plugin registered (the editor's live ClassDB), or a class_name script of the project (its path and base only: the script is not loaded, so none of its code runs). Read-only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$" }
+  }
+}

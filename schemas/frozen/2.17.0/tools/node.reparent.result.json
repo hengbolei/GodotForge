@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/node.reparent.result.json",
+  "title": "node.reparent result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "old_path",
+    "new_path",
+    "undo_label",
+    "diff"
+  ],
+  "properties": {
+    "old_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "new_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "undo_label": {
+      "type": "string"
+    },
+    "diff": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/DiffItem"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "node_move"
+            }
+          }
+        }
+      ],
+      "description": "actual change, as applied"
+    }
+  },
+  "unevaluatedProperties": false
+}

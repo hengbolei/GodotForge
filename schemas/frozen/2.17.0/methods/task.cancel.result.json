@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/task.cancel.result.json",
+  "title": "task.cancel result",
+  "description": "cancelled=true only after the session has actually stopped (PROTOCOL 4.1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cancelled", "state"],
+  "properties": {
+    "cancelled": { "type": "boolean" },
+    "state": { "enum": ["CANCELLED", "COMPLETED", "FAILED", "UNKNOWN"] }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/fs.refresh.result.json",
+  "title": "fs.refresh result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "refreshed",
+    "reloaded_scenes",
+    "skipped"
+  ],
+  "properties": {
+    "refreshed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reloaded_scenes": {
+      "type": "array",
+      "items": {
+        "$ref": "../common.json#/$defs/ResPath"
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common.json#/$defs/ResPath"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    }
+  }
+}

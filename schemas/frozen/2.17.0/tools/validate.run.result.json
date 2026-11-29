@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/validate.run.result.json",
+  "title": "validate.run result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "report": {
+      "$ref": "../common.json#/$defs/ValidationReport"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "what to do next: ask CP-REPAIR after a failure; say 'no functional validation' when L4 did not run"
+    }
+  }
+}

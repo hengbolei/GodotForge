@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/game.run.result.json",
+  "title": "game.run result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "state",
+    "probe"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "state": {
+      "enum": [
+        "running"
+      ]
+    },
+    "scene": {
+      "type": "string"
+    },
+    "probe": {
+      "type": "boolean",
+      "description": "false: the probe is not installed, runtime.* tools cannot reach the game"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the editor's execution time (every editor tool result)"
+    }
+  }
+}

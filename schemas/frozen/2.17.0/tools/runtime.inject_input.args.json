@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.inject_input.args.json",
+  "title": "runtime.inject_input arguments",
+  "description": "M6: press keys in the running game (real key events through its InputMap), optionally sampling properties meanwhile. Acts on the game: CP-EXEC.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "steps"
+  ],
+  "properties": {
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "$ref": "../common.json#/$defs/GameInputStep"
+      }
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "targets"
+      ],
+      "properties": {
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "../common.json#/$defs/GameTarget"
+          }
+        },
+        "hz": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 120,
+          "description": "samples per second (default 30)"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20,
+          "description": "how long (default 2)"
+        }
+      },
+      "description": "optionally sample these properties while the input plays (seconds: from the first step)"
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "why (shown to the developer with CP-EXEC)"
+    }
+  }
+}

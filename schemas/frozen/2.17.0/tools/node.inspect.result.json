@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/node.inspect.result.json",
+  "title": "node.inspect result",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "node_path",
+    "type",
+    "properties"
+  ],
+  "properties": {
+    "node_path": {
+      "$ref": "../common.json#/$defs/NodePath"
+    },
+    "type": {
+      "$ref": "../common.json#/$defs/ClassName"
+    },
+    "properties": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "../common.json#/$defs/TypedValueOut"
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

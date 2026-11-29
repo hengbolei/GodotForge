@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.hello.params.json",
+  "title": "session.hello params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "token",
+    "editor_instance_id",
+    "godot_version",
+    "project",
+    "capabilities",
+    "resume"
+  ],
+  "properties": {
+    "protocol_version": {
+      "$ref": "../common.json#/$defs/ProtocolVersion"
+    },
+    "token": {
+      "type": "string",
+      "minLength": 16,
+      "description": "From the discovery file. Never logged; recordings replace it."
+    },
+    "editor_instance_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "godot_version": {
+      "type": "string"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "project_id"
+      ],
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        }
+      }
+    },
+    "language_server": {
+      "description": "The editor's built-in GDScript language server (editor settings network/language_server/*). The Runtime only ever connects to it on 127.0.0.1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port"],
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "resume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "last_sequence"
+      ],
+      "properties": {
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_sequence": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

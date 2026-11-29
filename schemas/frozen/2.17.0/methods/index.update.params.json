@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/index.update.params.json",
+  "title": "index.update params",
+  "description": "One batch of IndexScanner results (GODOT.md 4.7). A full scan lists every indexed file across its batches; an incremental scan lists added or changed files. removed, revision and stats come with the final batch only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scan_id", "kind", "batch", "final", "files"],
+  "properties": {
+    "scan_id": { "type": "string", "pattern": "^scan-[0-9]+$" },
+    "kind": { "enum": ["full", "incremental"] },
+    "batch": { "type": "integer", "minimum": 1 },
+    "final": { "type": "boolean" },
+    "files": { "type": "array", "maxItems": 500, "items": { "$ref": "../common.json#/$defs/IndexEntry" } },
+    "removed": { "type": "array", "items": { "$ref": "../common.json#/$defs/ResPath" } },
+    "revision": { "$ref": "../common.json#/$defs/IndexRevision" },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": { "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "hashed": { "type": "integer", "minimum": 0 },
+        "reused": { "type": "integer", "minimum": 0 },
+        "skipped_sensitive": { "type": "integer", "minimum": 0 },
+        "skipped_invalid": { "type": "integer", "minimum": 0 },
+        "elapsed_ms": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "final": { "const": true } } }, "then": { "required": ["removed", "revision"] },
+      "else": { "not": { "anyOf": [ { "required": ["removed"] }, { "required": ["revision"] }, { "required": ["stats"] } ] } } }
+  ]
+}

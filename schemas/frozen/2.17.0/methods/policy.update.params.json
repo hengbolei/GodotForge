@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/policy.update.params.json",
+  "title": "policy.update params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "origin"
+  ],
+  "properties": {
+    "egress": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "mode": {
+          "$ref": "../common.json#/$defs/EgressMode"
+        },
+        "granted": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../common.json#/$defs/ProviderId"
+          },
+          "description": "replaces the list of cloud providers already confirmed for this project (use to revoke)"
+        }
+      }
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "autonomy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "levels"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "project",
+            "user"
+          ],
+          "description": "project: godotforge.toml in the project; user: this developer's own settings"
+        },
+        "levels": {
+          "allOf": [
+            {
+              "$ref": "../common.json#/$defs/AutonomyLevels"
+            }
+          ],
+          "minProperties": 1,
+          "description": "replaces the given keys in that scope"
+        }
+      }
+    },
+    "budget": {
+      "allOf": [
+        {
+          "$ref": "../common.json#/$defs/BudgetLimits"
+        }
+      ],
+      "minProperties": 1,
+      "description": "replaces the given limits (null removes one)"
+    },
+    "exec_grant": {
+      "const": "revoke",
+      "description": "M8: withdraw this project's standing permission to run project code"
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access"
+      ],
+      "properties": {
+        "access": {
+          "$ref": "../common.json#/$defs/McpAccess"
+        }
+      },
+      "description": "M9: MCP access for this project"
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "egress"
+      ]
+    },
+    {
+      "required": [
+        "autonomy"
+      ]
+    },
+    {
+      "required": [
+        "budget"
+      ]
+    },
+    {
+      "required": [
+        "exec_grant"
+      ]
+    },
+    {
+      "required": [
+        "mcp"
+      ]
+    }
+  ]
+}

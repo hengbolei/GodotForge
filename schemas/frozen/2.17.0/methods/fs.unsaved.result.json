@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/fs.unsaved.result.json",
+  "title": "fs.unsaved result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "files",
+    "skipped"
+  ],
+  "properties": {
+    "files": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "kind",
+          "content",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common.json#/$defs/ResPath"
+          },
+          "kind": {
+            "enum": [
+              "script",
+              "scene"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000000,
+            "description": "scripts: the editor buffer; scenes: the open scene packed as .tscn text, keeping the scene's uid"
+          },
+          "sha256": {
+            "$ref": "../common.json#/$defs/Sha256"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "description": "unsaved files the validation copy will NOT reflect (binary .scn scenes, paths outside the policy, size limit); the report says so"
+    },
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    }
+  }
+}

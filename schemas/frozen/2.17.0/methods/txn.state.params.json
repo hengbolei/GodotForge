@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/txn.state.params.json",
+  "title": "txn.state params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "txn_id",
+    "state"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "txn_id": {
+      "$ref": "../common.json#/$defs/TxnId"
+    },
+    "state": {
+      "$ref": "../common.json#/$defs/TxnState"
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "../common.json#/$defs/TxnFile"
+      }
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "recovery": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common.json#/$defs/ResPath"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "kept_copy": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "where the transaction's version was kept (Runtime data directory, relative)"
+          }
+        }
+      },
+      "description": "RECOVERY_REQUIRED: files that could not be restored automatically because they changed after the transaction wrote them"
+    }
+  }
+}

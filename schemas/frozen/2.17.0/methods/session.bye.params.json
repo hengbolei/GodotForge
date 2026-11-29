@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.bye.params.json",
+  "title": "session.bye params",
+  "description": "Sent by the editor when the plugin unloads. A Runtime started by this editor shuts down gracefully (removing its discovery file) instead of being killed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reason"],
+  "properties": {
+    "reason": { "enum": ["plugin_exit", "editor_exit", "restart"] }
+  }
+}

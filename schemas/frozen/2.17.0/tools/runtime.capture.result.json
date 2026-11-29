@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/runtime.capture.result.json",
+  "title": "runtime.capture result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "width",
+    "height"
+  ],
+  "properties": {
+    "new_epoch": {
+      "$ref": "../common.json#/$defs/Epoch"
+    },
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "width": {
+      "type": "integer"
+    },
+    "height": {
+      "type": "integer"
+    },
+    "blob_ref": {
+      "type": "string",
+      "description": "the PNG, for the developer's panel"
+    },
+    "delivered": {
+      "enum": [
+        "image",
+        "text_only"
+      ],
+      "description": "text_only: the image was not sent to the model (policy or model)"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "png_base64": {
+      "type": "string",
+      "maxLength": 11200000,
+      "description": "editor -> Runtime only"
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mime": {
+      "const": "image/png"
+    },
+    "exec_us": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the editor's execution time (every editor tool result)"
+    }
+  },
+  "description": "The editor replies with the PNG (png_base64, bytes, mime); the Runtime keeps it as blob_ref for the developer's panel and gives the model width, height and delivered (image | text_only), never the PNG data in this result."
+}

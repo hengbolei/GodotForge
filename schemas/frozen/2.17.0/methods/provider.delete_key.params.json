@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.delete_key.params.json",
+  "title": "provider.delete_key params (control plane, M8)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider_id",
+    "origin"
+  ],
+  "properties": {
+    "provider_id": {
+      "type": "string"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    }
+  }
+}

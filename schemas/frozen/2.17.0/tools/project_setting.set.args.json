@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/project_setting.set.args.json",
+  "title": "project_setting.set arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "value"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^(?!autoload/|input/|editor_plugins/)[a-z0-9_]+(/[a-z0-9_.]+)+$",
+      "maxLength": 200,
+      "description": "setting path, e.g. display/window/size/viewport_width. Not autoload/* (unsupported) and not input/* (use input.configure)."
+    },
+    "value": {
+      "$ref": "../common.json#/$defs/TypedValueIn"
+    }
+  }
+}

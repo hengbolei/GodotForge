@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/game.state.params.json",
+  "title": "game.state params",
+  "description": "M6: the editor tells the Runtime a game run started, stopped or crashed - the developer's own runs too, so the AI knows there is a game to look at.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "state",
+    "started_by",
+    "probe"
+  ],
+  "properties": {
+    "run_id": {
+      "$ref": "../common.json#/$defs/RunId"
+    },
+    "state": {
+      "enum": [
+        "starting",
+        "running",
+        "stopped",
+        "crashed"
+      ]
+    },
+    "scene": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "started_by": {
+      "enum": [
+        "developer",
+        "ai"
+      ]
+    },
+    "session_id": {
+      "type": "string",
+      "description": "the session whose game.run started it (started_by ai)"
+    },
+    "probe": {
+      "enum": [
+        "connected",
+        "absent",
+        "disabled"
+      ],
+      "description": "connected: runtime.* can reach the game; absent: not installed (the developer declined CP-IMPACT); disabled: the plugin turned it off"
+    },
+    "temp_changes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "temporary changes still in effect (they end with the run)"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

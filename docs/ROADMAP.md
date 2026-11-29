@@ -158,7 +158,7 @@ flowchart LR
 | I7-1 | 触点来源字段（`origin`）与触点上下文载荷 | Schema 次版本 | I1-1 | 已完成（协议 2.11.0：`task.start` 的 `touchpoint`、`SESSION_BUSY`） |
 | I8-1 | Alpha 协议兼容承诺：主版本内无破坏性变更 | 版本策略公告 | — | 已完成（M8，协议 2.12） |
 | I9-1 | MCP 映射规范：工具映射、来源标记、控制面排除 | 规范文档 | — | 已完成（2026-11-22，[design/MCP.md](design/MCP.md)） |
-| I10-1 | 1.0 Schema 冻结 | `schemas/v2` 1.0 | — | 未开始 |
+| I10-1 | 1.0 Schema 冻结 | `schemas/v2` 1.0 | — | 已完成（2026-11-29，[docs/m10](m10/README.md) 4.4）：协议以 2.17.0 发布，基线 `schemas/frozen/2.17.0`，兼容性检查 `scripts/schema_compat.py` 在 CI 中运行 |
 
 ### 4.3 A 轨道：Agent 侧
 

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/changes.status.result.json",
+  "title": "changes.status result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step_id",
+    "state"
+  ],
+  "properties": {
+    "step_id": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "proposed",
+        "applied",
+        "rejected",
+        "skipped",
+        "taken_over",
+        "undone",
+        "partially_undone",
+        "conflicted",
+        "failed"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "status"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

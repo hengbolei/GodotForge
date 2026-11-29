@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/fs.unsaved.params.json",
+  "title": "fs.unsaved params",
+  "description": "Validation (M5): the current text of every script and scene with unsaved changes in the editor, so the validation copy tests what the developer sees rather than what is on disk. Read-only: nothing is saved and the open scenes and buffers are not touched.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "max_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20000000,
+      "description": "stop adding files once their total size would exceed this; the rest are listed as skipped"
+    }
+  }
+}

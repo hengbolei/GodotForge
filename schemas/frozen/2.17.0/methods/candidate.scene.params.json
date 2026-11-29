@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/candidate.scene.params.json",
+  "title": "candidate.scene params",
+  "description": "Batch transactions (M4, track B): apply scene operations to a scene of the candidate workspace. The editor loads the given text as a scene instance that is never opened or shown, applies the operations in order (same tools and checks as edit.apply, but no Undo entry and nothing in the open scenes changes), and returns the new text. Runs in the editor process because only there non-@tool project scripts stay inactive while a scene is loaded (a headless Godot would run them).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scene_path",
+    "operations"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/ResPath",
+      "description": "where the scene lives in the project (resolves nothing; used in diffs and messages)"
+    },
+    "content": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000000,
+      "description": "the scene's current text in the candidate workspace; null when the first operation is scene.create"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tool",
+          "arguments"
+        ],
+        "properties": {
+          "tool": {
+            "enum": [
+              "scene.create",
+              "node.add",
+              "node.set_property",
+              "node.reparent",
+              "signal.connect",
+              "script.attach",
+              "resource.assign"
+            ]
+          },
+          "arguments": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

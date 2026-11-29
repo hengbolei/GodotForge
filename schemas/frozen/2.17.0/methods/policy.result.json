@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/policy.result.json",
+  "title": "policy.get / policy.update / egress.grant result",
+  "description": "The project's current policy: egress (M1, redact in M4), autonomy (M3), budget (M4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "egress"
+  ],
+  "properties": {
+    "egress": {
+      "$ref": "../common.json#/$defs/EgressPolicy"
+    },
+    "autonomy": {
+      "$ref": "../common.json#/$defs/AutonomyPolicy"
+    },
+    "budget": {
+      "$ref": "../common.json#/$defs/BudgetState"
+    },
+    "exec_project_granted": {
+      "type": "boolean",
+      "description": "M8: the developer allowed this project to run project code without asking"
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "available",
+        "clients"
+      ],
+      "properties": {
+        "access": {
+          "$ref": "../common.json#/$defs/McpAccess"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "false while egress is deny (MCP cannot be switched on)"
+        },
+        "clients": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "session_id",
+              "connected_at"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "session_id": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "connected_at": {
+                "type": "string",
+                "maxLength": 32
+              }
+            }
+          }
+        },
+        "client_config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "args"
+          ],
+          "properties": {
+            "command": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            }
+          },
+          "description": "what an MCP client runs to reach this project (the settings page copies it)"
+        }
+      },
+      "description": "M9 (feature mcp): MCP access"
+    }
+  }
+}

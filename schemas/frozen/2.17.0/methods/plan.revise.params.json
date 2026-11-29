@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/plan.revise.params.json",
+  "title": "plan.revise params (control plane)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "plan_id",
+    "origin",
+    "feedback"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    },
+    "feedback": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "what to change; given to the model"
+    }
+  }
+}

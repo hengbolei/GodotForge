@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/txn.result.json",
+  "title": "txn.approve / txn.discard / txn.restore result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "txn_id",
+    "state"
+  ],
+  "properties": {
+    "txn_id": {
+      "$ref": "../common.json#/$defs/TxnId"
+    },
+    "state": {
+      "$ref": "../common.json#/$defs/TxnState"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  }
+}

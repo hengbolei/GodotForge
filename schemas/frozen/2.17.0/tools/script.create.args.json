@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.create.args.json",
+  "title": "script.create arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "content"
+  ],
+  "properties": {
+    "path": {
+      "$ref": "../common.json#/$defs/ScriptPath"
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 200000,
+      "description": "full file content; the file must not exist yet"
+    }
+  }
+}

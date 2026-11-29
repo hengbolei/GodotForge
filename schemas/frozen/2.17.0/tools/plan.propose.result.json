@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/plan.propose.result.json",
+  "title": "plan.propose result",
+  "description": "Returned once the developer has decided (the session waits; no timeout).",
+  "allOf": [
+    {
+      "$ref": "../common.json#/$defs/ToolResultBase"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "plan_id",
+    "decision"
+  ],
+  "properties": {
+    "plan_id": {
+      "$ref": "../common.json#/$defs/PlanId"
+    },
+    "decision": {
+      "enum": [
+        "confirmed",
+        "revision_requested",
+        "rejected"
+      ]
+    },
+    "feedback": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "the developer's words; present for revision_requested"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "tests": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "../common.json#/$defs/TestId"
+      },
+      "description": "M5: the confirmed (now locked) tests, to run with validate.run"
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/provider.configure_local.params.json",
+  "title": "provider.configure_local params (control plane, M8)",
+  "description": "The local model's OpenAI-compatible endpoint, saved for this user (<data dir>/settings.json). Only this machine: a non-loopback host is refused, since local models are outside the egress policy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_url",
+    "model",
+    "origin"
+  ],
+  "properties": {
+    "base_url": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 256
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "origin": {
+      "$ref": "../common.json#/$defs/UiOrigin"
+    }
+  }
+}

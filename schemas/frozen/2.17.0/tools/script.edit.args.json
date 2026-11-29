@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.edit.args.json",
+  "title": "script.edit arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "old_text",
+    "new_text"
+  ],
+  "properties": {
+    "path": {
+      "$ref": "../common.json#/$defs/ScriptPath"
+    },
+    "old_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "exact text to replace, copied from script.read WITHOUT the line-number prefixes; must occur exactly once in the file"
+    },
+    "new_text": {
+      "type": "string",
+      "maxLength": 20000,
+      "description": "replacement text (may be empty to delete)"
+    },
+    "expected_sha256": {
+      "$ref": "../common.json#/$defs/Sha256",
+      "description": "set by the Runtime, not the model: hash of the text the proposal was made against; the editor refuses if the script changed since"
+    }
+  }
+}

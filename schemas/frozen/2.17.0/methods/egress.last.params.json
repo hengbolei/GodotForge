@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/egress.last.params.json",
+  "title": "egress.last params",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    }
+  },
+  "description": "What was actually sent in the latest request to a cloud provider (DESIGN 11.3), after redaction."
+}

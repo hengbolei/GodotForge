@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/context.update.params.json",
+  "title": "context.update params",
+  "description": "Editor state pushed by the editor (full snapshot in M1; deltas later).",
+  "$ref": "../common.json#/$defs/EditorContext",
+  "unevaluatedProperties": false
+}

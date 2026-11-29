@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/debug.scene_open.args.json",
+  "title": "debug.scene_open arguments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scene_path"
+  ],
+  "properties": {
+    "scene_path": {
+      "$ref": "../common.json#/$defs/ResPath"
+    }
+  }
+}

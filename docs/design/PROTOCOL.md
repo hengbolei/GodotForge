@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | 已实现至协议 2.14.0（M8：Alpha 兼容承诺与功能协商；过去的对话；引擎 API 参考）；各版本新增内容见第 9 节 |
+| 状态 | 已实现至协议 2.17.0；**1.0 冻结**（M10，2026-11-29）：之后同一主版本内只做兼容的增加，由 `scripts/schema_compat.py` 检查（第 9 节）；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [GODOT.md](GODOT.md) · [FRONTEND.md](FRONTEND.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
@@ -387,6 +387,25 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 - 删除或改变字段含义：提升主版本。
 - Alpha（M8）之后，同一主版本内不得有破坏性变更；1.0（M10）冻结 `schemas/v2`。
 
+**1.0 冻结（M10，I10-1，2026-11-29）**：
+- 协议以 **2.17.0** 发布，去掉开发期间的里程碑后缀。M9 之后没有不兼容的修改，按上面的规则不需要新的主版本。
+- **基线**：`schemas/frozen/2.17.0/` 是发布时 `schemas/v2` 的副本，不再修改。测试按 Hash 检查它没有被改动。
+- **兼容性检查**（`scripts/schema_compat.py`，CI 中每次都跑）：拿当前的 `schemas/v2` 与最新的基线比较。
+  - **允许**（每一项都要登记为功能，并按功能门控，旧的对端不会收到）：
+    - 新的 Schema 文件，新的方法、工具或功能；
+    - 新的可选字段、新的枚举值、新的 oneOf / anyOf 分支。
+  - **破坏性变更**（检查失败）：
+    - 删除文件、方法、工具、功能、字段或 `$defs`；
+    - 改变 type、const、`$ref`、format、pattern 或任何数值、长度、数量的上下限；
+    - `required` 集合有任何变化：新增必填字段会让旧的发送方出错，去掉必填会让旧的接收方出错；
+    - 改变 `additionalProperties` / `unevaluatedProperties`；
+    - 删除枚举值或 oneOf / anyOf 分支；
+    - 注册表条目的方向、类型、控制面标记、Schema 文件、功能、执行位置或风险类别改变；工具少了某个模式；功能的 `since` 改变。
+  - 说明、标题、注释、示例与默认值可以随意改。
+  - **版本规则**：主版本必须与基线相同。Schema 有任何实质改动时，次版本必须高于基线。
+- **发布新的协议版本时**：把当时的 `schemas/v2` 复制为 `schemas/frozen/<版本>/`，并在 `tests/runtime/test_schema_compat_m10.py` 中登记它的 Hash。
+- M10 的退出标准“连续两个版本没有破坏性的协议变更”，就是指之后的两个发布都通过这个检查。
+
 **Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
 - **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
 - **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12、`conversations` 2.13、`api_reference` 2.14、`mcp` 2.15、`semantic_diff` 2.16、`skills` 2.17）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
@@ -395,7 +414,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 - 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
 - 模型工具 `api.lookup`（AGENT.md 7.1）只在 Runtime 中执行，不是协议消息，不随协议版本变化；它向编辑器查询的 `classdb.describe` 属于功能 `api_reference`（2.14），旧编辑器没有这个功能时只查 Runtime 的参考。
 
-版本记录（注册表 `protocol_version`；开发期间带里程碑后缀，如 `2.10.0-m6`）：
+版本记录（注册表 `protocol_version`；开发期间带里程碑后缀，如 `2.10.0-m6`；2.17.0 起发布的版本不带后缀）：
 
 | 版本 | 里程碑 | 新增 |
 |---|---|---|

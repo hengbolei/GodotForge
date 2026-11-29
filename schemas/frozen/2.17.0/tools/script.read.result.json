@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/script.read.result.json",
+  "title": "script.read result",
+  "allOf": [ { "$ref": "../common.json#/$defs/ToolResultBase" } ],
+  "type": "object",
+  "required": ["path", "text", "sha256", "line_count", "from_line", "to_line", "from_buffer", "truncated"],
+  "properties": {
+    "path": { "$ref": "../common.json#/$defs/ResPath" },
+    "text": { "type": "string", "description": "Requested lines, each prefixed with its 1-based line number and a tab." },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Hash of the whole file as the editor sees it" },
+    "line_count": { "type": "integer", "minimum": 0 },
+    "from_line": { "type": "integer", "minimum": 1 },
+    "to_line": { "type": "integer", "minimum": 0 },
+    "from_buffer": { "type": "boolean", "description": "true if read from the script editor's (possibly unsaved) buffer" },
+    "truncated": { "type": "boolean" }
+  },
+  "unevaluatedProperties": false
+}

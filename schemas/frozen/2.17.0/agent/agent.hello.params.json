@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/agent/agent.hello.params.json",
+  "title": "agent.hello params (agent channel, MCP bridge -> Runtime)",
+  "description": "MCP.md 4: the first message of an agent connection.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "token",
+    "client",
+    "project_root"
+  ],
+  "properties": {
+    "token": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "description": "the MCP token from the endpoint file (never the editor token)"
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "description": "MCP clientInfo, as the client reports it"
+    },
+    "mcp_protocol": {
+      "type": "string",
+      "maxLength": 32,
+      "description": "the MCP protocol version negotiated with the client"
+    },
+    "project_root": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    }
+  }
+}

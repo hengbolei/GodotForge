@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/tools/api.lookup.result.json",
+  "title": "api.lookup result",
+  "allOf": [ { "$ref": "../common.json#/$defs/ToolResultBase" } ],
+  "type": "object",
+  "required": ["found", "engine_version", "text", "suggestions"],
+  "properties": {
+    "found": { "type": "boolean", "description": "false: no such class / member / name in this engine version (text says what is closest)" },
+    "engine_version": { "type": "string", "maxLength": 80, "description": "the engine the reference was made from; empty when no reference is available" },
+    "text": { "type": "string", "maxLength": 24000, "description": "signatures and notes, for the model to read" },
+    "suggestions": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 200 }, "description": "closest names when not found" }
+  },
+  "unevaluatedProperties": false
+}
