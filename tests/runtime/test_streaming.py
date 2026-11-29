@@ -191,8 +191,10 @@ def test_openai_compat_streaming_http_error_raises(env, monkeypatch):
     async def sink(d):
         pass
 
-    with pytest.raises(httpx.HTTPStatusError):
+    from godotforge_runtime.providers.openai_compat import ProviderUnavailable
+    with pytest.raises(ProviderUnavailable) as ei:   # R-15: a plain message, not retried (401 is not transient)
         asyncio.run(OpenAICompatProvider(DEEPSEEK, transport=transport).generate([{"role": "user", "content": "q"}], on_text=sink))
+    assert "HTTP 401" in str(ei.value) and "API Key" in str(ei.value) and "sk-test" not in str(ei.value)
 
 
 def test_env_fake_provider_is_one_instance(env, monkeypatch, tmp_path):

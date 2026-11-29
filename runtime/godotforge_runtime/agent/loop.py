@@ -462,7 +462,8 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
         log.exception("session %s failed", session_id)
         if collab is not None:
             await collab.cancel()
-        await conn.event(session_id, "error", message=f"{type(e).__name__}: {e}")
+        from ..providers.openai_compat import ProviderUnavailable   # written for the developer (R-15)
+        await conn.event(session_id, "error", message=str(e) if isinstance(e, ProviderUnavailable) else f"{type(e).__name__}: {e}")
     finally:
         if collab is not None:
             trace["collaboration"] = dict(collab.stats)

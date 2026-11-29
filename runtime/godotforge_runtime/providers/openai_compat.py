@@ -6,6 +6,7 @@ because OpenAI-style function names do not allow dots."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import socket
@@ -83,6 +84,46 @@ def local_config() -> ProviderConfig:
     return ProviderConfig(id="local", label=LOCAL_LLAMA.label, base_url=base, model=model, key_env=None, kind="local")
 
 
+# R-15 (DESIGN 14.2): rate limits, overload and connection failures are retried with backoff - only before the model
+# has started answering, so nothing is sent twice and no output is paid for twice. A read timeout is not retried
+# (the model may already be working, and charging, on it). What is still failing stops the task with a plain
+# message; there is no switching to another provider (that is the developer's choice, never automatic).
+RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
+RETRIES = 2                 # attempts = RETRIES + 1, as the Anthropic SDK does by default
+BACKOFF = (1.0, 3.0)        # seconds before each retry when the server names no time
+MAX_RETRY_AFTER = 20.0      # a server asking for a longer wait: report instead of hanging the task
+_sleep = asyncio.sleep      # tests replace it
+
+
+class ProviderUnavailable(RuntimeError):
+    """The model service could not be reached or kept refusing; the message is for the developer."""
+
+
+def _retry_after(r: httpx.Response) -> float | None:
+    ms = r.headers.get("retry-after-ms")
+    if ms:
+        try:
+            return float(ms) / 1000.0
+        except ValueError:
+            pass
+    s = r.headers.get("retry-after")
+    if s:
+        try:
+            return float(s)
+        except ValueError:
+            return None
+    return None
+
+
+def _status_message(label: str, status: int, tries: int) -> str:
+    what = {429: "限流（请求太频繁或额度用完）", 529: "过载", 503: "暂时不可用", 502: "网关错误", 504: "网关超时",
+            500: "服务器内部错误", 408: "请求超时", 409: "请求冲突", 401: "拒绝了 API Key（无效或已过期）",
+            403: "拒绝访问（权限或地区限制）", 402: "余额不足"}.get(status, "返回错误")
+    again = f"，重试 {tries - 1} 次后仍然失败" if tries > 1 else ""
+    hint = "；请稍后再试，或在 ⚙ 中换一个模型服务" if status in RETRY_STATUS else ""
+    return f"模型服务 {label} {what}（HTTP {status}）{again}{hint}"
+
+
 def _reply(text: str, tool_calls: list[dict], usage: dict, finish: str) -> Reply:
     calls = []
     for tc in tool_calls:
@@ -145,26 +186,60 @@ class OpenAICompatProvider:
         if on_text is not None:
             return await self._generate_streaming(body, on_text, timeout)
         async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
-            r = await client.post(f"{self.cfg.base_url}/chat/completions", headers=self._headers(), json=body)
-            r.raise_for_status()
+            async def send():
+                return await client.post(f"{self.cfg.base_url}/chat/completions", headers=self._headers(), json=body)
+            r = await self._with_retries(send, timeout)
             data = r.json()
         msg = data["choices"][0]["message"]
         return _reply(msg.get("content") or "", msg.get("tool_calls") or [], data.get("usage", {}),
                       data["choices"][0].get("finish_reason") or "")
 
+    async def _with_retries(self, send, timeout: float, close=None) -> httpx.Response:
+        """send() until it answers below 400; retryable failures (RETRY_STATUS, no connection) are tried again
+        after a backoff, the others and the last one become ProviderUnavailable. close(response) releases a
+        streamed response that is not used."""
+        tries = 0
+        while True:
+            tries += 1
+            try:
+                r = await send()
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.RemoteProtocolError) as e:
+                if tries > RETRIES:
+                    raise ProviderUnavailable(f"无法连接模型服务 {self.label}（{type(e).__name__}），重试 {tries - 1} 次后仍然失败；"
+                                              "请检查网络，或本地模型服务是否在运行") from None
+                await _sleep(BACKOFF[min(tries - 1, len(BACKOFF) - 1)])
+                continue
+            except httpx.TimeoutException:
+                raise ProviderUnavailable(f"模型服务 {self.label} 在 {timeout:.0f} 秒内没有回应；请稍后再试，或把任务拆小") from None
+            if r.status_code < 400:
+                return r
+            wait = _retry_after(r)
+            if close is not None:
+                await close(r)
+            if r.status_code in RETRY_STATUS and tries <= RETRIES and (wait is None or wait <= MAX_RETRY_AFTER):
+                await _sleep(wait if wait is not None else BACKOFF[min(tries - 1, len(BACKOFF) - 1)])
+                continue
+            raise ProviderUnavailable(_status_message(self.label, r.status_code, tries))
+
     async def _generate_streaming(self, body: dict, on_text, timeout: float) -> Reply:
-        """SSE Chat Completions: text deltas go to on_text; tool-call fragments are joined by index."""
+        """SSE Chat Completions: text deltas go to on_text; tool-call fragments are joined by index. Retries
+        (R-15) happen only before the first byte of the answer: a failure mid-stream is reported, not repeated."""
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         text: list[str] = []
         calls: dict[int, dict] = {}
         usage: dict = {}
         finish = ""
         async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
-            async with client.stream("POST", f"{self.cfg.base_url}/chat/completions",
-                                     headers=self._headers(), json=body) as r:
-                if r.status_code >= 400:
-                    await r.aread()
-                    r.raise_for_status()
+            async def send():
+                req = client.build_request("POST", f"{self.cfg.base_url}/chat/completions", headers=self._headers(), json=body)
+                return await client.send(req, stream=True)
+
+            async def close(resp):
+                await resp.aread()
+                await resp.aclose()
+
+            r = await self._with_retries(send, timeout, close)
+            try:
                 async for line in r.aiter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -186,6 +261,13 @@ class OpenAICompatProvider:
                             slot["name"] += fn.get("name") or ""
                             slot["arguments"] += fn.get("arguments") or ""
                         finish = choice.get("finish_reason") or finish
+            except httpx.TimeoutException:
+                raise ProviderUnavailable(f"模型服务 {self.label} 的回答在中途停了 {timeout:.0f} 秒；已显示的部分保留，请再试一次") from None
+            except httpx.TransportError as e:
+                raise ProviderUnavailable(f"与模型服务 {self.label} 的连接在回答中途断开（{type(e).__name__}）；"
+                                          "已显示的部分保留，请再试一次") from None
+            finally:
+                await r.aclose()
         tool_calls = [{"id": c["id"] or f"call_{i}", "type": "function",
                        "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
                       for i, c in sorted(calls.items())]
