@@ -55,12 +55,22 @@ static func venv_python() -> String:
 
 
 static func ensure_settings() -> void:
+	# A release plugin never uses these: its Runtime is bundled or shared (M8 / M10). It must not register them either -
+	# editor settings are machine-wide, and defaults worked out from a release project's folder (no runtime/.venv
+	# there) would then point the developer's own repository plugin at a Runtime that does not exist (M10: found when
+	# CI started with empty editor settings and the release check ran first).
+	if not release_info().is_empty():
+		return
 	var es := EditorInterface.get_editor_settings()
-	if not es.has_setting(SETTING_PYTHON):
+	# only a default that exists: a copy of the plugin in some other project (the A-12 export test's temporary one)
+	# must not save paths to a Runtime that is not there
+	if not es.has_setting(SETTING_PYTHON) and FileAccess.file_exists(venv_python()):
 		es.set_setting(SETTING_PYTHON, venv_python())
-	if not es.has_setting(SETTING_SCRIPT):
+	if not es.has_setting(SETTING_SCRIPT) and FileAccess.file_exists(_repo_path("../runtime/run.py")):
 		es.set_setting(SETTING_SCRIPT, _repo_path("../runtime/run.py"))
 	for key in [SETTING_PYTHON, SETTING_SCRIPT]:
+		if not es.has_setting(key):
+			continue
 		es.set_initial_value(key, es.get_setting(key), false)
 		es.add_property_info({"name": key, "type": TYPE_STRING, "hint": PROPERTY_HINT_GLOBAL_FILE})
 
@@ -76,8 +86,13 @@ func ensure(ipc) -> String:
 	if now < _next_try:
 		return "waiting"
 	var es := EditorInterface.get_editor_settings()
-	var python := str(es.get_setting(SETTING_PYTHON))
-	var script := str(es.get_setting(SETTING_SCRIPT))
+	var python := str(es.get_setting(SETTING_PYTHON)) if es.has_setting(SETTING_PYTHON) else ""
+	var script := str(es.get_setting(SETTING_SCRIPT)) if es.has_setting(SETTING_SCRIPT) else ""
+	# the repository's own setup when the saved paths are gone (moved checkout, or settings written from elsewhere)
+	if (not FileAccess.file_exists(python) or not FileAccess.file_exists(script)) \
+			and FileAccess.file_exists(venv_python()) and FileAccess.file_exists(_repo_path("../runtime/run.py")):
+		python = venv_python()
+		script = _repo_path("../runtime/run.py")
 	# A release (M8) carries its own Python and Runtime inside the plugin: that one is used, from this project's own
 	# plugin folder (editor settings are shared by every project, so they keep the developer's setup instead)
 	var bundled_python := ProjectSettings.globalize_path(bundled_python())

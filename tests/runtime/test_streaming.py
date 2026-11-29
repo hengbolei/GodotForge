@@ -242,15 +242,46 @@ def test_slow_availability_check_does_not_block_the_runtime(env):
 def test_empty_final_answer_is_a_failure_not_silence(env):
     # Found by eval v1: a local reasoning model returned no text after six tool calls and the
     # session was reported "completed" with nothing shown.
-    script = [{"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}]}, {"text": ""}]
+    # M10: one reminder first (the answer may be in the unshown thinking); a second empty reply is the failure.
+    script = [{"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}]}, {"text": ""}, {"text": ""}]
 
     async def body(ed, fake):
         await ed.start_task("为什么角色不动？")
         end = await ed.wait_event(done)
         assert end["message"] == "failed"
         assert any(e["type"] == "error" and e["message"] == "模型没有给出回答" for e in ed.events)
+        assert len(fake.calls) == 3 and "回答没有显示出来" in fake.calls[2]["messages"][-1]["content"]
 
     run(env, script, body)
+
+
+def test_an_empty_final_answer_gets_one_reminder_then_the_answer_shows(env):
+    script = [{"tool_calls": [{"name": "script.read", "arguments": {"path": "res://player.gd"}}]}, {"text": ""},
+              {"text": "res://player.gd:6 把 velocity 设成了 ZERO。"}]
+
+    async def body(ed, fake):
+        await ed.start_task("为什么角色不动？")
+        end = await ed.wait_event(done)
+        assert end["message"] == "completed"
+        assert "res://player.gd:6" in "".join(e.get("text", "") for e in ed.events if e["type"] == "text_delta")
+        assert not any(e["type"] == "error" for e in ed.events)
+
+    run(env, script, body)
+
+
+def test_the_main_scene_is_in_the_context(env, tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "project.godot").write_text('config_version=5\n\n[application]\n\nconfig/name="P"\nrun/main_scene="res://scenes/main.tscn"\n\n'
+                                        '[editor]\n\nrun/main_scene="res://not/this.tscn"\n', encoding="utf-8")
+
+    async def body(ed, fake):
+        await ed.start_task("这个游戏的主场景里有什么？")
+        await ed.wait_event(done)
+        q = fake.calls[0]["messages"][-1]["content"]
+        assert '"main_scene": "res://scenes/main.tscn"' in q, q[:400]
+
+    run(env, [{"text": "好。"}], body, project_root=str(proj).replace("\\", "/"))
 
 def test_provider_list_reports_the_selection_at_reply_time(env):
     # Regression (found by the live S-01 test): provider.list captured the selection when the

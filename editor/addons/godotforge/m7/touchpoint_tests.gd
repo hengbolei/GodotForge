@@ -340,6 +340,9 @@ func run() -> Dictionary:
 		plugin.toasts.slice(toasts_at_fix).map(func(x): return x[0]))
 	card.press("apply")
 	ok = await _wait(func(): return ce.text.contains("speed * delta * 2.0"), 10.0)
+	# the Runtime checks the result before it marks the step APPLIED; until then the conversation is busy and the
+	# next touchpoint (the shortcuts below) is refused with SESSION_BUSY (M10: hit under full-CI load)
+	await _wait(func(): return card.state() == "APPLIED", 15.0)
 	await _frames(4)
 	_check("applied: the line AI wrote (7) is marked beside the line numbers, others are not",
 		ok and plugin.touch.marked_lines(ce) == [6] and plugin.touch.gutter_mark(ce, 6) == plugin.touch.MARK

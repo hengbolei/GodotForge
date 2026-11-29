@@ -12,6 +12,11 @@ $Suites = @($Suites | ForEach-Object { $_ -split "," } | Where-Object { $_ })
 $root = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $env:GODOTFORGE_TEST_PROJECT = $Project
+# this lane's own Godot editor settings (%APPDATA%\Godot): lanes run side by side, and a suite that selects a provider
+# must not change what another lane's editor uses (seen: m8_setup picking DeepSeek while m7_touchpoints ran)
+$env:APPDATA = Join-Path $OutDir "appdata"
+Remove-Item $env:APPDATA -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
 $results = Join-Path $OutDir "results.jsonl"
 Remove-Item $results -ErrorAction SilentlyContinue
 $projectArg = $Project.TrimEnd("\")

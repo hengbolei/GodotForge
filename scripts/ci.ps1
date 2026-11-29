@@ -35,6 +35,13 @@ $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+# Godot keeps its editor settings in %APPDATA%\Godot, shared by every editor on this machine - the developer's own
+# included. CI gets its own (each editor lane another one, scripts/ci_lane.ps1): a suite that selects a provider or
+# finishes the setup wizard must change neither the developer's settings nor another lane's run (M10: m8_setup
+# selected DeepSeek in the shared file while m7_touchpoints was running in another lane).
+$env:APPDATA = Join-Path $root ".ci\appdata\main"
+Remove-Item $env:APPDATA -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
 $steps = New-Object System.Collections.ArrayList
 $started = Get-Date
 

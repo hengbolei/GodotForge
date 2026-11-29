@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -232,7 +233,10 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
     if found_skills:
         trace["skills_listed"] = len(found_skills)
     context = ctxsel.compact_context(conn.context, hints)
-    run_note = game_ctx.context_note(getattr(conn, "game", None) if not isinstance(conn, dict) else None)
+    main = main_scene(conn)
+    if main and "main_scene" not in context:
+        context = {**context, "main_scene": main}
+    run_note =game_ctx.context_note(getattr(conn, "game", None) if not isinstance(conn, dict) else None)
     if run_note is not None:
         context = {**context, "game": run_note}   # M6: a game is running (the developer's own too) - runtime.* can look
     user_msg = {"role": "user", "content": (f"{touch}\n\n" if touch else "")
@@ -350,6 +354,13 @@ async def run_task(conn: EditorConnection, session_id: str, text: str, *, mode: 
                 # every step of the confirmed plan is done, so the work stands without a summary
                 await conn.event(session_id, "step_state", message="计划中的步骤都已完成；模型没有给出总结")
                 empty = False
+            if empty and not trace.get("empty_reminded") and not (collab is not None and collab.unfinished_steps()):
+                # M10: a reasoning model that put its answer into its (unshown) thinking (Qwen3.5-4B, ask_v1 A09):
+                # once, ask it to write the answer out
+                trace["empty_reminded"] = True
+                messages.append({"role": "user", "content": "[GodotForge] 你的回答没有显示出来（可能只写在了思考过程里）。"
+                                 "请直接把回答写出来，不需要再调用工具。"})
+                continue
             if empty and not (collab is not None and collab.unfinished_steps() and nudges < MAX_NUDGES):
                 # e.g. a local reasoning model that put everything into its (unshown) thinking
                 trace["stop"] = "empty_answer"
@@ -535,6 +546,25 @@ MEMORY_MAX_CHARS = 6000
 
 def _project_root(conn) -> str | None:
     return ((getattr(conn, "hello", None) or {}).get("project") or {}).get("root")
+
+
+_MAIN_SCENE = re.compile(r'^run/main_scene\s*=\s*"(res://[^"\n]+)"', re.M)
+
+
+def main_scene(conn) -> str | None:
+    """The project's main scene (project.godot [application] run/main_scene), when it is a res:// path. M10: the
+    editor context names only the scene open in the editor; a question about "the game" or "the main scene" needs
+    this one (ask_v1 A05: a small model inspected only the open scene). A uid:// value is left out."""
+    root = _project_root(conn)
+    if not root:
+        return None
+    try:
+        text = (Path(root) / "project.godot").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    section = re.search(r"(?ms)^\[application\]\s*$(.*?)(?=^\[|\Z)", text)
+    m = _MAIN_SCENE.search(section.group(1)) if section else None
+    return m.group(1) if m else None
 
 
 def project_memory(conn) -> str:
