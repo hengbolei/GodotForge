@@ -55,3 +55,5 @@ M0–M8 已完成（各里程碑的验收证据在 `docs/m0` ~ `docs/m8` 的 REA
 | `docs/alpha/` | 给试用者的文档：安装、试用指南、反馈模板、卸载（随发布 zip 分发） |
 
 运行全部测试：`powershell -ExecutionPolicy Bypass -File scripts/ci.ps1`（加 `-Models` 运行真实模型评测与编辑器内实测，需要 Key 或本地模型，会产生少量费用）。不包含模型权重。
+
+许可：GodotForge 采用 [MIT 许可](LICENSE)。发布包中第三方组件（Python、依赖库、godot-rust 等）的许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，由 `scripts/third_party.py` 从发布内容生成。

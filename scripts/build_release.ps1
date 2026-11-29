@@ -89,6 +89,16 @@ Copy-Item $docsZip[0].FullName (Join-Path $rt "godot_docs")
 & (Join-Path $rt "python\python.exe") -m compileall -q -j 0 --invalidation-mode unchecked-hash (Join-Path $rt "lib") (Join-Path $rt "godotforge_runtime") | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "compileall failed" }
 
+# 2c. licenses (M10 P10-1): GodotForge's own LICENSE and THIRD_PARTY_NOTICES.md, generated from what is in the release
+# and checked against the copy in the repository (a new or updated dependency must be reviewed and committed). Both go
+# with each part that travels on its own: the zip, the plugin folder (copied into projects; editor_host.dll links
+# godot-rust, MPL-2.0) and the Runtime (installed into the data directory).
+$notices = Join-Path $stage "THIRD_PARTY_NOTICES.md"
+& $py (Join-Path $root "scripts\third_party.py") --stage $stage --out $notices --check (Join-Path $root "THIRD_PARTY_NOTICES.md")
+if ($LASTEXITCODE -ne 0) { throw "third-party license check failed (scripts/third_party.py)" }
+Copy-Item (Join-Path $root "LICENSE") $stage
+foreach ($d in $out, $rt) { Copy-Item (Join-Path $root "LICENSE"), $notices $d }
+
 # 3. manifest; release.json tells the plugin which shared Runtime it goes with, and install.ps1 whether the copy
 # already installed is this build (a hash of every Runtime file)
 function Get-Entries([string]$dir, [string]$prefix) {
@@ -199,7 +209,8 @@ Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("sample project (no Python on PATH): install exit {5}, import exit {0}, problems {1}, shared Runtime started and connected: {2} in {4}s (its python.exe: {3}); install again {6}, remove {7}" -f $importCode, $problems.Count, $connected, $bundledPython, $connectSeconds, $installCode, $againOk, $removeOk)
 $problems | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
 Write-Host ("project index: {0} files" -f $indexed)
-$docs = @("INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md", "install.ps1", "install.cmd", "remove.cmd", "addons\godotforge\release.json", "runtime\run.py", "sample\project.godot", "sample\scripts\player.gd") | Where-Object { -not (Test-Path (Join-Path $stage $_)) }
+$docs = @("INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
+          "addons\godotforge\LICENSE", "addons\godotforge\THIRD_PARTY_NOTICES.md", "runtime\THIRD_PARTY_NOTICES.md", "install.ps1", "install.cmd", "remove.cmd", "addons\godotforge\release.json", "runtime\run.py", "sample\project.godot", "sample\scripts\player.gd") | Where-Object { -not (Test-Path (Join-Path $stage $_)) }
 if ($docs.Count -gt 0) { Write-Host "missing from the release: $($docs -join ', ')"; Write-Host "release check: FAIL"; exit 1 }
 if ($installCode -ne 0 -or -not $againOk -or -not $removeOk -or (Test-Path (Join-Path $out "runtime")) -or $importCode -ne 0 -or $problems.Count -gt 0 -or -not $connected -or -not $bundledPython -or $indexed -lt 0 -or $indexed -gt 200) { Write-Host "release check: FAIL"; exit 1 }
 Write-Host "release check: PASS"

@@ -22,7 +22,7 @@ GodotForge 是 Godot 编辑器里的 AI 助手：回答关于工程的问题，�
    - `addons/godotforge/`：插件本身。
    - `runtime/`：Runtime 和它自带的 Python，由 `install.cmd` 装到你的电脑上。
    - `sample/`：一个很小的平台跳跃示例工程，用来试用（见 [TESTING.md](TESTING.md)）。
-   - 本说明及其他文档。
+   - 本说明及其他文档；`LICENSE`（GodotForge 的 MIT 许可）与 `THIRD_PARTY_NOTICES.md`（随附的第三方组件及其许可证）。
 2. **先关闭这个工程**（Godot 正打开它时，安装会停下并提示你）。
 3. **装进工程**：把工程的文件夹（`project.godot` 所在的文件夹）**拖到 `install.cmd` 上**；也可以双击 `install.cmd`，在弹出的窗口里选择工程文件夹。它会：
    - 第一次运行时，把 Runtime 装到 `%LOCALAPPDATA%\GodotForge\app\0.1.0-alpha\`。以后再装别的工程，这一步会跳过。

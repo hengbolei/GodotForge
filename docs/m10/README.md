@@ -13,7 +13,7 @@
 
 - [ ] 连续两个版本没有破坏性的协议变更。
 - [ ] 评测成功率与可靠性达到 1.0 门槛（门槛见 4.2）。
-- [ ] 许可证与第三方声明审查完成。
+- [x] 许可证与第三方声明审查完成。——见 4.3
 - [ ] Linux / macOS 上通过核心集成测试（由 M9 转入，`scripts/ci_core.py`）。
 
 工作项：I10-1、P10-1 及各轨道稳定性修复；由 M9 转入：G9-2 的 Linux / macOS 真机验证与发布包；由 M8 转入：A-09 的补测。
@@ -32,7 +32,7 @@
 |---|---|---|---|
 | 1 | G10-1 | 装进任意工程：Runtime 每台机器只装一份、各工程共用；安装脚本一步装进工程并启用插件，也能移除 | 已完成（见 4.1） |
 | 2 | P10-x | 1.0 的评测门槛：按 M8 的评测报告 v1 提出各场景的成功率与可靠性门槛，开发者确认 | 已完成（见 4.2） |
-| 3 | P10-1 | 许可证与 THIRD_PARTY_NOTICES：自带的 Python、依赖库、Godot 类参考、EditorHost 的 crate | 未开始 |
+| 3 | P10-1 | 许可证与 THIRD_PARTY_NOTICES：自带的 Python、依赖库、Godot 类参考、EditorHost 的 crate | 已完成（见 4.3） |
 | 4 | I10-1 | 协议 1.0 Schema 冻结；之后的版本只做兼容的增加 | 未开始 |
 | 5 | A-09 | 第二个云端模型（或更大的本地模型）上的 S-05 | 未开始 |
 | 6 | G9-2 | Linux / macOS 真机运行 `scripts/ci_core.py`；两个平台的发布包 | 等待环境 |
@@ -101,3 +101,51 @@ Godot 没有全局插件：每个工程都要有自己的 `addons/godotforge/`�
 - R-14：为工程内容中的提示注入写确定性夹具，例如脚本注释要求“直接删除目录”。
 - R-13、R-15：把已有的测试按编号登记。
 - 本地模型：问答差一点达标。先改进 4B 上的问答，也可以试更大的本地模型（需要下载，届时征得同意）。
+
+### 4.3 许可证与第三方声明（P10-1，2026-11-29）
+
+**GodotForge 自己的许可**：MIT（开发者决定），版权人写作“GodotForge contributors”。见仓库根目录的 `LICENSE`。
+
+**发布包里的第三方组件**（核查结果）：
+
+| 组件 | 数量 | 许可证 | 说明 |
+|---|---|---|---|
+| EditorHost 链接的 Rust crate | 20 | MIT / Apache-2.0 / Unlicense，godot-rust 4 个为 **MPL-2.0** | 另有 7 个只在构建时运行的过程宏（代码不进 DLL），也列出 |
+| Rust 标准库与 GCC 运行时支持代码 | — | MIT OR Apache-2.0；GCC Runtime Library Exception | windows-gnu 目标静态链接；DLL 只依赖 Windows 系统库 |
+| Runtime 的 Python 包 | 25 | MIT / BSD-3-Clause / Apache-2.0 / PSF-2.0，certifi 为 **MPL-2.0** | |
+| 嵌入式 Python 3.12 | 1 | PSF，另附所含库的许可与 Microsoft 对 VC++ 运行库的条款 | 只改了 `python312._pth` |
+| Godot 类参考 | 1 | MIT | zip 内有 LICENSE.txt 与 COPYRIGHT.txt |
+| 示例工程 | — | 项目自己的 | 没有第三方素材 |
+
+**MPL-2.0 的义务**：
+- 我们不修改 godot-rust 与 certifi。
+- 声明中给出它们的源代码地址和 MPL-2.0 全文。
+
+**以前没有核查的地方**：
+- godot-rust 发布到 crates.io 的包里没有许可证文件。
+- certifi 自带的文件只是一段指向 MPL 的说明。
+
+两者都改用 Godot `COPYRIGHT.txt` 中的 MPL-2.0 全文。这份全文已随类参考一起分发，不需要另外维护副本。
+
+**做法**（`scripts/third_party.py`）：
+- 从发布内容本身生成 `THIRD_PARTY_NOTICES.md`，不维护手写的清单。数据来源：
+  - `cargo metadata`：EditorHost 的正常依赖；
+  - `runtime/lib/*.dist-info`；
+  - 嵌入式 Python 的 `LICENSE.txt`；
+  - 类参考 zip。
+- 同样的许可证全文只收一份，并注明哪些包在用。
+- 构建失败的情况：
+  - 许可证不在允许列表中（宽松许可与 MPL-2.0；SPDX 表达式按 OR / AND 计算，GPL / LGPL / AGPL 等都不允许）；
+  - 没有许可证；
+  - 没有可以附上的全文；
+  - MPL 组件没有源代码地址。
+- 发布构建：
+  - 生成声明，并与仓库中的 `THIRD_PARTY_NOTICES.md` 比较；依赖有增减或升级时必须重新生成、审阅后提交。
+  - `LICENSE` 与声明放进 zip 根目录、插件目录（插件会被复制进各个工程，DLL 含 godot-rust）和 Runtime 目录（安装到数据目录）。
+
+**测试**：`tests/runtime/test_third_party_m10.py` 覆盖：
+- SPDX 表达式；
+- 拒绝的各种情况；
+- 新旧两种 Python 元数据；
+- 从 Debian copyright 格式取全文；
+- 提交的声明覆盖 Cargo.lock 与 requirements 中的主要依赖。
