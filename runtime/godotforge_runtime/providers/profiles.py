@@ -46,7 +46,11 @@ class ModelProfile:
 
     def strategy_hints(self) -> dict:
         native = self.tool_calling == "native"
-        budget = max(2000, min(self.context_limit // 4, 32000))
+        # A quarter of the context left DeepSeek (64K) 16K: with ~10K of tools and instructions, about 6K for what the
+        # task reads, so a multi-file task compacted its reads away and read them again until the turn limit (M10:
+        # 2 of 4 live S-03 runs). From 64K on, half the context (still at most 32K) - below that a quarter, as before.
+        share = 2 if self.context_limit >= 64_000 else 4
+        budget = max(2000, min(self.context_limit // share, 32000))
         if not native:
             tools, granularity = 1, "fine"
         elif self.context_limit >= 128_000:

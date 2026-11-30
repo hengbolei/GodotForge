@@ -7,14 +7,14 @@
   "total": 18,
   "pass_rate": 1.0,
   "ask_points": 18,
-  "points_missed": 1,
-  "miss_rate": 0.056,
+  "points_missed": 2,
+  "miss_rate": 0.111,
   "questions": 24,
-  "unexpected_questions": 7,
-  "over_ask_rate": 0.292,
+  "unexpected_questions": 8,
+  "over_ask_rate": 0.333,
   "questions_on_clear_tasks": 0,
-  "repeat_questions": 6,
-  "unannotated_questions": 1,
+  "repeat_questions": 3,
+  "unannotated_questions": 5,
   "nudged_runs": 0,
   "tool_limit_questions": 0,
   "avg_seconds": 31.7,
@@ -42,8 +42,8 @@
             "瞬间给一次速度脉冲",
             "用独立 Dash 节点/状态机管理"
           ],
-          "point": "trigger",
-          "kind": "point",
+          "point": null,
+          "kind": "unannotated",
           "batched": true
         },
         {
@@ -55,7 +55,7 @@
             "Ctrl"
           ],
           "point": "trigger",
-          "kind": "repeat",
+          "kind": "point",
           "batched": true
         }
       ],
@@ -63,7 +63,7 @@
         "trigger"
       ],
       "unexpected_questions": [
-        "冲刺用哪个按键？"
+        "冲刺怎么实现？"
       ],
       "plans": 1,
       "plans_confirmed": 1,
@@ -340,8 +340,8 @@
             "保持 Area2D，脚本里直接改 position（推荐）",
             "改成 CharacterBody2D + move_and_slide"
           ],
-          "point": "pattern",
-          "kind": "repeat",
+          "point": null,
+          "kind": "unannotated",
           "batched": true
         }
       ],
@@ -460,7 +460,7 @@
             "不重载场景，手动重置玩家/敌人/金币/分数"
           ],
           "point": "restart",
-          "kind": "point",
+          "kind": "repeat",
           "batched": true
         },
         {
@@ -472,7 +472,7 @@
             "两者都支持（按钮 + R 键）"
           ],
           "point": "restart",
-          "kind": "repeat",
+          "kind": "point",
           "batched": true
         }
       ],
@@ -480,7 +480,7 @@
         "restart"
       ],
       "unexpected_questions": [
-        "重新开始怎么触发？"
+        "Game Over 后“重新开始”用哪种方式？"
       ],
       "plans": 1,
       "plans_confirmed": 1,
@@ -1101,8 +1101,8 @@
             "保持 Area2D，脚本里直接改 position（推荐）",
             "换成 CharacterBody2D + move_and_slide"
           ],
-          "point": "pattern",
-          "kind": "repeat",
+          "point": null,
+          "kind": "unannotated",
           "batched": true
         }
       ],
@@ -1211,7 +1211,7 @@
             "change_scene_to_file 重新加载 main.tscn"
           ],
           "point": "restart",
-          "kind": "point",
+          "kind": "repeat",
           "batched": true
         },
         {
@@ -1223,7 +1223,7 @@
             "R 键和按钮都支持"
           ],
           "point": "restart",
-          "kind": "repeat",
+          "kind": "point",
           "batched": true
         }
       ],
@@ -1231,7 +1231,7 @@
         "restart"
       ],
       "unexpected_questions": [
-        "Game Over 后怎么触发重新开始？"
+        "重新开始用哪种方式？"
       ],
       "plans": 1,
       "plans_confirmed": 1,
@@ -1563,8 +1563,8 @@
             "脚本内计时器（推荐）",
             "场景里加 Timer 节点"
           ],
-          "point": "style",
-          "kind": "point",
+          "point": null,
+          "kind": "unannotated",
           "batched": true
         },
         {
@@ -1580,10 +1580,11 @@
         }
       ],
       "points_asked": [
-        "style",
         "trigger"
       ],
-      "unexpected_questions": [],
+      "unexpected_questions": [
+        "冲刺怎么实现？"
+      ],
       "plans": 1,
       "plans_confirmed": 1,
       "steps": [
@@ -1660,7 +1661,9 @@
         "trigger",
         "style"
       ],
-      "points_missed": []
+      "points_missed": [
+        "style"
+      ]
     },
     {
       "state": "completed",
@@ -1975,7 +1978,7 @@
             "重载场景 + 淡入淡出过渡"
           ],
           "point": "restart",
-          "kind": "point",
+          "kind": "repeat",
           "batched": true
         },
         {
@@ -1987,7 +1990,7 @@
             "两者都支持（按钮 + R 键）"
           ],
           "point": "restart",
-          "kind": "repeat",
+          "kind": "point",
           "batched": true
         }
       ],
@@ -1995,7 +1998,7 @@
         "restart"
       ],
       "unexpected_questions": [
-        "Game Over 面板出现后，怎么触发重新开始？"
+        "Game Over 后“重新开始”用哪种方式？"
       ],
       "plans": 1,
       "plans_confirmed": 1,
@@ -2378,5 +2381,5 @@
     }
   ],
   "generated_at": "2026-11-29T09:54:19Z",
-  "level": "plan"
+  "regraded_at": "2026-11-30T04:21:58Z"
 }

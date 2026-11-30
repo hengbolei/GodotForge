@@ -24,6 +24,8 @@ Remove-Item (Join-Path $root "editor\.godot\editor\editor_layout.cfg") -ErrorAct
 $list = $Providers.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 if (-not $env:DEEPSEEK_API_KEY) { $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User") }
 $llama = $null
+. (Join-Path $PSScriptRoot "dev_project_guard.ps1")
+$devGuard = Save-DevProject $root   # put back after the run (M10)
 try {
     if ($list -contains "local") {
         $server = $env:GODOTFORGE_LLAMA_SERVER; $gguf = $env:GODOTFORGE_LOCAL_GGUF
@@ -65,6 +67,7 @@ try {
     if ($llama -and -not $llama.HasExited) { Stop-Process -Id $llama.Id -Force; $llama.WaitForExit(15000) | Out-Null }   # GPU memory freed before the next run
 }
 
+Restore-DevProject $devGuard
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "editor_stdout.log") -Tail 20; exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($run in $r.runs) {
@@ -75,5 +78,5 @@ foreach ($run in $r.runs) {
 }
 Write-Host ("S-01 with the first provider: {0}; same question completed with every provider: {1}" -f $r.s01_first_provider, $r.all_providers_completed)
 Write-Host ("overall: {0}" -f $(if ($r.ok) { "PASS" } else { "FAIL" }))
-Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+if ($env:GODOTFORGE_KEEP_DATA) { Write-Host "data kept (GODOTFORGE_KEEP_DATA): $data" } else { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
 if ($r.ok) { exit 0 } else { exit 1 }

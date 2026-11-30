@@ -151,10 +151,11 @@ func run() -> Dictionary:
 			xc.press_allow()
 			await _wait(func(): return xc.state() != "SENDING", 10.0)
 		elif qc.visible and qc.state() == "WAITING":
-			questions += 1
 			var q: Dictionary = qc.question
+			questions += q.get("questions", []).size() if qc.is_batch() else 1
 			repairs += int(str(q.get("checkpoint", "")) == "CP-REPAIR")
-			qc.choose(str(q.get("recommended", q.get("options", [{}])[0].get("id", ""))))
+			if not qc.is_batch():   # M8 plan level: one batched card, the recommended options already chosen
+				qc.choose(str(q.get("recommended", q.get("options", [{}])[0].get("id", ""))))
 			qc.press_send()
 			await _wait(func(): return qc.state() != "SENDING", 10.0)
 		elif pc.visible and pc.state() == "PROPOSED":

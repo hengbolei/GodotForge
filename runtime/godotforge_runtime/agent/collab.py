@@ -312,6 +312,13 @@ class Collaboration:
         if unknown:
             return {"error": "INVALID_ARGUMENT",
                     "message": f"没有已确认的测试：{'、'.join(unknown)}。只能运行开发者确认过的计划中的测试；测试不能临时编写"}
+        if self.repair["failures"] > 0 and self.checks["changes"] == self.checks["validated_at"]:
+            # M10 (live S-03): after a failed validation the model re-ran the same validation three times with nothing
+            # changed in between, until the turn limit. Nothing changed means the same result: say so instead.
+            return {"error": "INVALID_ARGUMENT",
+                    "message": "上次验证没有通过，之后没有应用任何修改：再运行一次只会得到同样的结果，没有运行。"
+                               "先修改实现再验证；如果你认为是已确认的测试本身写得不对（测试不能修改），"
+                               "就停下来向开发者说明是哪条断言、为什么，然后结束。"}
         return None
 
     PROJECT_GRANT = "project"   # exec_grant record id of the project-wide permission (M8)

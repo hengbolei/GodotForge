@@ -93,5 +93,5 @@ if ($canon) { Write-Host ("    " + $canon.summary); foreach ($a in $canon.failed
 Write-Host ("{0}: {1:N0}s, {2} question(s) ({3} repair), tests confirmed {4}, {5} step card(s), {6} validation(s)" -f `
     $r.provider, $r.seconds, $r.questions, $r.repair_questions, $r.confirmed_tests, $r.steps, @($r.validations).Count)
 Write-Host ("overall: {0}" -f $(if ($r.ok) { "PASS" } else { "FAIL" }))
-Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+if ($env:GODOTFORGE_KEEP_DATA) { Write-Host "data kept (GODOTFORGE_KEEP_DATA): $data" } else { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
 if ($r.ok) { exit 0 } else { exit 1 }

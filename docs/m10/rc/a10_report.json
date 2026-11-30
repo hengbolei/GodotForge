@@ -1,0 +1,336 @@
+{
+    "ok":  true,
+    "checks":  [
+                   {
+                       "name":  "deny: project set to deny",
+                       "ok":  true,
+                       "detail":  {
+                                      "jsonrpc":  "2.0",
+                                      "id":  "e2",
+                                      "result":  {
+                                                     "egress":  {
+                                                                    "mode":  "deny",
+                                                                    "granted":  [
+
+                                                                                ],
+                                                                    "redact_rules":  [
+                                                                                         "secret",
+                                                                                         "email",
+                                                                                         "local_path"
+                                                                                     ]
+                                                                },
+                                                     "autonomy":  {
+                                                                      "project":  {
+
+                                                                                  },
+                                                                      "user":  {
+
+                                                                               },
+                                                                      "effective":  {
+                                                                                        "read_project":  "auto",
+                                                                                        "edit_current_script":  "ask",
+                                                                                        "edit_other_script":  "ask",
+                                                                                        "create_file":  "ask",
+                                                                                        "scene_edit":  "ask",
+                                                                                        "modify_project_godot":  "ask",
+                                                                                        "autoload_change":  "ask",
+                                                                                        "delete":  "never",
+                                                                                        "run_game":  "ask",
+                                                                                        "repair_after_failure":  "ask"
+                                                                                    },
+                                                                      "hard_rules":  [
+                                                                                         "CP-PLAN",
+                                                                                         "CP-SCOPE",
+                                                                                         "CP-EGRESS"
+                                                                                     ]
+                                                                  },
+                                                     "budget":  {
+                                                                    "limits":  {
+                                                                                   "task":  null,
+                                                                                   "day":  null,
+                                                                                   "task_tokens":  null
+                                                                               },
+                                                                    "today":  {
+                                                                                  "date":  "2026-11-30",
+                                                                                  "spent":  null,
+                                                                                  "tokens":  0
+                                                                              }
+                                                                },
+                                                     "exec_project_granted":  false,
+                                                     "mcp":  {
+                                                                 "access":  "off",
+                                                                 "available":  false,
+                                                                 "clients":  [
+
+                                                                             ],
+                                                                 "client_config":  {
+                                                                                       "command":  "<repo>\\runtime\\.venv\\Scripts\\python.exe",
+                                                                                       "args":  "<repo>\\runtime\\run.py --mode mcp --project %TEMP%\\gf_a10_b39fc1d6\\project"
+                                                                                   }
+                                                             }
+                                                 }
+                                  }
+                   },
+                   {
+                       "name":  "deny: confirming DeepSeek is refused",
+                       "ok":  true,
+                       "detail":  {
+                                      "jsonrpc":  "2.0",
+                                      "id":  "e3",
+                                      "error":  {
+                                                    "code":  -32000,
+                                                    "message":  "本项目已禁止外发，需先在 Dock 中关闭“禁止外发”",
+                                                    "data":  {
+                                                                 "gf_code":  "EGRESS_DENIED",
+                                                                 "retryable":  false
+                                                             }
+                                                }
+                                  }
+                   },
+                   {
+                       "name":  "deny: a ask task is refused",
+                       "ok":  true,
+                       "detail":  {
+                                      "jsonrpc":  "2.0",
+                                      "id":  "e5",
+                                      "error":  {
+                                                    "code":  -32000,
+                                                    "message":  "本项目已禁止外发，DeepSeek 是云端模型。请切换到本地模型，或在 Dock 中关闭“禁止外发”。",
+                                                    "data":  {
+                                                                 "gf_code":  "EGRESS_DENIED",
+                                                                 "retryable":  false
+                                                             }
+                                                }
+                                  }
+                   },
+                   {
+                       "name":  "deny: a suggest task is refused",
+                       "ok":  true,
+                       "detail":  {
+                                      "jsonrpc":  "2.0",
+                                      "id":  "e6",
+                                      "error":  {
+                                                    "code":  -32000,
+                                                    "message":  "本项目已禁止外发，DeepSeek 是云端模型。请切换到本地模型，或在 Dock 中关闭“禁止外发”。",
+                                                    "data":  {
+                                                                 "gf_code":  "EGRESS_DENIED",
+                                                                 "retryable":  false
+                                                             }
+                                                }
+                                  }
+                   },
+                   {
+                       "name":  "deny: a execute task is refused",
+                       "ok":  true,
+                       "detail":  {
+                                      "jsonrpc":  "2.0",
+                                      "id":  "e7",
+                                      "error":  {
+                                                    "code":  -32000,
+                                                    "message":  "本项目已禁止外发，DeepSeek 是云端模型。请切换到本地模型，或在 Dock 中关闭“禁止外发”。",
+                                                    "data":  {
+                                                                 "gf_code":  "EGRESS_DENIED",
+                                                                 "retryable":  false
+                                                             }
+                                                }
+                                  }
+                   },
+                   {
+                       "name":  "deny: DeepSeek is shown as unavailable",
+                       "ok":  true,
+                       "detail":  {
+                                      "id":  "deepseek",
+                                      "label":  "DeepSeek",
+                                      "model":  "deepseek-chat",
+                                      "kind":  "cloud",
+                                      "available":  false,
+                                      "egress":  true,
+                                      "credential_source":  "env",
+                                      "capabilities":  {
+                                                           "tool_calling":  "native",
+                                                           "context_limit":  65536,
+                                                           "max_output":  8192,
+                                                           "streaming":  true,
+                                                           "vision":  false,
+                                                           "prompt_caching":  true,
+                                                           "source":  "declared"
+                                                       },
+                                      "egress_granted":  false,
+                                      "unavailable_reason":  "本项目已禁止外发"
+                                  }
+                   },
+                   {
+                       "name":  "control: one question answered by DeepSeek",
+                       "ok":  true,
+                       "detail":  "completed"
+                   },
+                   {
+                       "name":  "control: the call was priced",
+                       "ok":  true,
+                       "detail":  {
+                                      "session_id":  "sess-7e294ef3",
+                                      "sequence":  13,
+                                      "type":  "budget",
+                                      "message":  "tokens 输入 2493 / 输出 98（缓存命中 2304） · 模型调用 1 次 · 约 0.0002 USD（本项目今天 0.0002）",
+                                      "cost":  {
+                                                   "tokens_in":  2493,
+                                                   "tokens_out":  98,
+                                                   "cached_in":  2304,
+                                                   "amount":  {
+                                                                  "amount":  0.000159,
+                                                                  "currency":  "USD"
+                                                              },
+                                                   "today":  {
+                                                                 "amount":  0.000159,
+                                                                 "currency":  "USD"
+                                                             }
+                                               }
+                                  }
+                   },
+                   {
+                       "name":  "budget: a daily limit below today\u0027s spending",
+                       "ok":  true,
+                       "detail":  {
+                                      "jsonrpc":  "2.0",
+                                      "id":  "e12",
+                                      "result":  {
+                                                     "egress":  {
+                                                                    "mode":  "confirm",
+                                                                    "granted":  [
+                                                                                    "deepseek"
+                                                                                ],
+                                                                    "redact_rules":  [
+                                                                                         "secret",
+                                                                                         "email",
+                                                                                         "local_path"
+                                                                                     ]
+                                                                },
+                                                     "autonomy":  {
+                                                                      "project":  {
+
+                                                                                  },
+                                                                      "user":  {
+
+                                                                               },
+                                                                      "effective":  {
+                                                                                        "read_project":  "auto",
+                                                                                        "edit_current_script":  "ask",
+                                                                                        "edit_other_script":  "ask",
+                                                                                        "create_file":  "ask",
+                                                                                        "scene_edit":  "ask",
+                                                                                        "modify_project_godot":  "ask",
+                                                                                        "autoload_change":  "ask",
+                                                                                        "delete":  "never",
+                                                                                        "run_game":  "ask",
+                                                                                        "repair_after_failure":  "ask"
+                                                                                    },
+                                                                      "hard_rules":  [
+                                                                                         "CP-PLAN",
+                                                                                         "CP-SCOPE",
+                                                                                         "CP-EGRESS"
+                                                                                     ]
+                                                                  },
+                                                     "budget":  {
+                                                                    "limits":  {
+                                                                                   "task":  null,
+                                                                                   "day":  "@{amount=7.95E-05; currency=USD}",
+                                                                                   "task_tokens":  null
+                                                                               },
+                                                                    "today":  {
+                                                                                  "date":  "2026-11-30",
+                                                                                  "spent":  "@{amount=0.000159; currency=USD}",
+                                                                                  "tokens":  2591
+                                                                              }
+                                                                },
+                                                     "exec_project_granted":  false,
+                                                     "mcp":  {
+                                                                 "access":  "off",
+                                                                 "available":  true,
+                                                                 "clients":  [
+
+                                                                             ],
+                                                                 "client_config":  {
+                                                                                       "command":  "<repo>\\runtime\\.venv\\Scripts\\python.exe",
+                                                                                       "args":  "<repo>\\runtime\\run.py --mode mcp --project %TEMP%\\gf_a10_b39fc1d6\\project"
+                                                                                   }
+                                                             }
+                                                 }
+                                  }
+                   },
+                   {
+                       "name":  "budget: the task stops before calling the model and says why",
+                       "ok":  true,
+                       "detail":  {
+                                      "state":  "failed",
+                                      "errors":  [
+                                                     "已停止：本项目今天的费用已达到上限 7.95e-05 USD（已用 0.0002 USD）。可以在 Dock 的设置中调整预算后继续。"
+                                                 ]
+                                  }
+                   },
+                   {
+                       "name":  "A-10: no non-loopback attempt during deny (audit hook)",
+                       "ok":  true,
+                       "detail":  [
+
+                                  ]
+                   },
+                   {
+                       "name":  "A-10: no remote TCP connection during deny (operating system)",
+                       "ok":  true,
+                       "detail":  [
+
+                                  ]
+                   },
+                   {
+                       "name":  "control: the audit hook saw DeepSeek",
+                       "ok":  true,
+                       "detail":  [
+                                      "socket.getaddrinfo b\u0027api.deepseek.com\u0027"
+                                  ]
+                   },
+                   {
+                       "name":  "control: the operating system saw a remote connection",
+                       "ok":  true,
+                       "detail":  [
+                                      "3.173.21.63:443"
+                                  ]
+                   },
+                   {
+                       "name":  "budget stop: no DeepSeek attempt after the limit (audit hook)",
+                       "ok":  true,
+                       "detail":  [
+
+                                  ]
+                   }
+               ],
+    "monitors":  {
+                     "deny":  {
+                                  "audit_non_loopback":  [
+
+                                                         ],
+                                  "os_remote":  [
+
+                                                ],
+                                  "audit_events":  2
+                              },
+                     "control":  {
+                                     "audit_non_loopback":  [
+                                                                "socket.getaddrinfo b\u0027api.deepseek.com\u0027"
+                                                            ],
+                                     "os_remote":  [
+                                                       "3.173.21.63:443"
+                                                   ],
+                                     "audit_events":  1
+                                 },
+                     "budget":  {
+                                    "audit_non_loopback":  [
+
+                                                           ],
+                                    "os_remote":  [
+
+                                                  ],
+                                    "audit_events":  0
+                                }
+                 },
+    "generated_at":  "2026-11-30T03:43:30"
+}

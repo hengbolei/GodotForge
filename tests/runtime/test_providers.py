@@ -116,6 +116,8 @@ def test_profiles_declared_defaults_and_hints(env):
     assert a.strategy_hints() == {"context_budget": 32000, "max_tools_per_step": 8, "plan_granularity": "coarse"}
     local = profiles.load("local", "qwen")
     assert local.strategy_hints()["max_tools_per_step"] == 4 and local.strategy_hints()["context_budget"] == 8192
+    # M10: from 64K on, half the context (DeepSeek 16K -> 32K: a quarter compacted a multi-file task's reads away)
+    assert profiles.load("deepseek", "deepseek-chat").strategy_hints()["context_budget"] == 32000
     weak = profiles.ModelProfile("x", "y", tool_calling="json_constrained")
     assert weak.strategy_hints()["max_tools_per_step"] == 1
 

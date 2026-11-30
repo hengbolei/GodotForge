@@ -80,8 +80,16 @@ $checks += [pscustomobject]@{ name = "budget stop: no DeepSeek attempt after the
 foreach ($c in $checks) { Write-Host ("[{0}] {1}" -f $(if ($c.ok) { "PASS" } else { "FAIL" }), $c.name) }
 $ok = $driverOk -and -not ($checks | Where-Object { -not $_.ok })
 # the report keeps host names and addresses (no key, no local paths)
-[pscustomobject]@{ ok = $ok; checks = $checks; monitors = $summary; generated_at = (Get-Date).ToUniversalTime().ToString("s") } |
-    ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $root "docs\m4\a10_report.json") -Encoding UTF8
+$json = [pscustomobject]@{ ok = $ok; checks = $checks; monitors = $summary; generated_at = (Get-Date).ToUniversalTime().ToString("s") } |
+    ConvertTo-Json -Depth 6
+# since M9 policy.get carries the MCP client configuration, with absolute paths: keep them out of the report (M10)
+foreach ($pair in @(@($env:TEMP, "%TEMP%"), @($root, "<repo>"), @($env:USERPROFILE, "%USERPROFILE%"))) {
+    if (-not $pair[0]) { continue }
+    foreach ($form in @($pair[0], $pair[0].Replace("\", "\\"), $pair[0].Replace("\", "/"))) {
+        $json = [regex]::Replace($json, [regex]::Escape($form), $pair[1].Replace("\", "\\"), "IgnoreCase")
+    }
+}
+Set-Content -Path (Join-Path $root "docs\m4\a10_report.json") -Value $json -Encoding UTF8
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("overall: {0}" -f $(if ($ok) { "PASS" } else { "FAIL" }))
 if ($ok) { exit 0 } else { exit 1 }

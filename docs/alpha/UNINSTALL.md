@@ -1,4 +1,4 @@
-# 卸载 GodotForge 与清理数据（Alpha）
+# 卸载 GodotForge 与清理数据（Beta）
 
 GodotForge 不安装任何系统组件，不改注册表，不写系统环境变量。插件在每个工程的 `addons/godotforge/` 目录里；Runtime 和它自带的 Python 在你的数据目录 `%LOCALAPPDATA%\GodotForge\app\` 里，所有工程共用。
 

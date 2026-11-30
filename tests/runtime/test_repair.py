@@ -121,6 +121,21 @@ def test_auto_repairs_within_the_budget_then_stops():
     assert "用完" in msg and c.repair_gate()["error"] == "BUDGET_EXCEEDED"
 
 
+@pytest.mark.parametrize("level", ["ask", "auto"])
+def test_validating_again_with_nothing_changed_is_refused(level):
+    """M10 (live S-03): after a failed validation the model re-ran it three times with nothing changed, until the
+    turn limit. The same input gives the same result: the Runtime says so instead of running it."""
+    c = _collab(level)
+    assert c.exec_precheck({}) is None, "the first validation runs"
+    c.validated(_report("failed"))
+    out = c.exec_precheck({})
+    assert out is not None and "没有应用任何修改" in out["message"] and "测试本身" in out["message"]
+    c.checks["changes"] += 1                      # what an applied change group does (collab, step applied)
+    assert c.exec_precheck({}) is None, "after a change, validating again is the point"
+    c.validated(_report("passed"))
+    assert c.exec_precheck({}) is None, "after a pass, nothing is refused"
+
+
 def test_never_repairs():
     c = _collab("never")
     assert "不要修改任何文件" in c.validated(_report("timed_out"))

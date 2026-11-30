@@ -28,6 +28,8 @@ $projectGodotBytes = [System.IO.File]::ReadAllBytes($projectGodot)
 
 if (-not $env:DEEPSEEK_API_KEY) { $env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable("DEEPSEEK_API_KEY", "User") }
 $llama = $null; $rt = $null; $ed = $null
+. (Join-Path $PSScriptRoot "dev_project_guard.ps1")
+$devGuard = Save-DevProject $root   # put back after the run (M10)
 try {
     if ($Provider -eq "local") {
         $server = $env:GODOTFORGE_LLAMA_SERVER; $gguf = $env:GODOTFORGE_LOCAL_GGUF
@@ -72,6 +74,7 @@ try {
     Remove-Item (Join-Path $root "editor\m3_s03") -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+Restore-DevProject $devGuard
 if (-not (Test-Path $report)) { Write-Host "NO REPORT"; Get-Content (Join-Path $work "editor_stdout.log") -Tail 20; exit 1 }
 $r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($line in $r.trail) { Write-Host ("    " + $line) }
@@ -79,5 +82,5 @@ foreach ($c in $r.checks) { Write-Host ("[{0}] {1}" -f $(if ($c.ok) { "PASS" } e
 Write-Host ("{0}: {1:N0}s, {2} question(s), plan of {3} step(s), {4} step card(s), developer edit in the {5}" -f `
     $r.provider, $r.seconds, $r.questions, $r.plan_steps, $r.steps, $r.developer_edit)
 Write-Host ("overall: {0}" -f $(if ($r.ok) { "PASS" } else { "FAIL" }))
-Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+if ($env:GODOTFORGE_KEEP_DATA) { Write-Host "data kept (GODOTFORGE_KEEP_DATA): $data" } else { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
 if ($r.ok) { exit 0 } else { exit 1 }

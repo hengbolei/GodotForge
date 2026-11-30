@@ -15,7 +15,7 @@ ADDON = REPO / "editor/addons/godotforge"
 def test_one_version_for_the_plugin_and_the_runtime():
     cfg = (ADDON / "plugin.cfg").read_text(encoding="utf-8")
     version = re.search(r'^version="([^"]+)"', cfg, re.M).group(1)
-    assert version == __version__ == "0.1.0-alpha"
+    assert version == __version__ == "0.2.0-beta"
     assert "prototype" not in cfg.lower()
 
 

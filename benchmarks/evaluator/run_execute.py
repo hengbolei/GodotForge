@@ -68,6 +68,36 @@ def classify(task: dict, q: dict, asked: set) -> tuple[str, dict | None]:
     return ("repeat" if point is not None else "unannotated"), point
 
 
+def classify_batch(task: dict, items: list[dict], asked: set) -> list[tuple[str, dict | None]]:
+    """The questions of one batched card (M8 plan level), classified together: each annotated point goes to the
+    question that matches it best (most keywords), not to the first that mentions one of its words. M10: E01 asked
+    "冲刺怎么实现？" (options mention 按住) and "冲刺用什么键触发？" in one card; one by one, the first took the "key"
+    point and the real key question counted as a repeat. A question left without a point is a repeat if it matches
+    a point already taken, else unannotated (or a tool limit, or a repair question - as classify)."""
+    if len(items) <= 1:
+        return [classify(task, q, asked) for q in items]
+    points = task.get("ask_points", [])
+    score = {(i, p["id"]): sum(1 for k in p["match"] if k.lower() in _question_text(q))
+             for i, q in enumerate(items) for p in points}
+    out: list = [None] * len(items)
+    for i, q in enumerate(items):
+        if q.get("checkpoint") == "CP-REPAIR":
+            out[i] = ("repair", None)
+    taken: set = set()
+    for (i, pid), s in sorted(score.items(), key=lambda kv: -kv[1]):
+        if s and out[i] is None and pid not in asked and pid not in taken:
+            out[i] = ("point", next(p for p in points if p["id"] == pid))
+            taken.add(pid)
+    for i, q in enumerate(items):
+        if out[i] is None:
+            hit = next((p for p in points if score[(i, p["id"])]), None)
+            if hit is None and TOOL_LIMIT.search(q.get("question", "")):
+                out[i] = ("tool_limit", None)
+            else:
+                out[i] = ("repeat", hit) if hit is not None else ("unannotated", None)
+    return out
+
+
 def match_point(task: dict, q: dict, asked: set) -> dict | None:
     text = _question_text(q)
     points = [p for p in task.get("ask_points", []) if any(k.lower() in text for k in p["match"])]
@@ -159,8 +189,9 @@ async def run_task_once(ed, lsp, task: dict, pristine: dict, timeout: float, lev
             seen += 1
             if m == "ask.question":
                 answers = []
-                for q in _items(p):      # each question of a batch is classified and answered on its own
-                    kind, point = classify(task, q, asked)
+                items = _items(p)
+                kinds = classify_batch(task, items, asked)   # a batch is classified together, then answered one by one
+                for q, (kind, point) in zip(items, kinds):
                     if kind == "point":
                         asked.add(point["id"])
                     elif kind not in ("tool_limit", "repair"):
@@ -340,14 +371,22 @@ def regrade(path: Path) -> int:
     for r in report["results"]:
         asked: set = set()
         r["unexpected_questions"] = []
-        for q in r.get("questions", []):
-            kind, point = classify(tasks[r["id"]], {"question": q["question"], "checkpoint": q.get("checkpoint"),
-                                                       "options": [{"label": o} for o in q["options"]]}, asked)
-            q["kind"], q["point"] = kind, point["id"] if point else None
-            if kind == "point":
-                asked.add(point["id"])
-            elif kind not in ("tool_limit", "repair"):
-                r["unexpected_questions"].append(q["question"])
+        qs = r.get("questions", [])
+        groups: list[list[dict]] = []   # consecutive batched questions came in one card
+        for q in qs:
+            if q.get("batched") and groups and groups[-1][0].get("batched"):
+                groups[-1].append(q)
+            else:
+                groups.append([q])
+        for group in groups:
+            items = [{"question": q["question"], "checkpoint": q.get("checkpoint"),
+                      "options": [{"label": o} for o in q["options"]]} for q in group]
+            for q, (kind, point) in zip(group, classify_batch(tasks[r["id"]], items, asked)):
+                q["kind"], q["point"] = kind, point["id"] if point else None
+                if kind == "point":
+                    asked.add(point["id"])
+                elif kind not in ("tool_limit", "repair"):
+                    r["unexpected_questions"].append(q["question"])
         r["points_asked"] = sorted(asked)
         r["points_missed"] = [p for p in r["points"] if p not in asked]
     out = summarize(spec, report["provider"], report["model"], report["egress"], report["results"])

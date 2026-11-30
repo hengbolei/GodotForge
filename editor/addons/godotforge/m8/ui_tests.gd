@@ -58,7 +58,7 @@ func _new_dock(size: Vector2):
 	dock.plan_card.confirm_requested.connect(func(id): _events.append(["confirm", id]))
 	dock.question_card.answered.connect(func(id, opt, t): _events.append(["answered", opt]))
 	dock.exec_card.decided.connect(func(id, d): _events.append(["exec", d]))
-	dock.set_status("Runtime: 已连接 (0.1.0-alpha) · 索引 52 个文件")
+	dock.set_status("Runtime: 已连接 (0.2.0-beta) · 索引 52 个文件")
 	dock.set_connected(true)
 	dock.set_providers([
 		{"id": "deepseek", "label": "DeepSeek", "model": "deepseek-chat", "kind": "cloud", "available": true, "egress": true},
@@ -361,7 +361,7 @@ func run() -> Dictionary:
 	_check("offline: the reason shows on the hint line, the dot's tooltip has it", d._hint.text.contains("离线（测试）")
 		and d._dot.tooltip_text.contains("离线（测试）"), d._hint.text)
 	d.set_connected(true)
-	d.set_status("Runtime: 已连接 (0.1.0-alpha) · 索引 52 个文件")
+	d.set_status("Runtime: 已连接 (0.2.0-beta) · 索引 52 个文件")
 
 	# ---- new conversation and past conversations (FRONTEND.md 4.2) --------------------------------
 	var hist_events := []
