@@ -100,7 +100,7 @@ def test_group_builds_on_itself_and_items_can_be_excluded(env):
 
 def test_invalid_proposal_is_answered_at_once_and_corrected(env):
     script = [{"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://player.gd",
-                                                                   "old_text": "6\t\tvelocity = Vector2.ZERO", "new_text": ""}}]},
+                                                                   "old_text": "\tvelocity = Vector2.ONE", "new_text": ""}}]},
               {"tool_calls": [{"name": "script.edit", "arguments": {"path": "res://player.gd",
                                                                    "old_text": "\tvelocity = Vector2.ZERO\n", "new_text": ""}}]},
               {"text": "已提出修改。"}]
@@ -108,7 +108,8 @@ def test_invalid_proposal_is_answered_at_once_and_corrected(env):
     async def body(ed, fake):
         await ask(ed, "修复")
         first = [m for m in fake.calls[1]["messages"] if m["role"] == "tool"][-1]["content"]
-        assert "INVALID_ARGUMENT" in first and "行号" in first
+        # (M10: a numbered old_text is no longer refused - script.edit removes the numbers, test_edit_repair_m10)
+        assert "INVALID_ARGUMENT" in first and "找不到" in first and "行号" in first
         [group] = proposed(ed)
         assert len(group["items"]) == 1
 

@@ -14,6 +14,7 @@ history, so the model knows what happened on its next turn."""
 
 from __future__ import annotations
 
+import re
 import difflib
 import hashlib
 import json
@@ -136,6 +137,42 @@ async def read_full(conn, path: str) -> str | None:
 
 
 # ---- building a change group ------------------------------------------------------------
+_LINE_PREFIX = re.compile(r"^\d+\t")
+
+
+def _strip_line_numbers(s: str) -> str | None:
+    """old_text copied with script.read's "N<tab>" prefixes: the text without them, when every line carries one."""
+    lines = s.split("\n")
+    body = [l for l in lines if l != ""]
+    if not body or not all(_LINE_PREFIX.match(l) for l in body):
+        return None
+    return "\n".join(_LINE_PREFIX.sub("", l, count=1) for l in lines)
+
+
+def _spaces_to_tabs(s: str) -> str:
+    return "\n".join(re.sub(r"^((?:    )+)", lambda m: "\t" * (len(m.group(1)) // 4), l) for l in s.split("\n"))
+
+
+def repair_edit(text: str, old: str, new: str) -> tuple[str, str, str] | None:
+    """M10: a script.edit whose old_text is not in the file, because it was copied with script.read's line numbers
+    or indented with spaces where the file uses tabs - small models do both (local suggest_v1). Tries those two
+    repairs, alone and together; accepted only when the repaired old_text occurs exactly once. new_text gets the
+    same repair (line numbers only if every line of it has one). Returns (old, new, note for the model)."""
+    tabs = "\n\t" in text or text.startswith("\t")
+    tries = []
+    stripped = _strip_line_numbers(old)
+    if stripped is not None:
+        tries.append((stripped, _strip_line_numbers(new) or new, "已去掉 old_text 中误带的行号前缀"))
+    if tabs:
+        base = tries[0] if tries else (old, new, "")
+        tries.append((_spaces_to_tabs(base[0]), _spaces_to_tabs(base[1]),
+                      "，".join(x for x in (base[2], "把行首的 4 个空格换成了制表符（这个文件用制表符缩进）") if x)))
+    for o, n, why in tries:
+        if o and text.count(o) == 1:
+            return o, n, f"（{why}；以后请从 script.read 结果中逐字复制，去掉行号）"
+    return None
+
+
 class ChangeGroupBuilder:
     def __init__(self, conn, session_id: str, blobs: BlobStore | None = None):
         self.conn = conn
@@ -158,9 +195,10 @@ class ChangeGroupBuilder:
             return {"error": e.code, "message": e.message}
         item_id = f"item-{len(self.items) + 1}"
         active = (getattr(self.conn, "context", None) or {}).get("active_scene")
+        note = item.pop("note", "")
         self.items.append({"item_id": item_id, "tool": name, "status": "proposed", "targets": targets(name, args, active), **item})
         return {"proposed": True, "item_id": item_id, "summary": item["summary"],
-                "message": "已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。"}
+                "message": "已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。" + note}
 
     # -- reading the project -------------------------------------------------------------
     async def _read(self, path: str) -> str | None:
@@ -221,6 +259,12 @@ class ChangeGroupBuilder:
         if text is None:
             raise ProposalError("INVALID_ARGUMENT", f"脚本不存在：{path}")
         n = text.count(a["old_text"])
+        fixed_note = ""
+        if n == 0:
+            repaired = repair_edit(text, a["old_text"], a["new_text"])
+            if repaired is not None:
+                a["old_text"], a["new_text"], fixed_note = repaired
+                n = 1
         if n == 0:
             raise ProposalError("INVALID_ARGUMENT", f"old_text 在 {path} 中找不到：需要从 script.read 的结果中逐字复制（去掉行号与制表符前缀）")
         if n > 1:
@@ -233,7 +277,10 @@ class ChangeGroupBuilder:
         self.touched.add(path)
         self.virtual[path] = after
         diff = self._text_diff(path, text, after)
-        return {"arguments": a, "proposed": diff, "summary": f"修改 {path}（+{diff['added']} -{diff['removed']} 行）"}
+        out = {"arguments": a, "proposed": diff, "summary": f"修改 {path}（+{diff['added']} -{diff['removed']} 行）"}
+        if fixed_note:
+            out["note"] = fixed_note   # told to the model with the result, so it copies exactly next time
+        return out
 
     async def _script_create(self, a: dict) -> dict:
         path = a["path"]
