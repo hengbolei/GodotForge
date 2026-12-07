@@ -25,6 +25,8 @@ static var SURFACE := Color(0.13, 0.15, 0.19)  # the Dock's own background (edit
 static var CARD_BG := Color(0.13, 0.14, 0.17)  # cards, the developer's messages
 static var EDGE := Color(0.32, 0.34, 0.38)     # card and field borders
 static var FIELD_BG := Color(0.11, 0.12, 0.14) # the composer
+static var USER_BG := Color(0.19, 0.2, 0.24)   # the developer's messages: a faint block (M10 phase two)
+static var MAIN_ROW := Color(0.2, 0.17, 0.17)  # the option Enter presses: a faintly tinted row
 static var LEVEL := {"manual": Color(0.55, 0.57, 0.63), "plan": Color(0.49, 0.65, 0.91), "auto": Color(0.85, 0.65, 0.34)}
 static var LIGHT := false                     # the editor theme is a light one
 static var SCALE := 1.0                       # the editor's display scale (EDSCALE)
@@ -51,9 +53,11 @@ static func refresh_theme(theme: Theme = null, scale := -1.0) -> void:
 	CARD_BG = base.lerp(Color.WHITE, 0.55) if LIGHT else base.lerp(Color.WHITE, 0.035)
 	FIELD_BG = base.lerp(Color.WHITE, 0.75) if LIGHT else base.darkened(0.22)
 	EDGE = base.lerp(INK, 0.22)
+	USER_BG = base.lerp(INK, 0.07)
 	ACCENT = Color("#b0502f") if LIGHT else Color("#d97757")
+	MAIN_ROW = CARD_BG.lerp(ACCENT, 0.07).lerp(ACCENT, 0.1)
 	# text colours are worked out, not guessed: each must read (4.5:1) on every ground it is used on
-	var grounds := [CARD_BG, CARD_BG.lerp(ACCENT, 0.07), SURFACE, FIELD_BG]
+	var grounds := [CARD_BG, CARD_BG.lerp(ACCENT, 0.07), SURFACE, FIELD_BG, USER_BG, MAIN_ROW]
 	DIM = _readable(INK, base, grounds, 0.4)
 	ACCENT_TEXT = _readable(ACCENT, INK, grounds, 0.0)
 	ACCENT_FILL = ACCENT
@@ -166,14 +170,25 @@ static func is_pending(panel: Control) -> bool:
 	return panel.visible and bool(panel.get_meta("gf_pending", false))
 
 
-## "需要你：…" - the first line of a waiting card.
-static func needs_you(text: String) -> Label:
+## The head of a waiting card (M10 phase two, one structure for every card): a small status tag "需要你决定" over
+## the card's title - the question or what is to be decided, in the body colour.
+static func needs_you(text: String) -> VBoxContainer:
 	ensure()
-	var l := Label.new()
-	l.text = "▶ 需要你：" + text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_color_override("font_color", ACCENT_TEXT)
-	return l
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.set_meta("gf_head", text)
+	var tag := Label.new()
+	tag.text = "需要你决定"
+	tag.add_theme_color_override("font_color", ACCENT_TEXT)
+	tag.add_theme_font_size_override("font_size", size_caption())
+	box.add_child(tag)
+	var title := Label.new()
+	title.text = text
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(80, 0)
+	title.add_theme_color_override("font_color", INK)
+	box.add_child(title)
+	return box
 
 
 static func label(text: String, color = null) -> Label:
@@ -265,38 +280,69 @@ static func _shown_within(c: Control, panel: Control) -> bool:
 	return false
 
 
-## A card's choices as Claude Code shows them: one under the other, numbered, the first (what moves things forward)
-## marked ❯ in the accent colour (primary: its index, default the first). Each number is its key; Enter presses the ❯ one. The buttons keep their own text.
+## A card's choices (M10 phase two): compact rows, each with a small key cap (its number key). The row Enter presses
+## (primary: its index, default the first) is faintly tinted and says "Enter" on the right. The buttons keep their text.
 static func options(buttons: Array, primary := 0) -> VBoxContainer:
+	ensure()
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", sp(2))
 	var n := 0
 	for b in buttons:
 		if b == null:
 			continue
 		n += 1
 		var btn := b as Button
-		var row := HBoxContainer.new()
-		var num := Label.new()
 		var main := n == primary + 1
-		num.text = ("❯ %d." if main else "  %d.") % n
-		num.custom_minimum_size = Vector2(30, 0)
-		num.add_theme_color_override("font_color", ACCENT_TEXT if main else DIM)
-		row.add_child(num)
+		var frame := PanelContainer.new()
+		var fsb := StyleBoxFlat.new()
+		fsb.bg_color = MAIN_ROW
+		fsb.draw_center = main
+		fsb.set_corner_radius_all(sp(4))
+		fsb.content_margin_left = sp(4)
+		fsb.content_margin_right = sp(6)
+		frame.add_theme_stylebox_override("panel", fsb)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", sp(6))
+		var cap := Label.new()
+		cap.text = str(n)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cap.custom_minimum_size = Vector2(sp(18), 0)
+		cap.add_theme_font_size_override("font_size", size_caption())
+		cap.add_theme_color_override("font_color", ACCENT_TEXT if main else DIM)
+		var csb := StyleBoxFlat.new()
+		csb.draw_center = false
+		csb.border_color = Color(ACCENT_TEXT if main else EDGE, 0.8)
+		csb.set_border_width_all(1)
+		csb.set_corner_radius_all(sp(3))
+		csb.content_margin_left = sp(3)
+		csb.content_margin_right = sp(3)
+		cap.add_theme_stylebox_override("normal", csb)
+		cap.set_meta("gf_key_cap", n)
+		row.add_child(cap)
 		btn.flat = true
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.clip_text = true
 		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		btn.custom_minimum_size = Vector2(60, 0)
+		btn.custom_minimum_size = Vector2(60, sp(26))
 		_thin(btn)
 		btn.set_meta(KEY_META, n)
 		if main:
 			btn.set_meta(PRIMARY_META, true)
-			btn.add_theme_color_override("font_color", ACCENT_TEXT)
-			btn.add_theme_color_override("font_hover_color", ACCENT_TEXT.lightened(0.1) if not LIGHT else ACCENT_TEXT.darkened(0.1))
+			btn.add_theme_color_override("font_color", INK)
+			btn.add_theme_color_override("font_hover_color", INK)
 		row.add_child(btn)
-		box.add_child(row)
+		if main:
+			var enter := Label.new()
+			enter.text = "Enter"
+			enter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			enter.add_theme_font_size_override("font_size", size_caption())
+			enter.add_theme_color_override("font_color", DIM)
+			row.add_child(enter)
+		frame.add_child(row)
+		box.add_child(frame)
 	return box
 
 
@@ -323,14 +369,14 @@ static func _thin(btn: Button) -> void:
 	for state in ["normal", "pressed", "focus", "disabled", "hover"]:
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = state in ["hover", "pressed"]
-		sb.bg_color = Color(1, 1, 1, 0.06 if state == "hover" else 0.1)
-		sb.set_corner_radius_all(3)
-		sb.content_margin_left = 4
-		sb.content_margin_right = 4
-		sb.content_margin_top = 1
-		sb.content_margin_bottom = 1
+		sb.bg_color = Color(INK, 0.06 if state == "hover" else 0.1)
+		sb.set_corner_radius_all(sp(3))
+		sb.content_margin_left = sp(4)
+		sb.content_margin_right = sp(4)
+		sb.content_margin_top = sp(1)
+		sb.content_margin_bottom = sp(1)
 		if state == "focus":
 			sb.draw_center = false
-			sb.border_color = Color(1, 1, 1, 0.25)
+			sb.border_color = Color(INK, 0.25)
 			sb.set_border_width_all(1)
 		btn.add_theme_stylebox_override(state, sb)

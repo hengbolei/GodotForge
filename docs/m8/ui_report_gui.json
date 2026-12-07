@@ -24,7 +24,7 @@
       "detail": [
         "本会话允许",
         "[P: (40.0, 96.0), S: (300.0, 223.0)]",
-        "[P: (121.0, 160.0), S: (187.0, 50.0)]"
+        "[P: (97.0, 154.0), S: (127.0, 50.0)]"
       ],
       "name": "300x540: it has one primary button (本会话允许), in view",
       "ok": true
@@ -39,7 +39,7 @@
     },
     {
       "detail": [
-        "@PanelContainer@21530"
+        "@PanelContainer@21550"
       ],
       "name": "300x540: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
@@ -92,7 +92,7 @@
       "detail": [
         "本会话允许",
         "[P: (40.0, 96.0), S: (340.0, 363.0)]",
-        "[P: (121.0, 300.0), S: (227.0, 50.0)]"
+        "[P: (97.0, 294.0), S: (167.0, 50.0)]"
       ],
       "name": "340x680: it has one primary button (本会话允许), in view",
       "ok": true
@@ -107,7 +107,7 @@
     },
     {
       "detail": [
-        "@PanelContainer@22108"
+        "@PanelContainer@22173"
       ],
       "name": "340x680: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
@@ -160,7 +160,7 @@
       "detail": [
         "本会话允许",
         "[P: (40.0, 96.0), S: (460.0, 543.0)]",
-        "[P: (121.0, 480.0), S: (347.0, 50.0)]"
+        "[P: (97.0, 474.0), S: (287.0, 50.0)]"
       ],
       "name": "460x860: it has one primary button (本会话允许), in view",
       "ok": true
@@ -175,7 +175,7 @@
     },
     {
       "detail": [
-        "@PanelContainer@22677"
+        "@PanelContainer@22787"
       ],
       "name": "460x860: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
@@ -708,6 +708,65 @@
       "ok": true
     },
     {
+      "detail": null,
+      "name": "running: a thin progress line under the title bar",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "not running: no progress line",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "an empty chat offers example tasks",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "an example fills the input (to edit or send)",
+      "ok": true
+    },
+    {
+      "detail": "\n❯ 给玩家加一个冲刺\n",
+      "name": "the developer's message is a faint block; the transcript still reads ❯ …; the examples go",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the AI's answer is body text, no symbol in front (● only in the transcript)",
+      "ok": true
+    },
+    {
+      "detail": "  ⎿ 查看了 3 项、提议了 1 处修改，1 个没有成功 ▸",
+      "name": "consecutive tool lines are one line: what was done, a failure in the warning colour",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the group opens to its lines, under its line; the transcript keeps them (⎿ 查看 script.read ✓)",
+      "ok": true
+    },
+    {
+      "detail": "  ⎿ 查看 script.read ✓",
+      "name": "after an answer a new group starts; a single line is shown as it is",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "1",
+          "2",
+          "3"
+        ],
+        1,
+        1,
+        50.0
+      ],
+      "name": "options: a key cap per row, Enter on the main row, rows at most 34 px x scale; the card says 需要你决定 once",
+      "ok": true
+    },
+    {
       "detail": [],
       "name": "the editor's theme: every text colour reads (4.5:1) on every ground it is used on",
       "ok": true
@@ -727,6 +786,6 @@
     }
   ],
   "display": "Windows",
-  "generated_at": "2026-12-06T09:06:50",
+  "generated_at": "2026-12-07T08:15:25",
   "ok": true
 }

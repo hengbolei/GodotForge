@@ -179,7 +179,9 @@ func _contrast_report() -> Array:
 		["次要/面板", UI.DIM, UI.SURFACE], ["次要/输入框", UI.DIM, UI.FIELD_BG], ["强调文字/等待卡片", UI.ACCENT_TEXT, lit],
 		["强调文字/面板", UI.ACCENT_TEXT, UI.SURFACE], ["白字/主按钮", Color.WHITE, UI.ACCENT_FILL],
 		["警告/面板", UI.WARN, UI.SURFACE], ["成功/卡片", UI.OK, UI.CARD_BG], ["错误/卡片", UI.ERROR, UI.CARD_BG],
-		["计划档/输入框", UI.LEVEL["plan"], UI.FIELD_BG], ["自动档/输入框", UI.LEVEL["auto"], UI.FIELD_BG]]
+		["计划档/输入框", UI.LEVEL["plan"], UI.FIELD_BG], ["自动档/输入框", UI.LEVEL["auto"], UI.FIELD_BG],
+		["正文/开发者的话", UI.INK, UI.USER_BG], ["次要/开发者的话", UI.DIM, UI.USER_BG],
+		["正文/主选项行", UI.INK, UI.MAIN_ROW], ["强调文字/主选项行", UI.ACCENT_TEXT, UI.MAIN_ROW], ["次要/主选项行", UI.DIM, UI.MAIN_ROW]]
 	for p in pairs:
 		var r := UI.contrast(p[1], p[2])
 		if r < 4.5:
@@ -535,7 +537,66 @@ func run() -> Dictionary:
 	await _settle()
 	_check("running: the hint line counts the time and says Esc", e._hint.text.begins_with("运行中 0:0") and e._hint.text.ends_with("Esc 停止"),
 		e._hint.text)
+	_check("running: a thin progress line under the title bar", e._progress.visible and e._progress.indeterminate)
 	e.set_running(false)
+	await _settle()
+	_check("not running: no progress line", not e._progress.visible)
+
+	# ---- M10 UI phase two: the chat stream, the empty chat, the option rows ---------------------------
+	e.clear_conversation()
+	await _settle()
+	_check("an empty chat offers example tasks", e.examples_visible(), e.log_text())
+	e.use_example(AgentDock.EXAMPLES[0])
+	_check("an example fills the input (to edit or send)", e._input.text == AgentDock.EXAMPLES[0])
+	e._input.text = ""
+	e.user_line("给玩家加一个冲刺")
+	await _settle()
+	var blocks: Array = e._action_box.get_children().filter(func(c): return c.has_meta("gf_user"))
+	_check("the developer's message is a faint block; the transcript still reads ❯ …; the examples go",
+		blocks.size() == 1 and blocks[0] is PanelContainer and e.log_text().contains("❯ 给玩家加一个冲刺")
+		and not e.examples_visible(), e.log_text())
+	e.append_delta("好的，我先看一下。")
+	e.end_answer()
+	_check("the AI's answer is body text, no symbol in front (● only in the transcript)",
+		e.log_text().contains("● 好的，我先看一下。") and not e._action_box.get_children().any(
+			func(c): return c is RichTextLabel and (c as RichTextLabel).get_parsed_text().begins_with("●")))
+	e.tool_line("查看 ", "script.read ok")
+	e.tool_line("查看 ", "scene.inspect ok")
+	e.tool_line("查看 ", "project.search ok")
+	e.tool_line("提议 ", "script.edit POLICY_DENIED")
+	var groups: Array = e._action_box.get_children().filter(func(c): return c.has_meta("gf_tools"))
+	var head: Button = groups[0].get_meta("head") if groups.size() == 1 else null
+	_check("consecutive tool lines are one line: what was done, a failure in the warning colour",
+		head != null and head.text.contains("查看了 3 项") and head.text.contains("提议了 1 处修改")
+		and head.text.contains("1 个没有成功") and head.get_theme_color("font_color") == UI.WARN
+		and not (groups[0].get_meta("det") as Control).visible, head.text if head != null else groups.size())
+	if head != null:
+		head.button_pressed = true
+	_check("the group opens to its lines, under its line; the transcript keeps them (⎿ 查看 script.read ✓)",
+		head != null and (groups[0].get_meta("det") as Control).visible and (groups[0].get_meta("det") as Node).get_parent() == groups[0]
+		and (groups[0].get_meta("det") as Node).get_index() > head.get_index() and head.text.ends_with("▾")
+		and e.log_text().contains("⎿ 查看 script.read ✓"))
+	e.append_delta("改好了。")
+	e.end_answer()
+	e.tool_line("查看 ", "script.read ok")
+	groups = e._action_box.get_children().filter(func(c): return c.has_meta("gf_tools"))
+	var one: Button = groups.back().get_meta("head")
+	_check("after an answer a new group starts; a single line is shown as it is",
+		groups.size() == 2 and one.text.strip_edges() == "⎿ 查看 script.read ✓" and one.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		one.text)
+	await _shot(e, "chat_phase2_340")
+	e.exec_card.show_request({"request_id": "x9", "session_id": "s", "tool": "validate.run", "project_option": true,
+		"summary": "运行验证：L1~L4", "levels": ["L1", "L2", "L3", "L4"], "tests": []})
+	await _settle()
+	var caps: Array = e.exec_card.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("gf_key_cap"))
+	var enter_tag: Array = e.exec_card.find_children("*", "Label", true, false).filter(func(l): return l.text == "Enter")
+	var tag: Array = e.exec_card.find_children("*", "Label", true, false).filter(func(l): return l.text == "需要你决定")
+	var first_row: Control = caps[0].get_parent().get_parent() if caps.size() > 0 else null
+	_check("options: a key cap per row, Enter on the main row, rows at most 34 px x scale; the card says 需要你决定 once",
+		caps.map(func(l): return l.text) == ["1", "2", "3"] and enter_tag.size() == 1 and tag.size() == 1
+		and first_row != null and first_row.size.y <= 34 * UI.SCALE,
+		[caps.map(func(l): return l.text), enter_tag.size(), tag.size(), first_row.size.y if first_row != null else -1])
+	await _shot(e, "dock_phase2_340")
 
 	# ---- M10 UI phase one: colours from the editor theme; text contrast in a dark and a light theme --------
 	UI.refresh_theme()

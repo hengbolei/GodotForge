@@ -155,6 +155,12 @@ var _provider_ids: Array[String] = []
 var _connected := false
 var _running := false
 var _answer_open := false
+var _answer: RichTextLabel                     # the AI's answer being streamed (its own run, M10 phase two)
+var _tools: VBoxContainer                      # the open group of consecutive tool lines ("⎿ 查看了 3 项 ▸")
+var _examples: VBoxContainer                   # an empty chat: example tasks that fill the input
+var _progress: ProgressBar                     # a thin line under the title bar while a task runs
+const TOOL_COUNT := {"查看": "查看了 %d 项", "提议": "提议了 %d 处修改", "提问": "提问 %d 次", "计划": "提出计划 %d 次"}
+const EXAMPLES := ["给玩家加一个冲刺：按 Shift 短时间加速，有冷却", "解释当前场景的结构", "检查项目里的报错并修复"]
 var _updating_providers := false
 var _setup_available := false
 var _last_pending: Control = null
@@ -207,6 +213,21 @@ func _init() -> void:
 	_new_btn.pressed.connect(_on_new_conversation)
 	top.add_child(_new_btn)
 	add_child(top)
+	_progress = ProgressBar.new()   # M10 phase two: a task is running (the hint line says for how long)
+	_progress.indeterminate = true
+	_progress.show_percentage = false
+	_progress.custom_minimum_size = Vector2(0, UI.sp(2))
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pbg := StyleBoxFlat.new()
+	pbg.bg_color = Color(UI.EDGE, 0.4)
+	pbg.content_margin_top = 0
+	pbg.content_margin_bottom = 0
+	var pfill := StyleBoxFlat.new()
+	pfill.bg_color = UI.LEVEL["plan"]
+	_progress.add_theme_stylebox_override("background", pbg)
+	_progress.add_theme_stylebox_override("fill", pfill)
+	_progress.visible = false
+	add_child(_progress)
 	_set_dot()
 	_start_hint = HBoxContainer.new()
 	_start_hint.visible = false
@@ -223,6 +244,28 @@ func _init() -> void:
 	sh_btn.pressed.connect(open_settings)
 	_start_hint.add_child(sh_btn)
 	add_child(_start_hint)
+	_examples = VBoxContainer.new()   # M10 phase two: an empty chat offers a few tasks (a click fills the input)
+	_examples.name = "Examples"
+	_examples.visible = false
+	_examples.add_theme_constant_override("separation", UI.sp(2))
+	var ex_head := Label.new()
+	ex_head.text = "可以这样开始："
+	ex_head.add_theme_color_override("font_color", UI.DIM)
+	ex_head.add_theme_font_size_override("font_size", UI.size_small())
+	_examples.add_child(ex_head)
+	for ex in EXAMPLES:
+		var eb := Button.new()
+		eb.text = ex
+		eb.flat = true
+		eb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		eb.clip_text = true
+		eb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		eb.custom_minimum_size = Vector2(40, 0)
+		eb.tooltip_text = "填进输入框：" + ex
+		eb.add_theme_color_override("font_color", UI.INK)
+		eb.pressed.connect(func(): use_example(ex))
+		_examples.add_child(eb)
+	add_child(_examples)
 	_mcp_notice = HBoxContainer.new()
 	_mcp_notice.name = "McpNotice"
 	_mcp_notice.visible = false
@@ -1183,16 +1226,7 @@ func _run() -> RichTextLabel:
 	if _text != null and is_instance_valid(_text) and _text.get_parent() == _action_box \
 			and _action_box.get_child(_action_box.get_child_count() - 1) == _text:
 		return _text
-	_text = RichTextLabel.new()
-	_text.bbcode_enabled = true
-	_text.fit_content = true
-	_text.scroll_active = false
-	_text.selection_enabled = true
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text.custom_minimum_size = Vector2(80, 0)
-	_text.add_theme_constant_override("line_separation", 3)
-	_action_box.add_child(_text)
+	_text = _new_text()
 	return _text
 
 
@@ -1209,43 +1243,157 @@ static func _note_color(color: String) -> String:
 	return {"gray": UI.hex(UI.DIM), "orange": UI.hex(UI.WARN)}.get(color, color)
 
 
-## What the AI looked at or proposed, under its answer: "  ⎿ 查看 script.read ✓".
+## What the AI looked at or proposed, under its answer. Consecutive lines are one group (M10 phase two): one line
+## "⎿ 查看了 3 项、提议了 1 处修改 ▸" that opens to the lines themselves ("⎿ 查看 script.read ✓"); a single line is
+## shown as it is; a failure turns the group's line the warning colour.
 func tool_line(verb: String, message: String) -> void:
+	end_answer()
 	var ok := message.ends_with(" ok")
 	var shown := (message.left(message.length() - 3) + " ✓") if ok else message
 	var dim := UI.hex(UI.DIM)
-	append("[color=%s]  ⎿ %s%s[/color]" % [dim, escape(verb), escape(shown)] if ok
+	var line := ("[color=%s]  ⎿ %s%s[/color]" % [dim, escape(verb), escape(shown)] if ok
 		else "[color=%s]  ⎿ %s[/color][color=%s]%s[/color]" % [dim, escape(verb), UI.hex(UI.WARN), escape(shown)])
+	if _tools == null or not is_instance_valid(_tools) or _action_box.get_child(_action_box.get_child_count() - 1) != _tools:
+		_tools = _tool_group()
+	(_tools.get_meta("det") as RichTextLabel).append_text(line + "\n")
+	var counts: Dictionary = _tools.get_meta("counts")
+	var v := verb.strip_edges()
+	counts[v] = int(counts.get(v, 0)) + 1
+	_tools.set_meta("n", int(_tools.get_meta("n")) + 1)
+	if not ok:
+		_tools.set_meta("failed", int(_tools.get_meta("failed")) + 1)
+	_tools.set_meta("last", "⎿ %s%s" % [verb, shown])
+	_tool_summary(_tools)
 
 
-## The developer's message: "❯ text" (where: a touchpoint, e.g. "场景树").
+func _tool_group() -> VBoxContainer:
+	var g := VBoxContainer.new()
+	g.add_theme_constant_override("separation", 0)
+	g.set_meta("gf_tools", true)
+	g.set_meta("counts", {})
+	g.set_meta("n", 0)
+	g.set_meta("failed", 0)
+	var head := Button.new()
+	head.flat = true
+	head.toggle_mode = true
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.clip_text = true
+	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.custom_minimum_size = Vector2(40, 0)
+	head.add_theme_font_size_override("font_size", UI.size_small())
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:   # in line with the lines it opens to
+		head.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var det := _new_text(false)
+	det.visible = false
+	head.toggled.connect(func(on: bool):
+		det.visible = on
+		_tool_summary(g))
+	g.set_meta("head", head)
+	g.set_meta("det", det)
+	g.add_child(head)
+	g.add_child(det)
+	_action_box.add_child(g)
+	return g
+
+
+func _tool_summary(g: VBoxContainer) -> void:
+	var head := g.get_meta("head") as Button
+	var n := int(g.get_meta("n"))
+	var failed := int(g.get_meta("failed"))
+	var text := "  " + str(g.get_meta("last"))
+	if n > 1:
+		var parts: PackedStringArray = []
+		var counts: Dictionary = g.get_meta("counts")
+		for v in counts:
+			parts.append((TOOL_COUNT[v] if TOOL_COUNT.has(v) else v + " %d 次") % int(counts[v]))
+		text = "  ⎿ " + "、".join(parts) + ("，%d 个没有成功" % failed if failed > 0 else "") + (" ▾" if head.button_pressed else " ▸")
+	head.text = text
+	head.tooltip_text = "展开 / 收起这几步" if n > 1 else ""
+	head.mouse_filter = Control.MOUSE_FILTER_STOP if n > 1 else Control.MOUSE_FILTER_IGNORE
+	head.focus_mode = Control.FOCUS_ALL if n > 1 else Control.FOCUS_NONE
+	var col := UI.WARN if failed > 0 else UI.DIM
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		head.add_theme_color_override(key, col)
+
+
+## The developer's message: a faint block, easy to find in a long chat (where: a touchpoint, e.g. "场景树").
 func user_line(text: String, where := "") -> void:
 	if _conversation_title == "":
 		_set_conversation_title(text)
-	append("\n[color=%s]❯[/color] [b]%s%s[/b]" % [UI.hex(UI.INK), ("〔%s〕" % escape(where)) if where != "" else "", escape(text)])
+	end_answer()
+	var blk := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UI.USER_BG
+	sb.set_corner_radius_all(UI.sp(6))
+	sb.content_margin_left = UI.sp(10)
+	sb.content_margin_right = UI.sp(10)
+	sb.content_margin_top = UI.sp(6)
+	sb.content_margin_bottom = UI.sp(6)
+	blk.add_theme_stylebox_override("panel", sb)
+	blk.set_meta("gf_user", ("〔%s〕" % where if where != "" else "") + text)
+	var l := _new_text(false)
+	l.append_text(("[color=%s]%s[/color] " % [UI.hex(UI.DIM), escape(where)] if where != "" else "") + escape(text))
+	blk.add_child(l)
+	_action_box.add_child(blk)
 
 
-## Streamed model text: plain text, never interpreted as BBCode.
+## Streamed model text: plain text, never interpreted as BBCode; the answer is body text, no symbol in front.
 func append_delta(text: String) -> void:
 	if not _answer_open:
 		_answer_open = true
-		_run().append_text("[color=%s]●[/color] " % UI.hex(UI.DIM))
-	_run().append_text(escape(text))
+		_answer = _new_text()
+		_answer.set_meta("gf_answer", true)
+	_answer.append_text(escape(text))
 
 
 func end_answer() -> void:
 	if _answer_open:
 		_answer_open = false
-		_run().append_text("\n")
+		_answer = null
 
 
-## Everything said in the chat, as text (cards are not part of it; their outcome is noted in the text).
+## A run of chat text (added to the chat unless add is false).
+func _new_text(add := true) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.selection_enabled = true
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.custom_minimum_size = Vector2(60, 0)
+	r.add_theme_constant_override("line_separation", 3)
+	for st in ["normal", "focus"]:   # plain text on the Dock, no box from the editor theme
+		r.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	if add:
+		_action_box.add_child(r)
+	return r
+
+
+## Everything said in the chat, as a transcript (cards are not part of it; their outcome is noted in the text):
+## the developer's messages "❯ …", the AI's answers "● …", tool lines "⎿ …" (folded or not).
 func log_text() -> String:
 	var parts: PackedStringArray = []
 	for c in _action_box.get_children():
-		if c is RichTextLabel:
-			parts.append((c as RichTextLabel).get_parsed_text())
+		if c.has_meta("gf_user"):
+			parts.append("\n❯ %s\n" % str(c.get_meta("gf_user")))
+		elif c.has_meta("gf_tools"):
+			parts.append((c.get_meta("det") as RichTextLabel).get_parsed_text())
+		elif c is RichTextLabel:
+			parts.append(("● %s\n" if c.has_meta("gf_answer") else "%s") % (c as RichTextLabel).get_parsed_text())
 	return "".join(parts)
+
+
+## An example task from the empty chat: into the input, to be edited or sent.
+func use_example(text: String) -> void:
+	_input.text = text
+	_input.set_caret_line(_input.get_line_count() - 1)
+	_input.set_caret_column(_input.get_line(_input.get_line_count() - 1).length())
+	_input.grab_focus()
+
+
+func examples_visible() -> bool:
+	return _examples.visible
 
 
 static func escape(text: String) -> String:
@@ -1483,7 +1631,11 @@ func _refresh_controls() -> void:
 	_providers.disabled = not _connected or _running or egress_waiting or _provider_ids.is_empty()
 	_new_btn.disabled = _running or _waiting
 	_history_btn.disabled = not _history_supported
-	_start_hint.visible = _connected and _needs_setup and log_text().strip_edges() == ""
+	var empty_chat := log_text().strip_edges() == ""
+	_start_hint.visible = _connected and _needs_setup and empty_chat
+	_examples.visible = _connected and not _needs_setup and empty_chat and pending == null and not _running \
+		and not _waiting and _action_box.is_visible_in_tree()
+	_progress.visible = _running
 	for b in _history_rows:   # another conversation opens only when nothing runs or waits here
 		b.disabled = _running or _waiting or bool(b.get_meta("current", false))
 		b.tooltip_text = ("当前对话还在进行或在等你决定：完成或停止后再切换" if (_running or _waiting)
@@ -1665,6 +1817,8 @@ func clear_conversation() -> void:
 	_card_lines.clear()
 	_text = null
 	_answer_open = false
+	_answer = null
+	_tools = null
 	_at_end = true
 	_set_conversation_title("")
 	_refresh_controls()
