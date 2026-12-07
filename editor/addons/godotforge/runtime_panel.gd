@@ -1,5 +1,6 @@
 @tool
 extends VBoxContainer
+const UI := preload("res://addons/godotforge/ui.gd")
 ## Runtime panel (M6, G6-2), a bottom panel "运行时": the running game as the AI sees it.
 ## - the current run: who started it, whether the probe is connected;
 ## - property curves from runtime.sample / runtime.inject_input (one small chart per series, min / max / last);
@@ -188,7 +189,7 @@ func _render() -> void:
 	if series_title != "":
 		var t := Label.new()
 		t.text = series_title
-		t.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+		t.add_theme_color_override("font_color", UI.DIM)
 		_charts.add_child(t)
 	for i in mini(series.size(), MAX_CHARTS):
 		var chart := Chart.new()
@@ -247,7 +248,7 @@ class Chart extends Control:
 		var fs := get_theme_default_font_size()
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.15))
 		if vals.size() < 2:
-			draw_string(font, Vector2(4, fs + 2), label + "：没有数值", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.7, 0.7, 0.7))
+			draw_string(font, Vector2(4, fs + 2), label + "：没有数值", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.DIM)
 			return
 		var lo := float(vals.min())
 		var hi := float(vals.max())

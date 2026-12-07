@@ -126,7 +126,7 @@ func _render() -> void:
 	var files: Array = txn.get("files", [])
 	title.text = "AI 批量修改%s：%s（%d 个文件，%s）" % [where, str(txn.get("title", "")), files.size(), STATE_TEXT.get(state(), state())]
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
+	title.add_theme_color_override("font_color", UI.INFO)
 	box.add_child(title)
 
 	for f in files:
@@ -145,7 +145,7 @@ func _render() -> void:
 			var s := Label.new()
 			s.text = status
 			s.tooltip_text = str(f.get("message", ""))
-			s.add_theme_color_override("font_color", Color(1.0, 0.65, 0.3) if f.get("status", "") == "failed" else Color(0.6, 0.85, 0.6))
+			s.add_theme_color_override("font_color", UI.WARN if f.get("status", "") == "failed" else UI.OK)
 			row.add_child(s)
 		if not d.is_empty():
 			var view := Button.new()
@@ -173,7 +173,7 @@ func _render() -> void:
 		info.text = "\n".join(lines)
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var bad := state() in ["RECOVERY_REQUIRED", "CONFLICTED", "ROLLED_BACK"]
-		info.add_theme_color_override("font_color", Color(1.0, 0.65, 0.3) if bad else Color(0.7, 0.7, 0.7))
+		info.add_theme_color_override("font_color", UI.WARN if bad else UI.DIM)
 		box.add_child(info)
 
 	var buttons = null

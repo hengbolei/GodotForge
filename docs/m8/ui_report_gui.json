@@ -2,7 +2,7 @@
   "checks": [
     {
       "detail": [],
-      "name": "300x540: the Dock fits its panel (needs 300 px wide)",
+      "name": "300x540: the Dock fits its panel (needs 235 px wide)",
       "ok": true
     },
     {
@@ -23,20 +23,54 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 90.0), S: (300.0, 239.0)]",
-        "[P: (116.0, 173.0), S: (196.0, 50.0)]"
+        "[P: (40.0, 96.0), S: (300.0, 223.0)]",
+        "[P: (121.0, 160.0), S: (187.0, 50.0)]"
       ],
       "name": "300x540: it has one primary button (本会话允许), in view",
       "ok": true
     },
     {
-      "detail": "AI 在等你：请在对话里允许或拒绝运行",
-      "name": "300x540: the input says what the AI waits for",
+      "detail": [
+        "处理完上面的卡片后可以继续输入",
+        "数字键选择 · Enter 主选项 · Esc 停止"
+      ],
+      "name": "300x540: the next step is said once, on the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "@PanelContainer@21530"
+      ],
+      "name": "300x540: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
     },
     {
       "detail": [],
-      "name": "340x680: the Dock fits its panel (needs 300 px wide)",
+      "name": "300x540: no text below 11 px at the editor's scale",
+      "ok": true
+    },
+    {
+      "detail": [
+        "DeepSeek",
+        93.0,
+        105.0,
+        10.0,
+        0,
+        19,
+        21,
+        "✓"
+      ],
+      "name": "300x540: the model shows its service (with the model when it fits); 验证 is a word unless narrow",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "300x540: the level is a pill in its colour (计划: blue), its background drawn",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "340x680: the Dock fits its panel (needs 258 px wide)",
       "ok": true
     },
     {
@@ -57,20 +91,54 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 90.0), S: (340.0, 379.0)]",
-        "[P: (116.0, 313.0), S: (236.0, 50.0)]"
+        "[P: (40.0, 96.0), S: (340.0, 363.0)]",
+        "[P: (121.0, 300.0), S: (227.0, 50.0)]"
       ],
       "name": "340x680: it has one primary button (本会话允许), in view",
       "ok": true
     },
     {
-      "detail": "AI 在等你：请在对话里允许或拒绝运行",
-      "name": "340x680: the input says what the AI waits for",
+      "detail": [
+        "处理完上面的卡片后可以继续输入",
+        "数字键选择 · Enter 主选项 · Esc 停止"
+      ],
+      "name": "340x680: the next step is said once, on the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "@PanelContainer@22108"
+      ],
+      "name": "340x680: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
     },
     {
       "detail": [],
-      "name": "460x860: the Dock fits its panel (needs 300 px wide)",
+      "name": "340x680: no text below 11 px at the editor's scale",
+      "ok": true
+    },
+    {
+      "detail": [
+        "DeepSeek",
+        102.0,
+        122.0,
+        10.0,
+        0,
+        21,
+        21,
+        "验证"
+      ],
+      "name": "340x680: the model shows its service (with the model when it fits); 验证 is a word unless narrow",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "340x680: the level is a pill in its colour (计划: blue), its background drawn",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "460x860: the Dock fits its panel (needs 258 px wide)",
       "ok": true
     },
     {
@@ -91,21 +159,59 @@
     {
       "detail": [
         "本会话允许",
-        "[P: (40.0, 90.0), S: (460.0, 559.0)]",
-        "[P: (116.0, 493.0), S: (356.0, 50.0)]"
+        "[P: (40.0, 96.0), S: (460.0, 543.0)]",
+        "[P: (121.0, 480.0), S: (347.0, 50.0)]"
       ],
       "name": "460x860: it has one primary button (本会话允许), in view",
       "ok": true
     },
     {
-      "detail": "AI 在等你：请在对话里允许或拒绝运行",
-      "name": "460x860: the input says what the AI waits for",
+      "detail": [
+        "处理完上面的卡片后可以继续输入",
+        "数字键选择 · Enter 主选项 · Esc 停止"
+      ],
+      "name": "460x860: the next step is said once, on the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "@PanelContainer@22677"
+      ],
+      "name": "460x860: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "460x860: no text below 11 px at the editor's scale",
+      "ok": true
+    },
+    {
+      "detail": [
+        "DeepSeek",
+        102.0,
+        242.0,
+        10.0,
+        18,
+        21,
+        21,
+        "验证"
+      ],
+      "name": "460x860: the model shows its service (with the model when it fits); 验证 is a word unless narrow",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "460x860: the level is a pill in its colour (计划: blue), its background drawn",
       "ok": true
     },
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -122,9 +228,46 @@
       "ok": true
     },
     {
+      "detail": "1 个场景 · 1 个节点 · 脚本：+导出变量 2、+函数 1、~函数 1 · 影响 3 个文件",
+      "name": "semantic diff (2.16, G9-1): one summary line under the title",
+      "ok": true
+    },
+    {
+      "detail": [
+        "res://scenes/player.tscn",
+        "    CooldownLabel：新增（Label）；position = Vector2(0, -48)",
+        "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd",
+        "    + 导出变量 dash_speed_multiplier",
+        "    + 导出变量 dash_duration",
+        "    + 函数 _dash",
+        "    ~ 函数 _physics_process"
+      ],
+      "name": "semantic diff details: per node and per declaration, folded",
+      "ok": true
+    },
+    {
+      "detail": [
+        "res://scenes/levels/level_02_with_a_rather_long_name.tscn"
+      ],
+      "name": "an affected file opens from the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd 第 41 行：move_and_slide(velocity, Vector2.UP) → move_and_slide()（Godot 4 中速度放在 velocity 属性里）",
+        "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd 第 57 行：Input 没有 is_action_down，是不是 is_action_pressed？"
+      ],
+      "name": "API warnings (2.14) show on the change group: the first one in view, the rest folded",
+      "ok": true
+    },
+    {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -148,7 +291,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -162,7 +309,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -207,7 +358,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -234,7 +389,11 @@
     {
       "detail": [
         [
-          "cancel_requested",
+          "audit_requested",
+          null
+        ],
+        [
+          "copy_session_id_requested",
           null
         ],
         [
@@ -261,6 +420,35 @@
         "为什么角色不动？"
       ],
       "name": "title bar: the name is the conversation's first message (a new conversation, a new name)",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "📄 本对话的审计报告",
+          "复制会话 ID"
+        ],
+        [
+          [
+            "audit_requested",
+            null
+          ],
+          [
+            "copy_session_id_requested",
+            null
+          ],
+          [
+            "egress_declined",
+            null
+          ]
+        ]
+      ],
+      "name": "title menu (FRONTEND.md 5.2): a click on the name offers this conversation's audit report and its session ID",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "the settings page no longer has the audit report (it belongs to a conversation)",
       "ok": true
     },
     {
@@ -315,7 +503,7 @@
       "ok": true
     },
     {
-      "detail": "(275.0, 495.0)",
+      "detail": "(258.0, 511.0)",
       "name": "input at 5.5 lines: the Dock still fits its panel",
       "ok": true
     },
@@ -380,7 +568,7 @@
     },
     {
       "detail": {
-        "need": "(275.0, 301.0)",
+        "need": "(277.0, 317.0)",
         "unreachable": []
       },
       "name": "past conversations: every button reachable, the Dock still fits (long titles are shortened)",
@@ -443,8 +631,43 @@
       "ok": true
     },
     {
+      "detail": "/enemy-setup — 新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号　/save-format — 存档格式（JSON，user://save.json）",
+      "name": "typing / lists the Skills under the input (and asks for the current list)",
+      "ok": true
+    },
+    {
+      "detail": "/enemy-setup — 新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号（Tab 补全）",
+      "name": "/en narrows to enemy-setup",
+      "ok": true
+    },
+    {
+      "detail": "/enemy-setup ",
+      "name": "Tab completes the name",
+      "ok": true
+    },
+    {
+      "detail": "/save-format — 存档格式（JSON，user://save.json）（Tab 补全）",
+      "name": "a second /name is hinted too",
+      "ok": true
+    },
+    {
+      "detail": "没有名为 zz 的 Skill",
+      "name": "an unknown name is said at once",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "no hint when the text does not start with /",
+      "ok": true
+    },
+    {
       "detail": "▲ 有事等你决定：确认外发 · 返回对话",
       "name": "⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
+      "ok": true
+    },
+    {
+      "detail": "/enemy-setup — 新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号\n/save-format — 存档格式（JSON，user://save.json）\n⚠ draft.md：开头缺少元数据（--- 之间的 name 与 description）",
+      "name": "settings: the Skills section lists them and says why a file cannot be used",
       "ok": true
     },
     {
@@ -453,17 +676,57 @@
       "ok": true
     },
     {
-      "detail": [],
-      "name": "settings: the Dock still fits its panel (needs 275 px wide)",
+      "detail": [
+        "OptionButton McpAccess 471「关闭」"
+      ],
+      "name": "settings: the Dock still fits its panel (needs 258 px wide)",
       "ok": true
     },
     {
       "detail": null,
       "name": "返回对话: the transcript is back",
       "ok": true
+    },
+    {
+      "detail": null,
+      "name": "error strip: a short action (修复) with the full name kept (修复这条报错)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "error strip: × puts it away until a new error is captured",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "error strip: in ask mode the action is 解释 (问为什么)",
+      "ok": true
+    },
+    {
+      "detail": "运行中 0:00 · Esc 停止",
+      "name": "running: the hint line counts the time and says Esc",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "the editor's theme: every text colour reads (4.5:1) on every ground it is used on",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "a light theme: light tokens, the darker accent, and the same contrast",
+      "ok": true
+    },
+    {
+      "detail": [
+        22,
+        16
+      ],
+      "name": "display scale 2: no text below 22 px, spacing doubles",
+      "ok": true
     }
   ],
   "display": "Windows",
-  "generated_at": "2026-11-22T04:38:09",
+  "generated_at": "2026-12-06T09:06:50",
   "ok": true
 }

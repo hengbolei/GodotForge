@@ -1,5 +1,6 @@
 @tool
 extends VBoxContainer
+const UI := preload("res://addons/godotforge/ui.gd")
 ## Autonomy settings (M3, ROADMAP G3-3): one row per kind of operation, a level for the project
 ## (godotforge.toml, shared) and one for this developer; the effective level is the stricter of the
 ## two (never > ask > auto). The hard rules are listed: no setting can relax them. Changes go out as
@@ -28,14 +29,14 @@ func _init() -> void:
 	var head := Label.new()
 	head.text = "自主度：每类操作的处理方式（项目设置写入 godotforge.toml，可提交共享；“我的”只对你生效）。生效值取两者中更严格的一个。"
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	head.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	head.add_theme_color_override("font_color", UI.DIM)
 	add_child(head)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	for t in ["操作", "项目", "我的", "生效"]:
 		var l := Label.new()
 		l.text = t
-		l.add_theme_color_override("font_color", Color(0.55, 0.8, 1.0))
+		l.add_theme_color_override("font_color", UI.INFO)
 		grid.add_child(l)
 	for key in KEYS:
 		var n := Label.new()
@@ -61,7 +62,7 @@ func _init() -> void:
 	add_child(grid)
 	_hard = Label.new()
 	_hard.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hard.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	_hard.add_theme_color_override("font_color", UI.DIM)
 	add_child(_hard)
 	_build_budget()
 
@@ -83,7 +84,7 @@ func _build_budget() -> void:
 	var head := Label.new()
 	head.text = "费用预算（本项目）：达到上限时任务停止并提示。0 表示不限。没有价格的模型（本地模型等）按每个任务的 token 数计。"
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	head.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	head.add_theme_color_override("font_color", UI.DIM)
 	add_child(head)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -165,7 +166,7 @@ func set_policy(autonomy: Dictionary) -> void:
 		var eff := str(policy.get("effective", {}).get(key, ""))
 		_effective[key].text = LEVEL_TEXT.get(eff, eff)
 		_effective[key].add_theme_color_override("font_color",
-			{"auto": Color(0.6, 0.85, 0.6), "ask": Color(1.0, 0.8, 0.4), "never": Color(1.0, 0.5, 0.5)}.get(eff, Color.WHITE))
+			{"auto": UI.OK, "ask": UI.WARN, "never": UI.ERROR}.get(eff, UI.INK))
 	_setting = false
 	var hard: Array = policy.get("hard_rules", [])
 	_hard.text = "任何设置都不能放宽：" + "、".join(hard.map(func(h): return HARD_TEXT.get(str(h), str(h)))) \

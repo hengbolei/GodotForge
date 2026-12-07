@@ -160,15 +160,15 @@ func _render() -> void:
 	match _state:
 		"idle":
 			head.text = "验证" if _progress.is_empty() else "验证：" + _progress
-			head.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+			head.add_theme_color_override("font_color", UI.DIM)
 			return
 		"starting", "running":
 			head.text = "⏳ 验证中 · " + _progress
-			head.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+			head.add_theme_color_override("font_color", UI.INFO)
 			return
 	var status := str(report.get("overall_status", ""))
 	head.text = ("✔ " if status == "passed" else "✖ ") + STATUS_TEXT.get(status, status)
-	head.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6) if status == "passed" else Color(1.0, 0.6, 0.45))
+	head.add_theme_color_override("font_color", UI.OK if status == "passed" else UI.ERROR)
 	var levels := Label.new()
 	var parts: PackedStringArray = []
 	for lv in ["L1", "L2", "L3", "L4"]:
@@ -180,7 +180,7 @@ func _render() -> void:
 	if not report.get("functional_validation", false):
 		var nf := Label.new()
 		nf.text = "未做功能验证：没有运行 L4 断言"
-		nf.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
+		nf.add_theme_color_override("font_color", UI.WARN)
 		box.add_child(nf)
 	for t in report.get("tests", []):
 		for a in t.get("assertions", []):
@@ -215,5 +215,5 @@ func _render() -> void:
 	var summary := Label.new()
 	summary.text = str(report.get("summary", ""))
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	summary.add_theme_color_override("font_color", UI.DIM)
 	box.add_child(summary)

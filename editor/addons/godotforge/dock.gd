@@ -108,6 +108,14 @@ var _setting_policy := false
 var _errors_row: HBoxContainer
 var _errors: OptionButton
 var _explain_btn: Button
+var _explain_full := "修复这条报错"       # the action's full name (the button shows 修复 / 解释)
+var _errors_hide: Button                     # × puts the strip away until the errors change (M10)
+var _errors_key := ""
+var _errors_hidden_for := "-"
+var _run_started_ms := 0                     # the hint line's running time (M10)
+var _bar_level := ""                         # the level the level pill was last styled for
+var _arrow_w := 0.0   # the model button's arrow, measured while it was shown
+var _verify_wide := true
 var _mode: OptionButton      # the execute level picker (M8; the name stays for older code paths)
 var _mode_name := "execute"
 var _exec_grant_row: HBoxContainer
@@ -153,6 +161,7 @@ var _last_pending: Control = null
 
 
 func _init() -> void:
+	UI.ensure()   # M10: colours and sizes from the editor theme and scale
 	name = "GodotForge"
 	custom_minimum_size = Vector2(220, 260)
 	add_theme_constant_override("separation", 6)
@@ -163,7 +172,7 @@ func _init() -> void:
 	_dot = Label.new()
 	_dot.text = "●"
 	_dot.mouse_filter = Control.MOUSE_FILTER_STOP   # for its tooltip
-	_dot.add_theme_font_size_override("font_size", 10)
+	_dot.add_theme_font_size_override("font_size", UI.size_small())
 	top.add_child(_dot)
 	_title = MenuButton.new()
 	_title.text = "新对话"
@@ -207,7 +216,7 @@ func _init() -> void:
 	sh_text.clip_text = true
 	sh_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sh_text.custom_minimum_size = Vector2(40, 0)
-	sh_text.add_theme_color_override("font_color", UI.ACCENT)
+	sh_text.add_theme_color_override("font_color", UI.ACCENT_TEXT)
 	_start_hint.add_child(sh_text)
 	var sh_btn := UI.primary(Button.new())
 	sh_btn.text = "打开设置"
@@ -223,7 +232,7 @@ func _init() -> void:
 	mn_text.clip_text = true
 	mn_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	mn_text.custom_minimum_size = Vector2(40, 0)
-	mn_text.add_theme_color_override("font_color", UI.ACCENT)
+	mn_text.add_theme_color_override("font_color", UI.ACCENT_TEXT)
 	_mcp_notice.add_child(mn_text)
 	var mn_btn := UI.primary(Button.new())
 	mn_btn.text = "查看"
@@ -234,9 +243,9 @@ func _init() -> void:
 
 	# ✓ validate: in the composer, left of send (made here, placed there)
 	_validate_btn = Button.new()
-	_validate_btn.text = "✓"
+	_validate_btn.text = "验证"
 	_validate_btn.flat = true
-	_validate_btn.tooltip_text = "在工程的副本中验证（L1~L4）；结果出现在对话里"
+	_validate_btn.tooltip_text = "验证：在工程的副本中运行（L1~L4）；结果出现在对话里"
 	_validate_btn.custom_minimum_size = Vector2(28, 0)
 	_validate_btn.pressed.connect(func(): validation_card.press_run())
 
@@ -257,10 +266,17 @@ func _init() -> void:
 	_providers.flat = true
 	_providers.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_providers.clip_text = true
-	_providers.custom_minimum_size = Vector2(56, 0)   # room for a model name next to ✓ and 停止 (300 px Dock)
+	_providers.clip_text = true   # its width is the row's leftover (never widens the Dock); _style_bar picks text that fits
+	_providers.custom_minimum_size = Vector2(40, 0)
 	_providers.tooltip_text = "选择模型"
 	_providers.item_selected.connect(_on_provider_item_selected)
+	# the row's flat buttons with compact padding (the editor theme's would not leave a 300 px Dock room for the model)
+	for b in [_validate_btn, _providers]:
+		for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			var compact := StyleBoxEmpty.new()
+			compact.content_margin_left = UI.sp(3 if b == _providers else 6)
+			compact.content_margin_right = UI.sp(3 if b == _providers else 6)
+			(b as Control).add_theme_stylebox_override(st, compact)
 
 	# ---- chat --------------------------------------------------------------------------------
 	_log = ScrollContainer.new()
@@ -291,7 +307,7 @@ func _init() -> void:
 	var ptitle := Label.new()
 	ptitle.text = "设置"
 	ptitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ptitle.add_theme_color_override("font_color", UI.ACCENT)
+	ptitle.add_theme_color_override("font_color", UI.INK)
 	phead.add_child(ptitle)
 	var back := Button.new()
 	back.text = "返回对话"
@@ -438,7 +454,7 @@ func _init() -> void:
 	var htitle := Label.new()
 	htitle.text = "过去的对话"
 	htitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	htitle.add_theme_color_override("font_color", UI.ACCENT)
+	htitle.add_theme_color_override("font_color", UI.INK)
 	hhead.add_child(htitle)
 	var hback := Button.new()
 	hback.text = "‹ 返回对话"
@@ -471,36 +487,54 @@ func _init() -> void:
 	_back_banner = Button.new()
 	_back_banner.flat = true
 	_back_banner.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_back_banner.add_theme_color_override("font_color", UI.ACCENT)
+	_back_banner.add_theme_color_override("font_color", UI.ACCENT_TEXT)
 	_back_banner.visible = false
 	_clip(_back_banner)
 	_back_banner.pressed.connect(func(): _settings_btn.button_pressed = false)
 	add_child(_back_banner)
 
-	# ---- errors (S-01) -----------------------------------------------------------------------
+	# ---- errors (S-01): a compact strip above the input, there only while there is something to act on ---------
+	# M10 UI phase one: a chip-sized picker in the warning colour, a short action (修复 / 解释: the mode's), and ×
+	# to put the strip away until a new error is captured - instead of a full-height row that stayed.
 	_errors_row = HBoxContainer.new()
+	_errors_row.add_theme_constant_override("separation", UI.sp(4))
 	_errors = OptionButton.new()
+	_errors.flat = true
 	_errors.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_errors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_errors.clip_text = true
 	_errors.custom_minimum_size = Vector2(60, 0)
 	_errors.tooltip_text = "最近捕获的报错与警告"
+	_errors.add_theme_color_override("font_color", UI.WARN)
+	_errors.add_theme_color_override("font_hover_color", UI.WARN.lightened(0.15))
+	_errors.add_theme_font_size_override("font_size", UI.size_small())
 	_errors_row.add_child(_errors)
 	_explain_btn = Button.new()
-	_explain_btn.text = "问为什么"
-	_explain_btn.tooltip_text = "解释选中的这条报错"
+	_explain_btn.flat = true
+	_explain_btn.add_theme_font_size_override("font_size", UI.size_small())
 	_explain_btn.pressed.connect(func():
 		if _errors.selected >= 0:
 			explain_error_requested.emit(_errors.selected))
 	_errors_row.add_child(_explain_btn)
+	_errors_hide = Button.new()
+	_errors_hide.name = "HideErrors"
+	_errors_hide.flat = true
+	_errors_hide.text = "×"
+	_errors_hide.tooltip_text = "收起，直到捕获到新的报错"
+	_errors_hide.custom_minimum_size = Vector2(UI.sp(24), 0)
+	_errors_hide.pressed.connect(func():
+		_errors_hidden_for = _errors_key
+		_errors_row.visible = false)
+	_errors_row.add_child(_errors_hide)
 	_errors_row.visible = false
+	_update_explain_label()
 	add_child(_errors_row)
 
 	# ---- composer (Codex / Claude Code): the input, and under it in the same frame level · model · send ----
 	var composer := PanelContainer.new()
 	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.11, 0.12, 0.14)
-	frame.border_color = Color(0.32, 0.34, 0.38)
+	frame.bg_color = UI.FIELD_BG
+	frame.border_color = UI.EDGE
 	frame.set_border_width_all(1)
 	frame.set_corner_radius_all(8)
 	frame.content_margin_left = 8
@@ -540,7 +574,7 @@ func _init() -> void:
 	_send_btn.pressed.connect(func(): _on_submit(_input.text))
 	bar.add_child(_send_btn)
 	_cancel_btn = Button.new()
-	_cancel_btn.text = "■ 停止"
+	_cancel_btn.text = "停止"
 	_cancel_btn.tooltip_text = "停止当前任务（Esc）；已显示的内容保留"
 	_cancel_btn.pressed.connect(func(): cancel_requested.emit())
 	bar.add_child(_cancel_btn)
@@ -551,7 +585,7 @@ func _init() -> void:
 	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_hint.custom_minimum_size = Vector2(40, 0)
 	_hint.add_theme_color_override("font_color", UI.DIM)
-	_hint.add_theme_font_size_override("font_size", 11)
+	_hint.add_theme_font_size_override("font_size", UI.size_caption())
 	add_child(_hint)
 
 	probe_confirm = ConfirmationDialog.new()
@@ -586,8 +620,8 @@ static func _clip(b: Button) -> void:
 func _section(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", UI.DIM)
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", UI.INK)   # M10: section titles in the body colour, a step smaller
+	l.add_theme_font_size_override("font_size", UI.size_small())
 	return l
 
 
@@ -632,7 +666,7 @@ func set_connected(connected: bool) -> void:
 func _set_dot() -> void:
 	var problem := _status_text.contains("不可用") or _status_text.contains("离线")
 	_dot.add_theme_color_override("font_color", UI.OK if _connected and not problem
-		else (Color(1.0, 0.65, 0.3) if _connected or _status_text.contains("启动中") or _status_text.contains("重试") else Color(0.9, 0.35, 0.3)))
+		else (UI.WARN if _connected or _status_text.contains("启动中") or _status_text.contains("重试") else UI.ERROR))
 	_dot.tooltip_text = _status_text if _status_text != "" else "Runtime: 未连接"
 
 
@@ -718,6 +752,8 @@ func title_menu_items() -> PackedStringArray:
 
 
 func set_running(running: bool) -> void:
+	if running and not _running:
+		_run_started_ms = Time.get_ticks_msec()
 	_running = running
 	if not running:
 		end_answer()
@@ -990,17 +1026,20 @@ func exec_project_granted() -> bool:
 	return _exec_grant_row.get_node("RevokeExec").visible
 
 
-## The error button follows the mode: ask -> "问为什么", suggest / execute -> "修复这条报错".
+## The error button follows the mode: ask -> "问为什么", suggest / execute -> "修复这条报错". On the strip it shows the
+## short verb (修复 / 解释, M10); the full name is its tooltip and explain_label().
 func _update_explain_label() -> void:
 	if _explain_btn == null:
 		return
 	var fix := mode() != "ask"
-	_explain_btn.text = "修复这条报错" if fix else "问为什么"
-	_explain_btn.tooltip_text = "让 AI 提出修复（先给你看 diff，由你决定是否应用）" if fix else "解释选中的这条报错"
+	_explain_full = "修复这条报错" if fix else "问为什么"
+	_explain_btn.text = "修复" if fix else "解释"
+	_explain_btn.tooltip_text = ("修复这条报错：让 AI 提出修复（先给你看 diff，由你决定是否应用）" if fix
+		else "问为什么：解释选中的这条报错")
 
 
 func explain_label() -> String:
-	return _explain_btn.text
+	return _explain_full
 
 
 ## providers: provider.list entries; selected: id or null.
@@ -1025,6 +1064,7 @@ func set_providers(providers: Array, selected) -> void:
 		_providers.set_item_tooltip(idx, tip)
 		if selected != null and str(selected) == _provider_ids[idx]:
 			_providers.select(idx)
+			_providers.text = provider_short(_providers.get_item_text(idx))   # short at once; _style_bar widens it when it fits
 	_updating_providers = false
 	setup_card.set_providers(providers, selected)
 	var usable := providers.filter(func(p): return p.get("available", false) and str(p.get("kind", "")) != "test")
@@ -1107,8 +1147,13 @@ func set_errors(errors: Array) -> void:
 		_errors.set_item_tooltip(_errors.item_count - 1, str(e.get("message", "")))
 	if keep >= 0 and keep < _errors.item_count:
 		_errors.select(keep)
-	_errors_row.visible = not errors.is_empty()
+	_errors_key = str(errors.map(func(e): return [e.get("file", ""), e.get("line", 0), e.get("message", "")]).hash())
+	_errors_row.visible = not errors.is_empty() and _errors_key != _errors_hidden_for
 	_refresh_controls()
+
+
+func errors_strip_visible() -> bool:
+	return _errors_row.visible
 
 
 func error_count() -> int:
@@ -1161,29 +1206,30 @@ func note(text: String, color := "gray") -> void:
 
 
 static func _note_color(color: String) -> String:
-	return {"gray": "#9ea3ab", "orange": "#f0a050"}.get(color, color)
+	return {"gray": UI.hex(UI.DIM), "orange": UI.hex(UI.WARN)}.get(color, color)
 
 
 ## What the AI looked at or proposed, under its answer: "  ⎿ 查看 script.read ✓".
 func tool_line(verb: String, message: String) -> void:
 	var ok := message.ends_with(" ok")
 	var shown := (message.left(message.length() - 3) + " ✓") if ok else message
-	append("[color=#8a8f98]  ⎿ %s%s[/color]" % [escape(verb), escape(shown)] if ok
-		else "[color=#8a8f98]  ⎿ %s[/color][color=#f0a050]%s[/color]" % [escape(verb), escape(shown)])
+	var dim := UI.hex(UI.DIM)
+	append("[color=%s]  ⎿ %s%s[/color]" % [dim, escape(verb), escape(shown)] if ok
+		else "[color=%s]  ⎿ %s[/color][color=%s]%s[/color]" % [dim, escape(verb), UI.hex(UI.WARN), escape(shown)])
 
 
 ## The developer's message: "❯ text" (where: a touchpoint, e.g. "场景树").
 func user_line(text: String, where := "") -> void:
 	if _conversation_title == "":
 		_set_conversation_title(text)
-	append("\n[color=#d97757]❯[/color] [b]%s%s[/b]" % [("〔%s〕" % escape(where)) if where != "" else "", escape(text)])
+	append("\n[color=%s]❯[/color] [b]%s%s[/b]" % [UI.hex(UI.INK), ("〔%s〕" % escape(where)) if where != "" else "", escape(text)])
 
 
 ## Streamed model text: plain text, never interpreted as BBCode.
 func append_delta(text: String) -> void:
 	if not _answer_open:
 		_answer_open = true
-		_run().append_text("[color=#d97757]●[/color] ")
+		_run().append_text("[color=%s]●[/color] " % UI.hex(UI.DIM))
 	_run().append_text(escape(text))
 
 
@@ -1381,7 +1427,7 @@ func _place_cards() -> void:
 			keep.scroll_active = false
 			keep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			keep.custom_minimum_size = Vector2(80, 0)
-			keep.append_text("[color=#8a8f98]%s[/color]" % escape(line))
+			keep.append_text("[color=%s]%s[/color]" % [UI.hex(UI.DIM), escape(line)])
 			_action_box.add_child(keep)
 			_action_box.move_child(keep, (c as Control).get_index())
 		_action_box.move_child(c, -1)
@@ -1420,6 +1466,11 @@ func _refresh_controls() -> void:
 		return
 	var egress_waiting := _egress_box.visible
 	var pending := pending_card()
+	# M10: only the card that waits is drawn as waiting - never two at once
+	for c in [exec_card, question_card, plan_card, txn_card, card, _egress_box]:
+		(c as Control).set_meta("gf_managed", true)
+		UI.highlight(c, c == pending)
+	_style_bar()
 	_send_btn.disabled = not _connected or _running or _waiting or egress_waiting
 	_deny_check.disabled = not _connected or _running
 	_redact_check.disabled = not _connected or _running or _deny_check.button_pressed
@@ -1452,7 +1503,7 @@ func _refresh_controls() -> void:
 		_back_banner.text = "▲ 有事等你决定：%s · 返回对话" % PENDING_NAME[_pending_kind(pending)]
 	_input.placeholder_text = _placeholder(pending)
 	_hint.text = _hint_text(pending)
-	_hint.add_theme_color_override("font_color", UI.ACCENT if pending == null and not _running and mode() == "execute"
+	_hint.add_theme_color_override("font_color", UI.LEVEL["auto"] if pending == null and not _running and mode() == "execute"
 		and level() == "auto" else UI.DIM)
 	_hint.tooltip_text = _hint.text
 
@@ -1460,12 +1511,10 @@ func _refresh_controls() -> void:
 func _placeholder(pending: Control) -> String:
 	if not _connected:
 		return "Runtime 未连接"
-	if pending != null:
-		return "AI 在等你：请在对话里%s" % PENDING_NAME[_pending_kind(pending)]
+	if pending != null or _waiting:
+		return "处理完上面的卡片后可以继续输入"
 	if _running:
 		return "AI 正在处理…"
-	if _waiting:
-		return "AI 在等你：请处理对话里的卡片"
 	return {"ask": "问点什么，例如：为什么角色不动？", "suggest": "要修什么，例如：修复角色不动的问题",
 		"execute": "要做什么，例如：修复角色不动；加一个二段跳"}[mode()]
 
@@ -1474,9 +1523,9 @@ func _hint_text(pending: Control) -> String:
 	if not _connected:
 		return "○ " + (_status_text if _status_text != "" else "未连接")
 	if pending != null:
-		return "▲ 需要你：%s · 数字键选择" % PENDING_NAME[_pending_kind(pending)]
+		return "数字键选择 · Enter 主选项 · Esc 停止"
 	if _running:
-		return "● 处理中 · Esc 停止"
+		return "运行中 %s · Esc 停止" % _elapsed()
 	if mode() != "execute":
 		return "%s模式 · Enter 发送 · Shift+Enter 换行" % MODE_TEXT[MODES.find(mode())]
 	return {"manual": "手动：每组修改先给你审查 · Enter 发送 · Shift+Tab 切换",
@@ -1484,11 +1533,104 @@ func _hint_text(pending: Control) -> String:
 		"auto": "⚠ 自动：修改直接生效（高影响操作仍会问你）· Shift+Tab 切换"}[level()]
 
 
+## How long the current task has run, m:ss.
+func _elapsed() -> String:
+	var s := maxi(0, (Time.get_ticks_msec() - _run_started_ms) / 1000)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## The composer's row (M10): the level as a coloured pill (手动 grey, 计划 blue, 自动 amber); the model as its
+## service's name ("DeepSeek"), with the model too when the Dock is wide; 验证 as a word unless the Dock is narrow.
+func _style_bar() -> void:
+	var lv := level()
+	if lv != _bar_level:
+		_bar_level = lv
+		var col: Color = UI.LEVEL.get(lv, UI.DIM)
+		_mode.flat = false   # a flat button draws no background: the pill needs one
+		# the pill is the affordance; no arrow (saves its width in a narrow Dock; Shift+Tab also switches)
+		_mode.add_theme_icon_override("arrow", ImageTexture.new())
+		_mode.custom_minimum_size = Vector2.ZERO
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(col, 0.16 if state != "hover" else 0.24)
+			sb.draw_center = state != "focus"
+			sb.set_corner_radius_all(UI.sp(10))
+			sb.content_margin_left = UI.sp(6)
+			sb.content_margin_right = UI.sp(6)
+			sb.content_margin_top = UI.sp(2)
+			sb.content_margin_bottom = UI.sp(2)
+			if state == "focus":
+				sb.border_color = Color(col, 0.6)
+				sb.set_border_width_all(1)
+			_mode.add_theme_stylebox_override(state, sb)
+		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			_mode.add_theme_color_override(key, col)
+		_mode.add_theme_color_override("font_disabled_color", Color(col, 0.6))
+	# 发送 / 停止 with a narrower side padding in this row (the model needs the room); once in the editor's theme
+	if is_inside_tree() and not _cancel_btn.has_theme_stylebox_override("hover_pressed"):
+		for btn in [_send_btn, _cancel_btn]:
+			for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+				var sb := (btn as Button).get_theme_stylebox(st).duplicate() as StyleBox
+				sb.content_margin_left = UI.sp(8)
+				sb.content_margin_right = UI.sp(8)
+				(btn as Button).add_theme_stylebox_override(st, sb)
+	var panel := get_parent() as Control   # the width the panel gives
+	var w := panel.size.x if panel != null and panel.size.x > 0.0 else size.x
+	var wide := w >= 320.0 or w <= 0.0
+	if wide != _verify_wide:
+		_verify_wide = wide
+		_validate_btn.text = "验证" if wide else "✓"
+	var i := _providers.selected
+	if i < 0 or i >= _providers.item_count:
+		return
+	# The model button gets the row's leftover width. It shows the longest form that fits there:
+	# "DeepSeek · deepseek-chat", else "DeepSeek"; in a narrow Dock without its arrow, then a step smaller.
+	var full := _providers.get_item_text(i)
+	var font := _providers.get_theme_font("font")
+	var room := _providers.size.x - _providers.get_theme_stylebox("normal").get_minimum_size().x - UI.sp(2)
+	if not _providers.has_theme_icon_override("arrow"):
+		_arrow_w = _providers.get_theme_icon("arrow").get_width() + _providers.get_theme_constant("arrow_margin")
+	var fits := func(s: String, fs: int, with_arrow: bool) -> bool:
+		return font == null or _providers.size.x <= 0.0 \
+			or font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + (_arrow_w if with_arrow else 0.0) <= room
+	var text := provider_short(full, true)
+	var with_arrow := true
+	var fs := UI.FONT
+	if not fits.call(text, fs, true):
+		text = provider_short(full, false)
+		if not fits.call(text, fs, true):
+			with_arrow = false
+			if not fits.call(text, fs, false):
+				fs = UI.size_small()
+	if with_arrow == _providers.has_theme_icon_override("arrow"):
+		if with_arrow:
+			_providers.remove_theme_icon_override("arrow")
+		else:
+			_providers.add_theme_icon_override("arrow", ImageTexture.new())
+	if (fs != UI.FONT) != _providers.has_theme_font_size_override("font_size"):
+		if fs != UI.FONT:
+			_providers.add_theme_font_size_override("font_size", fs)
+		else:
+			_providers.remove_theme_font_size_override("font_size")
+	if _providers.text != text:
+		_providers.text = text
+
+## "DeepSeek · deepseek-chat（云端）" -> "DeepSeek" (with_model: "DeepSeek · deepseek-chat");
+## "本地模型（llama.cpp / OpenAI 兼容） · qwen（本地）" -> "本地模型".
+static func provider_short(full: String, with_model := false) -> String:
+	var parts := full.split(" · ", true, 1)
+	var service := parts[0].split("（")[0].strip_edges()
+	if with_model and parts.size() > 1:
+		return service + " · " + parts[1].split("（")[0].strip_edges()
+	return service
+
+
 func select_provider(provider_id: String) -> bool:
 	var i := _provider_ids.find(provider_id)
 	if i < 0 or _providers.is_item_disabled(i):
 		return false
 	_providers.select(i)
+	_providers.text = provider_short(_providers.get_item_text(i))   # short at once; _style_bar widens it when it fits
 	_on_provider_item_selected(i)
 	return true
 
@@ -1534,7 +1676,7 @@ func set_conversation_title(text: String) -> void:
 
 ## A card's one-line outcome in a rebuilt conversation (session.history), as the chat leaves it when a card moves on.
 func card_line(text: String) -> void:
-	append("[color=#8a8f98]%s[/color]" % escape(text))
+	append("[color=%s]%s[/color]" % [UI.hex(UI.DIM), escape(text)])
 
 
 # ---- settings in Godot's Editor Settings (FRONTEND.md 3.2, 6) -----------------------------------
@@ -1650,8 +1792,8 @@ func show_history(sessions: Array, next, current: String, append := false) -> vo
 		meta.clip_text = true
 		meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		meta.custom_minimum_size = Vector2(40, 0)
-		meta.add_theme_font_size_override("font_size", 11)
-		meta.add_theme_color_override("font_color", UI.ACCENT if s.get("waiting", false) else UI.DIM)
+		meta.add_theme_font_size_override("font_size", UI.size_caption())
+		meta.add_theme_color_override("font_color", UI.ACCENT_TEXT if s.get("waiting", false) else UI.DIM)
 		box.add_child(meta)
 		_history_list.add_child(box)
 		_history_rows.append(b)

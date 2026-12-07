@@ -106,7 +106,7 @@ func _render() -> void:
 		done.text = {"GRANTED": "✔ 已允许本项目运行项目代码，之后不再询问（⚙ 中可以撤销）" if _decision == "allow_project"
 				else "✔ 已允许本会话运行项目代码（验证）", "DENIED": "✖ 没有允许运行项目代码",
 			"CANCELLED": "✖ 运行请求已取消"}[_state]
-		done.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6) if _state == "GRANTED" else Color(0.7, 0.7, 0.7))
+		done.add_theme_color_override("font_color", UI.OK if _state == "GRANTED" else UI.DIM)
 		box.add_child(done)
 		return
 	var tool := str(request.get("tool", "validate.run"))
@@ -129,7 +129,7 @@ func _render() -> void:
 		detail.text += "\n运行中的修改只在这次运行中有效，不写磁盘；要保留时会作为修改提出，由你审查。"
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.custom_minimum_size = Vector2(80, 0)
-	detail.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	detail.add_theme_color_override("font_color", UI.DIM)
 	box.add_child(UI.details(detail))
 	_allow = Button.new()
 	_allow.text = "本会话允许"

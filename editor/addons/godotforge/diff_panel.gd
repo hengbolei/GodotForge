@@ -1,5 +1,6 @@
 @tool
 extends VBoxContainer
+const UI := preload("res://addons/godotforge/ui.gd")
 ## Bottom panel "AI 修改" (M2, ROADMAP G2-4): the full diff of one change-group item.
 ## Text diffs are colored line by line; scene changes are listed. Once applied, the editor's actual
 ## change is shown, and flagged when it differs from the proposal. Model text is never BBCode.
@@ -42,7 +43,16 @@ func show_item(item: Dictionary, unified = null) -> void:
 		out.append("\n[b]实际修改[/b]")
 		out.append(_render(actual, null))
 	_body.clear()
-	_body.append_text("\n".join(out))
+	_body.append_text(_themed("\n".join(out)))
+
+
+## The diff colours written below are the dark theme's; here they become the editor theme's (M10 UI tokens). Only
+## whole [color=…] tags match: model text has every "[" escaped, so it can never contain one.
+static func _themed(s: String) -> String:
+	UI.ensure()
+	for pair in [["#8a8a8a", UI.DIM], ["#6fb3d2", UI.INFO], ["#7fd17f", UI.OK], ["#e07a7a", UI.ERROR]]:
+		s = s.replace("[color=%s]" % pair[0], "[color=%s]" % UI.hex(pair[1]))
+	return s
 
 
 ## Plain text with a header (M4: what was last sent to a cloud model).

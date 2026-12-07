@@ -151,6 +151,42 @@ func _too_wide(dock, width: float) -> Array:
 	return out
 
 
+## Cards drawn as "waiting" (the accent frame), whatever their state.
+func _lit_cards(dock) -> Array:
+	return [dock.exec_card, dock.question_card, dock.plan_card, dock.txn_card, dock.card, dock._egress_box].filter(
+		func(c): return (c as Control).visible and bool((c as Control).get_meta("gf_lit", false)))
+
+
+## Visible labels and buttons whose text is smaller than 11 px at the editor's scale.
+func _small_text(dock) -> Array:
+	var floor_px := int(round(11 * UI.SCALE))
+	var out: Array = []
+	for n in dock.find_children("*", "Control", true, false):
+		var c := n as Control
+		if not (c is Label or c is Button) or not c.is_visible_in_tree() or str(c.get("text")) == "":
+			continue
+		var fs := c.get_theme_font_size("font_size")
+		if fs < floor_px:
+			out.append("%s %d「%s」" % [c.get_class(), fs, str(c.get("text")).left(20)])
+	return out
+
+
+## Text colour pairs below 4.5:1 with the current tokens.
+func _contrast_report() -> Array:
+	var bad: Array = []
+	var lit := UI.CARD_BG.lerp(UI.ACCENT, 0.07)
+	var pairs := [["正文/卡片", UI.INK, UI.CARD_BG], ["次要/卡片", UI.DIM, UI.CARD_BG], ["次要/等待卡片", UI.DIM, lit],
+		["次要/面板", UI.DIM, UI.SURFACE], ["次要/输入框", UI.DIM, UI.FIELD_BG], ["强调文字/等待卡片", UI.ACCENT_TEXT, lit],
+		["强调文字/面板", UI.ACCENT_TEXT, UI.SURFACE], ["白字/主按钮", Color.WHITE, UI.ACCENT_FILL],
+		["警告/面板", UI.WARN, UI.SURFACE], ["成功/卡片", UI.OK, UI.CARD_BG], ["错误/卡片", UI.ERROR, UI.CARD_BG],
+		["计划档/输入框", UI.LEVEL["plan"], UI.FIELD_BG], ["自动档/输入框", UI.LEVEL["auto"], UI.FIELD_BG]]
+	for p in pairs:
+		var r := UI.contrast(p[1], p[2])
+		if r < 4.5:
+			bad.append("%s %.2f" % [p[0], r])
+	return bad
+
+
 func _scroll_parent(n: Node, stop: Node) -> ScrollContainer:
 	var p := n.get_parent()
 	while p != null and p != stop:
@@ -200,8 +236,26 @@ func run() -> Dictionary:
 		_check("%s: it has one primary button (本会话允许), in view" % tag, primary != null and primary.text == "本会话允许"
 			and Rect2(dock._action.get_global_rect()).grow(1).encloses(primary.get_global_rect()),
 			[primary.text if primary else null, dock._action.get_global_rect(), primary.get_global_rect() if primary else null])
-		_check("%s: the input says what the AI waits for" % tag, dock._input.placeholder_text.contains("允许或拒绝运行")
-			and dock._hint.text.contains("需要你"), dock._input.placeholder_text)
+		# M10 UI phase one: the card says what is needed; the input only says why it is locked, the hint line the keys
+		_check("%s: the next step is said once, on the card" % tag,
+			dock._input.placeholder_text == "处理完上面的卡片后可以继续输入" and dock._hint.text.begins_with("数字键选择")
+			and not dock._hint.text.contains("需要你") and not dock._input.placeholder_text.contains("允许"),
+			[dock._input.placeholder_text, dock._hint.text])
+		var lit := _lit_cards(dock)
+		_check("%s: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)" % tag,
+			lit == [dock.exec_card] and UI.is_pending(dock.card), lit.map(func(c): return c.name))
+		var small := _small_text(dock)
+		_check("%s: no text below 11 px at the editor's scale" % tag, small.is_empty(), small)
+		var model: String = dock._providers.text
+		var pf: Font = dock._providers.get_theme_font("font")
+		var mw: float = pf.get_string_size(model, HORIZONTAL_ALIGNMENT_LEFT, -1, dock._providers.get_theme_font_size("font_size")).x
+		_check("%s: the model shows its service (with the model when it fits); 验证 is a word unless narrow" % tag,
+			model in ["DeepSeek", "DeepSeek · deepseek-chat"] and mw + dock._providers.get_theme_stylebox("normal").get_minimum_size().x + (0.0 if dock._providers.has_theme_icon_override("arrow") else dock._providers.get_theme_icon("arrow").get_width()) <= dock._providers.size.x
+			and dock._validate_btn.text == ("✓" if size.x < 320 else "验证"),
+			[model, mw, dock._providers.size.x, dock._providers.get_theme_stylebox("normal").get_minimum_size().x, dock._providers.get_theme_icon("arrow").get_width(), dock._providers.get_theme_font_size("font_size"), UI.FONT, dock._validate_btn.text])
+		_check("%s: the level is a pill in its colour (计划: blue), its background drawn" % tag,
+			dock._mode.get_theme_color("font_color") == UI.LEVEL["plan"] and dock._mode.has_theme_stylebox_override("normal")
+			and not dock._mode.flat)
 		await _shot(dock, "dock_" + tag)
 
 	# ---- keys (the medium size) -----------------------------------------------------------------
@@ -462,6 +516,42 @@ func run() -> Dictionary:
 	d._settings_btn.button_pressed = false
 	await _frames(2)
 	_check("返回对话: the transcript is back", d._log.visible and not d._settings.visible)
+
+	# ---- M10 UI phase one: the error strip ------------------------------------------------------
+	var e = await _new_dock(SIZES[1])
+	_check("error strip: a short action (修复) with the full name kept (修复这条报错)",
+		e.errors_strip_visible() and e._explain_btn.text == "修复" and e.explain_label() == "修复这条报错"
+		and e._errors.get_theme_color("font_color") == UI.WARN)
+	e._errors_hide.pressed.emit()
+	e.set_errors([{"file": LONG, "line": 17, "kind": "error",
+		"message": "Invalid access to property or key 'velocity' on a base object of type 'null instance'. This is a very long engine message."}])
+	var hidden_same := not e.errors_strip_visible()
+	e.set_errors([{"file": LONG, "line": 30, "kind": "error", "message": "another one"}])
+	_check("error strip: × puts it away until a new error is captured", hidden_same and e.errors_strip_visible())
+	e.set_mode("ask")
+	_check("error strip: in ask mode the action is 解释 (问为什么)", e._explain_btn.text == "解释" and e.explain_label() == "问为什么")
+	e.set_mode("execute")
+	e.set_running(true)
+	await _settle()
+	_check("running: the hint line counts the time and says Esc", e._hint.text.begins_with("运行中 0:0") and e._hint.text.ends_with("Esc 停止"),
+		e._hint.text)
+	e.set_running(false)
+
+	# ---- M10 UI phase one: colours from the editor theme; text contrast in a dark and a light theme --------
+	UI.refresh_theme()
+	var dark := _contrast_report()
+	_check("the editor's theme: every text colour reads (4.5:1) on every ground it is used on", dark.is_empty(), dark)
+	var light := Theme.new()
+	light.set_color("base_color", "Editor", Color("#e6e8ec"))
+	light.set_color("font_color", "Label", Color("#1f2229"))
+	light.default_font_size = 14
+	UI.refresh_theme(light, 1.0)
+	var lr := _contrast_report()
+	_check("a light theme: light tokens, the darker accent, and the same contrast", UI.LIGHT and UI.ACCENT == Color("#b0502f")
+		and UI.CARD_BG.get_luminance() > 0.8 and lr.is_empty(), lr)
+	UI.refresh_theme(light, 2.0)
+	_check("display scale 2: no text below 22 px, spacing doubles", UI.size_caption() >= 22 and UI.sp(8) == 16, [UI.size_caption(), UI.sp(8)])
+	UI.refresh_theme()   # back to the editor's own
 
 	_frame.queue_free()
 	var all_ok := true

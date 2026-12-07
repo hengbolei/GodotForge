@@ -127,13 +127,13 @@ func _render() -> void:
 	for s in plan.get("steps", []):
 		var status := str(s.get("status", "pending"))
 		var line := "%s %d. %s" % [STEP_MARK.get(status, "○"), int(s.get("index", 0)), str(s.get("title", ""))]
-		box.add_child(_label(line, UI.OK if status == "done" else (Color(1.0, 0.8, 0.4) if status == "running" else null)))
+		box.add_child(_label(line, UI.OK if status == "done" else (UI.WARN if status == "running" else null)))
 	if not proposed:   # once decided, the card is a compact progress view: no files, the tests as a count
 		var locked: int = plan.get("tests", []).size()
 		if locked > 0:
 			box.add_child(_label("🔒 %d 个功能测试已锁定" % locked, UI.DIM))
 		if str(plan.get("message", "")) != "":
-			box.add_child(_label(str(plan["message"]), Color(0.7, 0.7, 0.7)))
+			box.add_child(_label(str(plan["message"]), UI.DIM))
 		return
 	var more := VBoxContainer.new()
 	for s in plan.get("steps", []):
@@ -141,23 +141,23 @@ func _render() -> void:
 		var detail := str(s.get("detail", ""))
 		more.add_child(_label("%d. %s%s" % [int(s.get("index", 0)), (detail + "
    ") if detail != "" else "",
-			"文件：" + ("、".join(files) if not files.is_empty() else "（不修改文件）")], Color(0.65, 0.65, 0.65)))
+			"文件：" + ("、".join(files) if not files.is_empty() else "（不修改文件）")], UI.DIM))
 	var acc: Array = plan.get("acceptance", [])
 	if not acc.is_empty():
 		more.add_child(_label("验收：
 " + "
-".join(acc.map(func(a): return "  · " + str(a))), Color(0.75, 0.75, 0.75)))
+".join(acc.map(func(a): return "  · " + str(a))), UI.DIM))
 	var tests: Array = plan.get("tests", [])
 	if not tests.is_empty():
 		more.add_child(_label(("功能测试（确认计划后锁定，AI 不能修改；验证时在工程副本中运行）：" if proposed else "🔒 已锁定的功能测试："),
-			Color(0.75, 0.75, 0.75)))
+			UI.DIM))
 		for te in tests:
-			more.add_child(_label(describe_test(te), Color(0.65, 0.65, 0.65)))
+			more.add_child(_label(describe_test(te), UI.DIM))
 	if proposed:
-		more.add_child(_label("确认后只会修改上面列出的文件；计划外的文件与 project.godot 仍会先问你。", Color(0.7, 0.7, 0.7)))
+		more.add_child(_label("确认后只会修改上面列出的文件；计划外的文件与 project.godot 仍会先问你。", UI.DIM))
 	box.add_child(UI.details(more, "文件、验收与测试"))
 	if str(plan.get("message", "")) != "":
-		box.add_child(_label(str(plan["message"]), Color(0.7, 0.7, 0.7)))
+		box.add_child(_label(str(plan["message"]), UI.DIM))
 
 	if not proposed:
 		return

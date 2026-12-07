@@ -2,7 +2,7 @@
   "checks": [
     {
       "detail": [],
-      "name": "300x540: the Dock fits its panel (needs 226 px wide)",
+      "name": "300x540: the Dock fits its panel (needs 220 px wide)",
       "ok": true
     },
     {
@@ -30,13 +30,47 @@
       "ok": true
     },
     {
-      "detail": "AI 在等你：请在对话里允许或拒绝运行",
-      "name": "300x540: the input says what the AI waits for",
+      "detail": [
+        "处理完上面的卡片后可以继续输入",
+        "数字键选择 · Enter 主选项 · Esc 停止"
+      ],
+      "name": "300x540: the next step is said once, on the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "@PanelContainer@20714"
+      ],
+      "name": "300x540: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
     },
     {
       "detail": [],
-      "name": "340x680: the Dock fits its panel (needs 226 px wide)",
+      "name": "300x540: no text below 11 px at the editor's scale",
+      "ok": true
+    },
+    {
+      "detail": [
+        "DeepSeek",
+        68.0,
+        160.0,
+        6.0,
+        12,
+        14,
+        14,
+        "✓"
+      ],
+      "name": "300x540: the model shows its service (with the model when it fits); 验证 is a word unless narrow",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "300x540: the level is a pill in its colour (计划: blue), its background drawn",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "340x680: the Dock fits its panel (needs 220 px wide)",
       "ok": true
     },
     {
@@ -64,13 +98,47 @@
       "ok": true
     },
     {
-      "detail": "AI 在等你：请在对话里允许或拒绝运行",
-      "name": "340x680: the input says what the AI waits for",
+      "detail": [
+        "处理完上面的卡片后可以继续输入",
+        "数字键选择 · Enter 主选项 · Esc 停止"
+      ],
+      "name": "340x680: the next step is said once, on the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "@PanelContainer@21287"
+      ],
+      "name": "340x680: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
     },
     {
       "detail": [],
-      "name": "460x860: the Dock fits its panel (needs 226 px wide)",
+      "name": "340x680: no text below 11 px at the editor's scale",
+      "ok": true
+    },
+    {
+      "detail": [
+        "DeepSeek",
+        68.0,
+        188.0,
+        6.0,
+        12,
+        14,
+        14,
+        "验证"
+      ],
+      "name": "340x680: the model shows its service (with the model when it fits); 验证 is a word unless narrow",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "340x680: the level is a pill in its colour (计划: blue), its background drawn",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "460x860: the Dock fits its panel (needs 220 px wide)",
       "ok": true
     },
     {
@@ -98,8 +166,42 @@
       "ok": true
     },
     {
-      "detail": "AI 在等你：请在对话里允许或拒绝运行",
-      "name": "460x860: the input says what the AI waits for",
+      "detail": [
+        "处理完上面的卡片后可以继续输入",
+        "数字键选择 · Enter 主选项 · Esc 停止"
+      ],
+      "name": "460x860: the next step is said once, on the card",
+      "ok": true
+    },
+    {
+      "detail": [
+        "@PanelContainer@21856"
+      ],
+      "name": "460x860: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "460x860: no text below 11 px at the editor's scale",
+      "ok": true
+    },
+    {
+      "detail": [
+        "DeepSeek · deepseek-chat",
+        183.0,
+        308.0,
+        6.0,
+        12,
+        14,
+        14,
+        "验证"
+      ],
+      "name": "460x860: the model shows its service (with the model when it fits); 验证 is a word unless narrow",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "460x860: the level is a pill in its colour (计划: blue), its background drawn",
       "ok": true
     },
     {
@@ -123,6 +225,31 @@
     {
       "detail": null,
       "name": "the change group is now the card that waits (it stays where it appeared in the chat)",
+      "ok": true
+    },
+    {
+      "detail": "1 个场景 · 1 个节点 · 脚本：+导出变量 2、+函数 1、~函数 1 · 影响 3 个文件",
+      "name": "semantic diff (2.16, G9-1): one summary line under the title",
+      "ok": true
+    },
+    {
+      "detail": [
+        "res://scenes/player.tscn",
+        "    CooldownLabel：新增（Label）；position = Vector2(0, -48)",
+        "res://scenes/levels/world_01/characters/player/scripts/player_controller_with_a_long_name.gd",
+        "    + 导出变量 dash_speed_multiplier",
+        "    + 导出变量 dash_duration",
+        "    + 函数 _dash",
+        "    ~ 函数 _physics_process"
+      ],
+      "name": "semantic diff details: per node and per declaration, folded",
+      "ok": true
+    },
+    {
+      "detail": [
+        "res://scenes/levels/level_02_with_a_rather_long_name.tscn"
+      ],
+      "name": "an affected file opens from the card",
       "ok": true
     },
     {
@@ -504,8 +631,43 @@
       "ok": true
     },
     {
+      "detail": "/enemy-setup — 新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号　/save-format — 存档格式（JSON，user://save.json）",
+      "name": "typing / lists the Skills under the input (and asks for the current list)",
+      "ok": true
+    },
+    {
+      "detail": "/enemy-setup — 新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号（Tab 补全）",
+      "name": "/en narrows to enemy-setup",
+      "ok": true
+    },
+    {
+      "detail": "/enemy-setup ",
+      "name": "Tab completes the name",
+      "ok": true
+    },
+    {
+      "detail": "/save-format — 存档格式（JSON，user://save.json）（Tab 补全）",
+      "name": "a second /name is hinted too",
+      "ok": true
+    },
+    {
+      "detail": "没有名为 zz 的 Skill",
+      "name": "an unknown name is said at once",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "no hint when the text does not start with /",
+      "ok": true
+    },
+    {
       "detail": "▲ 有事等你决定：确认外发 · 返回对话",
       "name": "⚙ shows the settings page instead of the chat; a banner leads back to the card that waits",
+      "ok": true
+    },
+    {
+      "detail": "/enemy-setup — 新建敌人场景的约定：节点结构、碰撞层、受伤与死亡信号\n/save-format — 存档格式（JSON，user://save.json）\n⚠ draft.md：开头缺少元数据（--- 之间的 name 与 description）",
+      "name": "settings: the Skills section lists them and says why a file cannot be used",
       "ok": true
     },
     {
@@ -522,9 +684,47 @@
       "detail": null,
       "name": "返回对话: the transcript is back",
       "ok": true
+    },
+    {
+      "detail": null,
+      "name": "error strip: a short action (修复) with the full name kept (修复这条报错)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "error strip: × puts it away until a new error is captured",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "error strip: in ask mode the action is 解释 (问为什么)",
+      "ok": true
+    },
+    {
+      "detail": "运行中 0:00 · Esc 停止",
+      "name": "running: the hint line counts the time and says Esc",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "the editor's theme: every text colour reads (4.5:1) on every ground it is used on",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "a light theme: light tokens, the darker accent, and the same contrast",
+      "ok": true
+    },
+    {
+      "detail": [
+        22,
+        16
+      ],
+      "name": "display scale 2: no text below 22 px, spacing doubles",
+      "ok": true
     }
   ],
   "display": "headless",
-  "generated_at": "2026-11-22T07:20:50",
+  "generated_at": "2026-12-06T09:10:24",
   "ok": true
 }

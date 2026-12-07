@@ -41,7 +41,7 @@ func _init() -> void:
 	add_child(box)
 	var head := Label.new()
 	head.text = "开始使用 GodotForge"
-	head.add_theme_color_override("font_color", UI.ACCENT)
+	head.add_theme_color_override("font_color", UI.INK)
 	box.add_child(head)
 
 	var s1 := HBoxContainer.new()
@@ -59,7 +59,7 @@ func _init() -> void:
 	_cloud_box = VBoxContainer.new()
 	_key_state = Label.new()
 	_key_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_key_state.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	_key_state.add_theme_color_override("font_color", UI.DIM)
 	_cloud_box.add_child(_key_state)
 	var krow := HBoxContainer.new()
 	_key = LineEdit.new()
@@ -90,7 +90,7 @@ func _init() -> void:
 	var lnote := Label.new()
 	lnote.text = "本机运行的 OpenAI 兼容服务（如 llama-server），内容不离开这台电脑；只接受 127.0.0.1 / localhost。"
 	lnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lnote.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	lnote.add_theme_color_override("font_color", UI.DIM)
 	_local_box.add_child(lnote)
 	var lrow := HBoxContainer.new()
 	_url = LineEdit.new()
@@ -205,7 +205,7 @@ func selected_service() -> String:
 func show_result(ok: bool, text: String) -> void:
 	_set_busy(false)
 	_result.text = text
-	_result.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6) if ok else Color(1.0, 0.6, 0.4))
+	_result.add_theme_color_override("font_color", UI.OK if ok else UI.ERROR)
 
 
 func result_text() -> String:
