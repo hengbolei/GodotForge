@@ -44,6 +44,7 @@ import shutil
 import uuid
 from pathlib import Path
 
+from .i18n import tr
 from .agent.suggest import _unified
 from .blobs import BlobStore, inline_or_ref
 from .policy import paths
@@ -89,10 +90,10 @@ def _atomic_write(path: Path, data: bytes) -> None:
 
 def _io_reason(e: OSError) -> str:
     if e.errno == errno.ENOSPC:
-        return "磁盘空间不足"
+        return tr("磁盘空间不足")
     if isinstance(e, PermissionError) or e.errno in (errno.EACCES, errno.EPERM):
-        return "文件被占用或没有权限"
-    return f"文件系统错误：{e.strerror or e}"
+        return tr("文件被占用或没有权限")
+    return tr("文件系统错误：{0}", e.strerror or e)
 
 
 MAX_SCENE_TEXT = 2_000_000          # candidate.scene content limit (the editor's WebSocket buffer is 4 MB)
@@ -102,7 +103,7 @@ def _answer(msg: dict, method: str) -> dict:
     if "error" in msg:
         err = msg["error"]
         data = err.get("data", {})
-        e = TxnError(data.get("gf_code", "ENGINE_ERROR"), f"{method}：{err.get('message', '')}")
+        e = TxnError(data.get("gf_code", "ENGINE_ERROR"), tr("{0}：{1}", method, err.get('message', '')))
         e.details = data.get("details")
         raise e
     return msg["result"]
@@ -131,22 +132,22 @@ async def candidate_scene(conn, scene_path: str, content: bytes | None, operatio
     """Scene operations on a candidate scene, done by the editor without opening the scene or running
     project code (candidate.scene). Returns the new text and each operation's result."""
     if not scene_path.endswith(".tscn"):
-        raise TxnError("UNSUPPORTED_OPERATION", f"批量事务只能修改文本格式的场景（.tscn）：{scene_path}")
+        raise TxnError("UNSUPPORTED_OPERATION", tr("批量事务只能修改文本格式的场景（.tscn）：{0}", scene_path))
     text = None
     if content is not None:
         try:
             text = content.decode("utf-8")
         except UnicodeDecodeError:
-            raise TxnError("INVALID_ARGUMENT", f"{scene_path} 不是 UTF-8 文本")
+            raise TxnError("INVALID_ARGUMENT", tr("{0} 不是 UTF-8 文本", scene_path))
         if len(text) > MAX_SCENE_TEXT:
-            raise TxnError("UNSUPPORTED_OPERATION", f"{scene_path} 太大（超过 {MAX_SCENE_TEXT} 个字符），不能在批量事务中修改")
+            raise TxnError("UNSUPPORTED_OPERATION", tr("{0} 太大（超过 {1} 个字符），不能在批量事务中修改", scene_path, MAX_SCENE_TEXT))
     msg = await conn.request("candidate.scene", {"scene_path": scene_path, "content": text,
                                                  "operations": [{"tool": o["tool"], "arguments": o["arguments"]} for o in operations]},
                              timeout=timeout)
     r = _answer(msg, "candidate.scene")
     data = r["content"].encode("utf-8")
     if sha_bytes(data) != r["sha256"]:
-        raise TxnError("ENGINE_ERROR", f"{scene_path}：编辑器返回的内容与 Hash 不一致")
+        raise TxnError("ENGINE_ERROR", tr("{0}：编辑器返回的内容与 Hash 不一致", scene_path))
     return data, r["results"]
 
 
@@ -158,7 +159,7 @@ def service_for(link) -> "TransactionService":
         from .config import project_dir
         root = ((link.hello or {}).get("project") or {}).get("root")
         if not root or not os.path.isdir(root):
-            raise TxnError("UNSUPPORTED_OPERATION", "工程目录不可用，不能使用批量事务")
+            raise TxnError("UNSUPPORTED_OPERATION", tr("工程目录不可用，不能使用批量事务"))
 
         async def notify(method, params):
             await link.notify(method, params)
@@ -184,13 +185,13 @@ class TransactionService:
     # ---- storage --------------------------------------------------------------------------------------
     def _dir(self, txn_id: str) -> Path:
         if not txn_id.startswith("txn-") or "/" in txn_id or "\\" in txn_id or ".." in txn_id:
-            raise TxnError("INVALID_ARGUMENT", f"无效的事务 ID：{txn_id}")
+            raise TxnError("INVALID_ARGUMENT", tr("无效的事务 ID：{0}", txn_id))
         return self.base / txn_id
 
     def load(self, txn_id: str) -> dict:
         f = self._dir(txn_id) / "txn.json"
         if not f.exists():
-            raise TxnError("INVALID_ARGUMENT", f"没有这个事务：{txn_id}")
+            raise TxnError("INVALID_ARGUMENT", tr("没有这个事务：{0}", txn_id))
         return json.loads(f.read_text(encoding="utf-8"))
 
     def _save(self, txn: dict) -> None:
@@ -253,13 +254,13 @@ class TransactionService:
         """files: res:// path -> the new content. Returns the txn.proposed params (state PREVIEWED).
         step_id: the change group this transaction carries out. announce=False: the caller sends txn.proposed."""
         if not files or len(files) > MAX_FILES:
-            raise TxnError("INVALID_ARGUMENT", f"一个事务包含 1 到 {MAX_FILES} 个文件")
+            raise TxnError("INVALID_ARGUMENT", tr("一个事务包含 1 到 {0} 个文件", MAX_FILES))
         for p in files:
             why = paths.resolve(str(self.root), p, write=True)
             if why:
-                raise TxnError("PATH_OUTSIDE_PROJECT", f"不能修改 {p}：{why}")
+                raise TxnError("PATH_OUTSIDE_PROJECT", tr("不能修改 {0}：{1}", p, why))
         if len({p.casefold() for p in files}) != len(files):
-            raise TxnError("INVALID_ARGUMENT", "同一个文件出现了两次（路径只有大小写不同）")
+            raise TxnError("INVALID_ARGUMENT", tr("同一个文件出现了两次（路径只有大小写不同）"))
         txn_id = "txn-" + uuid.uuid4().hex[:16]
         d = self._dir(txn_id)
         (d / "candidate").mkdir(parents=True)
@@ -314,9 +315,9 @@ class TransactionService:
             if txn["state"] == "DISCARDED":
                 return self._result(txn)                     # the same decision again: nothing more to do
             if txn["state"] not in ("PREVIEWED", "APPROVED", "CONFLICTED"):
-                raise TxnError("INVALID_ARGUMENT", f"事务处于 {txn['state']}，不能丢弃")
+                raise TxnError("INVALID_ARGUMENT", tr("事务处于 {0}，不能丢弃", txn['state']))
             shutil.rmtree(self._dir(txn_id) / "candidate", ignore_errors=True)
-            await self._state(txn, "DISCARDED", "已丢弃，工程没有变化")
+            await self._state(txn, "DISCARDED", tr("已丢弃，工程没有变化"))
             return self._result(txn)
 
     async def approve(self, txn_id: str, candidate_sha256: str) -> dict:
@@ -324,15 +325,15 @@ class TransactionService:
         async with self.lock:
             txn = self.load(txn_id)
             if candidate_sha256 != txn.get("candidate_sha256"):
-                raise TxnError("INVALID_ARGUMENT", "批准的内容与当前的候选版本不一致，请重新预览")
+                raise TxnError("INVALID_ARGUMENT", tr("批准的内容与当前的候选版本不一致，请重新预览"))
             if txn["state"] in ("COMMITTED", "ROLLED_BACK", "RECOVERY_REQUIRED", "CONFLICTED"):
                 if txn.get("approved_sha256") == candidate_sha256:
                     return self._result(txn)                 # repeated approval: the earlier outcome (R-03)
             if txn["state"] != "PREVIEWED":
-                raise TxnError("INVALID_ARGUMENT", f"事务处于 {txn['state']}，不能批准")
+                raise TxnError("INVALID_ARGUMENT", tr("事务处于 {0}，不能批准", txn['state']))
             blocked = [t for t in self.blocking() if t != txn_id]
             if blocked:
-                raise TxnError("RECOVERY_REQUIRED", f"工程中还有未恢复的事务（{', '.join(blocked)}），恢复之前不能提交新的修改")
+                raise TxnError("RECOVERY_REQUIRED", tr("工程中还有未恢复的事务（{0}），恢复之前不能提交新的修改", ', '.join(blocked)))
             txn["approved_sha256"] = candidate_sha256
             await self._state(txn, "APPROVED")
             return await self._commit(txn)
@@ -351,26 +352,26 @@ class TransactionService:
         for f in files:
             cand = d / "candidate" / f["path"][len("res://"):]
             if not cand.is_file() or sha_bytes(cand.read_bytes()) != f["after_sha256"]:
-                await self._state(txn, "CONFLICTED", f"候选区中的 {f['path']} 在批准之后变化了，没有提交")
+                await self._state(txn, "CONFLICTED", tr("候选区中的 {0} 在批准之后变化了，没有提交", f['path']))
                 return self._result(txn)
         if self.candidate_sha(files) != txn["approved_sha256"]:
-            await self._state(txn, "CONFLICTED", "候选版本与批准的版本不一致，没有提交")
+            await self._state(txn, "CONFLICTED", tr("候选版本与批准的版本不一致，没有提交"))
             return self._result(txn)
         # every file is still as it was when prepared (R-01): the developer's later edits always win
         changed = [f["path"] for f in files if sha_bytes(self._read(f["path"])) != f["before_sha256"]]
         if changed:
-            await self._state(txn, "CONFLICTED", f"{'、'.join(changed)} 在准备之后被修改过，没有提交（开发者的修改已保留）")
+            await self._state(txn, "CONFLICTED", tr("{0} 在准备之后被修改过，没有提交（开发者的修改已保留）", tr('、').join(changed)))
             return self._result(txn)
         # nothing unsaved in the editor (R-02)
         if self.editor is not None:
             try:
                 status = await self.editor.status([f["path"] for f in files])
             except Exception as e:
-                await self._state(txn, "PREVIEWED", f"无法确认编辑器中的文件状态（{e}），没有提交；可以稍后再批准")
+                await self._state(txn, "PREVIEWED", tr("无法确认编辑器中的文件状态（{0}），没有提交；可以稍后再批准", e))
                 raise TxnError("EDITOR_DISCONNECTED", txn["message"])
             unsaved = [s["path"] for s in status.get("files", []) if s.get("unsaved")]
             if unsaved:
-                await self._state(txn, "PREVIEWED", f"{'、'.join(unsaved)} 在编辑器中有未保存的修改：请先保存或放弃这些修改，再批准")
+                await self._state(txn, "PREVIEWED", tr("{0} 在编辑器中有未保存的修改：请先保存或放弃这些修改，再批准", tr('、').join(unsaved)))
                 raise TxnError("EDITOR_STATE_CHANGED", txn["message"])
         # snapshot + journal
         journal = {"txn_id": txn["txn_id"], "intent": [{k: f[k] for k in ("path", "op", "before_sha256", "after_sha256")} for f in files],
@@ -388,12 +389,12 @@ class TransactionService:
             self._write_journal(txn["txn_id"], journal)
         except TxnError as e:
             shutil.rmtree(d / "snapshot", ignore_errors=True)
-            await self._state(txn, "CONFLICTED", f"{e.message} 在提交前被修改过，没有提交")
+            await self._state(txn, "CONFLICTED", tr("{0} 在提交前被修改过，没有提交", e.message))
             return self._result(txn)
         except OSError as e:     # nothing has been replaced yet: the project is untouched
             shutil.rmtree(d / "snapshot", ignore_errors=True)
             self._journal(txn["txn_id"]).unlink(missing_ok=True)
-            await self._state(txn, "ROLLED_BACK", f"保存快照时出错（{_io_reason(e)}），没有修改任何文件")
+            await self._state(txn, "ROLLED_BACK", tr("保存快照时出错（{0}），没有修改任何文件", _io_reason(e)))
             txn["error"] = "IO_ERROR"
             self._save(txn)
             return {**self._result(txn), "error": "IO_ERROR"}
@@ -404,9 +405,9 @@ class TransactionService:
             for f in files:
                 why = paths.resolve(str(self.root), f["path"], write=True)      # checked again right before the write
                 if why:
-                    raise TxnError("PATH_OUTSIDE_PROJECT", f"{f['path']}：{why}")
+                    raise TxnError("PATH_OUTSIDE_PROJECT", tr("{0}：{1}", f['path'], why))
                 if sha_bytes(self._read(f["path"])) != f["before_sha256"]:
-                    raise TxnError("CONFLICT", f"{f['path']} 在提交过程中被修改，已停止")
+                    raise TxnError("CONFLICT", tr("{0} 在提交过程中被修改，已停止", f['path']))
                 target = self._disk(f["path"])
                 if not target.parent.exists():
                     missing = [p for p in [target.parent, *target.parent.parents] if not p.exists() and self.root in p.parents]
@@ -426,24 +427,24 @@ class TransactionService:
             self.fault("verify", None)
             wrong = [f["path"] for f in files if sha_bytes(self._read(f["path"])) != f["after_sha256"]]
             if wrong:
-                raise TxnError("CONFLICT", f"提交后 {'、'.join(wrong)} 的内容与预期不一致")
+                raise TxnError("CONFLICT", tr("提交后 {0} 的内容与预期不一致", tr('、').join(wrong)))
         except TxnError as e:
             error = ("CONFLICTED" if e.code == "CONFLICT" else "ROLLED_BACK", e.message, e.code)
         except OSError as e:
-            error = ("ROLLED_BACK", f"写入时出错（{_io_reason(e)}）", "IO_ERROR")
+            error = ("ROLLED_BACK", tr("写入时出错（{0}）", _io_reason(e)), "IO_ERROR")
         if error is not None:
             await self._state(txn, "ROLLING_BACK", error[1])
             ok = await self._rollback(txn, journal)
             if ok:
                 final = "CONFLICTED" if error[0] == "CONFLICTED" else "ROLLED_BACK"
-                await self._state(txn, final, error[1] + "；已恢复到提交之前，开发者的修改没有被覆盖")
+                await self._state(txn, final, error[1] + tr("；已恢复到提交之前，开发者的修改没有被覆盖"))
             out = self._result(txn)
             if error[2] == "IO_ERROR":
                 txn["error"] = out["error"] = "IO_ERROR"
                 self._save(txn)
             return out
         self._journal(txn["txn_id"]).unlink(missing_ok=True)
-        await self._state(txn, "COMMITTED", f"已提交 {len(files)} 个文件")
+        await self._state(txn, "COMMITTED", tr("已提交 {0} 个文件", len(files)))
         await self._refresh(txn, [f["path"] for f in files])
         return self._result(txn)
 
@@ -483,9 +484,9 @@ class TransactionService:
                     continue
                 if p not in journal["applied"] and p != journal.get("current"):
                     continue                                       # never written by this transaction: not ours to undo
-                reason = "提交之后又被修改过，未自动恢复（双方内容都已保留）"
+                reason = tr("提交之后又被修改过，未自动恢复（双方内容都已保留）")
             except OSError as e:
-                reason = f"无法恢复：{_io_reason(e)}"
+                reason = tr("无法恢复：{0}", _io_reason(e))
             kept = d / "kept" / p[len("res://"):]
             try:
                 kept.parent.mkdir(parents=True, exist_ok=True)
@@ -501,7 +502,7 @@ class TransactionService:
                 pass
         if recovery:
             txn["recovery"] = recovery
-            await self._state(txn, "RECOVERY_REQUIRED", f"{len(recovery)} 个文件需要开发者决定如何恢复；在此之前不能提交新的修改")
+            await self._state(txn, "RECOVERY_REQUIRED", tr("{0} 个文件需要开发者决定如何恢复；在此之前不能提交新的修改", len(recovery)))
             return False
         self._journal(txn["txn_id"]).unlink(missing_ok=True)
         return True
@@ -516,9 +517,9 @@ class TransactionService:
                     out.append(self._result(txn))
                     continue
                 journal = json.loads(self._journal(txn_id).read_text(encoding="utf-8"))
-                await self._state(txn, "ROLLING_BACK", "上次提交被中断（Runtime 或编辑器退出），正在恢复")
+                await self._state(txn, "ROLLING_BACK", tr("上次提交被中断（Runtime 或编辑器退出），正在恢复"))
                 if await self._rollback(txn, journal):
-                    await self._state(txn, "ROLLED_BACK", "上次提交被中断，已恢复到提交之前")
+                    await self._state(txn, "ROLLED_BACK", tr("上次提交被中断，已恢复到提交之前"))
                 await self._refresh(txn, [f["path"] for f in txn["files"] if f.get("status") == "restored"])
                 out.append(self._result(txn))
         return out
@@ -526,13 +527,13 @@ class TransactionService:
     async def restore(self, txn_id: str, action: str) -> dict:
         """The developer's decision for RECOVERY_REQUIRED files (txn.restore)."""
         if action not in ("restore", "keep_current"):
-            raise TxnError("INVALID_ARGUMENT", f"未知的恢复方式：{action}")
+            raise TxnError("INVALID_ARGUMENT", tr("未知的恢复方式：{0}", action))
         async with self.lock:
             txn = self.load(txn_id)
             if txn["state"] != "RECOVERY_REQUIRED":
                 if txn.get("restore_action") == action:
                     return self._result(txn)                         # the same decision again
-                raise TxnError("INVALID_ARGUMENT", f"事务处于 {txn['state']}，不需要恢复")
+                raise TxnError("INVALID_ARGUMENT", tr("事务处于 {0}，不需要恢复", txn['state']))
             d = self._dir(txn_id)
             journal = json.loads(self._journal(txn_id).read_text(encoding="utf-8"))
             intent = {i["path"]: i for i in journal["intent"]}
@@ -541,7 +542,7 @@ class TransactionService:
                 if f.get("status") != "failed":
                     continue
                 if action == "keep_current":
-                    f["status"], f["message"] = "kept", "保留了现在的内容"
+                    f["status"], f["message"] = "kept", tr("保留了现在的内容")
                     continue
                 p, rel = f["path"], f["path"][len("res://"):]
                 cur = self._read(p)
@@ -555,13 +556,13 @@ class TransactionService:
                     else:
                         self._disk(p).parent.mkdir(parents=True, exist_ok=True)
                         _atomic_write(self._disk(p), (d / "snapshot" / rel).read_bytes())
-                    f["status"], f["message"] = "restored", f"已还原；还原前的内容保存在 txn/{txn_id}/kept/{rel}.current"
+                    f["status"], f["message"] = "restored", tr("已还原；还原前的内容保存在 txn/{0}/kept/{1}.current", txn_id, rel)
                     restored.append(p)
                 except OSError as e:
-                    raise TxnError("IO_ERROR", f"还原 {p} 时出错：{_io_reason(e)}")
+                    raise TxnError("IO_ERROR", tr("还原 {0} 时出错：{1}", p, _io_reason(e)))
             txn["restore_action"] = action
             txn.pop("recovery", None)
             self._journal(txn_id).unlink(missing_ok=True)
-            await self._state(txn, "ROLLED_BACK", "已按开发者的决定处理：" + ("还原到事务之前" if action == "restore" else "保留现状"))
+            await self._state(txn, "ROLLED_BACK", tr("已按开发者的决定处理：") + (tr("还原到事务之前") if action == "restore" else tr("保留现状")))
             await self._refresh(txn, restored)
             return self._result(txn)

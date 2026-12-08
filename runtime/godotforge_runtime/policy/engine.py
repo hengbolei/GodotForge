@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..i18n import tr
 from .. import schemas
 from . import paths
 from .config import DEFAULTS, KEYS, LEVELS
@@ -115,16 +116,16 @@ class PolicyEngine:
             return Decision(DENY, "INVALID_ARGUMENT", reason=f"unknown tool {tool}", stage="schema")
         # 2 mode (before the schema, so a tool of another mode is not explained argument by argument)
         if tool not in self._tools:
-            return Decision(DENY, "POLICY_DENIED", reason=f"{tool} 在 {self.mode} 模式下不可用", stage="mode")
+            return Decision(DENY, "POLICY_DENIED", reason=tr("{0} 在 {1} 模式下不可用", tool, self.mode), stage="mode")
         # 1 schema
         errors = schemas.tool_args_errors(tool, args)
         if errors:
-            return Decision(DENY, "INVALID_ARGUMENT", reason="参数不符合 Schema：" + "; ".join(errors[:5]), stage="schema")
+            return Decision(DENY, "INVALID_ARGUMENT", reason=tr("参数不符合 Schema：") + "; ".join(errors[:5]), stage="schema")
         risk = spec["risk_class"]
         # 3 permission
         need = PERMISSION.get(risk)
         if need is None or need not in MODE_PERMISSIONS.get(self.mode, set()):
-            return Decision(DENY, "POLICY_DENIED", reason=f"{self.mode} 模式没有执行 {tool} 的权限", stage="permission")
+            return Decision(DENY, "POLICY_DENIED", reason=tr("{0} 模式没有执行 {1} 的权限", self.mode, tool), stage="permission")
         # 4 path (DESIGN 11.2, policy/paths.py): every path argument is read access; the files a change
         # would create or modify (including the active scene when scene_path is left out) need write access
         for key in _PATH_ARGS:
@@ -132,35 +133,35 @@ class PolicyEngine:
             if isinstance(p, str) and p:
                 why = paths.resolve(self.project_root, p, folder=key == "path_prefix")
                 if why:
-                    return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=f"路径不允许：{p}（{why}）", stage="path")
+                    return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=tr("路径不允许：{0}（{1}）", p, why), stage="path")
         if risk in CHANGE:
             for p in targets(tool, args, self.active_scene):
                 why = paths.resolve(self.project_root, p, write=True) if p else None
                 if why:
-                    return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=f"不能修改 {p}：{why}", stage="path")
+                    return Decision(DENY, "PATH_OUTSIDE_PROJECT", reason=tr("不能修改 {0}：{1}", p, why), stage="path")
         # 6 execution (M5): running project code (validation in a headless Godot) - never: refused; otherwise it
         # asks CP-EXEC. A session-level grant from the developer (exec.grant) is applied by the caller, not here.
         if risk == "run_game":
             if self.levels["run_game"] == "never":
-                return Decision(DENY, "POLICY_DENIED", reason="策略禁止运行项目代码（run_game = never）", kind="run_game", stage="exec")
-            return self._budget(Decision(ASK, None, "CP-EXEC", "运行项目代码需要开发者授权", "run_game", "exec"))
+                return Decision(DENY, "POLICY_DENIED", reason=tr("策略禁止运行项目代码（run_game = never）"), kind="run_game", stage="exec")
+            return self._budget(Decision(ASK, None, "CP-EXEC", tr("运行项目代码需要开发者授权"), "run_game", "exec"))
         if risk not in CHANGE:
             if need == "read" and self.levels["read_project"] == "never":
-                return Decision(DENY, "POLICY_DENIED", reason="策略禁止读取工程内容", kind="read_project", stage="autonomy")
+                return Decision(DENY, "POLICY_DENIED", reason=tr("策略禁止读取工程内容"), kind="read_project", stage="autonomy")
             return self._budget(Decision(ALLOW, kind="read_project" if need == "read" else None, stage="autonomy"))
         kind = self._kind(risk, args)
         level = self.levels[kind]
         # 7a "never" wins over everything that could only ask
         if level == "never":
-            return Decision(DENY, "POLICY_DENIED", reason=f"策略禁止这类操作（{kind} = never）", kind=kind, stage="autonomy")
+            return Decision(DENY, "POLICY_DENIED", reason=tr("策略禁止这类操作（{0} = never）", kind), kind=kind, stage="autonomy")
         # 5 plan (hard rules; in the plan level and before M8)
         if self.mode == "execute" and self.enforce_plan and self.level in (None, "plan"):
             if self.plan_files is None:
                 return Decision(DENY, "POLICY_REQUIRES_APPROVAL", "CP-PLAN",
-                                "执行模式下修改之前必须先用 plan.propose 提出计划，并等开发者确认", kind, "plan")
+                                tr("执行模式下修改之前必须先用 plan.propose 提出计划，并等开发者确认"), kind, "plan")
             outside = [t for t in targets(tool, args, self.active_scene) if t not in self.plan_files]
             if outside:
-                return self._budget(Decision(ASK, None, "CP-SCOPE", f"{outside[0]} 不在已确认的计划内", kind, "plan"))
+                return self._budget(Decision(ASK, None, "CP-SCOPE", tr("{0} 不在已确认的计划内", outside[0]), kind, "plan"))
         # 7b execute levels (M8): high-impact kinds keep their autonomy level; the rest follows the level
         if self.level is not None and risk not in HIGH_IMPACT:
             if self.level == "manual":
@@ -169,7 +170,7 @@ class PolicyEngine:
         # 7b autonomy; suggest mode always asks (hard)
         if level == "ask" or self.mode == "suggest":
             cp = "CP-IMPACT" if risk in HIGH_IMPACT else None
-            return self._budget(Decision(ASK, None, cp, "高影响操作，需要开发者确认" if cp else "", kind, "autonomy"))
+            return self._budget(Decision(ASK, None, cp, tr("高影响操作，需要开发者确认") if cp else "", kind, "autonomy"))
         return self._budget(Decision(ALLOW, kind=kind, stage="autonomy"))
 
     def repair_level(self) -> str:
@@ -182,7 +183,7 @@ class PolicyEngine:
 
     def _budget(self, d: Decision) -> Decision:
         if self.budget_exceeded:
-            return Decision(DENY, "BUDGET_EXCEEDED", reason="本次任务的预算已用完", kind=d.kind, stage="budget")
+            return Decision(DENY, "BUDGET_EXCEEDED", reason=tr("本次任务的预算已用完"), kind=d.kind, stage="budget")
         return d
 
     def _kind(self, risk: str, args: dict) -> str:

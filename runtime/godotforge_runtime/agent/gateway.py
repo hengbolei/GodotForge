@@ -165,7 +165,7 @@ class ToolGateway:
                 return refusal
             if not await self.collab.authorize_exec(args, tool=name):
                 self.stats.policy_denials.append({"tool": name, "code": "DEVELOPER_DECLINED", "stage": "exec", "checkpoint": "CP-EXEC"})
-                return dict(self.collab.EXEC_DECLINED)
+                return self.collab.exec_declined()
         elif self.last_decision.outcome == "ask" and not self.ask_runs_directly:
             # An "ask" may only proceed through a review the developer answers (a change group). With no
             # such path for this call, it is refused - never executed on the model's say-so.

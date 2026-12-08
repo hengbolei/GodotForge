@@ -17,6 +17,7 @@ import json
 import time
 from urllib.parse import quote, unquote
 
+from .i18n import tr
 from . import logs
 
 DEFAULT_PORT = 6005
@@ -66,7 +67,7 @@ class LspClient:
             self._reader, self._writer = await asyncio.wait_for(
                 asyncio.open_connection("127.0.0.1", self.port), CONNECT_TIMEOUT)
         except (OSError, asyncio.TimeoutError) as e:
-            raise LspUnavailable(f"无法连接编辑器的 GDScript 语言服务（127.0.0.1:{self.port}）：{e or type(e).__name__}")
+            raise LspUnavailable(tr("无法连接编辑器的 GDScript 语言服务（127.0.0.1:{0}）：{1}", self.port, e or type(e).__name__))
         self._task = asyncio.create_task(self._read_loop())
         init = await self._call("initialize", {"processId": None, "rootUri": self.root, "capabilities": {
             "textDocument": {"publishDiagnostics": {}}}})
@@ -81,7 +82,7 @@ class LspClient:
         self._reader = self._writer = self._task = None
         for fut in self._pending.values():
             if not fut.done():
-                fut.set_exception(LspUnavailable("语言服务连接已关闭"))
+                fut.set_exception(LspUnavailable(tr("语言服务连接已关闭")))
         self._pending.clear()
 
     async def _send(self, msg: dict) -> None:
@@ -98,11 +99,11 @@ class LspClient:
             await self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
             msg = await asyncio.wait_for(fut, REPLY_TIMEOUT)
         except asyncio.TimeoutError:
-            raise LspUnavailable(f"语言服务没有回应 {method}")
+            raise LspUnavailable(tr("语言服务没有回应 {0}", method))
         finally:
             self._pending.pop(rid, None)
         if "error" in msg:
-            raise LspUnavailable(f"语言服务拒绝 {method}：{msg['error'].get('message', '')}")
+            raise LspUnavailable(tr("语言服务拒绝 {0}：{1}", method, msg['error'].get('message', '')))
         return msg.get("result")
 
     async def _read_loop(self) -> None:
@@ -128,7 +129,7 @@ class LspClient:
         finally:
             for fut in self._pending.values():
                 if not fut.done():
-                    fut.set_exception(LspUnavailable("语言服务连接已断开"))
+                    fut.set_exception(LspUnavailable(tr("语言服务连接已断开")))
 
     def _dispatch(self, msg: dict) -> None:
         if "id" in msg and "method" not in msg:
@@ -151,7 +152,7 @@ class LspClient:
         """Diagnostics the server reports for `text` as the content of res_path."""
         async with self.lock:
             if not self.connected and time.monotonic() < self._down_until:
-                raise LspUnavailable(f"编辑器的 GDScript 语言服务不可用（127.0.0.1:{self.port}）")
+                raise LspUnavailable(tr("编辑器的 GDScript 语言服务不可用（127.0.0.1:{0}）", self.port))
             for attempt in (1, 2):
                 try:
                     if not self.connected:
@@ -175,7 +176,7 @@ class LspClient:
             try:
                 await asyncio.wait_for(ev.wait(), REPLY_TIMEOUT)
             except asyncio.TimeoutError:
-                raise LspUnavailable(f"语言服务没有给出 {res_path} 的诊断")
+                raise LspUnavailable(tr("语言服务没有给出 {0} 的诊断", res_path))
             found = self._published.get(key, [])
             # close again so the server goes back to the file on disk; whatever it publishes for the
             # closed document is swallowed here, not taken for the next check of the same file

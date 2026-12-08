@@ -36,6 +36,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .i18n import tr
 from . import config
 
 LEVELS = ("L1", "L2", "L3", "L4")
@@ -309,7 +310,7 @@ def sync_copy(src: Path, dst: Path) -> dict:
             st = s.stat()
             total += st.st_size
             if total > MAX_COPY_BYTES:
-                raise OSError("工程太大（超过 4 GB），无法建立验证副本")
+                raise OSError(tr("工程太大（超过 4 GB），无法建立验证副本"))
             d = dst.joinpath(*rel)
             try:
                 dt = d.stat()
@@ -386,7 +387,7 @@ def structure_check(proj: Path, needed_scenes: list[str]) -> tuple[int, list[dic
     checked = 0
     pg = proj / "project.godot"
     if not pg.exists():
-        return 1, [{"level": "L1", "kind": "structure", "message": "验证副本中没有 project.godot"}]
+        return 1, [{"level": "L1", "kind": "structure", "message": tr("验证副本中没有 project.godot")}]
     info = parse_project_godot(pg.read_text(encoding="utf-8", errors="replace"))
 
     def exists(res: str) -> bool:
@@ -397,15 +398,15 @@ def structure_check(proj: Path, needed_scenes: list[str]) -> tuple[int, list[dic
     if info["main_scene"]:
         checked += 1
         if not exists(info["main_scene"]):
-            issues.append({"level": "L1", "kind": "structure", "message": f"主场景不存在：{info['main_scene']}", "file": "res://project.godot"})
+            issues.append({"level": "L1", "kind": "structure", "message": tr("主场景不存在：{0}", info['main_scene']), "file": "res://project.godot"})
     for name, path in info["autoloads"].items():
         checked += 1
         if not exists(path):
-            issues.append({"level": "L1", "kind": "structure", "message": f"自动加载 {name} 指向的文件不存在：{path}", "file": "res://project.godot"})
+            issues.append({"level": "L1", "kind": "structure", "message": tr("自动加载 {0} 指向的文件不存在：{1}", name, path), "file": "res://project.godot"})
     for scene in needed_scenes:
         checked += 1
         if not exists(scene):
-            issues.append({"level": "L1", "kind": "structure", "message": f"要运行的场景不存在：{scene}"})
+            issues.append({"level": "L1", "kind": "structure", "message": tr("要运行的场景不存在：{0}", scene)})
     actions = info["actions"]
     for f in _project_files(proj, {".tscn", ".tres", ".gd"}):
         res = "res://" + f.relative_to(proj).as_posix()
@@ -414,7 +415,7 @@ def structure_check(proj: Path, needed_scenes: list[str]) -> tuple[int, list[dic
             for m in _EXT_RES.finditer(text):
                 checked += 1
                 if not exists(m.group(1)):
-                    issues.append({"level": "L1", "kind": "structure", "message": f"引用的文件不存在：{m.group(1)}",
+                    issues.append({"level": "L1", "kind": "structure", "message": tr("引用的文件不存在：{0}", m.group(1)),
                                    "file": res, "line": text.count("\n", 0, m.start()) + 1})
         else:
             for m in _ACTION_CALL.finditer(text):
@@ -422,7 +423,7 @@ def structure_check(proj: Path, needed_scenes: list[str]) -> tuple[int, list[dic
                     name = sm.group(1) if sm.group(1) is not None else sm.group(2)
                     checked += 1
                     if name and not name.startswith("ui_") and name not in actions:
-                        issues.append({"level": "L1", "kind": "structure", "message": f"InputMap 中没有动作 {name}",
+                        issues.append({"level": "L1", "kind": "structure", "message": tr("InputMap 中没有动作 {0}", name),
                                        "file": res, "line": text.count("\n", 0, m.start()) + 1})
     return checked, issues
 
@@ -456,7 +457,7 @@ def project_sha256(proj: Path) -> str:
 
 # ---- report helpers ---------------------------------------------------------------------------------------
 def _issue_from_error(level: str, e: dict, fallback_file: str | None = None) -> dict:
-    msg = str(e.get("message", ""))[:2000] or "引擎错误"
+    msg = str(e.get("message", ""))[:2000] or tr("引擎错误")
     kind = {"script_error": "script_error", "engine_error": "engine_error", "warning": "warning",
             "shader_error": "engine_error"}.get(e.get("kind"), "engine_error")
     if level == "L2" and kind == "script_error" and "Parse Error" in msg:
@@ -528,20 +529,20 @@ def overall(levels: list[str], status: dict, *, timed_out: bool, cancelled: bool
 
 def summarize(report: dict) -> str:
     st = report["overall_status"]
-    head = {"passed": "验证通过", "failed": "验证失败", "error": "验证出错", "incomplete": "验证不完整",
-            "timed_out": "验证超时，进程树已终止", "cancelled": "验证已取消，进程树已终止"}[st]
+    head = {"passed": tr("验证通过"), "failed": tr("验证失败"), "error": tr("验证出错"), "incomplete": tr("验证不完整"),
+            "timed_out": tr("验证超时，进程树已终止"), "cancelled": tr("验证已取消，进程树已终止")}[st]
     parts = [f"{lv} {v['status']}" for lv, v in report["levels"].items()]
     errs = [i for i in report["issues"] if i["kind"] != "warning"]
     first = ""
     if errs:
         i = errs[0]
-        where = f"{i['file']}" + (f" 第 {i['line']} 行" if i.get("line") else "") if i.get("file") else ""
-        first = f"；首个问题：{where + '：' if where else ''}{i['message'][:300]}"
+        where = f"{i['file']}" + (tr(" 第 {0} 行", i['line']) if i.get("line") else "") if i.get("file") else ""
+        first = tr("；首个问题：{0}{1}", where + tr('：') if where else '', i['message'][:300])
     failed = [a for t in report["tests"] for a in t.get("assertions", []) if a["status"] != "passed"]
     if failed:
-        first += f"；未通过的断言：{'、'.join(a['label'] for a in failed[:5])}"
-    fv = "" if report["functional_validation"] else "；未做功能验证（没有运行 L4 断言）"
-    return f"{head}（{'，'.join(parts)}）{first}{fv}"[:2000]
+        first += tr("；未通过的断言：{0}", tr('、').join(a['label'] for a in failed[:5]))
+    fv = "" if report["functional_validation"] else tr("；未做功能验证（没有运行 L4 断言）")
+    return tr("{0}（{1}）{2}{3}", head, tr('，').join(parts), first, fv)[:2000]
 
 
 # ---- the runner -------------------------------------------------------------------------------------------
@@ -585,7 +586,7 @@ class ValidationRunner:
     async def run(self, levels: list[str], *, scene: str | None = None, tests: list[dict] | None = None,
                   session_id: str | None = None, report_id: str | None = None) -> dict:
         if self._lock.locked():
-            raise ValidationBusy("已有一个验证在运行")
+            raise ValidationBusy(tr("已有一个验证在运行"))
         async with self._lock:
             rid = report_id or f"val-{uuid.uuid4().hex[:12]}"
             run = self.current = _Run(rid)
@@ -641,15 +642,15 @@ class ValidationRunner:
             for lv in levels:
                 if lv != "L1":
                     status[lv] = {"status": "error"}
-            issues.append({"level": "L2", "kind": "engine_error", "message": "找不到用于验证的 Godot 可执行文件"})
+            issues.append({"level": "L2", "kind": "engine_error", "message": tr("找不到用于验证的 Godot 可执行文件")})
             godot = None
-        await self._progress(session_id, rid, levels[0], "准备验证副本")
+        await self._progress(session_id, rid, levels[0], tr("准备验证副本"))
         try:
             sync = await asyncio.to_thread(sync_copy, self.root, self.proj)
         except OSError as e:
             for lv in levels:
                 status[lv] = {"status": "error"}
-            issues.append({"level": levels[0], "kind": "structure", "message": f"无法建立验证副本：{e}"[:2000]})
+            issues.append({"level": levels[0], "kind": "structure", "message": tr("无法建立验证副本：{0}", e)[:2000]})
             return finish()
         if self.editor is not None:
             try:
@@ -660,11 +661,11 @@ class ValidationRunner:
                         d.parent.mkdir(parents=True, exist_ok=True)
                         d.write_text(f["content"], encoding="utf-8", newline="")
                 for s in uns.get("skipped", []):
-                    issues.append({"level": "L1", "kind": "warning", "message": f"{s['path']} 的未保存修改没有进入验证副本：{s['reason']}"[:2000]})
+                    issues.append({"level": "L1", "kind": "warning", "message": tr("{0} 的未保存修改没有进入验证副本：{1}", s['path'], s['reason'])[:2000]})
                 if isinstance(uns.get("new_epoch"), int):
                     report["target"]["editor_epoch"] = uns["new_epoch"]
             except Exception as e:  # noqa: BLE001 - the editor may be gone; validate what is on disk and say so
-                issues.append({"level": "L1", "kind": "warning", "message": f"无法读取编辑器中未保存的修改，验证的是磁盘上的内容：{e}"[:2000]})
+                issues.append({"level": "L1", "kind": "warning", "message": tr("无法读取编辑器中未保存的修改，验证的是磁盘上的内容：{0}", e)[:2000]})
         _strip_own_plugin(self.proj)
         tdir = self.proj / "godotforge_tests"
         tdir.mkdir(exist_ok=True)
@@ -681,7 +682,7 @@ class ValidationRunner:
 
         # ---- L1 ----
         if "L1" in levels:
-            await self._progress(session_id, rid, "L1", "检查文件引用、自动加载与输入动作")
+            await self._progress(session_id, rid, "L1", tr("检查文件引用、自动加载与输入动作"))
             checked, l1 = await asyncio.to_thread(structure_check, self.proj, needed)
             issues.extend(l1)
             status["L1"] = {"status": "failed" if any(i["kind"] == "structure" for i in l1) else "passed", "checked": checked}
@@ -695,19 +696,19 @@ class ValidationRunner:
         def stopped(r: ProcResult, level: str) -> bool:
             if r.timed_out:
                 state["timed_out"] = True
-                issues.append({"level": level, "kind": "timeout", "message": f"超过 {int(self.timeout_s)} 秒，进程树已终止"})
+                issues.append({"level": level, "kind": "timeout", "message": tr("超过 {0} 秒，进程树已终止", int(self.timeout_s))})
             elif r.cancelled:
                 state["cancelled"] = True
-                issues.append({"level": level, "kind": "cancelled", "message": "验证已取消，进程树已终止"})
+                issues.append({"level": level, "kind": "cancelled", "message": tr("验证已取消，进程树已终止")})
             elif r.output_limited:
-                issues.append({"level": level, "kind": "engine_error", "message": f"输出超过 {self.max_output // (1024 * 1024)} MB 上限，进程树已终止"})
+                issues.append({"level": level, "kind": "engine_error", "message": tr("输出超过 {0} MB 上限，进程树已终止", self.max_output // (1024 * 1024))})
             else:
                 return False
             return True
 
         # ---- import (part of L2: the engine sees the project) ----
         engine_levels = [lv for lv in ("L2", "L3", "L4") if lv in levels]
-        await self._progress(session_id, rid, engine_levels[0], "导入资源（无头 Godot）")
+        await self._progress(session_id, rid, engine_levels[0], tr("导入资源（无头 Godot）"))
         r = await asyncio.to_thread(proc, ["--headless", "--path", str(self.proj), "--import"])
         if stopped(r, engine_levels[0]):
             status[engine_levels[0]] = {"status": "error"}
@@ -718,7 +719,7 @@ class ValidationRunner:
 
         # ---- L2 ----
         if "L2" in levels:
-            await self._progress(session_id, rid, "L2", "解析脚本，加载场景与资源")
+            await self._progress(session_id, rid, "L2", tr("解析脚本，加载场景与资源"))
             files = _project_files(self.proj, CHECK_EXT)[:MAX_CHECK_FILES]
             paths = ["res://" + f.relative_to(self.proj).as_posix() for f in files]
             lst, rep = self.dir / "check.json", self.dir / "check_report.json"
@@ -745,11 +746,11 @@ class ValidationRunner:
         plan_tests: list[dict] = []
         if "L3" in levels:
             if boot_scene:
-                plan_tests.append({"test_id": "test-l3-boot", "title": f"启动 {boot_scene}", "scene": boot_scene,
+                plan_tests.append({"test_id": "test-l3-boot", "title": tr("启动 {0}", boot_scene), "scene": boot_scene,
                                    "physics_fps": 60, "seed": 0, "timeout_s": 30, "steps": [{"do": "wait", "frames": BOOT_FRAMES}]})
             else:
                 status["L3"] = {"status": "error", "checked": 0}
-                issues.append({"level": "L3", "kind": "structure", "message": "没有指定场景，工程也没有主场景"})
+                issues.append({"level": "L3", "kind": "structure", "message": tr("没有指定场景，工程也没有主场景")})
         if "L4" in levels:
             if tests:
                 plan_tests.extend(tests)
@@ -758,7 +759,7 @@ class ValidationRunner:
         if not plan_tests:
             return finish()
         await self._progress(session_id, rid, "L4" if tests and "L4" in levels else "L3",
-                             "运行场景" + ("与功能测试" if tests and "L4" in levels else ""))
+                             tr("运行场景") + (tr("与功能测试") if tests and "L4" in levels else ""))
         plan, rep = self.dir / "plan.json", self.dir / "run_report.json"
         plan.write_text(json.dumps({"tests": plan_tests}, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         plan_sha = hashlib.sha256(plan.read_bytes()).hexdigest()
@@ -800,7 +801,7 @@ class ValidationRunner:
             got = by_level[lv]
             if len(got) < want:
                 status[lv] = {"status": "error", "checked": len(got)}
-                issues.append({"level": lv, "kind": "missing_marker", "message": f"测试驱动器只报告了 {len(got)} / {want} 个测试"})
+                issues.append({"level": lv, "kind": "missing_marker", "message": tr("测试驱动器只报告了 {0} / {1} 个测试", len(got), want)})
             else:
                 status[lv] = {"status": "passed" if all(t["status"] == "passed" for t in got) else "failed", "checked": len(got)}
         return finish()
@@ -818,18 +819,18 @@ class ValidationRunner:
         data = self._read_report(path)
         problem = None
         if data is None:
-            problem = "测试驱动器没有写出报告"
+            problem = tr("测试驱动器没有写出报告")
         elif data.get("complete") is not True:
-            problem = "测试驱动器的报告不完整"
+            problem = tr("测试驱动器的报告不完整")
         elif data.get("plan_sha256") != plan_sha:
-            problem = "测试驱动器报告的测试计划 Hash 与提交的不一致"
+            problem = tr("测试驱动器报告的测试计划 Hash 与提交的不一致")
         elif f"{DONE_MARKER} {plan_sha}" not in r.output:
-            problem = "没有收到测试驱动器的完成标记"
+            problem = tr("没有收到测试驱动器的完成标记")
         if problem:
             tail = r.output.strip().splitlines()[-3:]
             issues.append({"level": level, "kind": "missing_marker",
-                           "message": (problem + (f"（退出码 {r.exit_code}）" if r.exit_code is not None else "")
-                                       + ("：" + " | ".join(tail) if tail else ""))[:2000]})
+                           "message": (problem + (tr("（退出码 {0}）", r.exit_code) if r.exit_code is not None else "")
+                                       + (tr("：") + " | ".join(tail) if tail else ""))[:2000]})
             return None
         for e in data.get("errors", []):
             if e.get("kind") == "runner_error":
@@ -846,7 +847,7 @@ def validation_for(link) -> ValidationRunner:
         from .txn import EditorFs
         root = ((link.hello or {}).get("project") or {}).get("root")
         if not root or not os.path.isdir(root):
-            raise ValueError("工程目录不可用，不能运行验证")
+            raise ValueError(tr("工程目录不可用，不能运行验证"))
 
         async def notify(method, params):
             await link.notify(method, params)

@@ -34,6 +34,8 @@ import re
 import stat
 import unicodedata
 
+from ..i18n import tr
+
 SCHEME = "res://"
 BAD_CHARS = set('\\:<>"|?*')
 DEVICE = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)$")
@@ -57,27 +59,27 @@ def _fold(s: str) -> str:
 def check(path, *, write: bool = False, folder: bool = False) -> str | None:
     """Why this path is refused, or None. folder=True accepts "res://" and a trailing "/" (a prefix)."""
     if not isinstance(path, str) or not path.startswith(SCHEME):
-        return "不是 res:// 路径"
+        return tr("不是 res:// 路径")
     rest = path[len(SCHEME):]
     if rest == "":
-        return None if folder and not write else "缺少文件名"
+        return None if folder and not write else tr("缺少文件名")
     if rest.startswith("/"):
-        return "res:// 之后不能是绝对路径或网络路径"
+        return tr("res:// 之后不能是绝对路径或网络路径")
     if any(c in BAD_CHARS or ord(c) < 32 or ord(c) in (127, 0xFFFD) for c in rest):
-        return "路径含有不允许的字符（\\ : < > \" | ? * 或控制字符）"
+        return tr("路径含有不允许的字符（\\ : < > \" | ? * 或控制字符）")
     segments = rest.split("/")
     if folder and segments[-1] == "":
         segments = segments[:-1]
     for seg in segments:
         if seg in ("", ".", ".."):
-            return "路径含有空的、. 或 .. 段"
+            return tr("路径含有空的、. 或 .. 段")
         if seg[-1] in ". ":
-            return "路径段不能以点或空格结尾"
+            return tr("路径段不能以点或空格结尾")
         f = _fold(seg)
         if DEVICE.match(f.split(".")[0].rstrip()):
-            return f"{seg} 是设备名"
+            return tr("{0} 是设备名", seg)
         if SHORT_NAME.search(f):
-            return f"{seg} 像 8.3 短文件名"
+            return tr("{0} 像 8.3 短文件名", seg)
     return _protected("/".join(_fold(s) for s in segments) + ("/" if folder else ""), write)
 
 
@@ -87,19 +89,19 @@ def _protected(rel: str, write: bool) -> str | None:
     for d in NO_ACCESS_DIRS:
         # version-control folders anywhere (an addon may carry its own .git); the others at the root
         if probe.startswith(d) or (d in VCS_DIRS and "/" + d in "/" + probe):
-            return f"{d.rstrip('/')} 受保护，不能读取或修改"
+            return tr("{0} 受保护，不能读取或修改", d.rstrip('/'))
     name = rel.rstrip("/").rsplit("/", 1)[-1]
     if not rel.endswith("/"):
         if name in NO_ACCESS_NAMES or name.startswith(NO_ACCESS_PREFIX) or name.endswith(NO_ACCESS_EXT) \
                 or name.startswith(("id_rsa", "id_ed25519", "id_ecdsa", "id_dsa")):
-            return f"{name} 可能含有凭据或私钥，不能读取或修改"
+            return tr("{0} 可能含有凭据或私钥，不能读取或修改", name)
     if write:
         if any(probe.startswith(d) for d in READ_ONLY_DIRS):
-            return "GodotForge 的插件与测试驱动器不能由模型修改"
+            return tr("GodotForge 的插件与测试驱动器不能由模型修改")
         if rel in READ_ONLY_FILES:
-            return f"{name} 只能由开发者修改"
+            return tr("{0} 只能由开发者修改", name)
         if probe.startswith(SKILLS_DIR):
-            return "Skills（godotforge/skills/）只能由开发者修改"
+            return tr("Skills（godotforge/skills/）只能由开发者修改")
     return None
 
 
@@ -147,20 +149,20 @@ def resolve(root: str, path: str, *, write: bool = False, folder: bool = False) 
         if _is_link(cur):
             target = os.path.realpath(cur)
             if not _inside(target, real_root):
-                return "路径经过链接（符号链接 / junction）指向工程之外"
+                return tr("路径经过链接（符号链接 / junction）指向工程之外")
             cur = target
     real = os.path.realpath(os.path.join(real_root, *[s for s in path[len(SCHEME):].split("/") if s]))
     if not _inside(real, real_root):
-        return "路径的真实位置在工程之外"
+        return tr("路径的真实位置在工程之外")
     rel = os.path.relpath(real, real_root).replace(os.sep, "/")
     if rel != ".":
         why = check(SCHEME + rel, write=write, folder=folder)
         if why is not None:
-            return "路径经过链接指向受保护的位置：" + why
+            return tr("路径经过链接指向受保护的位置：") + why
     if write and os.path.isfile(real):
         try:
             if os.stat(real).st_nlink > 1:
-                return "文件有多个硬链接，写入可能改到工程之外的文件"
+                return tr("文件有多个硬链接，写入可能改到工程之外的文件")
         except OSError:
             pass
     return None

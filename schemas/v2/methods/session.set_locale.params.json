@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://godotforge.invalid/schemas/v2/methods/session.set_locale.params.json",
+  "title": "session.set_locale params (M10, feature locale, 2.18)",
+  "description": "The developer's language for the text the Runtime shows (errors, card summaries, states) and for the model's replies. Sent after session.hello, and again when it changes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["locale"],
+  "properties": {
+    "locale": {"enum": ["zh", "en"]}
+  }
+}

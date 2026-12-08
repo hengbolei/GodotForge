@@ -21,7 +21,8 @@ from pathlib import Path
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
-from .. import PROTOCOL_VERSION, __version__, logs, schemas
+from .. import PROTOCOL_VERSION, __version__, i18n, logs, schemas
+from ..i18n import tr
 from ..config import project_dir
 from ..policy import config as policy_config
 from ..procutil import is_process_alive
@@ -144,6 +145,7 @@ class Runtime:
             instance = str(conn.hello.get("editor_instance_id", "default"))
             link = self.links.setdefault(instance, EditorLink())
             conn.link = link
+            i18n.use(link)   # M10: everything run for this editor (requests, sessions) speaks its language
             # Availability checks may touch the network (local endpoint probe): keep them off the event loop.
             conn.provider_id = self.selected_provider.get(instance) or await asyncio.to_thread(provider_registry.default_id)
 
@@ -270,9 +272,9 @@ class Runtime:
             return None
         state = conn.store.egress()
         if state["mode"] == "deny":
-            return "EGRESS_DENIED", f"本项目已禁止外发，{provider.label} 是云端模型。请切换到本地模型，或在 Dock 中关闭“禁止外发”。"
+            return "EGRESS_DENIED", tr("本项目已禁止外发，{0} 是云端模型。请切换到本地模型，或在 Dock 中关闭“禁止外发”。", provider.label)
         if provider.id not in state["granted"]:
-            return "POLICY_REQUIRES_APPROVAL", f"首次向 {provider.label} 发送本项目内容，需要开发者确认。"
+            return "POLICY_REQUIRES_APPROVAL", tr("首次向 {0} 发送本项目内容，需要开发者确认。", provider.label)
         return None
 
     def _with_egress(self, conn: EditorConnection, listing: dict) -> dict:
@@ -282,7 +284,7 @@ class Runtime:
                 p["egress_granted"] = p["id"] in state["granted"]
                 if state["mode"] == "deny" and p["available"]:
                     p["available"] = False
-                    p["unavailable_reason"] = "本项目已禁止外发"
+                    p["unavailable_reason"] = tr("本项目已禁止外发")
         return listing
 
     def _resume_waiting(self, conn: EditorConnection) -> None:
@@ -337,7 +339,7 @@ class Runtime:
             service = service_for(conn.link)
             txn = service.load(txn_id)
             if txn["session_id"] != sid:
-                raise TxnError("INVALID_ARGUMENT", f"事务 {txn_id} 不属于会话 {sid}")
+                raise TxnError("INVALID_ARGUMENT", tr("事务 {0} 不属于会话 {1}", txn_id, sid))
             if method == "txn.approve":
                 result = await service.approve(txn_id, str(params.get("candidate_sha256", "")))
             elif method == "txn.discard":
@@ -388,11 +390,11 @@ class Runtime:
     def _budget_problem(b: dict) -> str | None:
         money = [b[k] for k in ("task", "day") if isinstance(b.get(k), dict)]
         if len({m["currency"] for m in money}) > 1:
-            return "任务与每天的预算必须使用同一种货币"
+            return tr("任务与每天的预算必须使用同一种货币")
         for k in ("task", "day"):
             m = b.get(k)
             if isinstance(m, dict) and not m.get("amount", 0) > 0:
-                return f"{k} 预算必须大于 0（不限请设为 null）"
+                return tr("{0} 预算必须大于 0（不限请设为 null）", k)
         return None
 
     @staticmethod
@@ -414,8 +416,8 @@ class Runtime:
             problems = schemas.errors(spec["params"], params) if isinstance(params, dict) else ["params must be an object"]
             if problems:
                 if method == "provider.set_key":   # a schema message can quote the value: never for a key
-                    problems = ["API Key 的格式不对（8~512 个可见字符，不含空格）" if any("api_key" in x for x in problems)
-                                else "参数不完整"]
+                    problems = [tr("API Key 的格式不对（8~512 个可见字符，不含空格）") if any("api_key" in x for x in problems)
+                                else tr("参数不完整")]
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"{method}: " + "; ".join(problems[:3]))
                 return
         if method in self.CONTROL_PLANE and self._root(conn):
@@ -437,7 +439,7 @@ class Runtime:
                 return
             needs = {"suggest": "suggest", "execute": "execute"}.get(mode)
             if needs and conn.features is not None and needs not in conn.features:
-                await conn.respond_error(rid, "UNSUPPORTED_OPERATION", f"这个版本的编辑器插件不支持 {mode} 模式（协议功能 {needs}）")
+                await conn.respond_error(rid, "UNSUPPORTED_OPERATION", tr("这个版本的编辑器插件不支持 {0} 模式（协议功能 {1}）", mode, needs))
                 return
             from ..agent import touchpoint as tp_mod
             touchpoint = params.get("touchpoint") if isinstance(params.get("touchpoint"), dict) else None
@@ -456,8 +458,8 @@ class Runtime:
                 # retryable (M7): a task that continues a conversation while it runs says "busy" instead of queuing;
                 # a touchpoint (which cannot see the Dock) is also refused while a change group waits for review -
                 # the Dock itself may still send a follow-up then, as before
-                what = "还有任务在运行" if running else "还有修改组在等待审查"
-                await conn.respond_error(rid, "SESSION_BUSY", f"当前对话{what}，请先处理完再发起", True)
+                what = tr("还有任务在运行") if running else tr("还有修改组在等待审查")
+                await conn.respond_error(rid, "SESSION_BUSY", tr("当前对话{0}，请先处理完再发起", what), True)
                 return
             exists = conn.store.session(session_id) is not None
             history = conn.store.messages(session_id) if exists else []
@@ -505,7 +507,7 @@ class Runtime:
                     return
             mcp = params.get("mcp")
             if mcp is not None and mcp["access"] != "off" and (e.get("mode") or conn.store.egress()["mode"]) == "deny":
-                await conn.respond_error(rid, "INVALID_ARGUMENT", "本工程设置为禁止外发，不能开启 MCP 接入（MCP 客户端读到的内容会发给它使用的模型）")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("本工程设置为禁止外发，不能开启 MCP 接入（MCP 客户端读到的内容会发给它使用的模型）"))
                 return
             if e:
                 self.log.info("egress policy updated: %s", conn.store.set_egress(e.get("mode"), e.get("granted")))
@@ -531,6 +533,9 @@ class Runtime:
                 conn.store.save_record("exec_grant", "project", "", "REVOKED", {})
                 self.log.info("project-wide permission to run project code revoked")
             await conn.respond(rid, self._policy(conn))
+        elif method == "session.set_locale":   # M10, 2.18: the developer's language for what the Runtime shows
+            conn.link.locale = str(params["locale"])
+            await conn.respond(rid, {"locale": conn.link.locale})
         elif method == "skill.list":   # M9 A9-3, 2.17 (AGENT.md 7.3.4)
             from .. import skills
             found, problems = skills.discover(((conn.hello or {}).get("project") or {}).get("root"))
@@ -550,7 +555,7 @@ class Runtime:
                 sid = str(params.get("session_id", ""))
                 h = conversations.history(conn.store, sid)
                 if h is None:
-                    await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个会话：{sid}")
+                    await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有这个会话：{0}", sid))
                 else:
                     await conn.respond(rid, h)
         elif method == "audit.report":
@@ -568,7 +573,7 @@ class Runtime:
             # built on this thread: the project database connection belongs to it (it is quick: one session's records)
             report = audit_report.build(conn.store, project_dir(root) if root else None, sid, blobs=self.blobs, load_txn=load_txn)
             if report is None:
-                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个会话：{sid}")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有这个会话：{0}", sid))
                 return
             await conn.respond(rid, {"session_id": sid, "report": report, "markdown": audit_report.markdown(report)})
         elif method == "egress.last":
@@ -581,11 +586,11 @@ class Runtime:
                 await conn.respond_error(rid, "INVALID_ARGUMENT", f"unknown provider {pid!r}")
                 return
             if not getattr(provider_registry.get(pid), "egress", False):
-                await conn.respond_error(rid, "INVALID_ARGUMENT", f"{pid} 不向外发送内容，无需确认")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("{0} 不向外发送内容，无需确认", pid))
                 return
             state = conn.store.egress()
             if state["mode"] == "deny":
-                await conn.respond_error(rid, "EGRESS_DENIED", "本项目已禁止外发，需先在 Dock 中关闭“禁止外发”")
+                await conn.respond_error(rid, "EGRESS_DENIED", tr("本项目已禁止外发，需先在 Dock 中关闭“禁止外发”"))
                 return
             state = conn.store.set_egress(granted=state["granted"] + [pid])
             self.log.info("egress granted for this project: %s", pid)
@@ -597,7 +602,7 @@ class Runtime:
             pending = conn.link.waits.get(sid)
             waiting = pending is not None and pending.kind == "step" and pending.id == step_id
             if method == "step.skip" and not waiting:
-                await conn.respond_error(rid, "INVALID_ARGUMENT", "只有执行模式中正在等待审查的步骤可以跳过")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("只有执行模式中正在等待审查的步骤可以跳过"))
                 return
             try:
                 if method == "step.apply":
@@ -623,7 +628,7 @@ class Runtime:
             sid, plan_id = str(params.get("session_id", "")), str(params.get("plan_id", ""))
             pending = conn.link.waits.get(sid)
             if pending is None or pending.kind != "plan" or pending.id != plan_id or pending.future.done():
-                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待确认的计划 {plan_id}")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有等待确认的计划 {0}", plan_id))
                 return
             decision, state = {"plan.confirm": ("confirmed", "CONFIRMED"), "plan.revise": ("revision_requested", "REVISION_REQUESTED"),
                                "plan.reject": ("rejected", "REJECTED")}[method]
@@ -635,7 +640,7 @@ class Runtime:
             sid, qid = str(params.get("session_id", "")), str(params.get("question_id", ""))
             pending = conn.link.waits.get(sid)
             if pending is None or pending.kind != "question" or pending.id != qid or pending.future.done():
-                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待回答的问题 {qid}")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有等待回答的问题 {0}", qid))
                 return
             if pending.params.get("questions"):
                 # a batch (M8): one answer per question, each an option of that question and/or free text
@@ -643,14 +648,14 @@ class Runtime:
                 items = {q["id"]: q for q in pending.params["questions"]}
                 problem = None
                 if not isinstance(answers, list) or {a.get("id") for a in answers} != set(items):
-                    problem = "需要每个问题各一个回答（answers）"
+                    problem = tr("需要每个问题各一个回答（answers）")
                 else:
                     for a in answers:
                         opt = a.get("option_id")
                         if opt is not None and opt not in {o["id"] for o in items[a["id"]]["options"]}:
-                            problem = f"问题 {a['id']} 没有这个选项：{opt}"
+                            problem = tr("问题 {0} 没有这个选项：{1}", a['id'], opt)
                         elif opt is None and not str(a.get("text") or "").strip():
-                            problem = f"问题 {a['id']} 还没有回答"
+                            problem = tr("问题 {0} 还没有回答", a['id'])
                 if problem:
                     await conn.respond_error(rid, "INVALID_ARGUMENT", problem)
                     return
@@ -662,10 +667,10 @@ class Runtime:
                 return
             option = params.get("option_id")
             if option is not None and option not in {o["id"] for o in pending.params["options"]}:
-                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有这个选项：{option}")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有这个选项：{0}", option))
                 return
             if params.get("text") and not pending.params.get("allow_free_text", True) and option is None:
-                await conn.respond_error(rid, "INVALID_ARGUMENT", "这个问题需要选择一个选项")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("这个问题需要选择一个选项"))
                 return
             self.log.info("ask.answer %s", qid)
             await conn.respond(rid, {"question_id": qid, "state": "ANSWERED"})
@@ -685,11 +690,11 @@ class Runtime:
             sid, req = str(params.get("session_id", "")), str(params.get("request_id", ""))
             pending = conn.link.waits.get(sid)
             if pending is None or pending.kind != "exec" or pending.id != req or pending.future.done():
-                await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有等待授权的执行请求 {req}")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有等待授权的执行请求 {0}", req))
                 return
             decision = str(params.get("decision", ""))
             if decision == "allow_project" and not pending.params.get("project_option"):
-                await conn.respond_error(rid, "INVALID_ARGUMENT", "这个请求不能授权整个项目")
+                await conn.respond_error(rid, "INVALID_ARGUMENT", tr("这个请求不能授权整个项目"))
                 return
             self.log.info("exec.grant %s -> %s", req, decision)
             await conn.respond(rid, {"request_id": req, "state": "GRANTED" if decision in ("allow_session", "allow_project") else "DENIED"})
@@ -720,7 +725,7 @@ class Runtime:
             await conn.respond_error(rid, "UNSUPPORTED_OPERATION", str(e))
             return
         if runner.current is not None:
-            await conn.respond_error(rid, "EDITOR_BUSY", "已有一个验证在运行", True)
+            await conn.respond_error(rid, "EDITOR_BUSY", tr("已有一个验证在运行"), True)
             return
         sid = str(params.get("session_id") or "") or None
         plan = None
@@ -729,7 +734,7 @@ class Runtime:
             plan = {**plans[-1], "state": "CONFIRMED"} if plans else None
         tests, unknown = resolve_tests(plan, params.get("tests"))
         if unknown:
-            await conn.respond_error(rid, "INVALID_ARGUMENT", f"没有已确认的测试：{'、'.join(unknown)}")
+            await conn.respond_error(rid, "INVALID_ARGUMENT", tr("没有已确认的测试：{0}", tr('、').join(unknown)))
             return
         levels = list(params.get("levels") or (["L1", "L2", "L3", "L4"] if tests else ["L1", "L2", "L3"]))
         report_id = f"val-{uuid.uuid4().hex[:12]}"
@@ -778,7 +783,7 @@ class Runtime:
         p = provider_registry.get(pid)
         key_env = getattr(getattr(p, "cfg", None), "key_env", None)
         if p is None or getattr(p, "kind", "") != "cloud" or not key_env:
-            await conn.respond_error(rid, "INVALID_ARGUMENT", f"{pid!r} 不是需要 API Key 的云端模型")
+            await conn.respond_error(rid, "INVALID_ARGUMENT", tr("{0!r} 不是需要 API Key 的云端模型", pid))
             return
         try:
             if method == "provider.set_key":
@@ -790,7 +795,7 @@ class Runtime:
                 self.log.info("API key for %s deleted from the credential store: %s", pid, deleted)
                 await conn.respond(rid, {**status(pid), "deleted": deleted})
         except (credentials.CredentialStoreError, ValueError) as e:
-            await conn.respond_error(rid, "ENGINE_ERROR", f"系统凭据库不可用：{type(e).__name__}")
+            await conn.respond_error(rid, "ENGINE_ERROR", tr("系统凭据库不可用：{0}", type(e).__name__))
 
     async def _run_session(self, conn: EditorConnection, session_id: str, text: str, mode: str,
                            history: list[dict], resume: dict | None = None, touchpoint: dict | None = None,

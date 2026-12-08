@@ -8056,5 +8056,52 @@
    "text": "根节点 CharacterBody2D",
    "truncated": false
   }
+ },
+ {
+  "name": "M10 session.set_locale: English",
+  "schema": "methods/session.set_locale.params.json",
+  "valid": true,
+  "instance": {
+   "locale": "en"
+  }
+ },
+ {
+  "name": "M10 session.set_locale: Chinese",
+  "schema": "methods/session.set_locale.params.json",
+  "valid": true,
+  "instance": {
+   "locale": "zh"
+  }
+ },
+ {
+  "name": "M10 session.set_locale: an unknown language",
+  "schema": "methods/session.set_locale.params.json",
+  "valid": false,
+  "instance": {
+   "locale": "fr"
+  }
+ },
+ {
+  "name": "M10 session.set_locale: the locale is required",
+  "schema": "methods/session.set_locale.params.json",
+  "valid": false,
+  "instance": {}
+ },
+ {
+  "name": "M10 session.set_locale: no other fields",
+  "schema": "methods/session.set_locale.params.json",
+  "valid": false,
+  "instance": {
+   "locale": "en",
+   "region": "US"
+  }
+ },
+ {
+  "name": "M10 session.set_locale result",
+  "schema": "methods/session.set_locale.result.json",
+  "valid": true,
+  "instance": {
+   "locale": "en"
+  }
  }
 ]

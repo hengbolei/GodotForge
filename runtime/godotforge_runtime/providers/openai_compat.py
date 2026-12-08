@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from ..i18n import tr
 from .. import credentials
 from . import profiles
 from .base import Reply, ToolCall
@@ -116,12 +117,12 @@ def _retry_after(r: httpx.Response) -> float | None:
 
 
 def _status_message(label: str, status: int, tries: int) -> str:
-    what = {429: "限流（请求太频繁或额度用完）", 529: "过载", 503: "暂时不可用", 502: "网关错误", 504: "网关超时",
-            500: "服务器内部错误", 408: "请求超时", 409: "请求冲突", 401: "拒绝了 API Key（无效或已过期）",
-            403: "拒绝访问（权限或地区限制）", 402: "余额不足"}.get(status, "返回错误")
-    again = f"，重试 {tries - 1} 次后仍然失败" if tries > 1 else ""
-    hint = "；请稍后再试，或在 ⚙ 中换一个模型服务" if status in RETRY_STATUS else ""
-    return f"模型服务 {label} {what}（HTTP {status}）{again}{hint}"
+    what = {429: tr("限流（请求太频繁或额度用完）"), 529: tr("过载"), 503: tr("暂时不可用"), 502: tr("网关错误"), 504: tr("网关超时"),
+            500: tr("服务器内部错误"), 408: tr("请求超时"), 409: tr("请求冲突"), 401: tr("拒绝了 API Key（无效或已过期）"),
+            403: tr("拒绝访问（权限或地区限制）"), 402: tr("余额不足")}.get(status, tr("返回错误"))
+    again = tr("，重试 {0} 次后仍然失败", tries - 1) if tries > 1 else ""
+    hint = tr("；请稍后再试，或在 ⚙ 中换一个模型服务") if status in RETRY_STATUS else ""
+    return tr("模型服务 {0} {1}（HTTP {2}）{3}{4}", label, what, status, again, hint)
 
 
 def _reply(text: str, tool_calls: list[dict], usage: dict, finish: str) -> Reply:
@@ -147,9 +148,13 @@ def _reply(text: str, tool_calls: list[dict], usage: dict, finish: str) -> Reply
 class OpenAICompatProvider:
     def __init__(self, cfg: ProviderConfig, *, transport=None):
         self.cfg = cfg
-        self.id, self.label, self.model, self.kind = cfg.id, cfg.label, cfg.model, cfg.kind
+        self.id, self.model, self.kind = cfg.id, cfg.model, cfg.kind
         self.egress = cfg.kind == "cloud"
         self._transport = transport   # tests inject httpx.MockTransport
+
+    @property
+    def label(self) -> str:   # in the developer's language when it is shown (M10)
+        return tr(self.cfg.label)
 
     def profile(self) -> profiles.ModelProfile:
         return profiles.load(self.id, self.model)
@@ -159,20 +164,20 @@ class OpenAICompatProvider:
 
     def available(self) -> tuple[bool, str]:
         if self.cfg.key_env:
-            return (True, "") if credentials.has(self.cfg.key_env) else (False, f"未设置 {self.cfg.key_env}（环境变量或系统凭据库）")
+            return (True, "") if credentials.has(self.cfg.key_env) else (False, tr("未设置 {0}（环境变量或系统凭据库）", self.cfg.key_env))
         u = urlparse(self.cfg.base_url)
         try:
             with socket.create_connection((u.hostname, u.port or 80), timeout=0.3):
                 return True, ""
         except OSError:
-            return False, f"无法连接 {u.hostname}:{u.port}"
+            return False, tr("无法连接 {0}:{1}", u.hostname, u.port)
 
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json"}
         if self.cfg.key_env:
             key = credentials.get(self.cfg.key_env)
             if not key:
-                raise RuntimeError(f"未设置 {self.cfg.key_env}")
+                raise RuntimeError(tr("未设置 {0}", self.cfg.key_env))
             h["Authorization"] = f"Bearer {key}"
         return h
 
@@ -205,12 +210,11 @@ class OpenAICompatProvider:
                 r = await send()
             except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.RemoteProtocolError) as e:
                 if tries > RETRIES:
-                    raise ProviderUnavailable(f"无法连接模型服务 {self.label}（{type(e).__name__}），重试 {tries - 1} 次后仍然失败；"
-                                              "请检查网络，或本地模型服务是否在运行") from None
+                    raise ProviderUnavailable(tr("无法连接模型服务 {0}（{1}），重试 {2} 次后仍然失败；请检查网络，或本地模型服务是否在运行", self.label, type(e).__name__, tries - 1)) from None
                 await _sleep(BACKOFF[min(tries - 1, len(BACKOFF) - 1)])
                 continue
             except httpx.TimeoutException:
-                raise ProviderUnavailable(f"模型服务 {self.label} 在 {timeout:.0f} 秒内没有回应；请稍后再试，或把任务拆小") from None
+                raise ProviderUnavailable(tr("模型服务 {0} 在 {1:.0f} 秒内没有回应；请稍后再试，或把任务拆小", self.label, timeout)) from None
             if r.status_code < 400:
                 return r
             wait = _retry_after(r)
@@ -262,10 +266,9 @@ class OpenAICompatProvider:
                             slot["arguments"] += fn.get("arguments") or ""
                         finish = choice.get("finish_reason") or finish
             except httpx.TimeoutException:
-                raise ProviderUnavailable(f"模型服务 {self.label} 的回答在中途停了 {timeout:.0f} 秒；已显示的部分保留，请再试一次") from None
+                raise ProviderUnavailable(tr("模型服务 {0} 的回答在中途停了 {1:.0f} 秒；已显示的部分保留，请再试一次", self.label, timeout)) from None
             except httpx.TransportError as e:
-                raise ProviderUnavailable(f"与模型服务 {self.label} 的连接在回答中途断开（{type(e).__name__}）；"
-                                          "已显示的部分保留，请再试一次") from None
+                raise ProviderUnavailable(tr("与模型服务 {0} 的连接在回答中途断开（{1}）；已显示的部分保留，请再试一次", self.label, type(e).__name__)) from None
             finally:
                 await r.aclose()
         tool_calls = [{"id": c["id"] or f"call_{i}", "type": "function",

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import datetime
 
+from .i18n import tr
+
 
 def today() -> str:
     return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
@@ -63,13 +65,13 @@ class BudgetMeter:
             cur = self.currency
             task, day = lim.get("task"), lim.get("day")
             if task and task.get("currency") == cur and self.amount >= float(task["amount"]):
-                return f"本任务的费用已达到上限 {task['amount']} {cur}（已用 {self.amount:.4f} {cur}）"
+                return tr("本任务的费用已达到上限 {0} {1}（已用 {2:.4f} {3}）", task['amount'], cur, self.amount, cur)
             if day and day.get("currency") == cur and self.store is not None:
                 spent = self.store.spend(today())["amounts"].get(cur, 0.0)
                 if spent >= float(day["amount"]):
-                    return f"本项目今天的费用已达到上限 {day['amount']} {cur}（已用 {spent:.4f} {cur}）"
+                    return tr("本项目今天的费用已达到上限 {0} {1}（已用 {2:.4f} {3}）", day['amount'], cur, spent, cur)
         elif lim.get("task_tokens") and self.tokens_in + self.tokens_out >= int(lim["task_tokens"]):
-            return f"本任务的 token 已达到上限 {lim['task_tokens']}（已用 {self.tokens_in + self.tokens_out}）"
+            return tr("本任务的 token 已达到上限 {0}（已用 {1}）", lim['task_tokens'], self.tokens_in + self.tokens_out)
         return None
 
     def cost(self, limit: str | None = None) -> dict:

@@ -23,6 +23,7 @@ import asyncio
 import uuid
 from dataclasses import dataclass, field
 
+from ..i18n import tr
 from ..ipc.connection import ToolError
 from ..policy import PolicyEngine
 from . import verify
@@ -39,7 +40,7 @@ def _step_title(step: dict, index: int) -> str:
     if title:
         return title[:200]
     detail = str(step.get("detail") or "").strip().splitlines()[0] if step.get("detail") else ""
-    return (detail[:40] + ("…" if len(detail) > 40 else "")) if detail else f"第 {index} 步"
+    return (detail[:40] + ("…" if len(detail) > 40 else "")) if detail else tr("第 {0} 步", index)
 
 
 @dataclass
@@ -96,10 +97,10 @@ class Collaboration:
             return await self._answered(pending.id, pending.params, decision)
         if pending.kind == "exec":
             if not await self._exec_decided(pending.id, decision):
-                return dict(self.EXEC_DECLINED)
+                return self.exec_declined()
             if (self.conn.store.record("exec", pending.id) or {}).get("tool", "validate.run") != "validate.run":
                 # the game the call wanted to act on may be gone with the old Runtime: say so, do not guess
-                return {"error": "ENGINE_ERROR", "message": "已获得授权，但 GodotForge 在等待时重启了，这个调用没有执行；需要的话重新调用"}
+                return {"error": "ENGINE_ERROR", "message": tr("已获得授权，但 GodotForge 在等待时重启了，这个调用没有执行；需要的话重新调用")}
             from types import SimpleNamespace
             from .runtime_tools import validate_run
             rec = self.conn.store.record("exec", pending.id) or {}
@@ -157,16 +158,16 @@ class Collaboration:
         tests = list(args.get("tests") or [])
         ids = [t["test_id"] for t in tests]
         if len(set(ids)) != len(ids):
-            return {"error": "INVALID_ARGUMENT", "message": "测试的 test_id 不能重复"}
+            return {"error": "INVALID_ARGUMENT", "message": tr("测试的 test_id 不能重复")}
         from ..policy import paths as path_policy
         for t in tests:
             why = path_policy.check(t["scene"])
             if why:
-                return {"error": "INVALID_ARGUMENT", "message": f"测试 {t['test_id']} 的场景不可用：{why}"}
+                return {"error": "INVALID_ARGUMENT", "message": tr("测试 {0} 的场景不可用：{1}", t['test_id'], why)}
         previous = self.plan
         self.policy.clear_plan()
         if previous is not None and previous["state"] == "CONFIRMED":
-            await self._plan_state("ABANDONED", "被新的计划取代")
+            await self._plan_state("ABANDONED", tr("被新的计划取代"))
         self.plan = {"plan_id": f"plan-{uuid.uuid4().hex[:10]}", "state": "PROPOSED", "summary": args["summary"],
                      "acceptance": list(args["acceptance"]),
                      "steps": [{"index": i, "title": _step_title(s, i), "files": list(s.get("files", [])), "status": "pending",
@@ -191,19 +192,19 @@ class Collaboration:
         if decision["decision"] == "confirmed":
             self.policy.confirm_plan({f for s in self.plan["steps"] for f in s["files"]})
             await self._plan_state("CONFIRMED")
-            out["message"] = "计划已确认，按步骤执行。" + HIGH_LEVEL_HINT
+            out["message"] = tr("计划已确认，按步骤执行。") + tr(HIGH_LEVEL_HINT)
             if self.plan.get("tests"):
                 out["tests"] = [t["test_id"] for t in self.plan["tests"]]
-                out["message"] += ("计划中的测试已确认并锁定，不能修改；全部步骤完成后用 validate.run 运行它们（L1~L4）。")
+                out["message"] += (tr("计划中的测试已确认并锁定，不能修改；全部步骤完成后用 validate.run 运行它们（L1~L4）。"))
         elif decision["decision"] == "revision_requested":
             await self._plan_state("REVISION_REQUESTED")
             out["feedback"] = decision.get("feedback", "")
-            out["message"] = "开发者要求调整计划：按反馈修改后重新调用 plan.propose。确认之前不能做任何修改。"
+            out["message"] = tr("开发者要求调整计划：按反馈修改后重新调用 plan.propose。确认之前不能做任何修改。")
         else:
             await self._plan_state("REJECTED")
             if decision.get("feedback"):
                 out["feedback"] = decision["feedback"]
-            out["message"] = "开发者拒绝了这个计划。不要做任何修改；简短说明后结束，或按开发者的意见重新提出计划。"
+            out["message"] = tr("开发者拒绝了这个计划。不要做任何修改；简短说明后结束，或按开发者的意见重新提出计划。")
         return out
 
     def unfinished_steps(self) -> list[int]:
@@ -220,7 +221,7 @@ class Collaboration:
             for s in self.plan["steps"]:
                 if s["status"] == "running":
                     s["status"] = "pending"
-            await self._plan_state("COMPLETED", f"第 {'、'.join(map(str, left))} 步没有执行" if left else "")
+            await self._plan_state("COMPLETED", tr("第 {0} 步没有执行", tr('、').join(map(str, left))) if left else "")
             self.policy.clear_plan()
 
     # ---- CP-DECISION / CP-CLARIFY ----------------------------------------------------------------
@@ -231,30 +232,30 @@ class Collaboration:
             return None
         if self.policy.plan_files is not None:
             self.stats["asks_refused"] += 1
-            return {"error": "POLICY_DENIED", "message": "计划已经确认：不再提设计问题。按计划与推荐做出合理的选择继续，"
-                                                         "在总结里说明你做了哪些选择。"}
+            return {"error": "POLICY_DENIED", "message": tr("计划已经确认：不再提设计问题。按计划与推荐做出合理的选择继续，"
+                                                         "在总结里说明你做了哪些选择。")}
         if self.stats["design_asks"] >= 1:
             self.stats["asks_refused"] += 1
-            return {"error": "POLICY_DENIED", "message": "这个任务的设计问题已经集中问过一次了，不再单独提问。"
-                                                         "还没定的细节按推荐处理，写进计划（plan.propose）的说明里，开发者确认计划时会看到。"}
+            return {"error": "POLICY_DENIED", "message": tr("这个任务的设计问题已经集中问过一次了，不再单独提问。"
+                                                         "还没定的细节按推荐处理，写进计划（plan.propose）的说明里，开发者确认计划时会看到。")}
         return None
 
     @staticmethod
     def _options_error(options: list, recommended) -> str | None:
         ids = [o["id"] for o in options]
         if len(set(ids)) != len(ids):
-            return "选项 id 不能重复"
+            return tr("选项 id 不能重复")
         if recommended and recommended not in ids:
-            return "recommended 必须是某个选项的 id"
+            return tr("recommended 必须是某个选项的 id")
         return None
 
     async def ask(self, args: dict) -> dict:
         """The ask_developer tool: one question, or several answered together (M8, feature ask_batch)."""
         batch = args.get("questions")
         if batch and (args.get("question") or args.get("options")):
-            return {"error": "INVALID_ARGUMENT", "message": "question/options 与 questions 只能用一种"}
+            return {"error": "INVALID_ARGUMENT", "message": tr("question/options 与 questions 只能用一种")}
         if not batch and not (args.get("question") and args.get("options")):
-            return {"error": "INVALID_ARGUMENT", "message": "需要 question 与 options（一个问题），或 questions（多个问题一起问）"}
+            return {"error": "INVALID_ARGUMENT", "message": tr("需要 question 与 options（一个问题），或 questions（多个问题一起问）")}
         checkpoint = args.get("checkpoint", "CP-DECISION")
         gate = self._ask_gate(checkpoint)
         if gate is not None:
@@ -264,16 +265,16 @@ class Collaboration:
             from .loop import editor_features
             feats = editor_features(self.conn)
             if feats is not None and "ask_batch" not in feats:
-                return {"error": "UNSUPPORTED_OPERATION", "message": "连接的编辑器不支持一次问多个问题：一次只问一个（question + options）"}
+                return {"error": "UNSUPPORTED_OPERATION", "message": tr("连接的编辑器不支持一次问多个问题：一次只问一个（question + options）")}
             ids = [q["id"] for q in batch]
             if len(set(ids)) != len(ids):
-                return {"error": "INVALID_ARGUMENT", "message": "questions 的 id 不能重复"}
+                return {"error": "INVALID_ARGUMENT", "message": tr("questions 的 id 不能重复")}
             for q in batch:
                 why = self._options_error(q["options"], q.get("recommended"))
                 if why:
-                    return {"error": "INVALID_ARGUMENT", "message": f"问题 {q['id']}：{why}"}
+                    return {"error": "INVALID_ARGUMENT", "message": tr("问题 {0}：{1}", q['id'], why)}
             params = {"session_id": self.session_id, "question_id": qid, "checkpoint": checkpoint,
-                      "question": f"{len(batch)} 个问题需要你决定", "options": [], "allow_free_text": True,
+                      "question": tr("{0} 个问题需要你决定", len(batch)), "options": [], "allow_free_text": True,
                       "questions": [{**q, "allow_free_text": bool(q.get("allow_free_text", True))} for q in batch],
                       **({"context_refs": args["context_refs"]} if args.get("context_refs") else {})}
         else:
@@ -306,19 +307,22 @@ class Collaboration:
                      "message": "开发者没有授权运行项目代码，没有运行验证。不要再次调用 validate.run，除非开发者要求；"
                                 "在总结中说明没有做引擎验证。"}
 
+    def exec_declined(self) -> dict:
+        return {**self.EXEC_DECLINED, "message": tr(self.EXEC_DECLINED["message"])}
+
     def exec_precheck(self, args: dict) -> dict | None:
         from ..validation import resolve_tests
         _, unknown = resolve_tests(self.plan, args.get("tests"))
         if unknown:
             return {"error": "INVALID_ARGUMENT",
-                    "message": f"没有已确认的测试：{'、'.join(unknown)}。只能运行开发者确认过的计划中的测试；测试不能临时编写"}
+                    "message": tr("没有已确认的测试：{0}。只能运行开发者确认过的计划中的测试；测试不能临时编写", tr('、').join(unknown))}
         if self.repair["failures"] > 0 and self.checks["changes"] == self.checks["validated_at"]:
             # M10 (live S-03): after a failed validation the model re-ran the same validation three times with nothing
             # changed in between, until the turn limit. Nothing changed means the same result: say so instead.
             return {"error": "INVALID_ARGUMENT",
-                    "message": "上次验证没有通过，之后没有应用任何修改：再运行一次只会得到同样的结果，没有运行。"
+                    "message": tr("上次验证没有通过，之后没有应用任何修改：再运行一次只会得到同样的结果，没有运行。"
                                "先修改实现再验证；如果你认为是已确认的测试本身写得不对（测试不能修改），"
-                               "就停下来向开发者说明是哪条断言、为什么，然后结束。"}
+                               "就停下来向开发者说明是哪条断言、为什么，然后结束。")}
         return None
 
     PROJECT_GRANT = "project"   # exec_grant record id of the project-wide permission (M8)
@@ -351,10 +355,10 @@ class Collaboration:
         tests, _ = resolve_tests(self.plan, args.get("tests"))
         levels = args.get("levels") or (["L1", "L2", "L3", "L4"] if tests else ["L1", "L2", "L3"])
         rid = f"exec-{uuid.uuid4().hex[:10]}"
-        summary = ("运行验证 " + "、".join(levels) + "：在工程的副本中用无头 Godot 运行项目代码（导入、加载脚本与场景、启动场景"
-                   + ("、运行已确认的测试" if tests and "L4" in levels else "") + "），你的工程不受影响。")
+        summary = (tr("运行验证 ") + tr("、").join(levels) + tr("：在工程的副本中用无头 Godot 运行项目代码（导入、加载脚本与场景、启动场景")
+                   + (tr("、运行已确认的测试") if tests and "L4" in levels else "") + tr("），你的工程不受影响。"))
         if args.get("reason"):
-            summary += f"原因：{str(args['reason'])[:300]}"
+            summary += tr("原因：{0}", str(args['reason'])[:300])
         params = {"session_id": self.session_id, "request_id": rid, "summary": summary[:1000], "levels": levels,
                   **({"project_option": True} if self.policy.level == "plan" else {}),
                   **({"scene": args["scene"]} if args.get("scene") else {}),
@@ -391,24 +395,22 @@ class Collaboration:
         if report["overall_status"] == "passed":
             self.repair = {"needed": False, "failures": 0}
             if not report["functional_validation"]:
-                return "L1~L3 通过，但没有运行 L4 断言：总结时必须说明“未做功能验证”，不能说“已验证”。"
-            return "验证通过。对照验收条件总结。"
+                return tr("L1~L3 通过，但没有运行 L4 断言：总结时必须说明“未做功能验证”，不能说“已验证”。")
+            return tr("验证通过。对照验收条件总结。")
         if report["overall_status"] in ("cancelled",):
-            return "验证被取消了。不要自行重试；说明情况，等开发者的指示。"
+            return tr("验证被取消了。不要自行重试；说明情况，等开发者的指示。")
         self.repair["failures"] += 1
         level = self.policy.repair_level()
         if level == "never":
             self.repair["needed"] = True
-            return "验证没有通过。自主度设置为不修复（repair_after_failure = never）：不要修改任何文件，向开发者报告失败的原因后结束。"
+            return tr("验证没有通过。自主度设置为不修复（repair_after_failure = never）：不要修改任何文件，向开发者报告失败的原因后结束。")
         if level == "auto":
             if self.repair["failures"] > MAX_AUTO_REPAIR_ROUNDS:
-                return (f"验证没有通过，自动修复已用完 {MAX_AUTO_REPAIR_ROUNDS} 轮：停止修改，向开发者报告失败的断言、"
-                        "原因与建议的修复方向，然后结束。")
-            return (f"验证没有通过。自主度允许自动修复（第 {self.repair['failures']} / {MAX_AUTO_REPAIR_ROUNDS} 轮）："
-                    "只修改实现，不能修改已确认的测试与验收条件；修复后重新 validate.run。")
+                return (tr("验证没有通过，自动修复已用完 {0} 轮：停止修改，向开发者报告失败的断言、原因与建议的修复方向，然后结束。", MAX_AUTO_REPAIR_ROUNDS))
+            return (tr("验证没有通过。自主度允许自动修复（第 {0} / {1} 轮）：只修改实现，不能修改已确认的测试与验收条件；修复后重新 validate.run。", self.repair['failures'], MAX_AUTO_REPAIR_ROUNDS))
         self.repair["needed"] = True
-        return ("验证没有通过。先用 ask_developer（checkpoint 为 CP-REPAIR）向开发者说明失败的原因（引用报告中的文件与行号、"
-                "未通过的断言）并给出 2–4 个修复方向，等开发者选择后再修改；不能修改已确认的测试与验收条件。修复后重新 validate.run。")
+        return (tr("验证没有通过。先用 ask_developer（checkpoint 为 CP-REPAIR）向开发者说明失败的原因（引用报告中的文件与行号、"
+                "未通过的断言）并给出 2–4 个修复方向，等开发者选择后再修改；不能修改已确认的测试与验收条件。修复后重新 validate.run。"))
 
     def repair_gate(self) -> dict | None:
         """Edits after a failed validation: allowed only once the developer has chosen a direction (ask), within
@@ -417,14 +419,14 @@ class Collaboration:
             return None
         level = self.policy.repair_level()
         if level == "never":
-            return {"error": "POLICY_DENIED", "message": "验证失败后不修复（repair_after_failure = never）：不要修改文件，向开发者报告后结束。"}
+            return {"error": "POLICY_DENIED", "message": tr("验证失败后不修复（repair_after_failure = never）：不要修改文件，向开发者报告后结束。")}
         if level == "auto":
             if self.repair["failures"] > MAX_AUTO_REPAIR_ROUNDS:
-                return {"error": "BUDGET_EXCEEDED", "message": f"自动修复已达 {MAX_AUTO_REPAIR_ROUNDS} 轮上限：停止修改，向开发者报告后结束。"}
+                return {"error": "BUDGET_EXCEEDED", "message": tr("自动修复已达 {0} 轮上限：停止修改，向开发者报告后结束。", MAX_AUTO_REPAIR_ROUNDS)}
             return None
         if self.repair["needed"]:
             return {"error": "POLICY_REQUIRES_APPROVAL", "checkpoint": "CP-REPAIR",
-                    "message": "验证失败后，修改之前必须先用 ask_developer（checkpoint 为 CP-REPAIR）说明原因与修复方向，由开发者选择。"}
+                    "message": tr("验证失败后，修改之前必须先用 ask_developer（checkpoint 为 CP-REPAIR）说明原因与修复方向，由开发者选择。")}
         return None
 
     # ---- steps -------------------------------------------------------------------------------------
@@ -489,23 +491,23 @@ class Collaboration:
             if status == "applied":
                 out = {**base, "applied": True}
                 if item.get("mismatch"):
-                    out["message"] = "已应用，但实际修改与提案不一致，请重新读取确认"
+                    out["message"] = tr("已应用，但实际修改与提案不一致，请重新读取确认")
                 check = verify.describe(result.get("verification"))
                 if check:
                     out["verification"] = check
                 return out
-            return {**base, "error": "DEVELOPER_DECLINED", "message": "开发者应用了这一步，但去掉了这一项。不要重复提出，除非开发者要求。"}
+            return {**base, "error": "DEVELOPER_DECLINED", "message": tr("开发者应用了这一步，但去掉了这一项。不要重复提出，除非开发者要求。")}
         if state == "REJECTED":
             return {**base, "error": "DEVELOPER_DECLINED",
-                    "message": "开发者拒绝了这一步的修改，没有应用。" + (f"原因：{result['reason']}" if result.get("reason") else
-                                                                 "不要原样重试；需要时用 ask_developer 问清楚。")}
+                    "message": tr("开发者拒绝了这一步的修改，没有应用。") + (tr("原因：{0}", result['reason']) if result.get("reason") else
+                                                                 tr("不要原样重试；需要时用 ask_developer 问清楚。"))}
         if state == "SKIPPED":
-            return {**base, "skipped": True, "message": "开发者跳过了这一步，没有应用。继续下一步，不要重试这一步。"}
+            return {**base, "skipped": True, "message": tr("开发者跳过了这一步，没有应用。继续下一步，不要重试这一步。")}
         if state == "TAKEN_OVER":
-            return {**base, "taken_over": True, "message": "开发者要自己完成这一步，没有应用。不要再修改这些文件；继续之前重新读取相关文件。"}
+            return {**base, "taken_over": True, "message": tr("开发者要自己完成这一步，没有应用。不要再修改这些文件；继续之前重新读取相关文件。")}
         code = "EDITOR_STATE_CHANGED" if state == "CONFLICTED" else "ENGINE_ERROR"
-        return {**base, "error": code, "message": (result.get("message") or item.get("message") or "修改没有应用") +
-                "。项目没有变化；重新读取后再提出。"}
+        return {**base, "error": code, "message": (result.get("message") or item.get("message") or tr("修改没有应用")) +
+                tr("。项目没有变化；重新读取后再提出。")}
 
     # ---- the developer's own changes between steps (S-04, DESIGN 4.5) -----------------------------
     MAX_TRACKED = 30
@@ -538,7 +540,7 @@ class Collaboration:
         for path, known in list(self.seen.items()):
             now = await self._sha(path)
             if now != known:
-                changed.append(path if now is not None else f"{path}（已删除）")
+                changed.append(path if now is not None else tr("{0}（已删除）", path))
                 if now is None:
                     del self.seen[path]
                 else:
@@ -546,7 +548,7 @@ class Collaboration:
         if changed:
             self.stats["developer_changes"] += 1
             await self.conn.event(self.session_id, "step_state",
-                                  message="检测到你修改了 " + "、".join(changed) + "，已告诉 AI 重新读取，必要时重新规划")
+                                  message=tr("检测到你修改了 ") + tr("、").join(changed) + tr("，已告诉 AI 重新读取，必要时重新规划"))
         return changed
 
     # ---- cancellation ------------------------------------------------------------------------------
@@ -566,7 +568,7 @@ class Collaboration:
                     step["state"] = "REJECTED"
                     self.conn.store.save_step(step)
                     await self.conn.notify("step.state", {"session_id": self.session_id, "step_id": pending.id, "state": "REJECTED",
-                                                          "message": "任务已取消"})
+                                                          "message": tr("任务已取消")})
         if self.plan is not None and self.plan["state"] in ("PROPOSED", "CONFIRMED"):
-            await self._plan_state("ABANDONED", "任务已取消")
+            await self._plan_state("ABANDONED", tr("任务已取消"))
         self.policy.clear_plan()

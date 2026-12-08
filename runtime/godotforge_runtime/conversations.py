@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 
+from .i18n import tr
+
 MAX_ITEMS = 2000
 MAX_TEXT = 8000
 
@@ -42,7 +44,7 @@ def record_turn(store, session_id: str, text: str, touchpoint: dict | None) -> N
 
 def without_context(text: str) -> str:
     """A stored user message without the editor context (and touchpoint note) agent/loop.py puts in front of it."""
-    i = text.find("编辑器上下文：")
+    i = text.find("编辑器上下文：")   # i18n: keep (agent/loop.py writes it, in Chinese)
     if i >= 0:
         j = text.find("\n\n", i)
         return text[j + 2:] if j >= 0 else ""
@@ -121,7 +123,7 @@ def history(store, session_id: str) -> dict | None:
         elif type_ == "budget":
             item = {"kind": "note", "text": msg, "tone": "info"}
         elif type_ == "session_state" and msg in ("cancelled", "failed"):
-            item = {"kind": "note", "text": "已取消" if msg == "cancelled" else "未完成", "tone": "warning"}
+            item = {"kind": "note", "text": tr("已取消") if msg == "cancelled" else tr("未完成"), "tone": "warning"}
         if item is not None:
             item["text"] = item["text"][:MAX_TEXT]
             entries.append((at, 1, seq, item))
@@ -185,28 +187,28 @@ def _card_lines(store, session_id: str) -> list[tuple[str, str]]:
     for kind, state, data, at in rows:
         d = json.loads(data)
         if kind == "plan":
-            out.append((at, f"📋 计划（{PLAN_STATE.get(state, state)}）：{d.get('summary', '')}"))
+            out.append((at, tr("📋 计划（{0}）：{1}", tr(PLAN_STATE.get(state, state)), d.get('summary', ''))))
         elif kind == "question":
             out.append((at, _question_line(state, d)))
         elif kind == "exec":
-            out.append((at, {"GRANTED": "✓ 已允许运行项目代码", "DENIED": "✗ 没有允许运行项目代码",
-                             "CANCELLED": "✗ 运行请求已取消"}.get(state, "▶ 运行项目代码：" + str(d.get("summary", ""))[:60])))
+            out.append((at, {"GRANTED": tr("✓ 已允许运行项目代码"), "DENIED": tr("✗ 没有允许运行项目代码"),
+                             "CANCELLED": tr("✗ 运行请求已取消")}.get(state, tr("▶ 运行项目代码：") + str(d.get("summary", ""))[:60])))
         elif kind == "validation":
             r = d.get("report", {})
             status = str(r.get("overall_status", state))
-            out.append((at, ("✓ " if status == "passed" else "✗ ") + VALIDATION_STATUS.get(status, status)
-                        + "：" + str(r.get("summary", ""))[:80]))
+            out.append((at, ("✓ " if status == "passed" else "✗ ") + tr(VALIDATION_STATUS.get(status, status))
+                        + tr("：") + str(r.get("summary", ""))[:80]))
     for step_id, state, title, at in store.conn.execute(
             "SELECT step_id, state, title, updated_at FROM steps WHERE session_id=? ORDER BY created_at, rowid", (session_id,)):
-        out.append((at, f"{STEP_MARK.get(state, '·')} 修改组：{title}（{STEP_STATE.get(state, state)}）"))
+        out.append((at, tr("{0} 修改组：{1}（{2}）", STEP_MARK.get(state, '·'), title, tr(STEP_STATE.get(state, state)))))
     return out
 
 
 def _question_line(state: str, d: dict) -> str:
     items = d.get("questions") or []
-    title = f"{len(items)} 个问题" if items else str(d.get("question", ""))
+    title = tr("{0} 个问题", len(items)) if items else str(d.get("question", ""))
     if state != "ANSWERED":
-        return f"？{title}" if state == "ASKED" else f"✗ {title}（已取消）"
+        return tr("？{0}", title) if state == "ASKED" else tr("✗ {0}（已取消）", title)
     answer = d.get("answer", {}) or {}
 
     def label(q: dict, option_id) -> str:
@@ -221,9 +223,9 @@ def _question_line(state: str, d: dict) -> str:
         for q in items:
             a = by_id.get(str(q.get("id")), {})
             parts.append(label(q, a.get("option_id")) or str(a.get("text", "")))
-        said = "；".join(p for p in parts if p)
+        said = tr("；").join(p for p in parts if p)
     else:
         lab = label(d, answer.get("option_id"))
         text = str(answer.get("text", ""))
-        said = lab + ("；" if lab and text else "") + text
-    return f"✓ {title} → {said or '已回答'}"
+        said = lab + (tr("；") if lab and text else "") + text
+    return f"✓ {title} → {said or tr('已回答')}"

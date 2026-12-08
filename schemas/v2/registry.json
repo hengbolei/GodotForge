@@ -1,6 +1,6 @@
 {
   "$comment": "GodotForge protocol registry: the single source for method and tool definitions. Runtime builds its tool manifest and validators from this file; contract tests check that both sides follow it.",
-  "protocol_version": "2.17.0",
+  "protocol_version": "2.18.0",
   "schema_version": "2.0",
   "features": {
     "suggest": { "since": "2.4", "description": "Suggest mode: change groups (edit.apply / edit.undo), step cards" },
@@ -18,7 +18,8 @@
     "api_reference": { "since": "2.14", "description": "Engine API lookup of classes the reference does not know: classdb.describe (the editor's ClassDB, class_name scripts)" },
     "mcp": { "since": "2.15", "description": "MCP access (MCP.md): policy mcp, step.proposed / session.list source" },
     "semantic_diff": { "since": "2.16", "description": "Semantic diff of a change group (AGENT.md 7.2): step.proposed semantic" },
-    "skills": { "since": "2.17", "description": "Skills in the project (AGENT.md 7.3): skill.list" }
+    "skills": { "since": "2.17", "description": "Skills in the project (AGENT.md 7.3): skill.list" },
+    "locale": { "since": "2.18", "description": "The developer's language (M10): session.set_locale; Runtime text and model replies in zh or en" }
   },
   "methods": {
     "session.hello":   { "direction": "editor_to_runtime", "kind": "request", "control_plane": false,
@@ -103,6 +104,8 @@
                          "params": "methods/egress.last.params.json", "result": "methods/egress.last.result.json" },
     "skill.list":      { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "skills",
                          "params": "methods/skill.list.params.json", "result": "methods/skill.list.result.json" },
+    "session.set_locale": { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "locale",
+                         "params": "methods/session.set_locale.params.json", "result": "methods/session.set_locale.result.json" },
     "session.list":    { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "conversations",
                          "params": "methods/session.list.params.json", "result": "methods/session.list.result.json" },
     "session.history": { "direction": "editor_to_runtime", "kind": "request", "control_plane": false, "feature": "conversations",

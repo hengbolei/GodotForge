@@ -25,6 +25,7 @@ from pathlib import Path
 
 from websockets.exceptions import ConnectionClosed
 
+from ..i18n import tr
 from .. import __version__, egress, logs, schemas
 from ..config import data_dir, project_dir, project_key
 from ..ipc.connection import EditorConnection, ToolError
@@ -41,7 +42,7 @@ _NAME_OK = re.compile(r"[^A-Za-z0-9 ._\-]")
 
 def client_label(name: str) -> str:
     """clientInfo.name as shown and audited: letters, digits, space and ._- only, at most 64 characters."""
-    return _NAME_OK.sub("", str(name or ""))[:64].strip() or "MCP 客户端"
+    return _NAME_OK.sub("", str(name or ""))[:64].strip() or tr("MCP 客户端")
 
 
 def _root(conn) -> str | None:
@@ -133,13 +134,13 @@ class McpHub:
             return
         link, root = self._link_for(str(params["project_root"]))
         if link is None:
-            await chan.respond_error(rid, "EDITOR_DISCONNECTED", "这个工程没有在 Godot 中打开（或 GodotForge 插件没有连接）", True)
+            await chan.respond_error(rid, "EDITOR_DISCONNECTED", tr("这个工程没有在 Godot 中打开（或 GodotForge 插件没有连接）"), True)
             await ws.close()
             return
         store = self.rt.store_for(root)
         access = self.sync(root, store)
         if access == "off":
-            await chan.respond_error(rid, "AUTH_DENIED", "这个工程没有开启 MCP 接入（在 GodotForge 设置中开启）")
+            await chan.respond_error(rid, "AUTH_DENIED", tr("这个工程没有开启 MCP 接入（在 GodotForge 设置中开启）"))
             await ws.close()
             return
         session = AgentSession(self, link, root, store, access, client_label(params["client"]["name"]), chan)
@@ -222,9 +223,9 @@ class AgentSession:
             return
         if self.store.session(self.session_id) is None:
             # provider column = the source: what drove this session (MCP.md 8)
-            self.store.create_session(self.session_id, self._mode(), self.source, f"{self.client}（MCP）")
+            self.store.create_session(self.session_id, self._mode(), self.source, tr("{0}（MCP）", self.client))
             from .. import conversations
-            conversations.record_turn(self.store, self.session_id, f"{self.client} 经 MCP 连接了本工程", None)
+            conversations.record_turn(self.store, self.session_id, tr("{0} 经 MCP 连接了本工程", self.client), None)
         self.created = True
 
     def _gateway(self):
@@ -236,7 +237,7 @@ class AgentSession:
                 self.builder = self.gateway.proposals = ChangeGroupBuilder(self.link, self.session_id)
             egress_mode = self.store.egress()["mode"]
             # a screenshot cannot be redacted (M6): only when content goes out as it is
-            self.gateway.image_policy = lambda: (egress_mode == "confirm", "外发策略为脱敏：图片无法脱敏，截图没有返回")
+            self.gateway.image_policy = lambda: (egress_mode == "confirm", tr("外发策略为脱敏：图片无法脱敏，截图没有返回"))
         return self.gateway
 
     # ---- one call -----------------------------------------------------------------------------------------
@@ -244,18 +245,18 @@ class AgentSession:
         self.calls += 1
         egress_mode = self.store.egress()["mode"]
         if egress_mode == "deny":
-            return mapping.result({"error": "EGRESS_DENIED", "message": "本工程已禁止外发：MCP 不可用"})
+            return mapping.result({"error": "EGRESS_DENIED", "message": tr("本工程已禁止外发：MCP 不可用")})
         if self.calls > MAX_CALLS:
-            return mapping.result({"error": "BUDGET_EXCEEDED", "message": f"本次连接的调用已超过 {MAX_CALLS} 次，请重新连接"})
+            return mapping.result({"error": "BUDGET_EXCEEDED", "message": tr("本次连接的调用已超过 {0} 次，请重新连接", MAX_CALLS)})
         if len(json.dumps(args, ensure_ascii=False).encode("utf-8")) > MAX_ARGS_BYTES:
-            return mapping.result({"error": "INVALID_ARGUMENT", "message": "参数太大（上限 256 KB）"})
+            return mapping.result({"error": "INVALID_ARGUMENT", "message": tr("参数太大（上限 256 KB）")})
         _, names = self.tools()
         name = names.get(mcp_tool)
         if name is None:
-            return mapping.result({"error": "UNSUPPORTED_OPERATION", "message": f"没有这个工具：{mcp_tool}（MCP 接入档位为 {self.access}）"})
+            return mapping.result({"error": "UNSUPPORTED_OPERATION", "message": tr("没有这个工具：{0}（MCP 接入档位为 {1}）", mcp_tool, self.access)})
         if not self.link.ready.is_set():
             return mapping.result({"error": "EDITOR_DISCONNECTED",
-                                   "message": "GodotForge 没有在运行：请在 Godot 中打开这个工程并启用插件"})
+                                   "message": tr("GodotForge 没有在运行：请在 Godot 中打开这个工程并启用插件")})
         self._ensure_session()
         if self.waiting is not None:   # decided meanwhile (the agent need not ask changes_status first)
             step = self.store.step(self.waiting["step_id"])
@@ -281,15 +282,15 @@ class AgentSession:
             self.gateway.pending_image = None
             if len(res["content"]) < 8:
                 res["content"].append({"type": "image", "data": image["data"], "mimeType": image["mime"]})
-        egress.record_sent(data_dir(), self.root, provider="mcp", model=f"{self.client}（MCP 客户端）", mode=egress_mode,
-                           messages=[{"role": "tool", "content": p.get("text", "[图片]")} for p in res["content"]],
+        egress.record_sent(data_dir(), self.root, provider="mcp", model=tr("{0}（MCP 客户端）", self.client), mode=egress_mode,
+                           messages=[{"role": "tool", "content": p.get("text", tr("[图片]"))} for p in res["content"]],
                            counts=counts, tools=0)
         return res
 
     async def _tool(self, name: str, args: dict, call_id: str) -> dict:
         from ..agent.suggest import is_edit_tool
         if is_edit_tool(name) and self.waiting is not None:
-            return {"error": "SESSION_BUSY", "message": "上一组修改还在等待开发者审查；用 changes_status 查看结果后再提出新的修改"}
+            return {"error": "SESSION_BUSY", "message": tr("上一组修改还在等待开发者审查；用 changes_status 查看结果后再提出新的修改")}
         return await self._gateway().call(f"mcp:{self.calls}:{call_id}", name, args)
 
     def _redacted(self, out, egress_mode: str):
@@ -333,9 +334,9 @@ class AgentSession:
     async def _submit(self, args: dict) -> dict:
         self._gateway()
         if self.waiting is not None:
-            return {"error": "SESSION_BUSY", "message": f"修改组 {self.waiting['step_id']} 还在等待开发者审查"}
+            return {"error": "SESSION_BUSY", "message": tr("修改组 {0} 还在等待开发者审查", self.waiting['step_id'])}
         if self.builder is None or not self.builder.items:
-            return {"error": "INVALID_ARGUMENT", "message": "没有待提交的修改：先用编辑工具提出修改"}
+            return {"error": "INVALID_ARGUMENT", "message": tr("没有待提交的修改：先用编辑工具提出修改")}
         summary = str(args.get("summary", "")).strip()
         step, params = await self.builder.finalize(str(args["title"]), {"source": self.source}, notify=False)
         if summary:
@@ -354,7 +355,7 @@ class AgentSession:
         from ..agent.suggest import ChangeGroupBuilder
         self.builder = self.gateway.proposals = ChangeGroupBuilder(self.link, self.session_id)   # the next group
         return {"step_id": step["step_id"], "state": "proposed",
-                "message": "已提交给开发者审查：编辑器中出现了一张卡片。用 changes_status 查看结果（可以等待）。"}
+                "message": tr("已提交给开发者审查：编辑器中出现了一张卡片。用 changes_status 查看结果（可以等待）。")}
 
     async def _status(self, args: dict) -> dict:
         step_id = str(args["step_id"])
@@ -362,7 +363,7 @@ class AgentSession:
         while True:
             step = self.store.step(step_id)
             if step is None or step["session_id"] != self.session_id:
-                return {"error": "INVALID_ARGUMENT", "message": f"本会话没有这个修改组：{step_id}"}
+                return {"error": "INVALID_ARGUMENT", "message": tr("本会话没有这个修改组：{0}", step_id)}
             if step["state"] != "PROPOSED" or time.monotonic() >= deadline:
                 break
             await asyncio.sleep(0.25)
@@ -373,7 +374,7 @@ class AgentSession:
                "items": [{"item_id": i["item_id"], "status": str(i.get("status", ""))} for i in step["items"]]}
         message = step.get("reason") or next((i.get("message") for i in step["items"] if i.get("message")), None)
         if step["state"] == "PROPOSED":
-            message = "开发者还没有做出决定"
+            message = tr("开发者还没有做出决定")
         if message:
             out["message"] = str(message)[:2000]
         return out

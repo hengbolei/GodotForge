@@ -7,6 +7,7 @@ result says "not verified"; it never claims a script is clean without a check.""
 
 from __future__ import annotations
 
+from ..i18n import tr
 from ..lsp import LspUnavailable, client_for
 
 MAX_DIAGNOSTICS = 50
@@ -17,7 +18,7 @@ def lsp_client(conn):
     root = (hello.get("project") or {}).get("root")
     port = (hello.get("language_server") or {}).get("port")
     if not root or not port:
-        raise LspUnavailable("编辑器没有报告 GDScript 语言服务的端口")
+        raise LspUnavailable(tr("编辑器没有报告 GDScript 语言服务的端口"))
     return client_for(root, port)
 
 
@@ -59,7 +60,7 @@ async def verify_scripts(conn, before: dict[str, str | None], after: dict[str, s
                         "warnings_after": post["warning_count"],
                         "diagnostics": [d for d in post["diagnostics"] if d["severity"] == "error"][:20]})
     if not scripts:
-        return {"available": True, "scripts": [], "message": "这组修改没有涉及 GDScript 脚本"}
+        return {"available": True, "scripts": [], "message": tr("这组修改没有涉及 GDScript 脚本")}
     return {"available": True, "scripts": scripts}
 
 
@@ -68,15 +69,15 @@ def describe(v: dict | None) -> str:
     if not v:
         return ""
     if not v["available"]:
-        return f"未能验证（{v.get('message', '语言服务不可用')}）"
+        return tr("未能验证（{0}）", v.get('message', tr('语言服务不可用')))
     if not v["scripts"]:
         return v.get("message", "")
     parts = []
     for s in v["scripts"]:
-        before = "新文件" if s["errors_before"] is None else f"应用前 {s['errors_before']} 个错误"
-        line = f"{s['path']}：{before}，应用后 {s['errors_after']} 个错误"
+        before = tr("新文件") if s["errors_before"] is None else tr("应用前 {0} 个错误", s['errors_before'])
+        line = tr("{0}：{1}，应用后 {2} 个错误", s['path'], before, s['errors_after'])
         if s["diagnostics"]:
             d = s["diagnostics"][0]
-            line += f"（第 {d['line']} 行：{d['message']}）"
+            line += tr("（第 {0} 行：{1}）", d['line'], d['message'])
         parts.append(line)
-    return "验证：" + "；".join(parts)
+    return tr("验证：") + tr("；").join(parts)

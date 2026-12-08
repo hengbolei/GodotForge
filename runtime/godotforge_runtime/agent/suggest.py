@@ -21,6 +21,7 @@ import json
 import asyncio
 import uuid
 
+from ..i18n import tr
 from .. import schemas
 from ..blobs import BlobStore, inline_or_ref
 from ..ipc.connection import ToolError
@@ -42,8 +43,8 @@ def event_text(e: dict) -> str:
     if e.get("type") == "key":
         return str(e.get("key", ""))
     if e.get("type") == "mouse_button":
-        return MOUSE_TEXT.get(e.get("button"), str(e.get("button")))
-    return f"手柄按钮 {e.get('button')}"
+        return tr(MOUSE_TEXT[e.get("button")]) if e.get("button") in MOUSE_TEXT else str(e.get("button"))
+    return tr("手柄按钮 {0}", e.get('button'))
 
 
 def setting_text(project_godot: str, name: str) -> str | None:
@@ -97,7 +98,7 @@ def _fmt(value) -> str:
         return f"PackedVector2Array[{len(pts)}]({shown}{', …' if len(pts) > 4 else ''})"
     if t == "Resource":
         props = ", ".join(f"{k}={_fmt(v)}" for k, v in (value.get("properties") or {}).items())
-        return f"新建 {value.get('class', 'Resource')}({props})"
+        return tr("新建 {0}({1})", value.get('class', 'Resource'), props)
     return json.dumps(value.get("value", value), ensure_ascii=False)
 
 
@@ -133,7 +134,7 @@ async def read_full(conn, path: str) -> str | None:
     for candidate in (body + "\n", body):   # script.read drops the final newline; the hash tells which
         if sha(candidate) == first["sha256"]:
             return candidate
-    raise ToolError("ENGINE_ERROR", f"无法还原 {path} 的全文（Hash 不一致）")
+    raise ToolError("ENGINE_ERROR", tr("无法还原 {0} 的全文（Hash 不一致）", path))
 
 
 # ---- building a change group ------------------------------------------------------------
@@ -162,14 +163,14 @@ def repair_edit(text: str, old: str, new: str) -> tuple[str, str, str] | None:
     tries = []
     stripped = _strip_line_numbers(old)
     if stripped is not None:
-        tries.append((stripped, _strip_line_numbers(new) or new, "已去掉 old_text 中误带的行号前缀"))
+        tries.append((stripped, _strip_line_numbers(new) or new, tr("已去掉 old_text 中误带的行号前缀")))
     if tabs:
         base = tries[0] if tries else (old, new, "")
         tries.append((_spaces_to_tabs(base[0]), _spaces_to_tabs(base[1]),
-                      "，".join(x for x in (base[2], "把行首的 4 个空格换成了制表符（这个文件用制表符缩进）") if x)))
+                      tr("，").join(x for x in (base[2], tr("把行首的 4 个空格换成了制表符（这个文件用制表符缩进）")) if x)))
     for o, n, why in tries:
         if o and text.count(o) == 1:
-            return o, n, f"（{why}；以后请从 script.read 结果中逐字复制，去掉行号）"
+            return o, n, tr("（{0}；以后请从 script.read 结果中逐字复制，去掉行号）", why)
     return None
 
 
@@ -198,7 +199,7 @@ class ChangeGroupBuilder:
         note = item.pop("note", "")
         self.items.append({"item_id": item_id, "tool": name, "status": "proposed", "targets": targets(name, args, active), **item})
         return {"proposed": True, "item_id": item_id, "summary": item["summary"],
-                "message": "已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。" + note}
+                "message": tr("已加入修改组：开发者审查并应用后才会生效，现在还没有改动任何内容。") + note}
 
     # -- reading the project -------------------------------------------------------------
     async def _read(self, path: str) -> str | None:
@@ -220,7 +221,7 @@ class ChangeGroupBuilder:
         active = (getattr(self.conn, "context", None) or {}).get("active_scene") or ""
         scene = args.get("scene_path") or active
         if not scene:
-            raise ProposalError("INVALID_ARGUMENT", "编辑器中没有打开的场景；请用 scene_path 指明要修改的场景")
+            raise ProposalError("INVALID_ARGUMENT", tr("编辑器中没有打开的场景；请用 scene_path 指明要修改的场景"))
         if scene not in self.nodes:
             created = self._created_scenes.get(scene)
             if created is not None:          # scene.create earlier in this group: only its root so far
@@ -229,21 +230,21 @@ class ChangeGroupBuilder:
                 try:
                     r = await self.conn.invoke("scene.inspect", {"scene_path": scene}, base_epoch=None)
                 except ToolError as e:
-                    raise ProposalError(e.gf_code, f"无法读取场景 {scene}：{e.message}")
+                    raise ProposalError(e.gf_code, tr("无法读取场景 {0}：{1}", scene, e.message))
                 self.nodes[scene] = {n["path"]: n["type"] for n in r["nodes"]}
         self._scene_now = scene
         return scene
 
     def _need(self, path: str) -> None:
         if path not in self.nodes[self._scene_now]:
-            raise ProposalError("INVALID_ARGUMENT", f"节点不存在：{path}（{self._scene_now}；先用 scene.inspect 确认节点路径）")
+            raise ProposalError("INVALID_ARGUMENT", tr("节点不存在：{0}（{1}；先用 scene.inspect 确认节点路径）", path, self._scene_now))
 
     async def _current(self, scene: str, node: str, prop: str):
         if (scene, node) in self._new_nodes:
             return None
         r = await self.conn.invoke("node.inspect", {"scene_path": scene, "node_path": node, "properties": [prop]}, base_epoch=None)
         if prop not in r["properties"]:
-            raise ProposalError("INVALID_ARGUMENT", f"{node}（{r['type']}）没有属性 {prop}")
+            raise ProposalError("INVALID_ARGUMENT", tr("{0}（{1}）没有属性 {2}", node, r['type'], prop))
         return r["properties"][prop]
 
     def _text_diff(self, path: str, before: str | None, after: str) -> dict:
@@ -257,7 +258,7 @@ class ChangeGroupBuilder:
         path = a["path"]
         text = await self._read(path)
         if text is None:
-            raise ProposalError("INVALID_ARGUMENT", f"脚本不存在：{path}")
+            raise ProposalError("INVALID_ARGUMENT", tr("脚本不存在：{0}", path))
         n = text.count(a["old_text"])
         fixed_note = ""
         if n == 0:
@@ -266,9 +267,9 @@ class ChangeGroupBuilder:
                 a["old_text"], a["new_text"], fixed_note = repaired
                 n = 1
         if n == 0:
-            raise ProposalError("INVALID_ARGUMENT", f"old_text 在 {path} 中找不到：需要从 script.read 的结果中逐字复制（去掉行号与制表符前缀）")
+            raise ProposalError("INVALID_ARGUMENT", tr("old_text 在 {0} 中找不到：需要从 script.read 的结果中逐字复制（去掉行号与制表符前缀）", path))
         if n > 1:
-            raise ProposalError("INVALID_ARGUMENT", f"old_text 在 {path} 中出现了 {n} 次，请包含更多上下文使其唯一")
+            raise ProposalError("INVALID_ARGUMENT", tr("old_text 在 {0} 中出现了 {1} 次，请包含更多上下文使其唯一", path, n))
         after = text.replace(a["old_text"], a["new_text"], 1)
         if path not in self.touched:
             a["expected_sha256"] = sha(text)   # the editor refuses if the script changed before applying
@@ -277,7 +278,7 @@ class ChangeGroupBuilder:
         self.touched.add(path)
         self.virtual[path] = after
         diff = self._text_diff(path, text, after)
-        out = {"arguments": a, "proposed": diff, "summary": f"修改 {path}（+{diff['added']} -{diff['removed']} 行）"}
+        out = {"arguments": a, "proposed": diff, "summary": tr("修改 {0}（+{1} -{2} 行）", path, diff['added'], diff['removed'])}
         if fixed_note:
             out["note"] = fixed_note   # told to the model with the result, so it copies exactly next time
         return out
@@ -285,18 +286,18 @@ class ChangeGroupBuilder:
     async def _script_create(self, a: dict) -> dict:
         path = a["path"]
         if await self._read(path) is not None:
-            raise ProposalError("INVALID_ARGUMENT", f"文件已存在：{path}（新建工具不会覆盖，修改请用 script.edit）")
+            raise ProposalError("INVALID_ARGUMENT", tr("文件已存在：{0}（新建工具不会覆盖，修改请用 script.edit）", path))
         self.virtual[path] = a["content"]
         self.touched.add(path)
         diff = self._text_diff(path, None, a["content"])
-        return {"arguments": a, "proposed": diff, "summary": f"新建 {path}（{diff['added']} 行）"}
+        return {"arguments": a, "proposed": diff, "summary": tr("新建 {0}（{1} 行）", path, diff['added'])}
 
     async def _scene_create(self, a: dict) -> dict:
         if await self._read(a["path"]) is not None:
-            raise ProposalError("INVALID_ARGUMENT", f"文件已存在：{a['path']}")
+            raise ProposalError("INVALID_ARGUMENT", tr("文件已存在：{0}", a['path']))
         self.virtual[a["path"]] = ""
         self._created_scenes[a["path"]] = a["root_type"]
-        return {"arguments": a, "summary": f"新建场景 {a['path']}（根节点 {a['root_name']}：{a['root_type']}）",
+        return {"arguments": a, "summary": tr("新建场景 {0}（根节点 {1}：{2}）", a['path'], a['root_name'], a['root_type']),
                 "proposed": {"kind": "scene_create", "path": a["path"], "root_type": a["root_type"], "root_name": a["root_name"]}}
 
     async def _node_add(self, a: dict) -> dict:
@@ -306,10 +307,12 @@ class ChangeGroupBuilder:
         path = a["name"] if parent == "." else f"{parent}/{a['name']}"
         nodes = self.nodes[scene]
         if path in nodes:
-            raise ProposalError("INVALID_ARGUMENT", f"{parent} 下已有名为 {a['name']} 的节点")
+            raise ProposalError("INVALID_ARGUMENT", tr("{0} 下已有名为 {1} 的节点", parent, a['name']))
         nodes[path] = a["type"]
         self._new_nodes.add((scene, path))
-        return {"arguments": a, "summary": f"在 {parent} 下添加 {a['name']}（{a['type']}）",
+        summary = (tr("在场景根节点下添加 {0}（{1}）", a['name'], a['type']) if parent == "."
+                   else tr("在 {0} 下添加 {1}（{2}）", parent, a['name'], a['type']))
+        return {"arguments": a, "summary": summary,
                 "proposed": {"kind": "node_add", "scene_path": scene, "node_path": path, "type": a["type"]}}
 
     async def _node_set_property(self, a: dict) -> dict:
@@ -317,7 +320,7 @@ class ChangeGroupBuilder:
         self._need(a["node_path"])
         old = await self._current(scene, a["node_path"], a["property"])
         where = "" if a["node_path"] in ("", ".") else f"{a['node_path']}."      # the root: just the property
-        return {"arguments": a, "summary": f"设置 {where}{a['property']} = {_fmt(a['value'])}",
+        return {"arguments": a, "summary": tr("设置 {0}{1} = {2}", where, a['property'], _fmt(a['value'])),
                 "proposed": {"kind": "property", "scene_path": scene, "node_path": a["node_path"],
                              "property": a["property"], "old": old, "new": a["value"]}}
 
@@ -330,14 +333,14 @@ class ChangeGroupBuilder:
         nodes = self.nodes[scene]
         for p in [p for p in nodes if p == a["node_path"] or p.startswith(a["node_path"] + "/")]:
             nodes[to + p[len(a["node_path"]):]] = nodes.pop(p)
-        return {"arguments": a, "summary": f"把 {a['node_path']} 移到 {a['new_parent_path']} 下",
+        return {"arguments": a, "summary": tr("把 {0} 移到 {1} 下", a['node_path'], a['new_parent_path']),
                 "proposed": {"kind": "node_move", "scene_path": scene, "from_path": a["node_path"], "to_path": to}}
 
     async def _signal_connect(self, a: dict) -> dict:
         scene = await self._scene(a)
         self._need(a["source_path"])
         self._need(a["target_path"])
-        return {"arguments": a, "summary": f"连接信号 {a['source_path']}.{a['signal']} → {a['target_path']}.{a['method']}()",
+        return {"arguments": a, "summary": tr("连接信号 {0}.{1} → {2}.{3}()", a['source_path'], a['signal'], a['target_path'], a['method']),
                 "proposed": {"kind": "signal_connect", "scene_path": scene, **{k: a[k] for k in
                              ("source_path", "signal", "target_path", "method")}}}
 
@@ -345,9 +348,9 @@ class ChangeGroupBuilder:
         scene = await self._scene(a)
         self._need(a["node_path"])
         if await self._read(a["script_path"]) is None:
-            raise ProposalError("INVALID_ARGUMENT", f"脚本不存在：{a['script_path']}（可以在同一组里先 script.create）")
+            raise ProposalError("INVALID_ARGUMENT", tr("脚本不存在：{0}（可以在同一组里先 script.create）", a['script_path']))
         old = await self._current(scene, a["node_path"], "script")
-        return {"arguments": a, "summary": f"给 {a['node_path']} 挂载 {a['script_path']}",
+        return {"arguments": a, "summary": tr("给 {0} 挂载 {1}", a['node_path'], a['script_path']),
                 "proposed": {"kind": "script_attach", "scene_path": scene, "node_path": a["node_path"],
                              "old_script": (old or {}).get("path", ""), "new_script": a["script_path"]}}
 
@@ -355,7 +358,7 @@ class ChangeGroupBuilder:
         scene = await self._scene(a)
         self._need(a["node_path"])
         old = await self._current(scene, a["node_path"], a["property"])
-        return {"arguments": a, "summary": f"把 {a['resource_path']} 赋给 {a['node_path']}.{a['property']}",
+        return {"arguments": a, "summary": tr("把 {0} 赋给 {1}.{2}", a['resource_path'], a['node_path'], a['property']),
                 "proposed": {"kind": "property", "scene_path": scene, "node_path": a["node_path"], "property": a["property"],
                              "old": old, "new": {"type": "Object", "class": "Resource", "path": a["resource_path"]}}}
 
@@ -363,16 +366,16 @@ class ChangeGroupBuilder:
     async def _input_configure(self, a: dict) -> dict:
         current = setting_text(await self._read(PROJECT_GODOT) or "", "input/" + a["action"])
         new = [event_text(e) for e in a["events"]]
-        before = [] if current is None else [f"（已有 {max(1, current.count('Object('))} 个绑定）"]
+        before = [] if current is None else [tr("（已有 {0} 个绑定）", max(1, current.count('Object(')))]
         after = (before if a.get("mode") == "add" else []) + new
-        verb = "新建" if current is None else ("追加" if a.get("mode") == "add" else "修改")
-        return {"arguments": a, "summary": f"{verb}输入动作 {a['action']}：{'、'.join(new)}（project.godot）",
+        verb = tr("新建") if current is None else (tr("追加") if a.get("mode") == "add" else tr("修改"))
+        return {"arguments": a, "summary": tr("{0}输入动作 {1}：{2}（project.godot）", verb, a['action'], tr('、').join(new)),
                 "proposed": {"kind": "input_action", "action": a["action"], "events_before": before, "events_after": after}}
 
     async def _project_setting_set(self, a: dict) -> dict:
         raw = setting_text(await self._read(PROJECT_GODOT) or "", a["name"])
         old = None if raw is None else {"type": "Variant", "repr": raw[:2000]}
-        return {"arguments": a, "summary": f"项目设置 {a['name']} = {_fmt(a['value'])}（project.godot）",
+        return {"arguments": a, "summary": tr("项目设置 {0} = {1}（project.godot）", a['name'], _fmt(a['value'])),
                 "proposed": {"kind": "project_setting", "name": a["name"], "old": old, "new": a["value"]}}
 
     # -- track B: the files of a batch transaction ----------------------------------------------
@@ -395,7 +398,7 @@ class ChangeGroupBuilder:
         for scene, ops in scene_ops.items():
             content = None if scene in created else service._read(scene)
             if content is None and scene not in created:
-                raise TxnError("INVALID_ARGUMENT", f"场景不存在：{scene}")
+                raise TxnError("INVALID_ARGUMENT", tr("场景不存在：{0}", scene))
             files[scene], _ = await candidate_scene(self.conn, scene, content, ops)
         return files
 
@@ -430,7 +433,7 @@ class ChangeGroupBuilder:
             return None
         await self._api_warnings()
         step = {"step_id": f"step-{uuid.uuid4().hex[:10]}", "session_id": self.session_id, "state": "PROPOSED",
-                "title": title[:200] or "修改", "items": self.items, "undo": None, **(extra or {}),
+                "title": title[:200] or tr("修改"), "items": self.items, "undo": None, **(extra or {}),
                 **({"in_run": True} if in_run else {})}
         params = {"session_id": self.session_id, "step_id": step["step_id"], "title": step["title"],
                   "items": [card_item(i, self.conn) for i in self.items], "undo_scope": undo_scope(self.items), **(extra or {})}
@@ -572,7 +575,7 @@ def _same(proposed: dict | None, actual: dict | None) -> bool:
             return proposed["node_path"] == actual["node_path"] and isinstance(an, dict) and an.get("path") == pn.get("path")
         return proposed["node_path"] == actual["node_path"] and proposed["property"] == actual["property"] and _value_same(pn, an)
     if kind == "input_action":
-        new = [e.casefold() for e in proposed["events_after"] if not e.startswith("（")]
+        new = [e.casefold() for e in proposed["events_after"] if not e.startswith(("（", "("))]   # i18n: keep (the "already bound" note, either language)
         got = [e.casefold() for e in actual.get("events_after", [])]
         return proposed["action"] == actual.get("action") and got[len(got) - len(new):] == new
     if kind == "project_setting":
@@ -598,9 +601,9 @@ class StepService:
     def _load(self, session_id: str, step_id: str, *states: str) -> dict:
         step = self.conn.store.step(step_id)
         if step is None or step["session_id"] != session_id:
-            raise StepError("INVALID_ARGUMENT", f"没有这个修改组：{step_id}")
+            raise StepError("INVALID_ARGUMENT", tr("没有这个修改组：{0}", step_id))
         if states and step["state"] not in states:
-            raise StepError("INVALID_ARGUMENT", f"修改组当前状态为 {step['state']}，不能执行这个操作")
+            raise StepError("INVALID_ARGUMENT", tr("修改组当前状态为 {0}，不能执行这个操作", step['state']))
         return step
 
     async def _request(self, method: str, params: dict) -> dict:
@@ -617,7 +620,7 @@ class StepService:
     async def _finish(self, step: dict, message: str, note: str) -> dict:
         self.conn.store.save_step(step)
         if not step.get("in_run"):   # a running execute-mode session is told through its tool results instead
-            self.conn.store.append_message(step["session_id"], {"role": "user", "content": f"[开发者审查] {note}"})
+            self.conn.store.append_message(step["session_id"], {"role": "user", "content": tr("[开发者审查] {0}", note)})
         result = {"step_id": step["step_id"], "state": step["state"], "items": [public_item(i) for i in step["items"]]}
         if message:
             result["message"] = message
@@ -642,25 +645,25 @@ class StepService:
             i["status"] = "applied" if state == "APPLIED" else ("failed" if state in ("FAILED", "CONFLICTED") else i["status"])
         message = txn.get("message", "")
         if txn["state"] == "RECOVERY_REQUIRED":
-            message = f"批量提交中断，{message}"
-        verb = {"APPLIED": "已提交", "REJECTED": "被丢弃，没有应用", "CONFLICTED": "没有提交（内容已变化）",
-                "FAILED": "没有提交"}[state]
-        note = f"批量事务「{step['title']}」{verb}" + (f"：{message}" if message and state != "APPLIED" else "。")
+            message = tr("批量提交中断，{0}", message)
+        verb = {"APPLIED": tr("已提交"), "REJECTED": tr("被丢弃，没有应用"), "CONFLICTED": tr("没有提交（内容已变化）"),
+                "FAILED": tr("没有提交")}[state]
+        note = tr("批量事务「{0}」{1}", step['title'], verb) + (tr("：{0}", message) if message and state != "APPLIED" else tr("。"))
         if state == "APPLIED":
-            note += f"（{len({t for i in step['items'] for t in i.get('targets', [])})} 个文件已写入磁盘；编辑器已重新加载）"
+            note += tr("（{0} 个文件已写入磁盘；编辑器已重新加载）", len({t for i in step['items'] for t in i.get('targets', [])}))
         return await self._finish(step, message if state != "APPLIED" else "", note)
 
     async def apply(self, session_id: str, step_id: str, exclude: list[str]) -> dict:
         step = self._load(session_id, step_id, "PROPOSED")
         if step.get("track") == "batch":
-            raise StepError("INVALID_ARGUMENT", "这组修改是批量事务，请在事务卡片中批准或丢弃")
+            raise StepError("INVALID_ARGUMENT", tr("这组修改是批量事务，请在事务卡片中批准或丢弃"))
         chosen = [i for i in step["items"] if i["item_id"] not in exclude]
         for i in step["items"]:
             if i["item_id"] in exclude:
                 i["status"] = "excluded"
         if not chosen:
             step["state"] = "REJECTED"
-            return await self._finish(step, "所有项都被去掉，没有应用任何修改", f"修改组「{step['title']}」的所有项都被去掉，没有应用。")
+            return await self._finish(step, tr("所有项都被去掉，没有应用任何修改"), tr("修改组「{0}」的所有项都被去掉，没有应用。", step['title']))
         params = {"group_id": "grp-" + step_id[5:], "session_id": session_id, "step_id": step_id,
                   "undo_label": ("AI: " + step["title"])[:200],
                   "operations": [{"request_id": f"req-{step_id[5:]}-{i['item_id']}", "tool": i["tool"], "arguments": i["arguments"]}
@@ -678,8 +681,8 @@ class StepService:
                 chosen[index]["status"] = "failed"
                 chosen[index]["message"] = err.get("message", "")
             step["state"] = "CONFLICTED" if code == "EDITOR_STATE_CHANGED" else "FAILED"
-            hint = "编辑器中的内容在提出修改之后已经变化，请重新生成修改" if step["state"] == "CONFLICTED" else err.get("message", "")
-            return await self._finish(step, hint, f"修改组「{step['title']}」没有应用：{hint}。项目没有任何变化。")
+            hint = tr("编辑器中的内容在提出修改之后已经变化，请重新生成修改") if step["state"] == "CONFLICTED" else err.get("message", "")
+            return await self._finish(step, hint, tr("修改组「{0}」没有应用：{1}。项目没有任何变化。", step['title'], hint))
         result = msg["result"]
         self.conn.epoch = result.get("new_epoch", getattr(self.conn, "epoch", None))
         for item, r in zip(chosen, result["results"]):
@@ -690,13 +693,13 @@ class StepService:
         step["undo"] = result["undo"]
         excluded = [i["item_id"] for i in step["items"] if i["status"] == "excluded"]
         mismatched = [i["item_id"] for i in chosen if i["mismatch"]]
-        note = f"修改组「{step['title']}」已应用" + (f"（去掉了 {', '.join(excluded)}）" if excluded else "") + "。"
+        note = tr("修改组「{0}」已应用", step['title']) + (tr("（去掉了 {0}）", ', '.join(excluded)) if excluded else "") + tr("。")
         if result.get("opened_scenes"):
             step["opened_scenes"] = result["opened_scenes"]
-            note += f" 为此在编辑器中打开了 {'、'.join(result['opened_scenes'])}（修改尚未保存，开发者保存场景后才写入磁盘）。"
-        message = f"实际修改与提案不一致：{', '.join(mismatched)}" if mismatched else ""
+            note += tr(" 为此在编辑器中打开了 {0}（修改尚未保存，开发者保存场景后才写入磁盘）。", tr('、').join(result['opened_scenes']))
+        message = tr("实际修改与提案不一致：{0}", ', '.join(mismatched)) if mismatched else ""
         if result.get("opened_scenes"):
-            message = "；".join(x for x in (message, f"已在编辑器中打开 {'、'.join(result['opened_scenes'])}（未保存）") if x)
+            message = tr("；").join(x for x in (message, tr("已在编辑器中打开 {0}（未保存）", tr('、').join(result['opened_scenes']))) if x)
         if scripts:
             step["verification"] = await self._verify(before, list(dict.fromkeys(scripts)))
             note += " " + verify.describe(step["verification"])
@@ -717,30 +720,30 @@ class StepService:
             after = {p: t for p, t in (await self._texts(paths)).items() if t is not None}
             return await verify.verify_scripts(self.conn, before, after)
         except Exception as e:   # verification must never turn an applied change into a failure
-            return {"available": False, "message": f"验证出错：{type(e).__name__}: {e}"[:2000], "scripts": []}
+            return {"available": False, "message": tr("验证出错：{0}: {1}", type(e).__name__, e)[:2000], "scripts": []}
 
     async def reject(self, session_id: str, step_id: str, reason: str = "") -> dict:
         step = self._load(session_id, step_id, "PROPOSED")
         step["state"] = "REJECTED"
         if reason:
             step["reason"] = reason[:500]   # M9: an MCP client reads it with changes.status
-        return await self._finish(step, "", f"修改组「{step['title']}」被拒绝，没有应用。" + (f"原因：{reason}" if reason else ""))
+        return await self._finish(step, "", tr("修改组「{0}」被拒绝，没有应用。", step['title']) + (tr("原因：{0}", reason) if reason else ""))
 
     async def skip(self, session_id: str, step_id: str) -> dict:
         """Execute mode: this step is not applied; the session goes on with the next one."""
         step = self._load(session_id, step_id, "PROPOSED")
         step["state"] = "SKIPPED"
-        return await self._finish(step, "", f"修改组「{step['title']}」被跳过，没有应用。")
+        return await self._finish(step, "", tr("修改组「{0}」被跳过，没有应用。", step['title']))
 
     async def takeover(self, session_id: str, step_id: str) -> dict:
         step = self._load(session_id, step_id, "PROPOSED")
         step["state"] = "TAKEN_OVER"
-        return await self._finish(step, "", f"修改组「{step['title']}」没有应用：开发者要自己修改。下次回答前请重新读取相关文件。")
+        return await self._finish(step, "", tr("修改组「{0}」没有应用：开发者要自己修改。下次回答前请重新读取相关文件。", step['title']))
 
     async def undo(self, session_id: str, step_id: str) -> dict:
         step = self._load(session_id, step_id, "APPLIED")
         if step.get("track") == "batch":
-            raise StepError("UNSUPPORTED_OPERATION", "批量事务已写入磁盘，不在编辑器的撤销历史中；请用版本控制或再次修改来还原")
+            raise StepError("UNSUPPORTED_OPERATION", tr("批量事务已写入磁盘，不在编辑器的撤销历史中；请用版本控制或再次修改来还原"))
         msg = await self._request("edit.undo", {"group_id": "grp-" + step_id[5:], "undo": step["undo"]})
         if "error" in msg:
             raise StepError(msg["error"].get("data", {}).get("gf_code", "ENGINE_ERROR"), msg["error"].get("message", ""))
@@ -763,5 +766,5 @@ class StepService:
                 item["message"] = part["reason"]
         all_undone = all(p["status"] == "undone" for p in parts)
         step["state"] = "UNDONE" if all_undone else "PARTIALLY_UNDONE"
-        skipped = "; ".join(f"{p['target']}：{p['reason']}" for p in parts if p["status"] == "skipped")
-        return await self._finish(step, skipped, f"修改组「{step['title']}」已撤销" + (f"，部分未撤销：{skipped}" if skipped else "") + "。")
+        skipped = "; ".join(tr("{0}：{1}", p['target'], p['reason']) for p in parts if p["status"] == "skipped")
+        return await self._finish(step, skipped, tr("修改组「{0}」已撤销", step['title']) + (tr("，部分未撤销：{0}", skipped) if skipped else "") + tr("。"))
