@@ -128,7 +128,9 @@ Write-Host ("{0} files, {1:N1} MB (plugin {5:N1} MB with EditorHost {2:N1} MB; R
     ((Get-Item $dll).Length / 1MB), ((Get-ChildItem $rt -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), $deps.Count,
     ((Get-ChildItem $out -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), $build)
 # the tester documents and the sample project (plugin not enabled in it: enabling is an install step)
-foreach ($d in "INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md") { Copy-Item (Join-Path $root "docs\alpha\$d") $stage }
+foreach ($d in "INSTALL", "TESTING", "FEEDBACK", "UNINSTALL") {   # Chinese and English (M10)
+    foreach ($ext in ".md", ".en.md") { Copy-Item (Join-Path $root "docs\alpha\$d$ext") $stage }
+}
 $sample = Join-Path $stage "sample"
 # only the project itself: not a .godot cache that a local eval run may have left in the fixture folder
 New-Item -ItemType Directory -Force $sample | Out-Null
@@ -225,7 +227,7 @@ Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("sample project (no Python on PATH): install exit {5}, import exit {0}, problems {1}, shared Runtime started and connected: {2} in {4}s (its python.exe: {3}); install again {6}, remove {7}" -f $importCode, $problems.Count, $connected, $bundledPython, $connectSeconds, $installCode, $againOk, $removeOk)
 $problems | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
 Write-Host ("project index: {0} files" -f $indexed)
-$docs = @("INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
+$docs = @("INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md", "INSTALL.en.md", "TESTING.en.md", "FEEDBACK.en.md", "UNINSTALL.en.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
           "addons\godotforge\LICENSE", "addons\godotforge\THIRD_PARTY_NOTICES.md", "runtime\THIRD_PARTY_NOTICES.md", "install.ps1", "install.cmd", "remove.cmd", "addons\godotforge\release.json", "runtime\run.py", "sample\project.godot", "sample\scripts\player.gd") | Where-Object { -not (Test-Path (Join-Path $stage $_)) }
 if ($docs.Count -gt 0) { Write-Host "missing from the release: $($docs -join ', ')"; Write-Host "release check: FAIL"; exit 1 }
 if ($installCode -ne 0 -or -not $againOk -or -not $removeOk -or (Test-Path (Join-Path $out "runtime")) -or $importCode -ne 0 -or $problems.Count -gt 0 -or -not $connected -or -not $bundledPython -or $indexed -lt 0 -or $indexed -gt 200) { Write-Host "release check: FAIL"; exit 1 }

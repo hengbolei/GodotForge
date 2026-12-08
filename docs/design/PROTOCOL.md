@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.2.0 |
 | 编制日期 | 2026-11-11；最近修订 2026-11-18 |
-| 状态 | 已实现至协议 2.17.0；**1.0 冻结**（M10，2026-11-29）：之后同一主版本内只做兼容的增加，由 `scripts/schema_compat.py` 检查（第 9 节）；各版本新增内容见第 9 节 |
+| 状态 | 已实现至协议 2.18.0；**1.0 冻结**（M10，2026-11-29）：之后同一主版本内只做兼容的增加，由 `scripts/schema_compat.py` 检查（第 9 节）；各版本新增内容见第 9 节 |
 | 上级文档 | [DESIGN.md](../DESIGN.md) |
 | 相关文档 | [GODOT.md](GODOT.md) · [FRONTEND.md](FRONTEND.md) · [AGENT.md](AGENT.md) · [PERIPHERALS.md](PERIPHERALS.md) · [ROADMAP.md](../ROADMAP.md)（I 轨道） |
 
@@ -408,7 +408,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 
 **Alpha 兼容承诺与功能协商（M8，协议 2.12）**：
 - **主版本不同**：握手被拒绝（`PROTOCOL_INCOMPATIBLE`）。**主版本相同、次版本不同**：可以连接，双方只使用两边都支持的功能。
-- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12、`conversations` 2.13、`api_reference` 2.14、`mcp` 2.15、`semantic_diff` 2.16、`skills` 2.17）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
+- **功能表**：`registry.json` 的 `features` 列出每个功能及引入它的次版本（`suggest` 2.4、`execute` 2.6、`project_settings` 2.7、`batch` 2.8、`validation` 2.9、`running_game` 2.10、`touchpoints` 2.11、`negotiation` 2.12、`setup` 2.12、`levels` 2.12、`ask_batch` 2.12、`conversations` 2.13、`api_reference` 2.14、`mcp` 2.15、`semantic_diff` 2.16、`skills` 2.17、`locale` 2.18）。一条连接的共同功能 = 引入版本不高于两边较低次版本的全部功能。这只靠双方的协议版本号就能算出，所以 2.12 之前的编辑器与 Runtime 也适用。
 - **Runtime 一侧**：握手结果带 `features`（共同功能）；模型只会看到连接的编辑器支持的工具（工具在注册表中标明所需的 `feature`）；即使模型调用了也被拒绝（`UNSUPPORTED_OPERATION`，说明需要哪个功能、从哪个版本起），请求不会到达编辑器；编辑器不支持的模式（`task.start` 的 `mode`）被拒绝；编辑器不支持批量事务时修改组留在编辑器中应用。
 - **编辑器一侧**：使用握手结果中的 `features`；旧 Runtime 没有这一项时，按其协议版本与编辑器内的功能表副本（`ipc_client.gd` 的 `FEATURE_SINCE`，合同测试保证与注册表一致）推算；Runtime 不支持的功能（例如触点）不发出，改为提示更新。
 - 新增可选字段或方法时：提升次版本，在功能表中登记，并按上面的规则门控。
@@ -429,6 +429,7 @@ task.start {text, mode, origin, context, session_id?（Dock 的当前对话）,
 | 2.15.0 | M9 | MCP 接入（[MCP.md](MCP.md)，功能 `mcp`）：`policy.get` / `policy.update` 的 `mcp`（档位 off / read / suggest、可否开启、已连接的客户端、客户端配置）；`step.proposed` 与 `session.list` 条目的 `source`（如 `mcp:Claude Code`）；agent 通道的方法与 MCP 专用工具 `changes.*` 写入注册表的 `agent_methods` / `agent_tools`，不属于编辑器通道 |
 | 2.16.0 | M9 | 语义层 v2（[AGENT.md](AGENT.md) 7.2，功能 `semantic_diff`）：`step.proposed` 的 `semantic`（按场景 / 节点与脚本顶层声明汇总的改动，以及引用了这些文件的其他文件）；模型工具 `project.refs`（引用关系、传递查询、断开的引用；Runtime 执行，不经过编辑器）；MCP `changes.preview` 的结果同样带 `semantic` |
 | 2.17.0 | M9 | 工程内的 Skills（[AGENT.md](AGENT.md) 7.3，功能 `skills`）：`skill.list`（编辑器取得 `godotforge/skills/` 中的 Skill 与不合格文件的原因）；模型工具 `skill.load`（Runtime 执行；工程中没有 Skill 时不提供）；任务文字开头的 `/名称` 由 Runtime 解析 |
+| 2.18.0 | M10 | 开发者的语言（功能 `locale`）：`session.set_locale {locale: zh / en}`，编辑器在握手之后发送（`session.hello` 的参数不接受新字段，所以是一个新方法）；Runtime 把语言记在编辑器的连接上（重连后保留），之后给开发者看的文字（错误、卡片摘要、状态）与模型的回答都用这种语言。只给模型看的提示词与工具结果仍是中文。与 2.17.0 兼容（`scripts/schema_compat.py`） |
 | 2.14.0 | M8 | 引擎 API 参考（AGENT.md 7.1）：`classdb.describe`（功能 `api_reference`），Runtime 的参考中没有的类向编辑器查询；`step.proposed` 的项可带 `api_warnings`（写入检查的提醒，显示在修改组卡片上） |
 | 2.13.0 | M8 | 过去的对话（FRONTEND.md 4）：`session.list`、`session.history`（功能 `conversations`）；开发者每次发起任务时的原话按会话记录（`turn`），用于在历史中放回原处 |
 | 2.12.0 | M8 | Alpha 兼容承诺与功能协商（第 9 节）：`registry.json` 的 `features`、工具的 `feature`、握手结果的 `features`；首次运行向导 `provider.set_key` / `delete_key` / `configure_local`（功能 `setup`）；执行模式的权限档位与本项目运行授权（功能 `levels`）；一次问多个问题（功能 `ask_batch`） |

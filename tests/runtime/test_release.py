@@ -65,15 +65,15 @@ def test_the_tester_documents_go_together():
     """M8 step 5: INSTALL / TESTING / FEEDBACK / UNINSTALL ship in the zip next to addons/ (build_release.ps1); they
     link only to each other, name this release's version and Godot, and carry no machine-specific path."""
     docs = REPO / "docs/alpha"
-    names = {"INSTALL.md", "TESTING.md", "FEEDBACK.md", "UNINSTALL.md"}
+    names = {f"{d}{ext}" for d in ("INSTALL", "TESTING", "FEEDBACK", "UNINSTALL") for ext in (".md", ".en.md")}   # M10: English too
     assert names <= {p.name for p in docs.glob("*.md")}
     for name in names:
         text = (docs / name).read_text(encoding="utf-8")
         for link in re.findall(r"\]\(([^)#]+)\)", text):
             assert link in names, (name, link)
         assert not re.search(r"[A-Za-z]:[\/](Users|GitData|Agent)", text), name
-    install = (docs / "INSTALL.md").read_text(encoding="utf-8")
-    assert f"godotforge-{__version__}.zip" in install and "4.7.2" in install
+    for install in ((docs / "INSTALL.md").read_text(encoding="utf-8"), (docs / "INSTALL.en.md").read_text(encoding="utf-8")):
+        assert f"godotforge-{__version__}.zip" in install and "4.7.2" in install
     build = (REPO / "scripts/build_release.ps1").read_text(encoding="utf-8")
     assert all(n in build for n in names) and r"benchmarks\fixtures\ask_basic" in build
 

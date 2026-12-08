@@ -37,4 +37,4 @@ GodotForge 不会在你的脚本、场景或资源里留下标记。AI 做过的
 | `profiles/` | 模型能力的本地记录 |
 | `settings.json` | 首次设置向导里填写的本地模型地址 |
 
-**编辑器设置**：GodotForge 在 Godot 的编辑器设置中记录了所选模型（`godotforge/provider/selected`）和是否完成过首次设置（`godotforge/setup/done`）。这两项不影响其他插件；不用 GodotForge 后可以留着，也可以在 **编辑器 → 编辑器设置** 中打开“高级设置”后找到 `godotforge` 一节删除。
+**编辑器设置**：GodotForge 在 Godot 的编辑器设置中记录了所选模型（`godotforge/provider/selected`）、是否完成过首次设置（`godotforge/setup/done`）和界面语言（`godotforge/interface/language`）。这几项不影响其他插件；不用 GodotForge 后可以留着，也可以在 **编辑器 → 编辑器设置** 中打开“高级设置”后找到 `godotforge` 一节删除。
