@@ -1,95 +1,160 @@
+<div align="center">
+
 # GodotForge
 
-GodotForge 是嵌在 Godot 编辑器里的 AI 开发助手。它回答关于工程的问题，提出修改让你审查，或者按你确认的计划一步一步实现功能。它在关键的地方先问你，不会自作主张生成整个游戏；每一处修改都先给你看，都可以撤销。
+**An AI development assistant that lives inside the Godot editor.**<br>
+It asks before it acts, and every change it makes can be reviewed and undone.
 
-- **模型无关**：云端 API（DeepSeek、Anthropic）或本机运行的本地模型（llama.cpp 等 OpenAI 兼容服务）。
-- **三个权限档位**：手动（每组修改先审查）、计划（默认：设计问题集中问一次，确认计划后计划内的修改直接生效）、自动（只有高影响操作会问）。
-- **嵌入编辑器**：Dock 面板里对话；场景树、文件系统、Inspector、代码编辑器的右键菜单（解释 / 修复 / 改这个…）；报错一键修复。
-- **可验证、可撤销**：修改经编辑器的撤销系统应用；在工程副本里做 L1~L4 验证（结构、加载、启动、功能测试）；跨场景的批量修改一次写入、失败则恢复原样。
-- **隐私**：外发前可以确认或脱敏，也可以禁止向云端发送本工程内容；API Key 存在 Windows 凭据管理器，不进工程。
-- **开放接口**：MCP Server，Claude Code、Cursor 等外部 agent 可以经 GodotForge 读取工程、提出修改（同样由你审查）。
+[![Release](https://img.shields.io/github/v/release/hengbolei/GodotForge?include_prereleases&label=release)](https://github.com/hengbolei/GodotForge/releases)
+[![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org/download)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-## 状态
+English · [简体中文](README.zh-CN.md)
 
-**0.2.0-beta（预发布）**。
+<img src="docs/m8/ui/dock_phase2_340.png" width="260" alt="A card waiting for the developer's decision">&nbsp;
+<img src="docs/m8/ui/dock_light_340.png" width="260" alt="The Dock in a light editor theme">&nbsp;
+<img src="docs/m8/ui/history_340.png" width="260" alt="Past conversations with their status">
+
+</div>
+
+> [!NOTE]
+> **0.2.0-beta, a pre-release.** Windows only for now. The editor interface and the design documents are in Chinese; an English interface is not available yet.
+
+## What it does
+
+Ask GodotForge about your project, have it fix an error, or describe a feature and let it build it step by step. It does not generate a whole game on its own: at the points that matter, it stops and asks you.
+
+- **Three permission levels.**
+  - **Manual**: you review every group of changes before it is applied.
+  - **Plan** (default): it asks its design questions once and proposes a plan. Once you confirm the plan, changes within it are applied directly.
+  - **Auto**: it only asks before high-impact operations, such as editing `project.godot` or autoloads.
+- **Built into the editor.** You chat in a Dock panel. The scene tree, FileSystem, Inspector and code editor have right-click entries (*Explain / Fix / Change this…*), and engine errors can be fixed in one click.
+- **Reviewable and undoable.**
+  - Changes go through the editor's own undo system.
+  - Lines the AI wrote are marked in the code editor.
+  - Edits across several scenes are written in one transaction, and everything is restored if any part fails.
+- **Validated in a copy.** It checks the project at four levels in a separate copy of it: structure, loading, starting the main scene, and functional tests with real key presses. When a check fails, you decide how to fix it.
+- **Runtime awareness.** A debug probe lets it read nodes, sample properties over time, inject input and take screenshots while the game runs. Exported games contain none of it.
+- **Any model.** Cloud APIs (DeepSeek, Anthropic) or a local OpenAI-compatible server such as llama.cpp.
+- **Privacy controls.**
+  - Choose whether project content may be sent to a cloud model: confirm it first, redact it, or forbid it.
+  - API keys are stored in Windows Credential Manager, never in the project.
+- **MCP server.** External agents such as Claude Code or Cursor can read the project through GodotForge and propose changes, which you review the same way.
+
+## Requirements
 
 | | |
 |---|---|
-| 系统 | Windows 10 / 11（64 位）。Linux / macOS 的代码已跨平台，但还没有在真机上验证，没有发布包 |
-| Godot | 4.7.2 稳定版（标准版，不是 .NET 版） |
-| 实测的模型 | DeepSeek（`deepseek-chat`）；本地 Qwen3.5-4B（问答与建议可用，执行任务太难）。Anthropic 适配器只做过离线测试 |
-| 协议 | 2.17.0 已冻结，之后的版本只做兼容的增加 |
+| OS | Windows 10 or 11, 64-bit. The code is cross-platform, but Linux and macOS are not verified yet. |
+| Godot | 4.7.2 stable, the standard build (not .NET) |
+| Model | One of: a DeepSeek API key, an Anthropic API key, or a local OpenAI-compatible server |
 
-开发进度：里程碑 M0–M9 已完成，M10（Beta / 1.0）进行中。详见 [docs/ROADMAP.md](docs/ROADMAP.md) 与 [docs/m10/README.md](docs/m10/README.md)。
+No Python install is needed: the release bundles its own runtime. GodotForge does not touch the registry or system environment variables, and needs no administrator rights.
 
-## 安装（使用者）
+## Install
 
-1. 从 [Releases](../../releases) 下载 `godotforge-<版本>.zip` 并解压。不需要安装 Python：发布包自带运行环境。
-2. 先关闭要装入的工程，然后把工程文件夹（`project.godot` 所在的文件夹）拖到 `install.cmd` 上。
-3. 用 Godot 4.7.2 打开工程，右上方出现 GodotForge 面板；点“打开设置”选择模型服务、保存 API Key。
+1. Download `godotforge-<version>.zip` from [Releases](https://github.com/hengbolei/GodotForge/releases) and unzip it.
+2. Close the project in Godot. Then drag the project folder (the one with `project.godot`) onto `install.cmd`.
+3. Open the project in Godot 4.7.2. In the GodotForge panel at the top right, click **打开设置** (*Open settings*) and choose a model service.
 
-完整步骤与常见问题见 [docs/alpha/INSTALL.md](docs/alpha/INSTALL.md)。试用指南见 [TESTING.md](docs/alpha/TESTING.md)（附带一个示例工程），卸载见 [UNINSTALL.md](docs/alpha/UNINSTALL.md)，反馈模板见 [FEEDBACK.md](docs/alpha/FEEDBACK.md)。
+The full guide, with troubleshooting, is [docs/alpha/INSTALL.md](docs/alpha/INSTALL.md) (Chinese). The zip includes a small sample project; [TESTING.md](docs/alpha/TESTING.md) walks through the three permission levels on it. To remove GodotForge from a project, drag the project folder onto `remove.cmd` ([UNINSTALL.md](docs/alpha/UNINSTALL.md)).
 
-## 从源码开发
+## Status
 
-需要：
+| | |
+|---|---|
+| Version | 0.2.0-beta (pre-release) |
+| Tested models | DeepSeek (`deepseek-chat`) meets the evaluation thresholds. A local Qwen3.5-4B handles questions and suggestions but not multi-step tasks. The Anthropic adapter is tested offline only. |
+| Protocol | Frozen at 2.17.0; later versions only add compatible changes |
+| Milestones | M0–M9 done; M10 (beta to 1.0) in progress. See [ROADMAP](docs/ROADMAP.md) and [M10](docs/m10/README.md). |
 
-| 工具 | 版本 | 用途 |
+## Building from source
+
+<details>
+<summary>Tools, setup, tests and the release build</summary>
+
+### Tools
+
+| Tool | Version | Used for |
 |---|---|---|
-| Godot | 4.7.2 稳定版，放在 `engine/bin/`（文件名与校验和见 [toolchain.lock.json](toolchain.lock.json)；Linux / macOS 可以用 `python scripts/fetch_godot.py` 下载） | 开发工程与编辑器集成测试 |
-| Python | 3.12 | Runtime |
-| Rust | stable，Windows 上为 `x86_64-pc-windows-gnu` | GDExtension EditorHost |
+| Godot | 4.7.2 stable, placed in `engine/bin/` | The development project and the editor integration tests. File names and checksums are in [`toolchain.lock.json`](toolchain.lock.json); on Linux or macOS, `python scripts/fetch_godot.py` downloads it. |
+| Python | 3.12 | The Runtime |
+| Rust | stable; `x86_64-pc-windows-gnu` on Windows | The GDExtension EditorHost |
+
+### Setup
 
 ```powershell
-# 1. Runtime 的虚拟环境
+# 1. The Runtime's virtual environment
 python -m venv runtime\.venv
 runtime\.venv\Scripts\python.exe -m pip install -r runtime\requirements-dev.txt
 
-# 2. 构建 EditorHost 并复制到开发工程
+# 2. Build EditorHost and copy it into the development project
 powershell -ExecutionPolicy Bypass -File scripts\build_editor_host.ps1
 
-# 3. 用 Godot 打开开发工程 editor/（插件已启用，会自己启动 Runtime）
+# 3. Open the development project; the plugin is enabled and starts the Runtime itself
 engine\bin\Godot_v4.7.2-stable_win64.exe --editor --path editor
 ```
 
-测试与发布：
+### Tests and releases
 
-- `scripts\ci.ps1 -Core`：本地 CI，不用模型（Rust 与 Python 单元测试、合同测试、无界面编辑器里的集成测试），约 5 分钟。
-- `scripts\ci.ps1 -Models`：另外跑真实模型的评测与编辑器内实测，需要 API Key 或本地模型，会产生少量费用。
-- `scripts\build_release.ps1`：构建发布包 `dist\godotforge-<版本>.zip`（带嵌入式 Python），并在一个全新的示例工程里检查安装、启动与卸载。需要 `dist\cache\` 里的 Python 嵌入包与 Godot 文档包，见 [docs/m8/README.md](docs/m8/README.md) 5.3。
-
-## 结构
-
-系统分为 Godot 侧（GDScript 插件 + Rust GDExtension）与 Agent 侧（Python Runtime），两者通过本机回环地址上的 WebSocket 与 JSON-RPC 协议连接。
-
-| 目录 | 内容 |
+| Command | What it does |
 |---|---|
-| `editor/` | 开发用 Godot 工程，含插件 `addons/godotforge`（Dock、卡片、上下文采集、工具执行、Runtime 启动） |
-| `editor_host/` | GDExtension EditorHost（Rust / gdext）：工程索引与语义层 |
-| `runtime/` | Agent Runtime（Python）：会话、Agent 循环、策略、Provider、事务、验证、MCP Server |
-| `schemas/` | 协议 Schema 与注册表（`v2/` 当前，`frozen/` 已冻结的版本） |
-| `tests/` | 合同测试与录制流量、Runtime 测试、Mock Editor |
-| `benchmarks/` | 评测任务、fixture 工程、评估器与报告 |
-| `tools/` | 验证用的测试驱动器、原型 |
-| `scripts/` | 本地 CI、编辑器集成测试、评测、构建与发布脚本 |
-| `models/manifests/` | 本地模型 manifest（不含权重） |
-| `docs/` | 设计、路线图、各里程碑的验收记录、试用文档 |
+| `scripts\ci.ps1 -Core` | Local CI without a model: Rust and Python unit tests, contract tests, and integration tests in a headless editor. About 5 minutes. |
+| `scripts\ci.ps1 -Models` | Also runs evaluations with real models and checks in a live editor. Needs an API key or a local model; costs a little. |
+| `scripts\build_release.ps1` | Builds `dist\godotforge-<version>.zip` with an embedded Python. Then installs it into a fresh sample project, starts it and removes it again. Needs the Python embeddable package and the Godot docs pack in `dist\cache\` ([docs/m8](docs/m8/README.md) 5.3). |
 
-## 文档
+</details>
 
-| 文档 | 内容 |
+## How it is built
+
+```mermaid
+flowchart LR
+    subgraph Godot["Godot editor"]
+        Plugin["GDScript plugin<br>Dock, cards, touchpoints, tool execution"]
+        Host["EditorHost (Rust GDExtension)<br>project index, semantic layer"]
+        Plugin --- Host
+    end
+    subgraph Agent["Runtime (Python)"]
+        Loop["Agent loop, policy,<br>transactions, validation"]
+        Providers["Providers<br>DeepSeek, Anthropic, local"]
+        MCP["MCP server"]
+        Loop --- Providers
+        Loop --- MCP
+    end
+    Plugin <-->|"JSON-RPC over WebSocket<br>(loopback only)"| Loop
+    Providers -->|HTTPS| Models[("Model services")]
+    Agents["External agents<br>(Claude Code, Cursor…)"] -->|MCP| MCP
+```
+
+| Folder | Contents |
 |---|---|
-| [docs/DESIGN.md](docs/DESIGN.md) | 总体设计：定位、架构、交互模型与自主度、一致性、修改与恢复、验证、安全与隐私 |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图：四条轨道的工作项、里程碑与退出标准、进度记录 |
-| [docs/design/GODOT.md](docs/design/GODOT.md) | Godot 侧：GDScript 插件层与 EditorHost |
-| [docs/design/FRONTEND.md](docs/design/FRONTEND.md) | 前端：Dock、对话与卡片、设置、界面规范 |
-| [docs/design/AGENT.md](docs/design/AGENT.md) | Agent 侧：Runtime、Agent 循环、策略、Provider、事务、验证 |
-| [docs/design/PROTOCOL.md](docs/design/PROTOCOL.md) | 接口协议：连接、消息、工具调用、事件流、合同测试 |
-| [docs/design/PERIPHERALS.md](docs/design/PERIPHERALS.md) | 外围组件：模型服务、调试探针、安装器、MCP |
-| [docs/adr/](docs/adr/) | 架构决策记录 |
+| `editor/` | The development Godot project, with the plugin in `addons/godotforge` |
+| `editor_host/` | The GDExtension EditorHost (Rust, godot-rust/gdext) |
+| `runtime/` | The Agent Runtime (Python) |
+| `schemas/` | Protocol schemas and registry: `v2/` is current, `frozen/` holds frozen versions |
+| `tests/` | Contract tests and recorded traffic, Runtime tests, a mock editor |
+| `benchmarks/` | Evaluation tasks, fixture projects, evaluators and reports |
+| `scripts/` | Local CI, editor integration tests, evaluations, build and release |
+| `docs/` | Design, roadmap, per-milestone acceptance records, tester documents |
 
-文档用中文写成，UTF-8 编码；架构图使用 Mermaid。
+## Documentation
 
-## 许可
+The design documents are written in Chinese.
 
-GodotForge 采用 [MIT 许可](LICENSE)。发布包中的第三方组件（Python、依赖库、godot-rust 等）及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+| Document | Contents |
+|---|---|
+| [DESIGN](docs/DESIGN.md) | Overall design: architecture, interaction model and autonomy, consistency, changes and recovery, validation, security and privacy |
+| [ROADMAP](docs/ROADMAP.md) | Work items, milestones and exit criteria, progress log |
+| [GODOT](docs/design/GODOT.md) · [FRONTEND](docs/design/FRONTEND.md) | The Godot side: the plugin, EditorHost, the Dock and its design rules |
+| [AGENT](docs/design/AGENT.md) · [PROTOCOL](docs/design/PROTOCOL.md) | The Runtime, and the protocol between editor and Runtime |
+| [PERIPHERALS](docs/design/PERIPHERALS.md) | Model services, the debug probe, the installer, MCP |
+| [ADR](docs/adr/) | Architecture decision records |
+
+## Feedback
+
+Bug reports and suggestions are welcome in [Issues](https://github.com/hengbolei/GodotForge/issues). [FEEDBACK.md](docs/alpha/FEEDBACK.md) lists what helps in a report.
+
+## License
+
+GodotForge is released under the [MIT License](LICENSE). Third-party components in the release (Python, libraries, godot-rust and others) and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
