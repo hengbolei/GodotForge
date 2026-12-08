@@ -3,6 +3,7 @@ extends RefCounted
 ## The debug probe in the developer's project (M6, ADR-0006): registered as the autoload "GodotForgeProbe" after the
 ## developer confirms it in the Dock (CP-IMPACT - it writes project.godot), removed when the developer asks or the
 ## plugin is disabled, and left out of every export (A-12).
+const UI := preload("res://addons/godotforge/ui.gd")
 
 const NAME := "GodotForgeProbe"
 const PATH := "res://addons/godotforge/probe/godotforge_probe.gd"
@@ -81,7 +82,7 @@ class Exclude extends EditorExportPlugin:
 		# the preset loaded by this editor must already exclude GodotForge; if not, say so loudly
 		var preset = get_export_preset() if has_method("get_export_preset") else null
 		if preset != null and not EXCLUDE in str(preset.get_exclude_filter()).split(",", false):
-			push_error("GodotForge：导出预设“%s”没有排除 %s，这次导出会包含 GodotForge（编辑器专用）。插件已把排除项写入 export_presets.cfg，请重启编辑器后重新导出。"
+			push_error(UI.t("GodotForge：导出预设“%s”没有排除 %s，这次导出会包含 GodotForge（编辑器专用）。插件已把排除项写入 export_presets.cfg，请重启编辑器后重新导出。")
 				% [str(preset.get_preset_name()), EXCLUDE])
 		_saved = ProjectSettings.get_setting(SETTING) if ProjectSettings.has_setting(SETTING) else null
 		if _saved != null:

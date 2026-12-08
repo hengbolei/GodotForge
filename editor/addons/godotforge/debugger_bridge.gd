@@ -5,6 +5,7 @@ extends EditorDebuggerPlugin
 ## the probe's hello and its end are reported (run_changed -> plugin -> game.state to the Runtime). Requests to the
 ## probe ("godotforge:<name>" + one Dictionary, schemas/v2/probe.json) are matched to replies by id; large payloads
 ## (screenshots) arrive as chunks before the reply.
+const UI := preload("res://addons/godotforge/ui.gd")
 
 signal run_changed(params: Dictionary)
 
@@ -82,7 +83,7 @@ func _on_stopped(session_id: int) -> void:
 	run["state"] = "stopped"
 	for id in _pending:
 		if _pending[id]["reply"] == null:
-			_pending[id]["reply"] = {"id": id, "ok": false, "error": "游戏已经停止"}
+			_pending[id]["reply"] = {"id": id, "ok": false, "error": UI.t("游戏已经停止")}
 	_emit()
 	run = {}
 
@@ -115,9 +116,9 @@ func cancel_expect() -> void:
 ## One request to the probe; returns its reply ({ok, result | error}), with "png" when chunks came first.
 func request(name: String, req: Dictionary, timeout_s := 10.0) -> Dictionary:
 	if not running():
-		return {"ok": false, "error": "没有正在运行的游戏"}
+		return {"ok": false, "error": UI.t("没有正在运行的游戏")}
 	if run["probe"] != "connected":
-		return {"ok": false, "error": "运行中的游戏里没有 GodotForge 探针（在 Dock 中安装后重新运行）"}
+		return {"ok": false, "error": UI.t("运行中的游戏里没有 GodotForge 探针（在 Dock 中安装后重新运行）")}
 	_seq += 1
 	var id := _seq
 	req["id"] = id
@@ -129,7 +130,7 @@ func request(name: String, req: Dictionary, timeout_s := 10.0) -> Dictionary:
 	var p: Dictionary = _pending[id]
 	_pending.erase(id)
 	if p["reply"] == null:
-		return {"ok": false, "error": "探针没有在 %d 秒内回复" % int(timeout_s)}
+		return {"ok": false, "error": UI.t("探针没有在 %d 秒内回复") % int(timeout_s)}
 	var r: Dictionary = p["reply"]
 	if not p["chunks"].is_empty():
 		var all := PackedByteArray()

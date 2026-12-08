@@ -55,7 +55,7 @@ func update_txn(params: Dictionary) -> void:
 		# shown by its txn.proposed (which carries the candidate hash the approval needs)
 		if str(params.get("state", "")) != "RECOVERY_REQUIRED" or not params.has("files"):
 			return
-		txn = {"txn_id": id, "session_id": str(params.get("session_id", "")), "title": "上次的批量修改", "files": []}
+		txn = {"txn_id": id, "session_id": str(params.get("session_id", "")), "title": UI.t("上次的批量修改"), "files": []}
 	txn["state"] = str(params.get("state", state()))
 	txn["message"] = str(params.get("message", ""))
 	if params.has("files"):
@@ -107,7 +107,7 @@ func button_texts() -> Array:
 func summary() -> String:
 	if txn.is_empty():
 		return ""
-	return "批量修改：%s（%d 个文件，%s）" % [str(txn.get("title", "")), txn.get("files", []).size(), STATE_TEXT.get(state(), state())]
+	return UI.t("批量修改：%s（%d 个文件，%s）") % [str(txn.get("title", "")), txn.get("files", []).size(), UI.t(str(STATE_TEXT.get(state(), state())))]
 
 
 func _render() -> void:
@@ -121,27 +121,27 @@ func _render() -> void:
 	UI.card_style(self, pending and not _busy)
 	var box := VBoxContainer.new()
 	add_child(box)
-	var where := (" · 计划第 %d 步" % int(txn["plan_step"])) if txn.has("plan_step") else ""
+	var where := (UI.t(" · 计划第 %d 步") % int(txn["plan_step"])) if txn.has("plan_step") else ""
 	var files: Array = txn.get("files", [])
-	var what := "AI 批量修改%s：%s（%d 个文件）" % [where, str(txn.get("title", "")), files.size()]
+	var what := UI.t("AI 批量修改%s：%s（%d 个文件）") % [where, str(txn.get("title", "")), files.size()]
 	if pending:
-		box.add_child(UI.needs_you("批准这次批量修改" if state() == "PREVIEWED" else "决定如何恢复"))
+		box.add_child(UI.needs_you(UI.t("批准这次批量修改") if state() == "PREVIEWED" else UI.t("决定如何恢复")))
 		box.add_child(UI.label(what, UI.DIM))
 	else:
-		box.add_child(UI.status_head(STATE_TEXT.get(state(), state()), STATE_KIND.get(state(), "off"), what))
+		box.add_child(UI.status_head(UI.t(str(STATE_TEXT.get(state(), state()))), STATE_KIND.get(state(), "off"), what))
 
 	for f in files:
 		var row := HBoxContainer.new()
 		var name := Label.new()
 		var d: Dictionary = f.get("diff", {})
-		var counts := ("（+%d -%d 行）" % [int(d.get("added", 0)), int(d.get("removed", 0))]) if not d.is_empty() else ""
-		name.text = "%s %s%s" % [OP_TEXT.get(str(f.get("op", "")), ""), str(f["path"]), counts]
+		var counts := (UI.t("（+%d -%d 行）") % [int(d.get("added", 0)), int(d.get("removed", 0))]) if not d.is_empty() else ""
+		name.text = "%s %s%s" % [UI.t(str(OP_TEXT.get(str(f.get("op", "")), ""))), str(f["path"]), counts]
 		name.tooltip_text = name.text
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.clip_text = true
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(name)
-		var status := str(STATUS_TEXT.get(str(f.get("status", "")), f.get("status", "")))
+		var status := str(UI.t(str(STATUS_TEXT.get(str(f.get("status", "")), f.get("status", "")))))
 		if not status.is_empty():
 			var s := Label.new()
 			s.text = status
@@ -150,8 +150,8 @@ func _render() -> void:
 			row.add_child(s)
 		if not d.is_empty():
 			var view := Button.new()
-			view.text = "查看"
-			view.tooltip_text = "在底部面板查看完整的修改"
+			view.text = UI.t("查看")
+			view.tooltip_text = UI.t("在底部面板查看完整的修改")
 			var item := {"item_id": str(f["path"]), "tool": "batch", "summary": str(f["path"]), "proposed": d}
 			view.pressed.connect(func(): diff_requested.emit(item))
 			row.add_child(view)
@@ -162,13 +162,13 @@ func _render() -> void:
 		lines.append(str(txn["message"]))
 	match state():
 		"PREVIEWED":
-			lines.append("批准后一次性写入磁盘：先保存快照，任何一步失败都恢复原样。受影响的场景或脚本有未保存的修改时不会提交。提交后重新加载的场景，撤销历史从头开始。")
+			lines.append(UI.t("批准后一次性写入磁盘：先保存快照，任何一步失败都恢复原样。受影响的场景或脚本有未保存的修改时不会提交。提交后重新加载的场景，撤销历史从头开始。"))
 		"COMMITTED":
-			lines.append("已写入磁盘，不在编辑器的撤销历史中。")
+			lines.append(UI.t("已写入磁盘，不在编辑器的撤销历史中。"))
 		"RECOVERY_REQUIRED":
 			for r in txn.get("recovery", []):
-				lines.append("%s：%s（事务的版本保存在 Runtime 数据目录 %s）" % [str(r["path"]), str(r["reason"]), str(r.get("kept_copy", ""))])
-			lines.append("还原：恢复为事务之前的内容（现在的内容另存一份）；保留现状：不再恢复。决定之前不能提交新的批量修改。")
+				lines.append(UI.t("%s：%s（事务的版本保存在 Runtime 数据目录 %s）") % [str(r["path"]), str(r["reason"]), str(r.get("kept_copy", ""))])
+			lines.append(UI.t("还原：恢复为事务之前的内容（现在的内容另存一份）；保留现状：不再恢复。决定之前不能提交新的批量修改。"))
 	if not lines.is_empty():
 		var info := Label.new()
 		info.text = "\n".join(lines)
@@ -179,17 +179,17 @@ func _render() -> void:
 
 	var buttons = null
 	if state() == "PREVIEWED":
-		_add_button(buttons, "approve", "批准并提交", func():
+		_add_button(buttons, "approve", UI.t("批准并提交"), func():
 			set_busy(true)
 			approve_requested.emit(txn_id(), str(txn.get("candidate_sha256", ""))))
-		_add_button(buttons, "discard", "丢弃", func():
+		_add_button(buttons, "discard", UI.t("丢弃"), func():
 			set_busy(true)
 			discard_requested.emit(txn_id()))
 	elif state() == "RECOVERY_REQUIRED":
-		_add_button(buttons, "restore", "还原到事务之前", func():
+		_add_button(buttons, "restore", UI.t("还原到事务之前"), func():
 			set_busy(true)
 			restore_requested.emit(txn_id(), "restore"))
-		_add_button(buttons, "keep_current", "保留现状", func():
+		_add_button(buttons, "keep_current", UI.t("保留现状"), func():
 			set_busy(true)
 			restore_requested.emit(txn_id(), "keep_current"))
 	if state() == "PREVIEWED":

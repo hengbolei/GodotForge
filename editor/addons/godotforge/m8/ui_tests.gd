@@ -119,6 +119,87 @@ func _fill(dock) -> void:
 	await _settle()
 
 
+## M10: the same cards with English content, for the English interface.
+func _fill_en(dock) -> void:
+	dock.set_status(UI.t("Runtime: 已连接 (%s)") % "0.2.0-beta" + UI.t(" · 索引 %d 个文件") % 52)
+	dock.set_providers([
+		{"id": "deepseek", "label": "DeepSeek", "model": "deepseek-chat", "kind": "cloud", "available": true, "egress": true},
+		{"id": "local", "label": "Local model (llama.cpp / OpenAI-compatible)", "model": "qwen3.5-4b-q4km", "kind": "local",
+			"available": false, "unavailable_reason": "cannot reach 127.0.0.1:8080"}], "deepseek")
+	dock.user_line("Give the player a dash: Shift doubles the speed for 0.2 s, then a 1 s cooldown with a hint above the head")
+	dock.append_delta("I'll look at the player script and the scene first, then ask you one design question and propose a plan.")
+	dock.end_answer()
+	dock.tool_line(UI.t("查看 "), "script.read ok")
+	dock.tool_line(UI.t("查看 "), "scene.inspect ok")
+	dock.tool_line(UI.t("计划 "), "plan.propose INVALID_ARGUMENT")
+	dock.question_card.show_question({"question_id": "q1", "checkpoint": "CP-DECISION",
+		"question": "Which key should dash use? The project has no dash input action yet, so one has to be created.",
+		"options": [{"id": "a", "label": "Shift (new dash action)", "pros": "the most common", "cons": "changes project.godot"},
+			{"id": "b", "label": "Double-tap a direction", "pros": "no new key", "cons": "harder to build, easy to trigger by accident"},
+			{"id": "c", "label": "Right mouse button", "pros": "", "cons": "unlike the existing controls"}],
+		"recommended": "a", "allow_free_text": true})
+	dock.question_card.set_state("ANSWERED")
+	dock.plan_card.show_plan({"plan_id": "p1", "summary": "Add a dash to player.gd: Shift triggers it, speed ×2.5 for 0.2 s, then a 1 s cooldown with a Label above the head.",
+		"steps": [{"index": 1, "title": "Create the dash input action (Shift)", "files": ["res://project.godot"], "status": "pending"},
+			{"index": 2, "title": "Add CooldownLabel under Player in player.tscn", "files": [LONG.replace(".gd", ".tscn")], "status": "pending"},
+			{"index": 3, "title": "Implement dash and cooldown in player.gd", "files": [LONG], "detail": "export dash_speed_multiplier, dash_duration, dash_cooldown", "status": "pending"}],
+		"acceptance": ["speed is about 500 within 0.2 s of pressing Shift", "\"Cooling down\" shows above the head during the cooldown"]})
+	dock.plan_card.update_plan({"plan_id": "p1", "state": "CONFIRMED", "steps": [{"index": 1, "title": "Create the dash input action (Shift)", "status": "done"},
+		{"index": 2, "title": "Add CooldownLabel under Player in player.tscn", "status": "done"},
+		{"index": 3, "title": "Implement dash and cooldown in player.gd", "status": "running"}]})
+	dock.card.show_step({"step_id": "s1", "title": "Implement dash and cooldown in player.gd", "plan_id": "p1", "plan_step": 3,
+		"items": [{"item_id": "i1", "tool": "script.edit", "summary": "Change %s (+35 -2 lines)" % LONG, "status": "proposed",
+				"proposed": {"kind": "text", "path": LONG},
+				"api_warnings": [{"line": 41, "found": "move_and_slide", "suggestion": "move_and_slide(velocity, Vector2.UP) → move_and_slide() (Godot 4 keeps the speed in the velocity property)", "source": "godot_3to4"},
+					{"line": 57, "found": "Input.is_action_down", "suggestion": "Input has no is_action_down; did you mean is_action_pressed?", "source": "reference"}]},
+			{"item_id": "i2", "tool": "node.add", "summary": "Add CooldownLabel (Label) under Player", "status": "proposed"}],
+		"undo_scope": {"script": true, "scene": true},
+		"semantic": {"scenes": [{"path": "res://scenes/player.tscn", "new": false, "nodes": [{"node_path": "CooldownLabel",
+				"changes": [{"what": "added", "type": "Label"}, {"what": "property", "property": "position", "value": "Vector2(0, -48)"}]}]}],
+			"scripts": [{"path": LONG, "new": false, "symbols": [{"kind": "export", "name": "dash_speed_multiplier", "change": "added"},
+				{"kind": "export", "name": "dash_duration", "change": "added"}, {"kind": "func", "name": "_dash", "change": "added"},
+				{"kind": "func", "name": "_physics_process", "change": "changed"}]}],
+			"impact": [{"path": "res://scenes/main.tscn", "kind": "instance", "via": "res://scenes/player.tscn"},
+				{"path": "res://scenes/levels/level_02_with_a_rather_long_name.tscn", "kind": "instance", "via": "res://scenes/player.tscn"}],
+			"impact_total": 3}})
+	# every level line and the no-functional-check note: longer in English than the Dock is wide
+	dock.validation_card.update({"report_id": "v1", "state": "done", "report": {"overall_status": "failed",
+		"levels": {"L1": {"status": "passed"}, "L2": {"status": "passed"}, "L3": {"status": "error"}, "L4": {"status": "not_run"}},
+		"functional_validation": false, "summary": "L3: the main scene failed to start"}})
+	dock.exec_card.show_request({"request_id": "r1", "session_id": "s", "tool": "validate.run", "project_option": true,
+		"summary": "Run validation: L1–L4, including the two confirmed functional tests", "levels": ["L1", "L2", "L3", "L4"], "tests": ["test-dash-speed", "test-cooldown-label"]})
+	dock.set_running(false)
+	dock.set_waiting(true)
+	await _settle()
+
+
+const HAN_RE := "[\\x{4e00}-\\x{9fff}\\x{3000}-\\x{303f}\\x{ff00}-\\x{ffef}]"
+
+
+## Visible text in the Dock that holds Chinese: labels, buttons, rich text, placeholders and tooltips.
+func _chinese_text(dock) -> Array:
+	var re := RegEx.create_from_string(HAN_RE)
+	var out: Array = []
+	for n in dock.find_children("*", "Control", true, false):
+		var c := n as Control
+		if not c.is_visible_in_tree():
+			continue
+		var texts: Array = [c.tooltip_text]
+		if c is Label or c is Button or c is LineEdit:
+			texts.append(c.text)
+		if c is RichTextLabel:
+			texts.append((c as RichTextLabel).get_parsed_text())
+		if c is LineEdit or c is TextEdit:
+			texts.append(c.placeholder_text)
+		if c is OptionButton:
+			for i in (c as OptionButton).item_count:
+				texts.append((c as OptionButton).get_item_text(i))
+		for t in texts:   # as drawn: the editor may translate a control's text through its own catalog
+			if re.search(str(t)) != null or re.search(c.atr(str(t))) != null:
+				out.append("%s %s「%s」" % [c.get_class(), c.name, str(t).left(40)])
+	return out
+
+
 ## Buttons the developer could never reach: outside the panel and not inside a scroll area that can show them.
 func _unreachable(dock) -> Array:
 	var bad: Array = []
@@ -733,6 +814,36 @@ func run() -> Dictionary:
 	UI.refresh_theme(light, 2.0)
 	_check("display scale 2: no text below 22 px, spacing doubles", UI.size_caption() >= 22 and UI.sp(8) == 16, [UI.size_caption(), UI.sp(8)])
 	UI.refresh_theme()   # back to the editor's own
+
+	# ---- M10: the English interface - nothing Chinese shows, and English (longer) text still fits -----------
+	UI.set_language("en")
+	for size in SIZES:
+		var en = await _new_dock(size)
+		await _fill_en(en)
+		var etag := "en %dx%d" % [int(size.x), int(size.y)]
+		var eneed: Vector2 = en.get_combined_minimum_size()
+		_check("%s: the Dock fits its panel (needs %d px wide)" % [etag, int(eneed.x)], eneed.x <= size.x + 0.5 and eneed.y <= size.y + 0.5,
+			_too_wide(en, size.x))
+		var ebad := _unreachable(en)
+		_check("%s: every button can be reached" % etag, ebad.is_empty(), ebad)
+		var ezh := _chinese_text(en)
+		_check("%s: no Chinese text is shown (the editor's own translation is off for the Dock)" % etag,
+			ezh.is_empty() and en.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, ezh)
+		_check("%s: the execution request offers its English buttons" % etag,
+			en.exec_card.find_children("*", "Button", true, false).filter(func(b): return b.has_meta(UI.KEY_META)).map(func(b): return b.text)
+			== [UI.t("本会话允许"), UI.t("本项目一直允许"), UI.t("拒绝")] and UI.t("拒绝") != "拒绝")
+		if size == SIZES[1]:
+			await _shot(en, "dock_en_340")
+			en._settings_btn.button_pressed = true
+			await _settle()
+			var ezh2 := _chinese_text(en)
+			_check("en: the settings page shows no Chinese", ezh2.is_empty(), ezh2)
+			var eneed2: Vector2 = en.get_combined_minimum_size()
+			_check("en: the settings page fits (needs %d px wide); every button can be reached" % int(eneed2.x),
+				eneed2.x <= size.x + 0.5 and _unreachable(en).is_empty() and en._settings_page.get_combined_minimum_size().x <= en._settings.size.x + 0.5,
+				[_too_wide(en, size.x), _unreachable(en)])
+			await _shot(en, "settings_en_340")
+	UI.set_language("zh")
 
 	_frame.queue_free()
 	var all_ok := true

@@ -8,6 +8,7 @@
 # Runtime process. Cost: one short question. Writes docs/m4/a10_report.json (no key, no local paths).
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m4_a10.ps1
 $ErrorActionPreference = "Stop"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $work = Join-Path $env:TEMP ("gf_a10_" + [guid]::NewGuid().ToString("N").Substring(0, 8))

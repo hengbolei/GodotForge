@@ -7,6 +7,7 @@
 param([Parameter(Mandatory)][string]$Project, [Parameter(Mandatory)][string]$OutDir, [Parameter(Mandatory)][string[]]$Suites,
       [int]$TimeoutSec = 600)
 $ErrorActionPreference = "Continue"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 # powershell -File passes "a,b" as one string: split it
 $Suites = @($Suites | ForEach-Object { $_ -split "," } | Where-Object { $_ })
 $root = Split-Path -Parent $PSScriptRoot

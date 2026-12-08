@@ -109,7 +109,7 @@ var _setting_policy := false
 var _errors_row: HBoxContainer
 var _errors: OptionButton
 var _explain_btn: Button
-var _explain_full := "修复这条报错"       # the action's full name (the button shows 修复 / 解释)
+var _explain_full := UI.t("修复这条报错")       # the action's full name (the button shows 修复 / 解释)
 var _errors_hide: Button                     # × puts the strip away until the errors change (M10)
 var _errors_key := ""
 var _errors_hidden_for := "-"
@@ -169,6 +169,7 @@ var _last_pending: Control = null
 
 func _init() -> void:
 	UI.ensure()   # M10: colours and sizes from the editor theme and scale
+	UI.own_text(self)
 	name = "GodotForge"
 	custom_minimum_size = Vector2(220, 260)
 	add_theme_constant_override("separation", 6)
@@ -182,7 +183,7 @@ func _init() -> void:
 	_dot.add_theme_font_size_override("font_size", UI.size_small())
 	top.add_child(_dot)
 	_title = MenuButton.new()
-	_title.text = "新对话"
+	_title.text = UI.t("新对话")
 	_title.flat = true
 	_title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -191,12 +192,12 @@ func _init() -> void:
 	_title.custom_minimum_size = Vector2(30, 0)
 	_title.tooltip_text = _title_tip("")
 	var tmenu := _title.get_popup()
-	tmenu.add_item("📄 本对话的审计报告", TITLE_MENU_AUDIT)
-	tmenu.set_item_tooltip(0, "需求、计划、问答、修改、验证、模型与费用；显示在底部面板")
-	tmenu.add_item("复制会话 ID", TITLE_MENU_COPY_ID)
+	tmenu.add_item(UI.t("📄 本对话的审计报告"), TITLE_MENU_AUDIT)
+	tmenu.set_item_tooltip(0, UI.t("需求、计划、问答、修改、验证、模型与费用；显示在底部面板"))
+	tmenu.add_item(UI.t("复制会话 ID"), TITLE_MENU_COPY_ID)
 	tmenu.id_pressed.connect(_on_title_menu)
 	top.add_child(_title)
-	_settings_btn = _title_button("⚙", "设置：模型服务与 API Key、外发、运行项目代码、运行时探针、自主度")
+	_settings_btn = _title_button("⚙", UI.t("设置：模型服务与 API Key、外发、运行项目代码、运行时探针、自主度"))
 	_settings_btn.toggle_mode = true
 	_settings_btn.toggled.connect(func(on: bool):
 		if on and settings_in_editor:   # FRONTEND.md 3.2: the settings live in Godot's Editor Settings
@@ -205,12 +206,12 @@ func _init() -> void:
 			return
 		_show_settings(on))
 	top.add_child(_settings_btn)
-	_history_btn = _title_button("🕘", "过去的对话")
+	_history_btn = _title_button("🕘", UI.t("过去的对话"))
 	_history_btn.toggle_mode = true
 	_history_btn.disabled = true    # until the Runtime says it has `conversations`
 	_history_btn.toggled.connect(func(on: bool): _show_history(on))
 	top.add_child(_history_btn)
-	_new_btn = _title_button("＋", "新对话（之前的对话不再作为上下文）")
+	_new_btn = _title_button(UI.t("＋"), UI.t("新对话（之前的对话不再作为上下文）"))
 	_new_btn.pressed.connect(_on_new_conversation)
 	top.add_child(_new_btn)
 	add_child(top)
@@ -233,7 +234,7 @@ func _init() -> void:
 	_start_hint = HBoxContainer.new()
 	_start_hint.visible = false
 	var sh_text := Label.new()
-	sh_text.text = "还没有可以使用的模型服务"
+	sh_text.text = UI.t("还没有可以使用的模型服务")
 	sh_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sh_text.clip_text = true
 	sh_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -241,7 +242,7 @@ func _init() -> void:
 	sh_text.add_theme_color_override("font_color", UI.ACCENT_TEXT)
 	_start_hint.add_child(sh_text)
 	var sh_btn := UI.primary(Button.new())
-	sh_btn.text = "打开设置"
+	sh_btn.text = UI.t("打开设置")
 	sh_btn.pressed.connect(open_settings)
 	_start_hint.add_child(sh_btn)
 	add_child(_start_hint)
@@ -250,21 +251,21 @@ func _init() -> void:
 	_examples.visible = false
 	_examples.add_theme_constant_override("separation", UI.sp(2))
 	var ex_head := Label.new()
-	ex_head.text = "可以这样开始："
+	ex_head.text = UI.t("可以这样开始：")
 	ex_head.add_theme_color_override("font_color", UI.DIM)
 	ex_head.add_theme_font_size_override("font_size", UI.size_small())
 	_examples.add_child(ex_head)
 	for ex in EXAMPLES:
 		var eb := Button.new()
-		eb.text = ex
+		eb.text = UI.t(ex)
 		eb.flat = true
 		eb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		eb.clip_text = true
 		eb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		eb.custom_minimum_size = Vector2(40, 0)
-		eb.tooltip_text = "填进输入框：" + ex
+		eb.tooltip_text = UI.t("填进输入框：") + ex
 		eb.add_theme_color_override("font_color", UI.INK)
-		eb.pressed.connect(func(): use_example(ex))
+		eb.pressed.connect(func(): use_example(UI.t(ex)))
 		_examples.add_child(eb)
 	add_child(_examples)
 	_mcp_notice = HBoxContainer.new()
@@ -279,17 +280,17 @@ func _init() -> void:
 	mn_text.add_theme_color_override("font_color", UI.ACCENT_TEXT)
 	_mcp_notice.add_child(mn_text)
 	var mn_btn := UI.primary(Button.new())
-	mn_btn.text = "查看"
-	mn_btn.tooltip_text = "打开这个 MCP 客户端的对话，审查它提交的修改"
+	mn_btn.text = UI.t("查看")
+	mn_btn.tooltip_text = UI.t("打开这个 MCP 客户端的对话，审查它提交的修改")
 	mn_btn.pressed.connect(press_mcp_notice)
 	_mcp_notice.add_child(mn_btn)
 	add_child(_mcp_notice)
 
 	# ✓ validate: in the composer, left of send (made here, placed there)
 	_validate_btn = Button.new()
-	_validate_btn.text = "验证"
+	_validate_btn.text = UI.t("验证")
 	_validate_btn.flat = true
-	_validate_btn.tooltip_text = "验证：在工程的副本中运行（L1~L4）；结果出现在对话里"
+	_validate_btn.tooltip_text = UI.t("验证：在工程的副本中运行（L1~L4）；结果出现在对话里")
 	_validate_btn.custom_minimum_size = Vector2(28, 0)
 	_validate_btn.pressed.connect(func(): validation_card.press_run())
 
@@ -299,10 +300,10 @@ func _init() -> void:
 	_mode.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_mode.custom_minimum_size = Vector2(56, 0)
 	for i in LEVELS.size():
-		_mode.add_item(LEVEL_TEXT[i])
-		_mode.set_item_tooltip(i, LEVEL_TIP[i])
+		_mode.add_item(UI.t(str(LEVEL_TEXT[i])))
+		_mode.set_item_tooltip(i, UI.t(str(LEVEL_TIP[i])))
 	_mode.select(1)
-	_mode.tooltip_text = "权限档位（在输入框中按 Shift+Tab 切换）"
+	_mode.tooltip_text = UI.t("权限档位（在输入框中按 Shift+Tab 切换）")
 	_mode.item_selected.connect(func(i: int):
 		_refresh_controls()
 		level_changed.emit(LEVELS[i]))
@@ -312,7 +313,7 @@ func _init() -> void:
 	_providers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_providers.clip_text = true   # its width is the row's leftover (never widens the Dock); _style_bar picks text that fits
 	_providers.custom_minimum_size = Vector2(40, 0)
-	_providers.tooltip_text = "选择模型"
+	_providers.tooltip_text = UI.t("选择模型")
 	_providers.item_selected.connect(_on_provider_item_selected)
 	# the row's flat buttons with compact padding (the editor theme's would not leave a 300 px Dock room for the model)
 	for b in [_validate_btn, _providers]:
@@ -349,21 +350,21 @@ func _init() -> void:
 	var phead := HBoxContainer.new()
 	_settings_head = phead
 	var ptitle := Label.new()
-	ptitle.text = "设置"
+	ptitle.text = UI.t("设置")
 	ptitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ptitle.add_theme_color_override("font_color", UI.INK)
 	phead.add_child(ptitle)
 	var back := Button.new()
-	back.text = "返回对话"
+	back.text = UI.t("返回对话")
 	back.pressed.connect(func(): _settings_btn.button_pressed = false)
 	phead.add_child(back)
 	page.add_child(phead)
 
-	page.add_child(_section("模型服务"))
+	page.add_child(_section(UI.t("模型服务")))
 	_setup_btn = Button.new()
-	_setup_btn.text = "🔑 模型服务与 API Key…"
+	_setup_btn.text = UI.t("🔑 模型服务与 API Key…")
 	_setup_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_setup_btn.tooltip_text = "选择模型服务、保存 API Key、本地模型地址、外发方式"
+	_setup_btn.tooltip_text = UI.t("选择模型服务、保存 API Key、本地模型地址、外发方式")
 	_setup_btn.pressed.connect(func(): show_setup(true))
 	page.add_child(_setup_btn)
 	setup_card = SetupCard.new()
@@ -374,66 +375,66 @@ func _init() -> void:
 			_settings_btn.button_pressed = false)
 	page.add_child(setup_card)
 
-	page.add_child(_section("本项目内容外发"))
+	page.add_child(_section(UI.t("本项目内容外发")))
 	_deny_check = CheckBox.new()
-	_deny_check.text = "禁止向云端模型发送本项目内容"
-	_deny_check.tooltip_text = "开启后只能使用本地模型；对本项目生效"
+	_deny_check.text = UI.t("禁止向云端模型发送本项目内容")
+	_deny_check.tooltip_text = UI.t("开启后只能使用本地模型；对本项目生效")
 	_deny_check.toggled.connect(func(on: bool):
 		_redact_check.disabled = on or not _connected or _running
 		if not _setting_policy:
 			egress_mode_changed.emit(_egress_mode()))
 	page.add_child(_deny_check)
 	_redact_check = CheckBox.new()
-	_redact_check.text = "发送前脱敏"
-	_redact_check.tooltip_text = "发往云端模型之前替换密钥形样的字符串、邮箱、本机路径与 godotforge.toml 中自定义的规则（只影响发送的内容，不影响工程）"
+	_redact_check.text = UI.t("发送前脱敏")
+	_redact_check.tooltip_text = UI.t("发往云端模型之前替换密钥形样的字符串、邮箱、本机路径与 godotforge.toml 中自定义的规则（只影响发送的内容，不影响工程）")
 	_redact_check.toggled.connect(func(_on: bool):
 		if not _setting_policy:
 			egress_mode_changed.emit(_egress_mode()))
 	page.add_child(_redact_check)
 	_last_btn = Button.new()
-	_last_btn.text = "查看最近发送的内容"
+	_last_btn.text = UI.t("查看最近发送的内容")
 	_last_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_last_btn.tooltip_text = "在底部面板查看最近一次实际发往云端模型的内容（脱敏之后）"
+	_last_btn.tooltip_text = UI.t("在底部面板查看最近一次实际发往云端模型的内容（脱敏之后）")
 	_last_btn.pressed.connect(func(): egress_last_requested.emit())
 	page.add_child(_last_btn)
 
-	page.add_child(_section("运行项目代码（验证、运行游戏）"))
+	page.add_child(_section(UI.t("运行项目代码（验证、运行游戏）")))
 	_exec_grant_row = HBoxContainer.new()
-	_exec_grant_label = UI.label("每个会话第一次运行时询问（计划档可以选“本项目一直允许”；自动档不询问）", UI.DIM)
+	_exec_grant_label = UI.label(UI.t("每个会话第一次运行时询问（计划档可以选“本项目一直允许”；自动档不询问）"), UI.DIM)
 	_exec_grant_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_exec_grant_row.add_child(_exec_grant_label)
 	var revoke := Button.new()
 	revoke.name = "RevokeExec"
-	revoke.text = "撤销"
-	revoke.tooltip_text = "撤销“本项目一直允许”：之后运行项目代码时重新询问"
+	revoke.text = UI.t("撤销")
+	revoke.tooltip_text = UI.t("撤销“本项目一直允许”：之后运行项目代码时重新询问")
 	revoke.visible = false
 	revoke.pressed.connect(func(): exec_grant_revoke_requested.emit())
 	_exec_grant_row.add_child(revoke)
 	page.add_child(_exec_grant_row)
 
 	# M9 (MCP.md 9): external agents over MCP - off by default, per project
-	var mcp_head := _section("MCP 接入（外部 agent）")
+	var mcp_head := _section(UI.t("MCP 接入（外部 agent）"))
 	_mcp_nodes.append(mcp_head)
 	_mcp_option = OptionButton.new()
 	_mcp_option.name = "McpAccess"
-	for t in ["关闭", "只读：可以读取工程", "只读 + 建议修改：修改由你审查后应用"]:
+	for t in [UI.t("关闭"), UI.t("只读：可以读取工程"), UI.t("只读 + 建议修改：修改由你审查后应用")]:
 		_mcp_option.add_item(t)
 	_mcp_option.fit_to_longest_item = false   # M10 phase three: the longest choice must not widen the page
 	_mcp_option.clip_text = true
 	_mcp_option.custom_minimum_size.x = 80
-	_mcp_option.tooltip_text = "Claude Code、Cursor 等 MCP 客户端经 GodotForge 读取本工程；它们提出的修改和 AI 的修改一样，由你在卡片上审查"
+	_mcp_option.tooltip_text = UI.t("Claude Code、Cursor 等 MCP 客户端经 GodotForge 读取本工程；它们提出的修改和 AI 的修改一样，由你在卡片上审查")
 	_mcp_option.item_selected.connect(func(i: int):
 		if not _setting_policy:
 			mcp_access_changed.emit(MCP_ACCESS[i]))
 	_mcp_nodes.append(_mcp_option)
-	var mcp_why := UI.label("MCP 客户端读到的内容会发给它使用的模型（按本工程的外发设置：脱敏时先脱敏，禁止外发时不能开启）。", UI.DIM)
+	var mcp_why := UI.label(UI.t("MCP 客户端读到的内容会发给它使用的模型（按本工程的外发设置：脱敏时先脱敏，禁止外发时不能开启）。"), UI.DIM)
 	mcp_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mcp_nodes.append(mcp_why)
 	_mcp_copy = Button.new()
 	_mcp_copy.name = "McpCopy"
-	_mcp_copy.text = "复制 MCP 配置"
+	_mcp_copy.text = UI.t("复制 MCP 配置")
 	_mcp_copy.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_mcp_copy.tooltip_text = "复制 MCP 客户端的服务器配置（JSON），粘贴到客户端的 MCP 设置中；其中没有密钥"
+	_mcp_copy.tooltip_text = UI.t("复制 MCP 客户端的服务器配置（JSON），粘贴到客户端的 MCP 设置中；其中没有密钥")
 	_mcp_copy.pressed.connect(func(): mcp_copy_config_requested.emit())
 	_mcp_nodes.append(_mcp_copy)
 	_mcp_clients = UI.label("", UI.DIM)
@@ -442,7 +443,7 @@ func _init() -> void:
 		page.add_child(n)
 
 	# M9 A9-3 (AGENT.md 7.3): Skills - how-to notes in the project, loaded when a task needs them
-	_skill_nodes.append(_section("Skills（工程内的做法说明）"))
+	_skill_nodes.append(_section(UI.t("Skills（工程内的做法说明）")))
 	_skills_label = UI.label("", UI.DIM)
 	_skills_label.name = "SkillsList"
 	_skills_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -450,15 +451,15 @@ func _init() -> void:
 	var skills_open := Button.new()
 	_skills_open = skills_open
 	skills_open.name = "SkillsOpen"
-	skills_open.text = "打开 Skills 文件夹"
+	skills_open.text = UI.t("打开 Skills 文件夹")
 	skills_open.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	skills_open.tooltip_text = "godotforge/skills/ 中每个 .md 文件是一个 Skill：开头写 name 与 description。AI 需要时读取；也可以在输入框用 /名称 指定"
+	skills_open.tooltip_text = UI.t("godotforge/skills/ 中每个 .md 文件是一个 Skill：开头写 name 与 description。AI 需要时读取；也可以在输入框用 /名称 指定")
 	skills_open.pressed.connect(func(): skills_folder_open_requested.emit())
 	_skill_nodes.append(skills_open)
 	for n in _skill_nodes:
 		page.add_child(n)
 
-	page.add_child(_section("运行中的游戏"))
+	page.add_child(_section(UI.t("运行中的游戏")))
 	_probe_label = UI.label("", UI.DIM)
 	page.add_child(_probe_label)
 	_probe_btn = Button.new()
@@ -470,9 +471,9 @@ func _init() -> void:
 			probe_confirm.popup_centered())
 	page.add_child(_probe_btn)
 
-	page.add_child(_section("自主度与预算"))
+	page.add_child(_section(UI.t("自主度与预算")))
 	_autonomy_btn = Button.new()
-	_autonomy_btn.text = "每类操作：自动 / 询问 / 禁止"
+	_autonomy_btn.text = UI.t("每类操作：自动 / 询问 / 禁止")
 	_autonomy_btn.toggle_mode = true
 	_autonomy_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_autonomy_btn.toggled.connect(func(on: bool):
@@ -501,12 +502,12 @@ func _init() -> void:
 	_history.add_child(hpage)
 	var hhead := HBoxContainer.new()
 	var htitle := Label.new()
-	htitle.text = "过去的对话"
+	htitle.text = UI.t("过去的对话")
 	htitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	htitle.add_theme_color_override("font_color", UI.INK)
 	hhead.add_child(htitle)
 	var hback := Button.new()
-	hback.text = "‹ 返回对话"
+	hback.text = UI.t("‹ 返回对话")
 	hback.pressed.connect(func(): _history_btn.button_pressed = false)
 	hhead.add_child(hback)
 	hpage.add_child(hhead)
@@ -515,7 +516,7 @@ func _init() -> void:
 	_history_list.add_theme_constant_override("separation", 4)
 	hpage.add_child(_history_list)
 	_history_more = Button.new()
-	_history_more.text = "加载更多"
+	_history_more.text = UI.t("加载更多")
 	_history_more.flat = true
 	_history_more.visible = false
 	_history_more.pressed.connect(func(): history_requested.emit(_history_next))
@@ -553,7 +554,7 @@ func _init() -> void:
 	_errors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_errors.clip_text = true
 	_errors.custom_minimum_size = Vector2(60, 0)
-	_errors.tooltip_text = "最近捕获的报错与警告"
+	_errors.tooltip_text = UI.t("最近捕获的报错与警告")
 	_errors.add_theme_color_override("font_color", UI.WARN)
 	_errors.add_theme_color_override("font_hover_color", UI.WARN.lightened(0.15))
 	_errors.add_theme_font_size_override("font_size", UI.size_small())
@@ -569,7 +570,7 @@ func _init() -> void:
 	_errors_hide.name = "HideErrors"
 	_errors_hide.flat = true
 	_errors_hide.text = "×"
-	_errors_hide.tooltip_text = "收起，直到捕获到新的报错"
+	_errors_hide.tooltip_text = UI.t("收起，直到捕获到新的报错")
 	_errors_hide.custom_minimum_size = Vector2(UI.sp(24), 0)
 	_errors_hide.pressed.connect(func():
 		_errors_hidden_for = _errors_key
@@ -618,13 +619,13 @@ func _init() -> void:
 	bar.add_child(_providers)
 	bar.add_child(_validate_btn)
 	_send_btn = UI.primary(Button.new())
-	_send_btn.text = "发送"
-	_send_btn.tooltip_text = "发送（Enter）"
+	_send_btn.text = UI.t("发送")
+	_send_btn.tooltip_text = UI.t("发送（Enter）")
 	_send_btn.pressed.connect(func(): _on_submit(_input.text))
 	bar.add_child(_send_btn)
 	_cancel_btn = Button.new()
-	_cancel_btn.text = "停止"
-	_cancel_btn.tooltip_text = "停止当前任务（Esc）；已显示的内容保留"
+	_cancel_btn.text = UI.t("停止")
+	_cancel_btn.tooltip_text = UI.t("停止当前任务（Esc）；已显示的内容保留")
 	_cancel_btn.pressed.connect(func(): cancel_requested.emit())
 	bar.add_child(_cancel_btn)
 	cbox.add_child(bar)
@@ -638,13 +639,13 @@ func _init() -> void:
 	add_child(_hint)
 
 	probe_confirm = ConfirmationDialog.new()
-	probe_confirm.title = "安装运行时探针"
-	probe_confirm.dialog_text = ("在 project.godot 中注册一个自动加载项 GodotForgeProbe，让 AI 能观察从编辑器运行的游戏"
-		+ "（读取属性、采样、按你的授权注入输入与临时调参）。\n\n· 只在从编辑器调试运行时工作，其他情况下不做任何事；\n"
-		+ "· 从不写磁盘，临时调参只在这次运行中有效；\n· 导出的游戏中不包含它；\n· 禁用 GodotForge 插件时自动移除。")
+	probe_confirm.title = UI.t("安装运行时探针")
+	probe_confirm.dialog_text = (UI.t("在 project.godot 中注册一个自动加载项 GodotForgeProbe，让 AI 能观察从编辑器运行的游戏")
+		+ UI.t("（读取属性、采样、按你的授权注入输入与临时调参）。\n\n· 只在从编辑器调试运行时工作，其他情况下不做任何事；\n")
+		+ UI.t("· 从不写磁盘，临时调参只在这次运行中有效；\n· 导出的游戏中不包含它；\n· 禁用 GodotForge 插件时自动移除。"))
 	probe_confirm.dialog_autowrap = true
 	probe_confirm.min_size = Vector2i(460, 0)
-	probe_confirm.ok_button_text = "安装"
+	probe_confirm.ok_button_text = UI.t("安装")
 	probe_confirm.confirmed.connect(func(): probe_install_requested.emit())
 	add_child(probe_confirm)
 	set_probe_installed(false)
@@ -690,17 +691,17 @@ func _build_egress_box() -> void:
 	_egress_box = PanelContainer.new()
 	UI.card_style(_egress_box, true)
 	var ebox := VBoxContainer.new()
-	ebox.add_child(UI.needs_you("确认外发"))
+	ebox.add_child(UI.needs_you(UI.t("确认外发")))
 	_egress_label = UI.label("")
 	ebox.add_child(_egress_label)
 	_egress_allow = Button.new()
-	_egress_allow.text = "允许并发送"
+	_egress_allow.text = UI.t("允许并发送")
 	_egress_allow.pressed.connect(func():
 		_egress_box.visible = false
 		_refresh_controls()
 		egress_allowed.emit())
 	_egress_decline = Button.new()
-	_egress_decline.text = "不发送"
+	_egress_decline.text = UI.t("不发送")
 	_egress_decline.pressed.connect(func():
 		_egress_box.visible = false
 		_refresh_controls()
@@ -725,10 +726,10 @@ func set_connected(connected: bool) -> void:
 
 
 func _set_dot() -> void:
-	var problem := _status_text.contains("不可用") or _status_text.contains("离线")
+	var problem := _status_text.contains(UI.t("不可用")) or _status_text.contains(UI.t("离线"))
 	_dot.add_theme_color_override("font_color", UI.OK if _connected and not problem
-		else (UI.WARN if _connected or _status_text.contains("启动中") or _status_text.contains("重试") else UI.ERROR))
-	_dot.tooltip_text = _status_text if _status_text != "" else "Runtime: 未连接"
+		else (UI.WARN if _connected or _status_text.contains(UI.t("启动中")) or _status_text.contains(UI.t("重试")) else UI.ERROR))
+	_dot.tooltip_text = _status_text if _status_text != "" else UI.t("Runtime: 未连接")
 
 
 func _title_button(icon: String, tip: String) -> Button:
@@ -784,15 +785,13 @@ func conversation_title() -> String:
 
 
 func _set_conversation_title(text: String) -> void:
-	_conversation_title = text.strip_edges().replace("
-", " ")
-	_title.text = _conversation_title if _conversation_title != "" else "新对话"
+	_conversation_title = text.strip_edges().replace("\n", " ")
+	_title.text = _conversation_title if _conversation_title != "" else UI.t("新对话")
 	_title.tooltip_text = _title_tip(_conversation_title)
 
 
 func _title_tip(name: String) -> String:
-	return (name + "
-" if name != "" else "") + "点击：本对话的审计报告 · 复制会话 ID"
+	return (name + "\n" if name != "" else "") + UI.t("点击：本对话的审计报告 · 复制会话 ID")
 
 
 func _on_title_menu(id: int) -> void:
@@ -901,7 +900,7 @@ func set_level(l: String) -> void:
 ## A Runtime older than the levels (protocol feature "levels") runs execute mode as before M8.
 func set_level_supported(on: bool) -> void:
 	_level_supported = on
-	_mode.tooltip_text = "权限档位（在输入框中按 Shift+Tab 切换）" if on else "这个版本的 Runtime 不支持权限档位：按计划 + 逐步审查运行"
+	_mode.tooltip_text = UI.t("权限档位（在输入框中按 Shift+Tab 切换）") if on else UI.t("这个版本的 Runtime 不支持权限档位：按计划 + 逐步审查运行")
 	_refresh_controls()
 
 
@@ -913,18 +912,18 @@ func set_mcp(m: Dictionary) -> void:
 	_setting_policy = false
 	var available: bool = m.get("available", true)
 	_mcp_option.disabled = not available
-	_mcp_option.tooltip_text = _mcp_option.tooltip_text if available else "本工程设置为禁止外发，不能开启 MCP 接入"
+	_mcp_option.tooltip_text = _mcp_option.tooltip_text if available else UI.t("本工程设置为禁止外发，不能开启 MCP 接入")
 	_mcp_config = m.get("client_config", {})
 	_mcp_copy.disabled = _mcp_config.is_empty()
 	var names := PackedStringArray()
 	for c in m.get("clients", []):
 		names.append(str(c.get("name", "")))
 	if not names.is_empty():
-		_mcp_clients.text = "已连接：" + "、".join(names)
+		_mcp_clients.text = UI.t("已连接：") + UI.t("、").join(names)
 	elif access != "off":
-		_mcp_clients.text = "已开启，还没有客户端连接"
+		_mcp_clients.text = UI.t("已开启，还没有客户端连接")
 	else:
-		_mcp_clients.text = "" if available else "本工程禁止外发：MCP 接入不可用"
+		_mcp_clients.text = "" if available else UI.t("本工程禁止外发：MCP 接入不可用")
 
 
 ## M9 A9-3: skill.list - the Skills in the project and the files that cannot be used.
@@ -934,8 +933,8 @@ func set_skills(r: Dictionary) -> void:
 	for s in _skills:
 		lines.append("/%s — %s" % [str(s["name"]), str(s["description"])])
 	for p in r.get("problems", []):
-		lines.append("⚠ %s：%s" % [str(p["file"]).get_file(), str(p["message"])])
-	_skills_label.text = "\n".join(lines) if not lines.is_empty() else "还没有 Skill。在 godotforge/skills/ 中新建 .md 文件即可（开头写 name 与 description）。"
+		lines.append(UI.t("⚠ %s：%s") % [str(p["file"]).get_file(), str(p["message"])])
+	_skills_label.text = "\n".join(lines) if not lines.is_empty() else UI.t("还没有 Skill。在 godotforge/skills/ 中新建 .md 文件即可（开头写 name 与 description）。")
 	_update_skill_hint()
 
 
@@ -988,12 +987,12 @@ func _update_skill_hint() -> void:
 		skills_refresh_requested.emit()
 	var found := _skill_matches(typing)
 	if found.is_empty():
-		_skill_hint.text = ("没有名为 %s 的 Skill" % typing) if typing != "" else "工程中还没有 Skill（⚙ 设置 → Skills）"
+		_skill_hint.text = (UI.t("没有名为 %s 的 Skill") % typing) if typing != "" else UI.t("工程中还没有 Skill（⚙ 设置 → Skills）")
 	else:
 		var bits := PackedStringArray()
 		for s in found.slice(0, 3):
 			bits.append("/%s — %s" % [str(s["name"]), str(s["description"])])
-		_skill_hint.text = "　".join(bits) + ("（Tab 补全）" if found.size() == 1 or typing != "" else "")
+		_skill_hint.text = UI.t("　").join(bits) + (UI.t("（Tab 补全）") if found.size() == 1 or typing != "" else "")
 		_skill_hint.tooltip_text = "\n".join(bits)
 	_skill_hint.visible = true
 
@@ -1058,7 +1057,7 @@ func press_mcp_copy() -> void:
 ## An MCP client submitted a change group while another conversation is shown.
 func show_mcp_notice(client: String, session_id: String, count: int) -> void:
 	_mcp_notice_sid = session_id
-	(_mcp_notice.get_node("Text") as Label).text = "%s（MCP）提交了 %d 处修改" % [client, count]
+	(_mcp_notice.get_node("Text") as Label).text = UI.t("%s（MCP）提交了 %d 处修改") % [client, count]
 	_mcp_notice.visible = true
 
 
@@ -1078,8 +1077,8 @@ func press_mcp_notice() -> void:
 
 ## The project allowed running project code without asking (policy exec_project_granted).
 func set_exec_project_granted(on: bool) -> void:
-	_exec_grant_label.text = "本项目已允许运行项目代码，不再询问" if on \
-		else "每个会话第一次运行时询问（计划档可以选“本项目一直允许”；自动档不询问）"
+	_exec_grant_label.text = UI.t("本项目已允许运行项目代码，不再询问") if on \
+		else UI.t("每个会话第一次运行时询问（计划档可以选“本项目一直允许”；自动档不询问）")
 	_exec_grant_row.get_node("RevokeExec").visible = on
 
 
@@ -1093,10 +1092,10 @@ func _update_explain_label() -> void:
 	if _explain_btn == null:
 		return
 	var fix := mode() != "ask"
-	_explain_full = "修复这条报错" if fix else "问为什么"
-	_explain_btn.text = "修复" if fix else "解释"
-	_explain_btn.tooltip_text = ("修复这条报错：让 AI 提出修复（先给你看 diff，由你决定是否应用）" if fix
-		else "问为什么：解释选中的这条报错")
+	_explain_full = UI.t("修复这条报错") if fix else UI.t("问为什么")
+	_explain_btn.text = UI.t("修复") if fix else UI.t("解释")
+	_explain_btn.tooltip_text = (UI.t("修复这条报错：让 AI 提出修复（先给你看 diff，由你决定是否应用）") if fix
+		else UI.t("问为什么：解释选中的这条报错"))
 
 
 func explain_label() -> String:
@@ -1109,19 +1108,19 @@ func set_providers(providers: Array, selected) -> void:
 	_providers.clear()
 	_provider_ids.clear()
 	for p in providers:
-		var where := "本地" if p.get("kind", "") == "local" else ("测试" if p.get("kind", "") == "test" else "云端")
-		var label := "%s · %s（%s）" % [str(p.get("label", p.get("id", ""))), str(p.get("model", "")), where]
+		var where := UI.t("本地") if p.get("kind", "") == "local" else (UI.t("测试") if p.get("kind", "") == "test" else UI.t("云端"))
+		var label := UI.t("%s · %s（%s）") % [str(p.get("label", p.get("id", ""))), str(p.get("model", "")), where]
 		var idx := _providers.item_count
 		_providers.add_item(label)
 		_provider_ids.append(str(p.get("id", "")))
 		var tip := ""
 		if not p.get("available", false):
 			_providers.set_item_disabled(idx, true)
-			tip = "不可用：%s（⚙ → 模型服务与 API Key）" % str(p.get("unavailable_reason", ""))
+			tip = UI.t("不可用：%s（⚙ → 模型服务与 API Key）") % str(p.get("unavailable_reason", ""))
 		elif p.get("egress", false):
-			tip = "使用时，问题与相关的工程内容会发送到该服务"
+			tip = UI.t("使用时，问题与相关的工程内容会发送到该服务")
 		else:
-			tip = "在本机运行，内容不离开这台电脑"
+			tip = UI.t("在本机运行，内容不离开这台电脑")
 		_providers.set_item_tooltip(idx, tip)
 		if selected != null and str(selected) == _provider_ids[idx]:
 			_providers.select(idx)
@@ -1150,9 +1149,9 @@ func provider_count() -> int:
 
 ## CP-EGRESS: first time this project's content would go to a cloud provider.
 func show_egress_confirm(provider_label: String) -> void:
-	_egress_label.text = "首次向 %s 发送本项目内容。确认后本项目使用该模型时不再询问；可随时在 ⚙ 中禁止外发。" % provider_label
-	_egress_label.tooltip_text = ("会发送：你的问题；编辑器上下文（当前场景、选中节点、当前脚本路径与光标、最近报错）；"
-		+ "回答过程中模型读取的脚本、场景结构和工程文件列表。\n不会发送：API Key；.env、私钥、证书等文件不会被索引或读取。")
+	_egress_label.text = UI.t("首次向 %s 发送本项目内容。确认后本项目使用该模型时不再询问；可随时在 ⚙ 中禁止外发。") % provider_label
+	_egress_label.tooltip_text = (UI.t("会发送：你的问题；编辑器上下文（当前场景、选中节点、当前脚本路径与光标、最近报错）；")
+		+ UI.t("回答过程中模型读取的脚本、场景结构和工程文件列表。\n不会发送：API Key；.env、私钥、证书等文件不会被索引或读取。"))
 	_egress_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	_egress_box.visible = true
 	_refresh_controls()
@@ -1202,7 +1201,7 @@ func set_errors(errors: Array) -> void:
 	for e in errors:
 		var file := str(e.get("file", ""))
 		var where := "%s:%d" % [file.get_file(), int(e.get("line", 0))] if not file.is_empty() else ""
-		var kind := "⚠ 警告" if str(e.get("kind", "")) == "warning" else "✖ 报错"
+		var kind := UI.t("⚠ 警告") if str(e.get("kind", "")) == "warning" else UI.t("✖ 报错")
 		var label := "%s %s %s" % [kind, where, str(e.get("message", ""))]
 		_errors.add_item(label.left(120))
 		_errors.set_item_tooltip(_errors.item_count - 1, str(e.get("message", "")))
@@ -1322,11 +1321,15 @@ func _tool_summary(g: VBoxContainer) -> void:
 	if n > 1:
 		var parts: PackedStringArray = []
 		var counts: Dictionary = g.get_meta("counts")
-		for v in counts:
-			parts.append((TOOL_COUNT[v] if TOOL_COUNT.has(v) else v + " %d 次") % int(counts[v]))
-		text = "  ⎿ " + "、".join(parts) + ("，%d 个没有成功" % failed if failed > 0 else "") + (" ▾" if head.button_pressed else " ▸")
+		for v in counts:   # v: the verb as shown (translated); TOOL_COUNT is keyed by the Chinese one
+			var fmt: String = v + UI.t(" %d 次")
+			for k in TOOL_COUNT:
+				if UI.t(k) == v:
+					fmt = UI.t(TOOL_COUNT[k])
+			parts.append(fmt % int(counts[v]))
+		text = "  ⎿ " + UI.t("、").join(parts) + (UI.t("，%d 个没有成功") % failed if failed > 0 else "") + (" ▾" if head.button_pressed else " ▸")
 	head.text = text
-	head.tooltip_text = "展开 / 收起这几步" if n > 1 else ""
+	head.tooltip_text = UI.t("展开 / 收起这几步") if n > 1 else ""
 	head.mouse_filter = Control.MOUSE_FILTER_STOP if n > 1 else Control.MOUSE_FILTER_IGNORE
 	head.focus_mode = Control.FOCUS_ALL if n > 1 else Control.FOCUS_NONE
 	var col := UI.WARN if failed > 0 else UI.DIM
@@ -1348,7 +1351,7 @@ func user_line(text: String, where := "") -> void:
 	sb.content_margin_top = UI.sp(6)
 	sb.content_margin_bottom = UI.sp(6)
 	blk.add_theme_stylebox_override("panel", sb)
-	blk.set_meta("gf_user", ("〔%s〕" % where if where != "" else "") + text)
+	blk.set_meta("gf_user", (UI.t("〔%s〕") % where if where != "" else "") + text)
 	var l := _new_text(false)
 	l.append_text(("[color=%s]%s[/color] " % [UI.hex(UI.DIM), escape(where)] if where != "" else "") + escape(text))
 	blk.add_child(l)
@@ -1438,9 +1441,9 @@ func _follow() -> void:
 # ---- settings ---------------------------------------------------------------------------
 func set_probe_installed(on: bool) -> void:
 	_probe_installed = on
-	_probe_label.text = "运行时探针：" + ("已安装" if on else "未安装（AI 看不到运行中的游戏）")
-	_probe_btn.text = "移除探针" if on else "安装探针…"
-	_probe_btn.tooltip_text = "从 project.godot 移除 GodotForgeProbe" if on else "让 AI 能观察从编辑器运行的游戏（会先说明并请你确认）"
+	_probe_label.text = UI.t("运行时探针：") + (UI.t("已安装") if on else UI.t("未安装（AI 看不到运行中的游戏）"))
+	_probe_btn.text = UI.t("移除探针") if on else UI.t("安装探针…")
+	_probe_btn.tooltip_text = UI.t("从 project.godot 移除 GodotForgeProbe") if on else UI.t("让 AI 能观察从编辑器运行的游戏（会先说明并请你确认）")
 
 
 func probe_installed() -> bool:
@@ -1656,7 +1659,7 @@ func _refresh_controls() -> void:
 	_progress.visible = _running
 	for b in _history_rows:   # another conversation opens only when nothing runs or waits here
 		b.disabled = _running or _waiting or bool(b.get_meta("current", false))
-		b.tooltip_text = ("当前对话还在进行或在等你决定：完成或停止后再切换" if (_running or _waiting)
+		b.tooltip_text = (UI.t("当前对话还在进行或在等你决定：完成或停止后再切换") if (_running or _waiting)
 			else str(b.get_meta("title", "")))
 	_mode.disabled = _running or _waiting or not _level_supported
 	_explain_btn.disabled = not _connected or _running or egress_waiting or _errors.item_count == 0
@@ -1670,7 +1673,7 @@ func _refresh_controls() -> void:
 	_last_pending = pending
 	_back_banner.visible = _settings.visible and pending != null
 	if _back_banner.visible:
-		_back_banner.text = "▲ 有事等你决定：%s · 返回对话" % PENDING_NAME[_pending_kind(pending)]
+		_back_banner.text = UI.t("▲ 有事等你决定：%s · 返回对话") % UI.t(str(PENDING_NAME[_pending_kind(pending)]))
 	_input.placeholder_text = _placeholder(pending)
 	_hint.text = _hint_text(pending)
 	_hint.add_theme_color_override("font_color", UI.LEVEL["auto"] if pending == null and not _running and mode() == "execute"
@@ -1680,27 +1683,27 @@ func _refresh_controls() -> void:
 
 func _placeholder(pending: Control) -> String:
 	if not _connected:
-		return "Runtime 未连接"
+		return UI.t("Runtime 未连接")
 	if pending != null or _waiting:
-		return "处理完上面的卡片后可以继续输入"
+		return UI.t("处理完上面的卡片后可以继续输入")
 	if _running:
-		return "AI 正在处理…"
-	return {"ask": "问点什么，例如：为什么角色不动？", "suggest": "要修什么，例如：修复角色不动的问题",
-		"execute": "要做什么，例如：修复角色不动；加一个二段跳"}[mode()]
+		return UI.t("AI 正在处理…")
+	return {"ask": UI.t("问点什么，例如：为什么角色不动？"), "suggest": UI.t("要修什么，例如：修复角色不动的问题"),
+		"execute": UI.t("要做什么，例如：修复角色不动；加一个二段跳")}[mode()]
 
 
 func _hint_text(pending: Control) -> String:
 	if not _connected:
-		return "○ " + (_status_text if _status_text != "" else "未连接")
+		return "○ " + (_status_text if _status_text != "" else UI.t("未连接"))
 	if pending != null:
-		return "数字键选择 · Enter 主选项 · Esc 停止"
+		return UI.t("数字键选择 · Enter 主选项 · Esc 停止")
 	if _running:
-		return "运行中 %s · Esc 停止" % _elapsed()
+		return UI.t("运行中 %s · Esc 停止") % _elapsed()
 	if mode() != "execute":
-		return "%s模式 · Enter 发送 · Shift+Enter 换行" % MODE_TEXT[MODES.find(mode())]
-	return {"manual": "手动：每组修改先给你审查 · Enter 发送 · Shift+Tab 切换",
-		"plan": "计划：先问清楚、确认计划，之后自动执行 · Enter 发送 · Shift+Tab 切换",
-		"auto": "⚠ 自动：修改直接生效（高影响操作仍会问你）· Shift+Tab 切换"}[level()]
+		return UI.t("%s模式 · Enter 发送 · Shift+Enter 换行") % UI.t(str(MODE_TEXT[MODES.find(mode())]))
+	return {"manual": UI.t("手动：每组修改先给你审查 · Enter 发送 · Shift+Tab 切换"),
+		"plan": UI.t("计划：先问清楚、确认计划，之后自动执行 · Enter 发送 · Shift+Tab 切换"),
+		"auto": UI.t("⚠ 自动：修改直接生效（高影响操作仍会问你）· Shift+Tab 切换")}[level()]
 
 
 ## How long the current task has run, m:ss.
@@ -1749,7 +1752,7 @@ func _style_bar() -> void:
 	var wide := w >= 320.0 or w <= 0.0
 	if wide != _verify_wide:
 		_verify_wide = wide
-		_validate_btn.text = "验证" if wide else "✓"
+		_validate_btn.text = UI.t("验证") if wide else "✓"
 	var i := _providers.selected
 	if i < 0 or i >= _providers.item_count:
 		return
@@ -1789,9 +1792,9 @@ func _style_bar() -> void:
 ## "本地模型（llama.cpp / OpenAI 兼容） · qwen（本地）" -> "本地模型".
 static func provider_short(full: String, with_model := false) -> String:
 	var parts := full.split(" · ", true, 1)
-	var service := parts[0].split("（")[0].strip_edges()
+	var service := parts[0].split(UI.t("（"))[0].strip_edges()
 	if with_model and parts.size() > 1:
-		return service + " · " + parts[1].split("（")[0].strip_edges()
+		return service + " · " + parts[1].split(UI.t("（"))[0].strip_edges()
 	return service
 
 
@@ -1908,7 +1911,7 @@ func start_hint_visible() -> bool:
 
 func set_history_supported(on: bool) -> void:
 	_history_supported = on
-	_history_btn.tooltip_text = "过去的对话" if on else "过去的对话（连接的 Runtime 版本较旧，不支持）"
+	_history_btn.tooltip_text = UI.t("过去的对话") if on else UI.t("过去的对话（连接的 Runtime 版本较旧，不支持）")
 	if not on and _history.visible:
 		_history_btn.button_pressed = false
 	_refresh_controls()
@@ -1946,7 +1949,7 @@ func show_history(sessions: Array, next, current: String, append := false) -> vo
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 0)
 		var b := Button.new()
-		b.text = title if title != "" else "（没有内容）"
+		b.text = title if title != "" else UI.t("（没有内容）")
 		b.flat = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
@@ -1958,17 +1961,17 @@ func show_history(sessions: Array, next, current: String, append := false) -> vo
 		b.pressed.connect(func(): conversation_open_requested.emit(sid))
 		box.add_child(b)
 		var st := str(s.get("state", ""))
-		var state := "等你决定" if s.get("waiting", false) else ("进行中" if s.get("running", false)
-			else STATE_TEXT.get(st, st))
+		var state := UI.t("等你决定") if s.get("waiting", false) else (UI.t("进行中") if s.get("running", false)
+			else UI.t(str(STATE_TEXT.get(st, st))))
 		var kind := "wait" if s.get("waiting", false) else ("run" if s.get("running", false) else STATE_KIND.get(st, "off"))
 		# M10 phase three: the state as a coloured tag, then when and whether it is the conversation shown now
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", UI.sp(6))
-		line.set_meta("gf_history_line", "%s · %s%s" % [_ago(str(s.get("updated_at", ""))), state, " · 当前对话" if sid == current else ""])
+		line.set_meta("gf_history_line", "%s · %s%s" % [_ago(str(s.get("updated_at", ""))), state, UI.t(" · 当前对话") if sid == current else ""])
 		var tag := UI.tag(state, kind)
 		line.add_child(tag)
 		var meta := Label.new()
-		meta.text = _ago(str(s.get("updated_at", ""))) + (" · 当前对话" if sid == current else "")
+		meta.text = _ago(str(s.get("updated_at", ""))) + (UI.t(" · 当前对话") if sid == current else "")
 		meta.clip_text = true
 		meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		meta.custom_minimum_size = Vector2(40, 0)
@@ -1994,7 +1997,7 @@ func show_history(sessions: Array, next, current: String, append := false) -> vo
 		_history_rows.append(b)
 	if _history_list.get_child_count() == 0:
 		var empty := Label.new()
-		empty.text = "还没有过去的对话。发出第一条消息后，对话会出现在这里。"
+		empty.text = UI.t("还没有过去的对话。发出第一条消息后，对话会出现在这里。")
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.custom_minimum_size = Vector2(80, 0)
 		empty.add_theme_color_override("font_color", UI.DIM)
@@ -2026,11 +2029,11 @@ static func _ago(iso: String) -> String:
 	var t := Time.get_unix_time_from_datetime_string(iso.substr(0, 19))
 	var s := int(Time.get_unix_time_from_system() - t)
 	if s < 60:
-		return "刚刚"
+		return UI.t("刚刚")
 	if s < 3600:
-		return "%d 分钟前" % (s / 60)
+		return UI.t("%d 分钟前") % (s / 60)
 	if s < 86400:
-		return "%d 小时前" % (s / 3600)
+		return UI.t("%d 小时前") % (s / 3600)
 	if s < 86400 * 30:
-		return "%d 天前" % (s / 86400)
+		return UI.t("%d 天前") % (s / 86400)
 	return iso.substr(0, 10)

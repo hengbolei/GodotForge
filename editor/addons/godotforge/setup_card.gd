@@ -40,13 +40,13 @@ func _init() -> void:
 	var box := VBoxContainer.new()
 	add_child(box)
 	var head := Label.new()
-	head.text = "开始使用 GodotForge"
+	head.text = UI.t("开始使用 GodotForge")
 	head.add_theme_color_override("font_color", UI.INK)
 	box.add_child(head)
 
 	var s1 := HBoxContainer.new()
 	var l1 := Label.new()
-	l1.text = "1. 模型服务"
+	l1.text = UI.t("1. 模型服务")
 	s1.add_child(l1)
 	_service = OptionButton.new()
 	_service.fit_to_longest_item = false   # its longest item must not widen the Dock
@@ -64,19 +64,19 @@ func _init() -> void:
 	var krow := HBoxContainer.new()
 	_key = LineEdit.new()
 	_key.secret = true
-	_key.placeholder_text = "粘贴 API Key"
+	_key.placeholder_text = UI.t("粘贴 API Key")
 	_key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_key.text_submitted.connect(func(_t): _submit_key())
 	_key.text_changed.connect(func(_t): _refresh())
 	krow.add_child(_key)
 	_save_key = Button.new()
-	_save_key.text = "保存"
-	_save_key.tooltip_text = "保存到 Windows 凭据管理器（GodotForge:<变量名>），不写入任何文件"
+	_save_key.text = UI.t("保存")
+	_save_key.tooltip_text = UI.t("保存到 Windows 凭据管理器（GodotForge:<变量名>），不写入任何文件")
 	_save_key.pressed.connect(_submit_key)
 	krow.add_child(_save_key)
 	_delete_key = Button.new()
-	_delete_key.text = "删除"
-	_delete_key.tooltip_text = "从 Windows 凭据管理器删除已保存的密钥"
+	_delete_key.text = UI.t("删除")
+	_delete_key.tooltip_text = UI.t("从 Windows 凭据管理器删除已保存的密钥")
 	_delete_key.pressed.connect(func():
 		var pid := selected_service()
 		if not pid.is_empty():
@@ -88,7 +88,7 @@ func _init() -> void:
 
 	_local_box = VBoxContainer.new()
 	var lnote := Label.new()
-	lnote.text = "本机运行的 OpenAI 兼容服务（如 llama-server），内容不离开这台电脑；只接受 127.0.0.1 / localhost。"
+	lnote.text = UI.t("本机运行的 OpenAI 兼容服务（如 llama-server），内容不离开这台电脑；只接受 127.0.0.1 / localhost。")
 	lnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lnote.add_theme_color_override("font_color", UI.DIM)
 	_local_box.add_child(lnote)
@@ -99,11 +99,11 @@ func _init() -> void:
 	_url.size_flags_stretch_ratio = 2.0
 	lrow.add_child(_url)
 	_model = LineEdit.new()
-	_model.placeholder_text = "模型名"
+	_model.placeholder_text = UI.t("模型名")
 	_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lrow.add_child(_model)
 	var save_local := Button.new()
-	save_local.text = "保存并检测"
+	save_local.text = UI.t("保存并检测")
 	save_local.pressed.connect(_submit_local)
 	lrow.add_child(save_local)
 	_local_box.add_child(lrow)
@@ -111,15 +111,15 @@ func _init() -> void:
 
 	var s2 := HBoxContainer.new()
 	var l2 := Label.new()
-	l2.text = "2. 本项目内容外发"
+	l2.text = UI.t("2. 本项目内容外发")
 	s2.add_child(l2)
 	_egress = OptionButton.new()
 	_egress.fit_to_longest_item = false   # its longest item must not widen the Dock
 	_egress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_egress.clip_text = true
-	_egress.add_item("允许，每个云端模型首次使用时确认")
-	_egress.add_item("允许，发送前脱敏")
-	_egress.add_item("禁止，只用本地模型")
+	_egress.add_item(UI.t("允许，每个云端模型首次使用时确认"))
+	_egress.add_item(UI.t("允许，发送前脱敏"))
+	_egress.add_item(UI.t("禁止，只用本地模型"))
 	_egress.item_selected.connect(func(i: int):
 		if not _busy:
 			egress_chosen.emit(EGRESS[i]))
@@ -128,13 +128,13 @@ func _init() -> void:
 
 	var s3 := HBoxContainer.new()
 	var l3 := Label.new()
-	l3.text = "3. 自主度：默认每次修改都先问你"
+	l3.text = UI.t("3. 自主度：默认每次修改都先问你")
 	l3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l3.clip_text = true
 	s3.add_child(l3)
 	var auto_btn := Button.new()
-	auto_btn.text = "调整…"
-	auto_btn.tooltip_text = "打开自主度设置：每类操作自动 / 询问 / 禁止"
+	auto_btn.text = UI.t("调整…")
+	auto_btn.tooltip_text = UI.t("打开自主度设置：每类操作自动 / 询问 / 禁止")
 	auto_btn.pressed.connect(func(): autonomy_requested.emit())
 	s3.add_child(auto_btn)
 	box.add_child(s3)
@@ -146,14 +146,14 @@ func _init() -> void:
 	var end := HBoxContainer.new()
 	end.alignment = BoxContainer.ALIGNMENT_END
 	var later := Button.new()
-	later.text = "稍后"
-	later.tooltip_text = "关闭；之后可以在 ⚙ → 模型服务与 API Key 中重新打开"
+	later.text = UI.t("稍后")
+	later.tooltip_text = UI.t("关闭；之后可以在 ⚙ → 模型服务与 API Key 中重新打开")
 	later.pressed.connect(func():
 		visible = false
 		closed.emit())
 	end.add_child(later)
 	_finish = UI.primary(Button.new())
-	_finish.text = "完成"
+	_finish.text = UI.t("完成")
 	_finish.pressed.connect(func():
 		var pid := selected_service()
 		if not pid.is_empty():
@@ -178,8 +178,8 @@ func set_providers(providers: Array, selected) -> void:
 			continue
 		var pid := str(p.get("id", ""))
 		var ok: bool = p.get("available", false)
-		_service.add_item("%s%s · %s（%s）" % ["✓ " if ok else "", str(p.get("label", pid)), str(p.get("model", "")),
-			"本地" if kind == "local" else "云端"])
+		_service.add_item(UI.t("%s%s · %s（%s）") % ["✓ " if ok else "", str(p.get("label", pid)), str(p.get("model", "")),
+			UI.t("本地") if kind == "local" else UI.t("云端")])
 		_ids.append(pid)
 		_kinds[pid] = kind
 		_entries[pid] = p
@@ -242,9 +242,9 @@ func _show_service() -> void:
 	var p: Dictionary = _entries.get(pid, {})
 	if kind == "cloud":
 		var src = p.get("credential_source")
-		_key_state.text = {"env": "已从环境变量读取密钥（优先于这里保存的）。", "credential_store": "已保存密钥（Windows 凭据管理器）。"}.get(
-			str(src) if src != null else "", "需要 API Key：在服务商的控制台创建，粘贴到这里。") \
-			+ " 使用时，问题与相关的工程内容会发送到该服务。"
+		_key_state.text = {"env": UI.t("已从环境变量读取密钥（优先于这里保存的）。"), "credential_store": UI.t("已保存密钥（Windows 凭据管理器）。")}.get(
+			str(src) if src != null else "", UI.t("需要 API Key：在服务商的控制台创建，粘贴到这里。")) \
+			+ UI.t(" 使用时，问题与相关的工程内容会发送到该服务。")
 	elif kind == "local":
 		if _model.text.is_empty() and p.has("model"):
 			_model.text = str(p["model"])
@@ -257,7 +257,7 @@ func _refresh() -> void:
 	_save_key.disabled = _busy or _key.text.strip_edges().length() < 8
 	_delete_key.disabled = _busy or str(p.get("credential_source", "")) != "credential_store"
 	_finish.disabled = _busy or not p.get("available", false)
-	_finish.tooltip_text = "" if p.get("available", false) else "这个服务还不可用：%s" % str(p.get("unavailable_reason", ""))
+	_finish.tooltip_text = "" if p.get("available", false) else UI.t("这个服务还不可用：%s") % str(p.get("unavailable_reason", ""))
 
 
 # ---- test helpers: the same paths as typing and clicking ----------------------------------------

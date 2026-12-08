@@ -9,6 +9,7 @@
 # clicked in the Dock, inside a throw-away data directory (the developer's own grants are untouched).
 param([string]$Providers = "deepseek,local")
 $ErrorActionPreference = "Stop"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 $root = Split-Path -Parent $PSScriptRoot
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"

@@ -47,14 +47,14 @@ class Menu extends EditorContextMenuPlugin:
 		if slot == CONTEXT_SLOT_SCRIPT_EDITOR_CODE:
 			for a in CODE_ACTIONS:
 				var action: String = a[0]
-				add_context_menu_item(PREFIX + a[1], func(_arg): owner_ref.picked(slot, action, null))
+				add_context_menu_item(UI.t(PREFIX) + UI.t(a[1]), func(_arg): owner_ref.picked(slot, action, null))
 			# error entry (G7-2): an engine error reported on these lines can be fixed from here
 			if not owner_ref.code_error().is_empty():
-				add_context_menu_item(PREFIX + "修复这里的报错", func(_arg): owner_ref.picked_error())
+				add_context_menu_item(UI.t(PREFIX) + UI.t("修复这里的报错"), func(_arg): owner_ref.picked_error())
 			return
 		for a in ACTIONS:
 			var action: String = a[0]
-			add_context_menu_item(PREFIX + a[1], func(arg): owner_ref.picked(slot, action, arg))
+			add_context_menu_item(UI.t(PREFIX) + UI.t(a[1]), func(arg): owner_ref.picked(slot, action, arg))
 
 
 ## The small prompt next to the click: what the developer wants changed.
@@ -65,27 +65,28 @@ class Prompt extends PopupPanel:
 	var send := Button.new()
 
 	func _init() -> void:
+		UI.own_text(self)
 		var box := VBoxContainer.new()
 		box.custom_minimum_size = Vector2(360, 0)
 		add_child(box)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(label)
-		input.placeholder_text = "说说要怎么改，例如：跳得再高一点"
+		input.placeholder_text = UI.t("说说要怎么改，例如：跳得再高一点")
 		input.text_submitted.connect(func(_t): _submit())
 		box.add_child(input)
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_END
 		box.add_child(row)
-		send.text = "发给 GodotForge"
+		send.text = UI.t("发给 GodotForge")
 		send.pressed.connect(_submit)
 		row.add_child(send)
 		var cancel := Button.new()
-		cancel.text = "取消"
+		cancel.text = UI.t("取消")
 		cancel.pressed.connect(hide)
 		row.add_child(cancel)
 
 	func ask(what: String) -> void:
-		label.text = "改%s：" % what
+		label.text = UI.t("改%s：") % what
 		input.text = ""
 		var at := DisplayServer.mouse_get_position()
 		popup(Rect2i(at, Vector2i(380, 0)))
@@ -125,7 +126,7 @@ func register() -> void:
 			ev.ctrl_pressed = true
 			ev.alt_pressed = true
 			var sc := Shortcut.new()
-			sc.resource_name = SHORTCUTS[path]["label"]
+			sc.resource_name = UI.t(SHORTCUTS[path]["label"])
 			sc.events = [ev]
 			es.add_shortcut(path, sc)
 
@@ -161,9 +162,9 @@ func shortcut(action: String) -> void:
 	var t := {"kind": "shortcut", "action": action}
 	if action == "change":
 		_pending = t
-		_ensure_prompt().ask("当前选中的内容")
+		_ensure_prompt().ask(UI.t("当前选中的内容"))
 		return
-	start_requested.emit(t, "%s当前选中的内容（快捷键）" % VERB[action])
+	start_requested.emit(t, UI.t("%s当前选中的内容（快捷键）") % UI.t(str(VERB[action])))
 	if prompt != null:
 		prompt.queue_free()
 		prompt = null
@@ -195,7 +196,7 @@ func picked(slot: int, action: String, arg) -> void:
 		EditorContextMenuPlugin.CONTEXT_SLOT_SCRIPT_EDITOR_CODE:
 			t = code_target()
 		_:
-			t = {"error": "不支持的位置"}
+			t = {"error": UI.t("不支持的位置")}
 	if t.has("error"):
 		refused.emit(str(t["error"]))
 		return
@@ -205,17 +206,17 @@ func picked(slot: int, action: String, arg) -> void:
 		_ensure_prompt().ask(describe(t))
 		return
 	var what := describe(t)
-	start_requested.emit(t, "%s%s%s" % [VERB[action], " " if what.begins_with("res://") else "", what])
+	start_requested.emit(t, "%s%s%s" % [UI.t(str(VERB[action])), " " if what.begins_with("res://") else "", what])
 
 
 ## 修复这里的报错: the newest captured engine error on the lines the developer right-clicked.
 func picked_error() -> void:
 	var e := code_error()
 	if e.is_empty():
-		refused.emit("这几行上没有记录到报错")
+		refused.emit(UI.t("这几行上没有记录到报错"))
 		return
 	var t := {"kind": "error", "action": "fix", "error": e}
-	start_requested.emit(t, "修复报错：%s（%s:%d）" % [str(e["message"]).left(80), e["file"], int(e["line"])])
+	start_requested.emit(t, UI.t("修复报错：%s（%s:%d）") % [str(e["message"]).left(80), e["file"], int(e["line"])])
 
 
 func _on_prompt(note: String) -> void:
@@ -231,15 +232,15 @@ func _on_prompt(note: String) -> void:
 static func scene_tree_target(nodes) -> Dictionary:
 	var root := EditorInterface.get_edited_scene_root()
 	if root == null:
-		return {"error": "没有打开的场景"}
+		return {"error": UI.t("没有打开的场景")}
 	if root.scene_file_path.is_empty():
-		return {"error": "这个场景还没有保存：先保存，GodotForge 才能指向其中的节点"}
+		return {"error": UI.t("这个场景还没有保存：先保存，GodotForge 才能指向其中的节点")}
 	var paths: Array = []
 	for n in (nodes if nodes is Array else []):
 		if n is Node and (n == root or root.is_ancestor_of(n)):
 			paths.append(str(root.get_path_to(n)))
 	if paths.is_empty():
-		return {"error": "没有选中场景中的节点"}
+		return {"error": UI.t("没有选中场景中的节点")}
 	return {"kind": "scene_tree", "scene": root.scene_file_path, "nodes": paths.slice(0, MAX_PATHS)}
 
 
@@ -249,28 +250,28 @@ static func filesystem_target(paths) -> Dictionary:
 		if str(p).begins_with("res://") and not ".." in str(p) and not "\\" in str(p):
 			out.append(str(p))
 	if out.is_empty():
-		return {"error": "没有选中工程中的文件"}
+		return {"error": UI.t("没有选中工程中的文件")}
 	return {"kind": "filesystem", "paths": out.slice(0, MAX_PATHS)}
 
 
 static func inspector_target(prop) -> Dictionary:
 	if not (prop is EditorProperty):
-		return {"error": "不是 Inspector 中的属性"}
+		return {"error": UI.t("不是 Inspector 中的属性")}
 	var obj: Object = prop.get_edited_object()
 	var name := str(prop.get_edited_property())
 	if obj == null or name.is_empty():
-		return {"error": "不是 Inspector 中的属性"}
+		return {"error": UI.t("不是 Inspector 中的属性")}
 	var t := {"kind": "inspector_property", "property": name.left(256), "value": value_text(obj.get(name))}
 	var root := EditorInterface.get_edited_scene_root()
 	if obj is Node and root != null and (obj == root or root.is_ancestor_of(obj)):
 		if root.scene_file_path.is_empty():
-			return {"error": "这个场景还没有保存：先保存，GodotForge 才能指向其中的节点"}
+			return {"error": UI.t("这个场景还没有保存：先保存，GodotForge 才能指向其中的节点")}
 		t["scene"] = root.scene_file_path
 		t["node"] = str(root.get_path_to(obj))
 	elif obj is Resource and obj.resource_path.begins_with("res://") and not "::" in obj.resource_path:
 		t["resource"] = obj.resource_path
 	else:
-		return {"error": "这个属性所属的对象不在已保存的场景或资源文件中"}
+		return {"error": UI.t("这个属性所属的对象不在已保存的场景或资源文件中")}
 	return t
 
 
@@ -282,17 +283,17 @@ static func code_target() -> Dictionary:
 	var editor = se.get_current_editor()
 	var ce: CodeEdit = editor.get_base_editor() as CodeEdit if editor != null else null
 	if script == null or ce == null:
-		return {"error": "没有打开的脚本"}
+		return {"error": UI.t("没有打开的脚本")}
 	var path := script.resource_path
 	if not path.begins_with("res://") or "::" in path:
-		return {"error": "这是内置脚本：先把它保存为文件，GodotForge 才能指向它"}
+		return {"error": UI.t("这是内置脚本：先把它保存为文件，GodotForge 才能指向它")}
 	var span := code_span(ce)
 	var lines: Array = []
 	for i in range(span[0], span[1] + 1):
 		lines.append(ce.get_line(i))
 	var text := "\n".join(lines) + "\n"
 	if text.length() > MAX_CODE:
-		return {"error": "选中的代码太长（超过 %d 字符）：请选一小段" % MAX_CODE}
+		return {"error": UI.t("选中的代码太长（超过 %d 字符）：请选一小段") % MAX_CODE}
 	return {"kind": "script_code", "path": path, "from_line": span[0] + 1, "to_line": span[1] + 1, "text": text}
 
 
@@ -398,14 +399,14 @@ static func describe(t: Dictionary) -> String:
 	match str(t.get("kind")):
 		"scene_tree":
 			var n: Array = t["nodes"]
-			return "节点 %s%s（场景树）" % [n[0], "" if n.size() == 1 else " 等 %d 个" % n.size()]
+			return UI.t("节点 %s%s（场景树）") % [n[0], "" if n.size() == 1 else UI.t(" 等 %d 个") % n.size()]
 		"filesystem":
 			var p: Array = t["paths"]
-			return "%s%s（文件系统）" % [p[0], "" if p.size() == 1 else " 等 %d 个" % p.size()]
+			return UI.t("%s%s（文件系统）") % [p[0], "" if p.size() == 1 else UI.t(" 等 %d 个") % p.size()]
 		"inspector_property":
 			var owner := str(t.get("node", t.get("resource", "")))
-			return "属性 %s.%s（Inspector）" % [owner, t["property"]]
+			return UI.t("属性 %s.%s（Inspector）") % [owner, t["property"]]
 		"script_code":
-			var span := "第 %d 行" % t["from_line"] if t["from_line"] == t["to_line"] else "第 %d–%d 行" % [t["from_line"], t["to_line"]]
-			return "%s %s（代码编辑器）" % [t["path"], span]
-	return "（%s）" % WHERE.get(str(t.get("kind")), "编辑器")
+			var span := UI.t("第 %d 行") % t["from_line"] if t["from_line"] == t["to_line"] else UI.t("第 %d–%d 行") % [t["from_line"], t["to_line"]]
+			return UI.t("%s %s（代码编辑器）") % [t["path"], span]
+	return UI.t("（%s）") % UI.t(str(WHERE.get(str(t.get("kind")), UI.t("编辑器"))))

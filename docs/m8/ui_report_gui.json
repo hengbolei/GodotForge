@@ -853,9 +853,84 @@
       ],
       "name": "display scale 2: no text below 22 px, spacing doubles",
       "ok": true
+    },
+    {
+      "detail": [
+        "Button @Button@25864 302「Changes and their impact ▸」"
+      ],
+      "name": "en 300x540: the Dock fits its panel (needs 240 px wide)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 300x540: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 300x540: no Chinese text is shown (the editor's own translation is off for the Dock)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "en 300x540: the execution request offers its English buttons",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 340x680: the Dock fits its panel (needs 301 px wide)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 340x680: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 340x680: no Chinese text is shown (the editor's own translation is off for the Dock)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "en 340x680: the execution request offers its English buttons",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en: the settings page shows no Chinese",
+      "ok": true
+    },
+    {
+      "detail": [
+        [],
+        []
+      ],
+      "name": "en: the settings page fits (needs 301 px wide); every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 460x860: the Dock fits its panel (needs 301 px wide)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 460x860: every button can be reached",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "en 460x860: no Chinese text is shown (the editor's own translation is off for the Dock)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "en 460x860: the execution request offers its English buttons",
+      "ok": true
     }
   ],
   "display": "Windows",
-  "generated_at": "2026-12-08T05:53:57",
+  "generated_at": "2026-12-08T07:15:41",
   "ok": true
 }

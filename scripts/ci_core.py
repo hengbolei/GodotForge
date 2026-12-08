@@ -108,6 +108,7 @@ def base_env(**extra: str) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GODOTFORGE_") and k not in ("DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY")}
     env["PYTHONPATH"] = str(ROOT / "runtime")
     env["GODOTFORGE_CREDENTIAL_STORE"] = "memory"    # never the developer's keychain / Secret Service
+    env["GODOTFORGE_LANGUAGE"] = "zh"                 # the suites check the Chinese interface (M10)
     env.update(extra)
     return env
 

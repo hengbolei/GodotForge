@@ -13,6 +13,7 @@ extends RefCounted
 ## file under .godot/godotforge/ (never into the resource cache), changed as an instance that is never
 ## opened or added to the tree, packed and returned as text. The open scenes and the Undo history are
 ## not touched. The scene's uid line is kept, so references by uid keep working after the commit.
+const UI := preload("res://addons/godotforge/ui.gd")
 
 const Paths := preload("res://addons/godotforge/paths.gd")
 const TMP_DIR := "res://.godot/godotforge"
@@ -59,7 +60,7 @@ func fs_refresh(params: Dictionary) -> Dictionary:
 	for p in params.get("paths", []):
 		var path := str(p)
 		if not Paths.check(path).is_empty():
-			skipped.append({"path": path, "reason": "路径不允许"})
+			skipped.append({"path": path, "reason": UI.t("路径不允许")})
 			continue
 		fs.update_file(path)
 		n += 1
@@ -69,7 +70,7 @@ func fs_refresh(params: Dictionary) -> Dictionary:
 				ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
 		elif path in open_scenes:
 			if path in unsaved:
-				skipped.append({"path": path, "reason": "场景有未保存的修改，没有重新加载"})
+				skipped.append({"path": path, "reason": UI.t("场景有未保存的修改，没有重新加载")})
 			elif reload_scenes:
 				EditorInterface.reload_scene_from_path(path)
 				reloaded.append(path)
@@ -111,7 +112,7 @@ func fs_unsaved(params: Dictionary) -> Dictionary:
 	for e in entries:
 		var path: String = e["path"]
 		if path.is_empty() or not path.begins_with("res://"):
-			skipped.append({"path": path if not path.is_empty() else "(未命名)", "reason": "还没有保存过的新文件，验证副本中没有它"})
+			skipped.append({"path": path if not path.is_empty() else UI.t("(未命名)"), "reason": UI.t("还没有保存过的新文件，验证副本中没有它")})
 			continue
 		var why := Paths.check(path)
 		if not why.is_empty():
@@ -121,25 +122,25 @@ func fs_unsaved(params: Dictionary) -> Dictionary:
 		if e["kind"] == "script":
 			var ce: CodeEdit = ex.editing._open_code_edit(path)
 			if ce == null:
-				skipped.append({"path": path, "reason": "脚本没有在脚本编辑器中打开"})
+				skipped.append({"path": path, "reason": UI.t("脚本没有在脚本编辑器中打开")})
 				continue
 			text = ce.text
 		else:
 			if path.get_extension().to_lower() != "tscn":
-				skipped.append({"path": path, "reason": "二进制场景（.scn）的未保存修改不会进入验证副本"})
+				skipped.append({"path": path, "reason": UI.t("二进制场景（.scn）的未保存修改不会进入验证副本")})
 				continue
 			if not roots.has(path):
-				skipped.append({"path": path, "reason": "找不到打开的场景"})
+				skipped.append({"path": path, "reason": UI.t("找不到打开的场景")})
 				continue
 			text = _pack(roots[path])
 			if text.is_empty():
-				skipped.append({"path": path, "reason": "无法打包场景"})
+				skipped.append({"path": path, "reason": UI.t("无法打包场景")})
 				continue
 			if FileAccess.file_exists(path):
 				text = _keep_uid(FileAccess.get_file_as_string(path), text)
 		var size := text.to_utf8_buffer().size()
 		if used + size > budget or files.size() >= 500:
-			skipped.append({"path": path, "reason": "超过大小上限"})
+			skipped.append({"path": path, "reason": UI.t("超过大小上限")})
 			continue
 		used += size
 		files.append({"path": path, "kind": e["kind"], "content": text, "sha256": text.sha256_text()})
@@ -152,11 +153,11 @@ func candidate_scene(params: Dictionary) -> Dictionary:
 	var ops: Array = params.get("operations", [])
 	var why := Paths.check(scene_path, true)
 	if not why.is_empty():
-		return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [scene_path, why])
+		return ex._err("PATH_OUTSIDE_PROJECT", UI.t("不能修改 %s：%s") % [scene_path, why])
 	if scene_path.get_extension().to_lower() != "tscn":
-		return ex._err("UNSUPPORTED_OPERATION", "批量事务只能修改文本格式的场景（.tscn）：%s" % scene_path)
+		return ex._err("UNSUPPORTED_OPERATION", UI.t("批量事务只能修改文本格式的场景（.tscn）：%s") % scene_path)
 	if ops.is_empty():
-		return ex._err("INVALID_ARGUMENT", "没有操作")
+		return ex._err("INVALID_ARGUMENT", UI.t("没有操作"))
 	var content = params.get("content")
 	var results: Array = []
 	var root: Node
@@ -164,7 +165,7 @@ func candidate_scene(params: Dictionary) -> Dictionary:
 	if content == null:
 		var first: Dictionary = ops[0]
 		if str(first.get("tool", "")) != "scene.create":
-			return _fail(0, ex._err("INVALID_ARGUMENT", "场景还不存在：第一个操作必须是 scene.create"))
+			return _fail(0, ex._err("INVALID_ARGUMENT", UI.t("场景还不存在：第一个操作必须是 scene.create")))
 		var a: Dictionary = first.get("arguments", {})
 		var c: Dictionary = ex.editing._check_class(str(a.get("root_type", "")), "Node")
 		if not c["ok"]:
@@ -196,7 +197,7 @@ func candidate_scene(params: Dictionary) -> Dictionary:
 	var text := _pack(root)
 	root.free()
 	if text.is_empty():
-		return ex._err("ENGINE_ERROR", "无法保存场景 %s" % scene_path)
+		return ex._err("ENGINE_ERROR", UI.t("无法保存场景 %s") % scene_path)
 	if content != null:
 		text = _keep_uid(str(content), text)
 	else:
@@ -218,16 +219,16 @@ func _load(text: String) -> Dictionary:
 	var tmp := _tmp()
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		return {"error": ex._err("IO_ERROR", "无法写入临时文件：%s" % error_string(FileAccess.get_open_error()))}
+		return {"error": ex._err("IO_ERROR", UI.t("无法写入临时文件：%s") % error_string(FileAccess.get_open_error()))}
 	f.store_string(text)
 	f.close()
 	var packed := ResourceLoader.load(tmp, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	if packed == null or not packed.can_instantiate():
-		return {"error": ex._err("INVALID_ARGUMENT", "候选区中的场景无法解析")}
+		return {"error": ex._err("INVALID_ARGUMENT", UI.t("候选区中的场景无法解析"))}
 	var root := packed.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
 	if root == null:
-		return {"error": ex._err("ENGINE_ERROR", "无法实例化候选区中的场景")}
+		return {"error": ex._err("ENGINE_ERROR", UI.t("无法实例化候选区中的场景"))}
 	return {"root": root}
 
 
@@ -258,7 +259,7 @@ static func _keep_uid(original: String, text: String) -> String:
 
 func _validate(tool: String, a: Dictionary) -> Dictionary:
 	if not tool in SCENE_TOOLS:
-		return ex._err("UNSUPPORTED_OPERATION", "候选区场景不支持 %s" % tool)
+		return ex._err("UNSUPPORTED_OPERATION", UI.t("候选区场景不支持 %s") % tool)
 	match tool:
 		"node.add":
 			return ex.editing._check_class(str(a.get("type", "")), "Node")
@@ -269,11 +270,11 @@ func _validate(tool: String, a: Dictionary) -> Dictionary:
 		"script.attach":
 			var sp := str(a.get("script_path", ""))
 			if not Paths.check_on_disk(sp).is_empty() or not FileAccess.file_exists(sp):
-				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s（批量事务中新建的脚本，提交之后才能挂载）" % sp)
+				return ex._err("INVALID_ARGUMENT", UI.t("脚本不存在：%s（批量事务中新建的脚本，提交之后才能挂载）") % sp)
 		"resource.assign":
 			var rp := str(a.get("resource_path", ""))
 			if not Paths.check_on_disk(rp).is_empty() or not ResourceLoader.exists(rp):
-				return ex._err("INVALID_ARGUMENT", "资源不存在：%s" % rp)
+				return ex._err("INVALID_ARGUMENT", UI.t("资源不存在：%s") % rp)
 	return {"ok": true}
 
 

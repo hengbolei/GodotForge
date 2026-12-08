@@ -5,6 +5,7 @@ extends EditorPlugin
 ##   GODOTFORGE_M0_AUTOQUIT=1  quit the editor when the runtime sends m0.done
 ##   GODOTFORGE_M0_PROBE=1     run the editor API probe and write docs/m0/api_probe.json
 ##   GODOTFORGE_M0_PROBE_QUIT=1 quit after the probe
+const UI := preload("res://addons/godotforge/ui.gd")
 
 const IpcClient := preload("res://addons/godotforge/ipc_client.gd")
 const ToolExecutor := preload("res://addons/godotforge/tool_executor.gd")
@@ -66,6 +67,7 @@ var _toasted_cards: Array = [] # cards already announced with a toast (G7-3)
 
 
 func _enter_tree() -> void:
+	_register_language()
 	executor = ToolExecutor.new(self)
 	errors = ErrorCapture.new()
 	OS.add_logger(errors)
@@ -148,11 +150,11 @@ func _enter_tree() -> void:
 	dock.probe_install_requested.connect(func():
 		var ok := ProbeControl.install(self)
 		dock.set_probe_installed(ProbeControl.installed())
-		dock.note("运行时探针已安装：之后从编辑器运行的游戏可以被观察" if ok else "运行时探针没有安装", "gray" if ok else "orange"))
+		dock.note(UI.t("运行时探针已安装：之后从编辑器运行的游戏可以被观察") if ok else UI.t("运行时探针没有安装"), "gray" if ok else "orange"))
 	dock.probe_remove_requested.connect(func():
 		ProbeControl.remove(self)
 		dock.set_probe_installed(ProbeControl.installed())
-		dock.note("运行时探针已移除"))
+		dock.note(UI.t("运行时探针已移除")))
 	dock.set_probe_installed(ProbeControl.installed())
 	dock.validation_card.run_requested.connect(_on_validation_run)
 	dock.validation_card.cancel_requested.connect(_on_validation_cancel)
@@ -165,9 +167,9 @@ func _enter_tree() -> void:
 	dock.settings_in_editor = true
 	dock.settings_requested.connect(open_settings)
 	diff_panel = DiffPanel.new()
-	add_control_to_bottom_panel(diff_panel, "AI 修改")
+	add_control_to_bottom_panel(diff_panel, UI.t("AI 修改"))
 	runtime_panel = RuntimePanel.new()
-	add_control_to_bottom_panel(runtime_panel, "运行时")
+	add_control_to_bottom_panel(runtime_panel, UI.t("运行时"))
 	executor.game.panel = runtime_panel
 	runtime_panel.capture_requested.connect(_on_dev_capture)
 	runtime_panel.revert_requested.connect(_on_dev_revert)
@@ -175,7 +177,7 @@ func _enter_tree() -> void:
 	touch = Touchpoints.new(self)
 	touch.register()
 	touch.start_requested.connect(_on_touchpoint)
-	touch.refused.connect(func(message): toast("GodotForge：" + message, EditorToaster.SEVERITY_WARNING))
+	touch.refused.connect(func(message): toast(UI.t("GodotForge：") + message, EditorToaster.SEVERITY_WARNING))
 
 	scene_changed.connect(executor.bump)
 	var ur := get_undo_redo()
@@ -228,6 +230,8 @@ func _enter_tree() -> void:
 		_run_suite.call_deferred("res://addons/godotforge/m9/mcp_tests.gd", m9_report)
 	if OS.get_environment("GODOTFORGE_TEST_M9_INDEX") == "1":   # in a generated project (scripts/m9_index.ps1)
 		_run_suite.call_deferred("res://addons/godotforge/m9/index_tests.gd", "index_editor_suite")
+	if not OS.get_environment("GODOTFORGE_README_SHOTS").is_empty():   # M10: scripts/readme_shots.ps1
+		_run_suite.call_deferred("res://addons/godotforge/m10/readme_shots.gd", "readme_shots_" + OS.get_environment("GODOTFORGE_README_SHOTS"))
 	if OS.get_environment("GODOTFORGE_TEST_VALIDATION") == "1":
 		_run_suite.call_deferred("res://addons/godotforge/m5/validation_tests.gd", "m5/validation_report")
 	set_process(true)
@@ -243,6 +247,18 @@ func _shortcut_input(event: InputEvent) -> void:
 ## must not take the developer's choice away.)
 func _disable_plugin() -> void:
 	ProbeControl.remove(self)
+
+
+## M10: the interface language (auto follows the editor's language). Read once per load: a change applies when the
+## plugin is loaded again (the Dock is rebuilt then).
+func _register_language() -> void:
+	var es := EditorInterface.get_editor_settings()
+	if not es.has_setting(UI.LANGUAGE_SETTING):
+		es.set_setting(UI.LANGUAGE_SETTING, "auto")
+	es.set_initial_value(UI.LANGUAGE_SETTING, "auto", false)
+	es.add_property_info({"name": UI.LANGUAGE_SETTING, "type": TYPE_STRING, "hint": PROPERTY_HINT_ENUM,
+		"hint_string": "auto,zh,en"})
+	UI.set_language(UI.resolve_language())
 
 
 func _exit_tree() -> void:
@@ -318,9 +334,9 @@ func _process(_delta: float) -> void:
 			var st: String = launcher.ensure(ipc)
 			match st:
 				"launched", "starting":
-					dock.set_status("Runtime: 启动中…")
+					dock.set_status(UI.t("Runtime: 启动中…"))
 				"missing", "failed":
-					dock.set_status("Runtime: 离线（%s）" % launcher.last_error)
+					dock.set_status(UI.t("Runtime: 离线（%s）") % launcher.last_error)
 	ipc.poll()
 	_drain_requests()
 	_push_context_if_due()
@@ -373,11 +389,11 @@ var _runtime_version := ""
 
 
 func _show_status() -> void:
-	var s := "Runtime: 已连接 (%s)" % _runtime_version
+	var s := UI.t("Runtime: 已连接 (%s)") % _runtime_version
 	if scanner == null:
-		s += " · 工程索引不可用"
+		s += UI.t(" · 工程索引不可用")
 	elif index_files > 0:
-		s += " · 索引 %d 个文件" % index_files
+		s += UI.t(" · 索引 %d 个文件") % index_files
 	dock.set_status(s)
 
 
@@ -413,6 +429,8 @@ func _on_connected(info: Dictionary) -> void:
 		if _test_connects >= int(quit_after):
 			get_tree().quit(0)
 	_runtime_version = str(info.get("runtime_version", "?"))
+	if ipc.has_feature("locale"):   # M10, 2.18: the Runtime's text and the model's replies in the developer's language
+		ipc.request("session.set_locale", {"locale": UI.language()})
 	_show_status()
 	dock.set_connected(true)
 	dock.set_setup_available(ipc.has_feature("setup"))
@@ -441,7 +459,7 @@ func _on_connected(info: Dictionary) -> void:
 
 
 func _on_disconnected() -> void:
-	dock.set_status("Runtime: 已断开，重试中…")
+	dock.set_status(UI.t("Runtime: 已断开，重试中…"))
 	dock.set_connected(false)
 	if not OS.get_environment("GODOTFORGE_TEST_QUIT_AFTER_CONNECTS").is_empty():
 		print("GodotForge test: dock offline send_enabled=%s" % dock.is_send_enabled())
@@ -471,10 +489,10 @@ func _on_provider_selected(provider_id: String) -> void:
 			EditorInterface.get_editor_settings().set_setting(PROVIDER_SETTING, provider_id)
 			for p in providers:
 				if str(p.get("id", "")) == provider_id:
-					var where := "内容会发送到该服务" if p.get("egress", false) else "在本机运行"
-					dock.note("已切换到 %s · %s（%s）" % [str(p.get("label", "")), str(p.get("model", "")), where])
+					var where := UI.t("内容会发送到该服务") if p.get("egress", false) else UI.t("在本机运行")
+					dock.note(UI.t("已切换到 %s · %s（%s）") % [str(p.get("label", "")), str(p.get("model", "")), where])
 		else:
-			dock.note("切换模型失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("切换模型失败：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 		refresh_providers()
 	)
 
@@ -600,17 +618,17 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				# M9: an MCP client's change group, while another conversation is shown: a notice, not a switch
 				_mcp_groups[str(params["session_id"])] = params
 				dock.show_mcp_notice(src.trim_prefix("mcp:"), str(params["session_id"]), params.get("items", []).size())
-				_card_waiting("step:" + str(params.get("step_id", "")), "审查 %s（MCP）提交的修改" % src.trim_prefix("mcp:"))
+				_card_waiting("step:" + str(params.get("step_id", "")), UI.t("审查 %s（MCP）提交的修改") % src.trim_prefix("mcp:"))
 				refresh_mcp()
 				return
 			if params.has("plan_id"):
 				_adopt_waiting_session(params)
 			if dock.card.show_step(params):
 				if str(params.get("policy", {}).get("level", "")) == "auto":
-					dock.note("按自主度设置自动应用 %d 处修改（计划内）" % params.get("items", []).size())
+					dock.note(UI.t("按自主度设置自动应用 %d 处修改（计划内）") % params.get("items", []).size())
 				else:
-					dock.note("提出了 %d 处修改，请在下方审查；点“查看”看完整的 diff" % params.get("items", []).size())
-					_card_waiting("step:" + str(params.get("step_id", "")), "审查 %d 处修改" % params.get("items", []).size())
+					dock.note(UI.t("提出了 %d 处修改，请在下方审查；点“查看”看完整的 diff") % params.get("items", []).size())
+					_card_waiting("step:" + str(params.get("step_id", "")), UI.t("审查 %d 处修改") % params.get("items", []).size())
 		"step.state":
 			dock.card.update_step(params)
 			var decided := str(params.get("session_id", ""))
@@ -621,17 +639,17 @@ func _on_notification(method: String, params: Dictionary) -> void:
 			if params.has("plan_id"):
 				_adopt_waiting_session(params)
 			if dock.txn_card.show_txn(params):
-				dock.note("提出了 %d 个文件的批量修改，请在下方查看并批准" % params.get("files", []).size())
-				_card_waiting("txn:" + str(params.get("txn_id", "")), "批准 %d 个文件的批量修改" % params.get("files", []).size())
+				dock.note(UI.t("提出了 %d 个文件的批量修改，请在下方查看并批准") % params.get("files", []).size())
+				_card_waiting("txn:" + str(params.get("txn_id", "")), UI.t("批准 %d 个文件的批量修改") % params.get("files", []).size())
 		"txn.state":
 			dock.txn_card.update_txn(params)
 			if str(params.get("state", "")) == "RECOVERY_REQUIRED":
-				dock.note("有一次批量修改需要你决定如何恢复（见下方）", "orange")
+				dock.note(UI.t("有一次批量修改需要你决定如何恢复（见下方）"), "orange")
 		"ask.question":
 			_adopt_waiting_session(params)
 			if dock.question_card.state() != "WAITING" or dock.question_card.question_id() != str(params.get("question_id", "")):
-				dock.note("有一个问题需要你回答（见下方）")
-				_card_waiting("question:" + str(params.get("question_id", "")), "回答一个问题")
+				dock.note(UI.t("有一个问题需要你回答（见下方）"))
+				_card_waiting("question:" + str(params.get("question_id", "")), UI.t("回答一个问题"))
 			dock.question_card.show_question(params)
 		"ask.state":
 			if str(params.get("question_id", "")) == dock.question_card.question_id():
@@ -641,28 +659,28 @@ func _on_notification(method: String, params: Dictionary) -> void:
 				# the auto level (M8): nobody is asked; the plan is shown as the progress of the work
 				dock.plan_card.show_plan(params)
 				dock.plan_card.update_plan({"plan_id": str(params.get("plan_id", "")), "state": "CONFIRMED"})
-				dock.note("计划（自动档，已自动确认）：%s" % str(params.get("summary", "")))
+				dock.note(UI.t("计划（自动档，已自动确认）：%s") % str(params.get("summary", "")))
 				return
 			_adopt_waiting_session(params)
 			if dock.plan_card.state() != "PROPOSED" or dock.plan_card.plan_id() != str(params.get("plan_id", "")):
-				dock.note("计划已提出，请在下方确认、要求调整或拒绝")
-				_card_waiting("plan:" + str(params.get("plan_id", "")), "确认计划")
+				dock.note(UI.t("计划已提出，请在下方确认、要求调整或拒绝"))
+				_card_waiting("plan:" + str(params.get("plan_id", "")), UI.t("确认计划"))
 			dock.plan_card.show_plan(params)
 		"plan.state":
 			dock.plan_card.update_plan(params)
 		"exec.request":
 			_adopt_waiting_session(params)
 			if dock.exec_card.state() != "WAITING" or dock.exec_card.request_id() != str(params.get("request_id", "")):
-				dock.note("AI 想运行项目代码来验证修改，请在下方允许或拒绝")
-				_card_waiting("exec:" + str(params.get("request_id", "")), "允许或拒绝运行项目代码")
+				dock.note(UI.t("AI 想运行项目代码来验证修改，请在下方允许或拒绝"))
+				_card_waiting("exec:" + str(params.get("request_id", "")), UI.t("允许或拒绝运行项目代码"))
 			dock.exec_card.show_request(params)
 		"validation.state":
 			dock.validation_card.update(params)
 			if str(params.get("state", "")) == "done":
 				var rep: Dictionary = params.get("report", {})
-				dock.note(str(rep.get("summary", "验证结束")), "gray" if str(rep.get("overall_status", "")) == "passed" else "orange")
+				dock.note(str(rep.get("summary", UI.t("验证结束"))), "gray" if str(rep.get("overall_status", "")) == "passed" else "orange")
 		"m0.done":
-			dock.append("M0 演示结束：%s" % ("通过" if params.get("ok", false) else "失败"))
+			dock.append(UI.t("M0 演示结束：%s") % (UI.t("通过") if params.get("ok", false) else UI.t("失败")))
 			if _autoquit:
 				get_tree().quit(0 if params.get("ok", false) else 1)
 
@@ -710,9 +728,9 @@ func _show_event(params: Dictionary) -> void:
 					dock.set_running(true)
 			elif msg in ["completed", "failed", "cancelled", "waiting"]:
 				if msg == "cancelled":
-					dock.note("已取消", "orange")
+					dock.note(UI.t("已取消"), "orange")
 				elif msg == "failed":
-					dock.note("未完成", "orange")
+					dock.note(UI.t("未完成"), "orange")
 				elif msg == "waiting":
 					pass   # the card above says what it waits for
 				if msg != "waiting" and dock.exec_card.state() in ["WAITING", "SENDING"] \
@@ -728,7 +746,7 @@ func _show_event(params: Dictionary) -> void:
 
 func _on_send(text: String) -> void:
 	if not ipc.is_open():
-		dock.note("Runtime 未连接", "orange")
+		dock.note(UI.t("Runtime 未连接"), "orange")
 		return
 	_start_task(text, dock.mode(), {"kind": "ui", "widget": "dock", "action": "send"})
 
@@ -757,14 +775,14 @@ func _start_task(text: String, mode: String, origin: Dictionary, touchpoint: Dic
 			_pending_text = text
 			_pending_task = {"text": text, "mode": mode, "origin": origin, "touchpoint": touchpoint}
 			dock.show_egress_confirm(_provider_label(dock.selected_provider()))
-			_card_waiting("egress:" + dock.selected_provider(), "确认向 %s 发送内容" % _provider_label(dock.selected_provider()))
+			_card_waiting("egress:" + dock.selected_provider(), UI.t("确认向 %s 发送内容") % _provider_label(dock.selected_provider()))
 		elif code == "SESSION_BUSY":
-			dock.note("GodotForge 正在忙：%s" % str(err.get("message", "")), "orange")
-			toast("GodotForge 正在忙：%s" % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
+			dock.note(UI.t("GodotForge 正在忙：%s") % str(err.get("message", "")), "orange")
+			toast(UI.t("GodotForge 正在忙：%s") % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
 		else:
-			dock.note("无法开始：%s" % str(err.get("message", "")), "orange")
+			dock.note(UI.t("无法开始：%s") % str(err.get("message", "")), "orange")
 			if not touchpoint.is_empty():
-				toast("GodotForge 无法开始：%s" % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
+				toast(UI.t("GodotForge 无法开始：%s") % str(err.get("message", "")), EditorToaster.SEVERITY_WARNING)
 	)
 
 
@@ -773,22 +791,22 @@ func _start_task(text: String, mode: String, origin: Dictionary, touchpoint: Dic
 ## conversation; the developer does not have to open the Dock - a toast says where the answer is.
 func _on_touchpoint(tp: Dictionary, text: String) -> void:
 	if not ipc.is_open():
-		toast("GodotForge：Runtime 未连接", EditorToaster.SEVERITY_WARNING)
+		toast(UI.t("GodotForge：Runtime 未连接"), EditorToaster.SEVERITY_WARNING)
 		return
 	if not ipc.has_feature("touchpoints"):
 		# M8 (PROTOCOL 9): an older Runtime would refuse the touchpoint field - say so instead of failing
-		toast("GodotForge：连接的 Runtime 版本较旧，不支持从这里发起任务；请在 GodotForge 面板中提问，或更新 Runtime",
+		toast(UI.t("GodotForge：连接的 Runtime 版本较旧，不支持从这里发起任务；请在 GodotForge 面板中提问，或更新 Runtime"),
 			EditorToaster.SEVERITY_WARNING)
 		return
 	if dock.is_running() or dock.is_waiting():
-		toast("GodotForge 正在处理上一项任务：完成或取消后再试", EditorToaster.SEVERITY_WARNING)
+		toast(UI.t("GodotForge 正在处理上一项任务：完成或取消后再试"), EditorToaster.SEVERITY_WARNING)
 		return
 	var action := str(tp.get("action"))
 	var mode := "ask" if action == "explain" else ("execute" if dock.mode() == "execute" else "suggest")
-	var where: String = Touchpoints.WHERE.get(str(tp.get("kind")), "编辑器")
+	var where: String = Touchpoints.WHERE.get(str(tp.get("kind")), UI.t("编辑器"))
 	dock.user_line(text, where)
 	_start_task(text, mode, {"kind": "ui", "widget": "touchpoint", "action": "%s.%s" % [tp.get("kind"), action]}, tp)
-	toast("GodotForge 正在处理：%s（结果在 GodotForge 面板中）" % text.left(60))
+	toast(UI.t("GodotForge 正在处理：%s（结果在 GodotForge 面板中）") % text.left(60))
 
 
 ## An applied change group wrote these lines of an open script (M7, G7-2): colour them until the text changes.
@@ -808,7 +826,7 @@ func _card_waiting(key: String, what: String) -> void:
 		_toasted_cards.pop_front()
 	if dock.is_visible_in_tree():
 		return
-	toast("GodotForge 需要你：%s（在 GodotForge 面板中）" % what)
+	toast(UI.t("GodotForge 需要你：%s（在 GodotForge 面板中）") % what)
 
 
 ## A non-blocking notification (EditorToaster). Recorded for tests.
@@ -820,7 +838,7 @@ func toast(message: String, severity := EditorToaster.SEVERITY_INFO) -> void:
 func _provider_label(provider_id: String) -> String:
 	for p in providers:
 		if str(p.get("id", "")) == provider_id:
-			return "%s（%s）" % [str(p.get("label", provider_id)), str(p.get("model", ""))]
+			return UI.t("%s（%s）") % [str(p.get("label", provider_id)), str(p.get("model", ""))]
 	return provider_id
 
 
@@ -830,7 +848,7 @@ func _on_egress_allowed() -> void:
 	ipc.request("egress.grant", {"provider_id": provider_id,
 		"origin": {"kind": "ui", "widget": "dock", "action": "allow_egress"}}, func(msg: Dictionary) -> void:
 		if msg.has("result"):
-			dock.note("已允许本项目向 %s 发送内容" % _provider_label(provider_id))
+			dock.note(UI.t("已允许本项目向 %s 发送内容") % _provider_label(provider_id))
 			refresh_providers()
 			var text := _pending_text
 			var task := _pending_task
@@ -842,7 +860,7 @@ func _on_egress_allowed() -> void:
 			elif not text.is_empty():
 				_on_send(text)
 		else:
-			dock.note("未能允许外发：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("未能允许外发：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
@@ -859,17 +877,17 @@ func _setup_origin(action: String) -> Dictionary:
 ## The key goes to the Runtime once, which saves it in the OS credential store; nothing here keeps it.
 func _on_setup_key(provider_id: String, api_key: String) -> void:
 	ipc.request("provider.set_key", {"provider_id": provider_id, "api_key": api_key,
-		"origin": _setup_origin("save_key")}, _on_setup_reply.bind("已保存"))
+		"origin": _setup_origin("save_key")}, _on_setup_reply.bind(UI.t("已保存")))
 
 
 func _on_setup_delete_key(provider_id: String) -> void:
 	ipc.request("provider.delete_key", {"provider_id": provider_id, "origin": _setup_origin("delete_key")},
-		_on_setup_reply.bind("已删除保存的密钥"))
+		_on_setup_reply.bind(UI.t("已删除保存的密钥")))
 
 
 func _on_setup_local(base_url: String, model: String) -> void:
 	ipc.request("provider.configure_local", {"base_url": base_url, "model": model,
-		"origin": _setup_origin("save_local")}, _on_setup_reply.bind("已保存本地模型地址"))
+		"origin": _setup_origin("save_local")}, _on_setup_reply.bind(UI.t("已保存本地模型地址")))
 
 
 func _on_setup_reply(msg: Dictionary, done_text: String) -> void:
@@ -878,11 +896,11 @@ func _on_setup_reply(msg: Dictionary, done_text: String) -> void:
 		var src = r.get("credential_source")
 		var text := done_text
 		if src != null and str(src) == "env":
-			text += "；注意：环境变量里也有密钥，使用的是环境变量里的那个"
-		text += "。" + ("可以使用了。" if r.get("available", false) else "暂不可用：%s" % str(r.get("unavailable_reason", "")))
+			text += UI.t("；注意：环境变量里也有密钥，使用的是环境变量里的那个")
+		text += UI.t("。") + (UI.t("可以使用了。") if r.get("available", false) else UI.t("暂不可用：%s") % str(r.get("unavailable_reason", "")))
 		dock.setup_card.show_result(r.get("available", false) or r.get("deleted", false), text)
 	else:
-		dock.setup_card.show_result(false, "没有保存：%s" % str(msg.get("error", {}).get("message", "")))
+		dock.setup_card.show_result(false, UI.t("没有保存：%s") % str(msg.get("error", {}).get("message", "")))
 	refresh_providers()
 
 
@@ -890,13 +908,13 @@ func _on_setup_finished(provider_id: String) -> void:
 	_on_provider_selected(provider_id)
 	EditorInterface.get_editor_settings().set_setting(SETUP_DONE_SETTING, true)
 	dock.show_setup(false)
-	dock.note("设置完成。之后可以点 ⚙（编辑器设置 › Godotforge › 设置）中的“模型服务与 API Key”修改。")
+	dock.note(UI.t("设置完成。之后可以点 ⚙（编辑器设置 › Godotforge › 设置）中的“模型服务与 API Key”修改。"))
 
 
 func _on_egress_declined() -> void:
 	_pending_text = ""
 	_pending_task = {}
-	dock.note("未发送。可以切换到本地模型后再问。", "orange")
+	dock.note(UI.t("未发送。可以切换到本地模型后再问。"), "orange")
 
 
 func _on_egress_mode(mode: String) -> void:
@@ -907,11 +925,11 @@ func _on_egress_mode(mode: String) -> void:
 			dock.set_egress_policy(m)
 			if msg["result"].has("mcp"):
 				dock.set_mcp(msg["result"]["mcp"])   # egress deny switches MCP off
-			dock.note({"deny": "本项目已禁止外发，只能使用本地模型",
-				"redact": "本项目允许外发，发送前脱敏（规则：%s）" % "、".join(msg["result"]["egress"].get("redact_rules", [])),
-				"confirm": "本项目允许外发（每个云端模型首次使用时确认）"}.get(m, m))
+			dock.note({"deny": UI.t("本项目已禁止外发，只能使用本地模型"),
+				"redact": UI.t("本项目允许外发，发送前脱敏（规则：%s）") % UI.t("、").join(msg["result"]["egress"].get("redact_rules", [])),
+				"confirm": UI.t("本项目允许外发（每个云端模型首次使用时确认）")}.get(m, m))
 		else:
-			dock.note("外发设置没有更新：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("外发设置没有更新：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 		refresh_providers()
 	)
 
@@ -922,16 +940,16 @@ func _on_egress_last() -> void:
 		var r: Dictionary = msg.get("result", {})
 		make_bottom_panel_item_visible(diff_panel)
 		if not r.get("available", false):
-			diff_panel.show_text("最近发送的内容", "本次运行中还没有向云端模型发送过内容。")
+			diff_panel.show_text(UI.t("最近发送的内容"), UI.t("本次运行中还没有向云端模型发送过内容。"))
 			return
 		var red: Array = r.get("redactions", [])
-		var head := "最近发送给 %s（%s）· %s · %s" % [str(r.get("provider", "")), str(r.get("model", "")), str(r.get("sent_at", "")),
-			"已脱敏：" + "、".join(red.map(func(x): return "%s %d 处" % [str(x["rule"]), int(x["count"])])) if not red.is_empty()
-			else ("未脱敏" if str(r.get("mode", "")) == "confirm" else "没有需要脱敏的内容")]
+		var head := UI.t("最近发送给 %s（%s）· %s · %s") % [str(r.get("provider", "")), str(r.get("model", "")), str(r.get("sent_at", "")),
+			UI.t("已脱敏：") + UI.t("、").join(red.map(func(x): return UI.t("%s %d 处") % [str(x["rule"]), int(x["count"])])) if not red.is_empty()
+			else (UI.t("未脱敏") if str(r.get("mode", "")) == "confirm" else UI.t("没有需要脱敏的内容"))]
 		var lines := PackedStringArray()
 		for m in r.get("messages", []):
-			lines.append("── %s%s ──\n%s" % [str(m["role"]), "（截断）" if m.get("truncated", false) else "", str(m["text"])])
-		lines.append("（另有 %d 个工具定义）" % int(r.get("tools", 0)))
+			lines.append("── %s%s ──\n%s" % [str(m["role"]), UI.t("（截断）") if m.get("truncated", false) else "", str(m["text"])])
+		lines.append(UI.t("（另有 %d 个工具定义）") % int(r.get("tools", 0)))
 		diff_panel.show_text(head, "\n\n".join(lines))
 	)
 
@@ -942,9 +960,9 @@ func _on_budget(limits: Dictionary) -> void:
 		func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			dock.autonomy.set_budget(msg["result"]["budget"])
-			dock.note("费用预算已更新")
+			dock.note(UI.t("费用预算已更新"))
 		else:
-			dock.note("费用预算没有更新：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("费用预算没有更新：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
@@ -966,15 +984,15 @@ func _on_explain_error(index: int) -> void:
 	var e: Dictionary = _shown_errors[index]
 	var where := "%s:%d" % [str(e.get("file", "")), int(e.get("line", 0))]
 	var fn := str(e.get("function", ""))
-	var ask := "为什么会出现这条报错？" if dock.mode() == "ask" else "请修复这条报错："
-	dock.submit("%s\n%s（%s%s）" % [ask, str(e.get("message", "")), where, "，函数 %s" % fn if not fn.is_empty() else ""])
+	var ask := UI.t("为什么会出现这条报错？") if dock.mode() == "ask" else UI.t("请修复这条报错：")
+	dock.submit(UI.t("%s\n%s（%s%s）") % [ask, str(e.get("message", "")), where, UI.t("，函数 %s") % fn if not fn.is_empty() else ""])
 
 
 ## Change-group review from the Dock card (control plane: origin ui).
 func _step_request(method: String, step_id: String, extra: Dictionary) -> void:
 	if not ipc.is_open():
-		dock.note("Runtime 未连接，无法%s" % {"step.apply": "应用", "step.reject": "拒绝", "step.takeover": "接手",
-			"step.undo": "撤销", "step.skip": "跳过"}[method], "orange")
+		dock.note(UI.t("Runtime 未连接，无法%s") % {"step.apply": UI.t("应用"), "step.reject": UI.t("拒绝"), "step.takeover": UI.t("接手"),
+			"step.undo": UI.t("撤销"), "step.skip": UI.t("跳过")}[method], "orange")
 		dock.card.set_busy(false)
 		return
 	var params := {"session_id": str(dock.card.step.get("session_id", "")), "step_id": step_id,
@@ -984,21 +1002,21 @@ func _step_request(method: String, step_id: String, extra: Dictionary) -> void:
 		if msg.has("result"):
 			var r: Dictionary = msg["result"]
 			dock.card.update_step(r)
-			var text := {"APPLIED": "已应用修改组", "REJECTED": "已拒绝修改组", "TAKEN_OVER": "好的，你来修改；之后可以继续问",
-				"UNDONE": "已撤销修改组", "PARTIALLY_UNDONE": "修改组部分撤销", "FAILED": "修改组没有应用",
-				"CONFLICTED": "内容已经变化，修改组没有应用，请重新提问生成修改", "SKIPPED": "已跳过这一步"}.get(str(r.get("state", "")), str(r.get("state", "")))
+			var text := {"APPLIED": UI.t("已应用修改组"), "REJECTED": UI.t("已拒绝修改组"), "TAKEN_OVER": UI.t("好的，你来修改；之后可以继续问"),
+				"UNDONE": UI.t("已撤销修改组"), "PARTIALLY_UNDONE": UI.t("修改组部分撤销"), "FAILED": UI.t("修改组没有应用"),
+				"CONFLICTED": UI.t("内容已经变化，修改组没有应用，请重新提问生成修改"), "SKIPPED": UI.t("已跳过这一步")}.get(str(r.get("state", "")), str(r.get("state", "")))
 			var bad: bool = str(r.get("state", "")) in ["FAILED", "CONFLICTED", "PARTIALLY_UNDONE"]
-			dock.note(text + ("：" + str(r["message"]) if r.has("message") else ""), "orange" if bad else "gray")
+			dock.note(text + (UI.t("：") + str(r["message"]) if r.has("message") else ""), "orange" if bad else "gray")
 		else:
 			dock.card.set_busy(false)
-			dock.note("操作失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("操作失败：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
 ## Batch-transaction decisions from the Dock card (control plane: origin ui).
 func _txn_request(method: String, txn_id: String, extra: Dictionary) -> void:
 	if not ipc.is_open():
-		dock.note("Runtime 未连接，无法处理批量修改", "orange")
+		dock.note(UI.t("Runtime 未连接，无法处理批量修改"), "orange")
 		dock.txn_card.set_busy(false)
 		return
 	var params := {"session_id": str(dock.txn_card.txn.get("session_id", "")), "txn_id": txn_id,
@@ -1009,12 +1027,12 @@ func _txn_request(method: String, txn_id: String, extra: Dictionary) -> void:
 			var r: Dictionary = msg["result"]
 			dock.txn_card.update_txn(r)
 			var st := str(r.get("state", ""))
-			var text := {"COMMITTED": "批量修改已提交", "DISCARDED": "已丢弃批量修改", "ROLLED_BACK": "批量修改没有提交，已恢复原样",
-				"CONFLICTED": "内容已经变化，批量修改没有提交", "RECOVERY_REQUIRED": "批量修改中断，需要你决定如何恢复"}.get(st, st)
-			dock.note(text + ("：" + str(r["message"]) if r.has("message") else ""), "gray" if st in ["COMMITTED", "DISCARDED"] else "orange")
+			var text := {"COMMITTED": UI.t("批量修改已提交"), "DISCARDED": UI.t("已丢弃批量修改"), "ROLLED_BACK": UI.t("批量修改没有提交，已恢复原样"),
+				"CONFLICTED": UI.t("内容已经变化，批量修改没有提交"), "RECOVERY_REQUIRED": UI.t("批量修改中断，需要你决定如何恢复")}.get(st, st)
+			dock.note(text + (UI.t("：") + str(r["message"]) if r.has("message") else ""), "gray" if st in ["COMMITTED", "DISCARDED"] else "orange")
 		else:
 			dock.txn_card.set_busy(false)
-			dock.note("没有提交：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("没有提交：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
@@ -1024,10 +1042,10 @@ func _on_mcp_access(access: String) -> void:
 		func(msg: Dictionary) -> void:
 			if msg.has("result"):
 				dock.set_mcp(msg["result"].get("mcp", {}))
-				dock.note({"off": "MCP 接入已关闭", "read": "MCP 接入已开启：只读",
-					"suggest": "MCP 接入已开启：只读 + 建议修改（修改由你审查后应用）"}.get(access, access))
+				dock.note({"off": UI.t("MCP 接入已关闭"), "read": UI.t("MCP 接入已开启：只读"),
+					"suggest": UI.t("MCP 接入已开启：只读 + 建议修改（修改由你审查后应用）")}.get(access, access))
 			else:
-				dock.note("MCP 接入没有更改：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+				dock.note(UI.t("MCP 接入没有更改：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 				refresh_mcp())
 
 
@@ -1069,12 +1087,12 @@ var last_mcp_config := ""   # what 复制 MCP 配置 put on the clipboard (tests
 func _on_mcp_copy_config() -> void:
 	var cfg: Dictionary = dock.mcp_config()
 	if cfg.is_empty():
-		dock.note("还没有 MCP 配置：请先连接 Runtime", "orange")
+		dock.note(UI.t("还没有 MCP 配置：请先连接 Runtime"), "orange")
 		return
 	last_mcp_config = JSON.stringify({"mcpServers": {"godotforge": cfg}}, "  ")
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.clipboard_set(last_mcp_config)
-	dock.note("已复制 MCP 配置：粘贴到 MCP 客户端的配置中（%s）" % ("MCP 接入已开启" if dock.mcp_access() != "off" else "还需要在上面开启 MCP 接入"))
+	dock.note(UI.t("已复制 MCP 配置：粘贴到 MCP 客户端的配置中（%s）") % (UI.t("MCP 接入已开启") if dock.mcp_access() != "off" else UI.t("还需要在上面开启 MCP 接入")))
 
 
 var _mcp_groups: Dictionary = {}   # M9: session id -> step.proposed of an MCP client's group not shown yet
@@ -1083,18 +1101,18 @@ var _mcp_groups: Dictionary = {}   # M9: session id -> step.proposed of an MCP c
 ## The notice's 查看: that MCP client's conversation opens, with its change group to review.
 func _on_mcp_group_open(sid: String) -> void:
 	if dock.is_running() or dock.is_waiting():
-		dock.note("当前对话还在进行，结束后再查看 MCP 客户端提交的修改", "orange")
+		dock.note(UI.t("当前对话还在进行，结束后再查看 MCP 客户端提交的修改"), "orange")
 		return
 	ipc.request("session.history", {"session_id": sid}, func(msg: Dictionary) -> void:
 		if not msg.has("result"):
-			dock.note("打开对话失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("打开对话失败：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 			return
 		show_conversation(msg["result"])
 		dock.hide_mcp_notice()
 		var params: Dictionary = _mcp_groups.get(sid, {})
 		_mcp_groups.erase(sid)
 		if not params.is_empty() and dock.card.show_step(params):
-			dock.note("%s（MCP）提出了 %d 处修改，请在下方审查；点“查看”看完整的 diff" % [
+			dock.note(UI.t("%s（MCP）提出了 %d 处修改，请在下方审查；点“查看”看完整的 diff") % [
 				str(params.get("source", "")).trim_prefix("mcp:"), params.get("items", []).size()]))
 
 
@@ -1105,9 +1123,9 @@ func _on_exec_grant_revoke() -> void:
 		func(msg: Dictionary) -> void:
 			if msg.has("result"):
 				dock.set_exec_project_granted(bool(msg["result"].get("exec_project_granted", false)))
-				dock.note("已撤销：之后运行项目代码时重新询问")
+				dock.note(UI.t("已撤销：之后运行项目代码时重新询问"))
 			else:
-				dock.note("没有撤销：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+				dock.note(UI.t("没有撤销：%s") % str(msg.get("error", {}).get("message", "")), "orange"))
 
 
 func _on_exec_decided(request_id: String, decision: String) -> void:
@@ -1120,7 +1138,7 @@ func _on_exec_decided(request_id: String, decision: String) -> void:
 				dock.set_exec_project_granted(true)
 		else:
 			dock.exec_card.set_state("WAITING")
-			dock.note("授权没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("授权没有送达：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
@@ -1128,7 +1146,7 @@ func _on_exec_decided(request_id: String, decision: String) -> void:
 ## authorization for this one run; with a session, its confirmed tests are run too.
 func _on_validation_run() -> void:
 	if not ipc.is_open():
-		dock.validation_card.failed_to_start("Runtime 未连接")
+		dock.validation_card.failed_to_start(UI.t("Runtime 未连接"))
 		return
 	var params := {"origin": {"kind": "ui", "widget": "validation_card", "action": "run"}}
 	if not session_id.is_empty():
@@ -1137,7 +1155,7 @@ func _on_validation_run() -> void:
 		if msg.has("result"):
 			dock.validation_card.started(str(msg["result"].get("report_id", "")))
 		else:
-			dock.validation_card.failed_to_start("没有开始：%s" % str(msg.get("error", {}).get("message", "")))
+			dock.validation_card.failed_to_start(UI.t("没有开始：%s") % str(msg.get("error", {}).get("message", "")))
 	)
 
 
@@ -1145,7 +1163,7 @@ func _on_validation_cancel(report_id: String) -> void:
 	ipc.request("validation.cancel", {"report_id": report_id, "origin": {"kind": "ui", "widget": "validation_card", "action": "cancel"}},
 		func(msg: Dictionary) -> void:
 			if not msg.has("result"):
-				dock.note("取消没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+				dock.note(UI.t("取消没有送达：%s") % str(msg.get("error", {}).get("message", "")), "orange"))
 
 
 ## A game run started, stopped or crashed - the developer's own too (game.state, M6): the AI knows there is a game.
@@ -1156,7 +1174,7 @@ func _on_run_changed(params: Dictionary) -> void:
 	if ipc != null and ipc.is_open():
 		ipc.notify("game.state", params)
 	if str(params.get("state", "")) == "running" and str(params.get("probe", "")) == "absent" and ProbeControl.installed() == false:
-		dock.note("游戏在运行；没有安装运行时探针，AI 看不到它（⚙ → 运行中的游戏 中可以安装）", "gray")
+		dock.note(UI.t("游戏在运行；没有安装运行时探针，AI 看不到它（⚙ → 运行中的游戏 中可以安装）"), "gray")
 
 
 ## Runtime panel: the developer's own screenshot (shown in the panel only, never sent to a model).
@@ -1165,7 +1183,7 @@ func _on_dev_capture() -> void:
 	if r.get("ok", false):
 		runtime_panel.show_capture(r.get("png", PackedByteArray()))
 	else:
-		dock.note("截图失败：%s" % str(r.get("error", "")), "orange")
+		dock.note(UI.t("截图失败：%s") % str(r.get("error", "")), "orange")
 
 
 func _on_dev_revert(temp_id: String) -> void:
@@ -1173,53 +1191,53 @@ func _on_dev_revert(temp_id: String) -> void:
 	if r.get("ok", false):
 		runtime_panel.temps_reverted(r.get("result", {}).get("reverted", []))
 	else:
-		dock.note("撤销失败：%s" % str(r.get("error", "")), "orange")
+		dock.note(UI.t("撤销失败：%s") % str(r.get("error", "")), "orange")
 
 
 ## 保留（写回场景）, after the developer confirmed old -> new: a normal edit of the scene file's node (one Undo entry).
 func _on_keep_temp(temp: Dictionary) -> void:
 	var tid := str(temp.get("temp_id", ""))
 	var r: Dictionary = await executor.apply_group({"group_id": "keep-%s-%d" % [tid, Time.get_ticks_msec()], "step_id": "keep-" + tid,
-		"undo_label": "保留运行时调参：%s.%s" % [str(temp.get("node_path", ".")), str(temp.get("property", ""))],
+		"undo_label": UI.t("保留运行时调参：%s.%s") % [str(temp.get("node_path", ".")), str(temp.get("property", ""))],
 		"operations": [{"request_id": "keep-" + tid, "tool": "node.set_property", "arguments": {
 			"scene_path": str(temp.get("scene", "")), "node_path": str(temp.get("node_path", ".")),
 			"property": str(temp.get("property", "")), "value": temp.get("new")}}]})
 	var ok: bool = r.get("ok", false)
 	runtime_panel.temp_kept(tid, ok, "" if ok else str(r.get("message", "")))
-	dock.note(("已写回 %s：%s.%s（保存场景后写入文件，可用 Ctrl+Z 撤销）" % [str(temp.get("scene", "")), str(temp.get("node_path", ".")),
-		str(temp.get("property", ""))]) if ok else "没有写回：%s" % str(r.get("message", "")), "gray" if ok else "orange")
+	dock.note((UI.t("已写回 %s：%s.%s（保存场景后写入文件，可用 Ctrl+Z 撤销）") % [str(temp.get("scene", "")), str(temp.get("node_path", ".")),
+		str(temp.get("property", ""))]) if ok else UI.t("没有写回：%s") % str(r.get("message", "")), "gray" if ok else "orange")
 
 
 ## The audit report of the current session (audit.report, read-only), in the bottom panel.
 func _on_audit() -> void:
 	if session_id.is_empty():
-		dock.note("还没有会话：开始一个任务之后才有审计报告", "orange")
+		dock.note(UI.t("还没有会话：开始一个任务之后才有审计报告"), "orange")
 		return
 	if not ipc.is_open():
-		dock.note("Runtime 未连接，无法生成审计报告", "orange")
+		dock.note(UI.t("Runtime 未连接，无法生成审计报告"), "orange")
 		return
 	ipc.request("audit.report", {"session_id": session_id}, func(msg: Dictionary) -> void:
 		if msg.has("result"):
 			make_bottom_panel_item_visible(diff_panel)
-			diff_panel.show_text("审计报告 · %s" % str(msg["result"].get("session_id", "")), str(msg["result"].get("markdown", "")))
+			diff_panel.show_text(UI.t("审计报告 · %s") % str(msg["result"].get("session_id", "")), str(msg["result"].get("markdown", "")))
 		else:
-			dock.note("没有生成审计报告：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("没有生成审计报告：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
 ## The title menu's 复制会话 ID (FRONTEND.md 5.2): for bug reports and the logs.
 func _on_copy_session_id() -> void:
 	if session_id.is_empty():
-		dock.note("还没有会话：开始一个任务之后才有会话 ID", "orange")
+		dock.note(UI.t("还没有会话：开始一个任务之后才有会话 ID"), "orange")
 		return
 	DisplayServer.clipboard_set(session_id)
-	dock.note("已复制会话 ID：%s" % session_id, "gray")
+	dock.note(UI.t("已复制会话 ID：%s") % session_id, "gray")
 
 
 ## A problem in the report: open its file at the engine's line (scripts in the script editor).
 func _open_issue(file: String, line: int) -> void:
 	if not file.begins_with("res://") or not FileAccess.file_exists(file):
-		dock.note("文件不存在：%s" % file, "orange")
+		dock.note(UI.t("文件不存在：%s") % file, "orange")
 		return
 	if file.get_extension() == "gd":
 		var s = load(file)
@@ -1245,7 +1263,7 @@ func _show_diff(item: Dictionary) -> void:
 	fetch[0] = func(offset: int) -> void:
 		ipc.request("blob.get", {"blob_ref": ref, "offset": offset, "length": 262144}, func(msg: Dictionary) -> void:
 			if not msg.has("result"):
-				diff_panel.show_item(item, "（无法取回这段 diff：%s）" % str(msg.get("error", {}).get("message", "")))
+				diff_panel.show_item(item, UI.t("（无法取回这段 diff：%s）") % str(msg.get("error", {}).get("message", "")))
 				return
 			data.append_array(Marshalls.base64_to_raw(str(msg["result"]["data_base64"])))
 			if msg["result"]["eof"]:
@@ -1264,8 +1282,8 @@ static func _tool_verb(msg: String) -> String:
 	var tool_name := msg.get_slice(" ", 0)
 	if tool_name in ["script.edit", "script.create", "scene.create", "node.add", "node.set_property", "node.reparent",
 			"signal.connect", "script.attach", "resource.assign"]:
-		return "提议 "
-	return {"ask_developer": "提问 ", "plan.propose": "计划 "}.get(tool_name, "查看 ")
+		return UI.t("提议 ")
+	return {"ask_developer": UI.t("提问 "), "plan.propose": UI.t("计划 ")}.get(tool_name, UI.t("查看 "))
 
 
 ## ⚙ (FRONTEND.md 3.2): Godot's Editor Settings at Godotforge > 设置. Opening it at a section relies on the editor's
@@ -1278,7 +1296,7 @@ func open_settings() -> void:
 	if why != "":
 		dock.settings_in_editor = false   # this session: the Dock's own page
 		dock.open_settings()
-		dock.note("没能在编辑器设置中打开 GodotForge 的设置（%s），已在面板中打开。" % why, "orange")
+		dock.note(UI.t("没能在编辑器设置中打开 GodotForge 的设置（%s），已在面板中打开。") % why, "orange")
 
 
 var last_settings_route := ""   # "editor" or "dock": where the last ⚙ went (tests)
@@ -1293,7 +1311,7 @@ func _on_history_requested(before: String) -> void:
 		if msg.has("result"):
 			dock.show_history(msg["result"].get("sessions", []), msg["result"].get("next"), session_id, before != "")
 		else:
-			dock.note("读取过去的对话失败：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+			dock.note(UI.t("读取过去的对话失败：%s") % str(msg.get("error", {}).get("message", "")), "orange"))
 
 
 ## A past conversation was picked: the chat is rebuilt from its lines and later messages continue it.
@@ -1302,7 +1320,7 @@ func _on_conversation_open(sid: String) -> void:
 		return
 	ipc.request("session.history", {"session_id": sid}, func(msg: Dictionary) -> void:
 		if not msg.has("result"):
-			dock.note("打开对话失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("打开对话失败：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 			return
 		show_conversation(msg["result"]))
 
@@ -1313,13 +1331,13 @@ func show_conversation(h: Dictionary) -> void:
 	session_id = str(h.get("session_id", ""))
 	_session_mode = "execute"
 	if h.get("truncated", false):
-		dock.note("（较早的内容太长，已省略）")
+		dock.note(UI.t("（较早的内容太长，已省略）"))
 	for item in h.get("items", []):
 		var text := str(item.get("text", ""))
 		match str(item.get("kind", "")):
 			"user":
 				var tp := str(item.get("touchpoint", ""))
-				dock.user_line(text, Touchpoints.WHERE.get(tp, "编辑器") if tp != "" else "")
+				dock.user_line(text, Touchpoints.WHERE.get(tp, UI.t("编辑器")) if tp != "" else "")
 			"assistant":
 				dock.append_delta(text)
 				dock.end_answer()
@@ -1343,7 +1361,7 @@ func _on_answer_batch(question_id: String, answers: Array) -> void:
 				dock.question_card.set_state("ANSWERED")
 			else:
 				dock.question_card.set_state("WAITING")
-				dock.note("回答没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange"))
+				dock.note(UI.t("回答没有送达：%s") % str(msg.get("error", {}).get("message", "")), "orange"))
 
 
 func _on_answer(question_id: String, option_id, text: String) -> void:
@@ -1359,7 +1377,7 @@ func _on_answer(question_id: String, option_id, text: String) -> void:
 			dock.question_card.set_state("ANSWERED")
 		else:
 			dock.question_card.set_state("WAITING")
-			dock.note("回答没有送达：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("回答没有送达：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
@@ -1372,11 +1390,11 @@ func _plan_request(method: String, plan_id: String, extra: Dictionary) -> void:
 		if msg.has("result"):
 			var state := str(msg["result"].get("state", ""))
 			dock.plan_card.update_plan({"plan_id": plan_id, "state": state})
-			dock.note({"CONFIRMED": "计划已确认，开始执行", "REVISION_REQUESTED": "已把调整意见交给 AI",
-				"REJECTED": "已拒绝计划"}.get(state, state))
+			dock.note({"CONFIRMED": UI.t("计划已确认，开始执行"), "REVISION_REQUESTED": UI.t("已把调整意见交给 AI"),
+				"REJECTED": UI.t("已拒绝计划")}.get(state, state))
 		else:
 			dock.plan_card.set_busy(false)
-			dock.note("操作失败：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("操作失败：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 	)
 
 
@@ -1386,9 +1404,9 @@ func _on_autonomy_changed(scope: String, key: String, level: String) -> void:
 		"origin": {"kind": "ui", "widget": "autonomy", "action": "set_level"}}, func(msg: Dictionary) -> void:
 		if msg.has("result") and msg["result"].has("autonomy"):
 			dock.autonomy.set_policy(msg["result"]["autonomy"])
-			dock.note("自主度已更新（%s）" % ("项目" if scope == "project" else "我的"))
+			dock.note(UI.t("自主度已更新（%s）") % (UI.t("项目") if scope == "project" else UI.t("我的")))
 		else:
-			dock.note("自主度没有更新：%s" % str(msg.get("error", {}).get("message", "")), "orange")
+			dock.note(UI.t("自主度没有更新：%s") % str(msg.get("error", {}).get("message", "")), "orange")
 			ipc.request("policy.get", {}, func(m: Dictionary) -> void:
 				if m.has("result"):
 					dock.autonomy.set_policy(m["result"]["autonomy"]))

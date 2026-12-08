@@ -13,6 +13,7 @@ extends RefCounted
 ##      Script edits are one complex operation per script buffer (one Ctrl+Z in the script editor).
 ##      New files are reported as file_ops for the Runtime's ledger.
 ## Scene operations act on the scene open in the editor (M2 limitation): another scene_path is refused.
+const UI := preload("res://addons/godotforge/ui.gd")
 
 var ex  # tool_executor.gd
 
@@ -157,14 +158,14 @@ func _undo_scene(scene_path: String, label: String) -> Dictionary:
 	var root := EditorInterface.get_edited_scene_root()
 	if root == null or root.scene_file_path != scene_path:
 		if not scene_path in Array(EditorInterface.get_open_scenes()):
-			part["reason"] = "场景已关闭，编辑器撤销历史已随之丢失"
+			part["reason"] = UI.t("场景已关闭，编辑器撤销历史已随之丢失")
 			return part
 		EditorInterface.open_scene_from_path(scene_path)
 		root = EditorInterface.get_edited_scene_root()
 	var ur: EditorUndoRedoManager = ex.plugin.get_undo_redo()
 	var history := ur.get_history_undo_redo(ur.get_object_history_id(root))
 	if history.get_current_action_name() != label:
-		part["reason"] = "该场景最近的一次修改不是这组修改（之后又有修改，或已经撤销）"
+		part["reason"] = UI.t("该场景最近的一次修改不是这组修改（之后又有修改，或已经撤销）")
 		return part
 	history.undo()
 	part["status"] = "undone"
@@ -175,9 +176,9 @@ func _undo_script(path: String, after: String) -> Dictionary:
 	var part := {"kind": "script", "target": path, "status": "skipped"}
 	var ce := _open_code_edit(path)
 	if ce == null:
-		part["reason"] = "脚本已关闭，它的撤销记录已随之丢失"
+		part["reason"] = UI.t("脚本已关闭，它的撤销记录已随之丢失")
 	elif ce.text.sha256_text() != after:
-		part["reason"] = "脚本在应用之后又被修改过，未覆盖"
+		part["reason"] = UI.t("脚本在应用之后又被修改过，未覆盖")
 	else:
 		ce.undo()
 		part["status"] = "undone"
@@ -188,11 +189,11 @@ func _undo_file(op: Dictionary) -> Dictionary:
 	var path := str(op["path"])
 	var part := {"kind": "file", "target": path, "status": "skipped"}
 	if str(op.get("op", "")) != "create":
-		part["reason"] = "只撤销新建的文件"
+		part["reason"] = UI.t("只撤销新建的文件")
 	elif not FileAccess.file_exists(path):
-		part["reason"] = "文件已不存在"
+		part["reason"] = UI.t("文件已不存在")
 	elif FileAccess.get_sha256(path) != str(op["after_sha256"]):
-		part["reason"] = "文件在新建之后又被修改过，未删除"
+		part["reason"] = UI.t("文件在新建之后又被修改过，未删除")
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		EditorInterface.get_resource_filesystem().update_file(path)
@@ -204,7 +205,7 @@ func _undo_file(op: Dictionary) -> Dictionary:
 func _undo_settings(settings: Array) -> Dictionary:
 	var part := {"kind": "project_setting", "target": PROJECT_GODOT, "status": "skipped"}
 	if FileAccess.get_sha256(PROJECT_GODOT) != str(settings[0]["after_sha256"]):
-		part["reason"] = "project.godot 在应用之后又被修改过，未覆盖"
+		part["reason"] = UI.t("project.godot 在应用之后又被修改过，未覆盖")
 		return part
 	for s in settings:
 		ProjectSettings.set_setting(str(s["name"]), null if s["before"] == null else str_to_var(str(s["before"])))
@@ -221,29 +222,29 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 		var root := EditorInterface.get_edited_scene_root()
 		var sp := str(a.get("scene_path", ""))
 		if root == null and sp.is_empty():
-			return ex._err("INVALID_ARGUMENT", "没有打开的场景；请用 scene_path 指明要修改的场景")
+			return ex._err("INVALID_ARGUMENT", UI.t("没有打开的场景；请用 scene_path 指明要修改的场景"))
 		var target := sp if not sp.is_empty() else root.scene_file_path
 		var scene_why := "" if target.is_empty() else Paths.check_on_disk(target, true)
 		if not scene_why.is_empty():
-			return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [target, scene_why])
+			return ex._err("PATH_OUTSIDE_PROJECT", UI.t("不能修改 %s：%s") % [target, scene_why])
 		# another scene (M4): opened when the group is performed; it must exist, or be created earlier in the group
 		var active := root.scene_file_path if root != null else ""
 		if target != active and not (target in Array(EditorInterface.get_open_scenes()) or creating.has(target)
 				or (target.get_extension().to_lower() in ["tscn", "scn"] and ResourceLoader.exists(target))):
-			return ex._err("INVALID_ARGUMENT", "场景不存在：%s" % target)
+			return ex._err("INVALID_ARGUMENT", UI.t("场景不存在：%s") % target)
 	match tool:
 		"script.edit":
 			var path := str(a.get("path", ""))
 			var why := Paths.check_on_disk(path, true)
 			if not why.is_empty():
-				return ex._err("PATH_OUTSIDE_PROJECT", "不能修改 %s：%s" % [path, why])
+				return ex._err("PATH_OUTSIDE_PROJECT", UI.t("不能修改 %s：%s") % [path, why])
 			if creating.has(path) or creating.has("edited:" + path):
 				# created or already edited earlier in this group: its text exists only after those
 				# operations, so the check happens when this one is performed
 				return {"ok": true}
 			creating["edited:" + path] = true
 			if not FileAccess.file_exists(path) and _open_code_edit(path) == null:
-				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s" % path)
+				return ex._err("INVALID_ARGUMENT", UI.t("脚本不存在：%s") % path)
 			var ce := _open_code_edit(path)
 			var text: String = ce.text if ce != null else as_edited(FileAccess.get_file_as_string(path))
 			return _check_edit_text(text, a)
@@ -251,9 +252,9 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 			var path := str(a.get("path", ""))
 			var why := Paths.check_on_disk(path, true)
 			if not why.is_empty():
-				return ex._err("PATH_OUTSIDE_PROJECT", "不能创建 %s：%s" % [path, why])
+				return ex._err("PATH_OUTSIDE_PROJECT", UI.t("不能创建 %s：%s") % [path, why])
 			if FileAccess.file_exists(path) or creating.has(path):
-				return ex._err("INVALID_ARGUMENT", "文件已存在：%s（新建工具不会覆盖文件）" % path)
+				return ex._err("INVALID_ARGUMENT", UI.t("文件已存在：%s（新建工具不会覆盖文件）") % path)
 			creating[path] = true
 			if tool == "scene.create":
 				return _check_class(str(a.get("root_type", "")), "Node")
@@ -266,30 +267,30 @@ func _validate(tool: String, a: Dictionary, creating: Dictionary) -> Dictionary:
 		"script.attach":
 			var sp := str(a.get("script_path", ""))
 			if not _res_ok(sp) or not (FileAccess.file_exists(sp) or creating.has(sp)):
-				return ex._err("INVALID_ARGUMENT", "脚本不存在：%s" % sp)
+				return ex._err("INVALID_ARGUMENT", UI.t("脚本不存在：%s") % sp)
 		"resource.assign":
 			var rp := str(a.get("resource_path", ""))
 			if not _res_ok(rp) or not (ResourceLoader.exists(rp) or creating.has(rp)):
-				return ex._err("INVALID_ARGUMENT", "资源不存在：%s" % rp)
+				return ex._err("INVALID_ARGUMENT", UI.t("资源不存在：%s") % rp)
 		"input.configure":
 			for e in a.get("events", []):
 				if _input_event(e) == null:
-					return ex._err("INVALID_ARGUMENT", "无法识别的按键或按钮：%s" % JSON.stringify(e))
+					return ex._err("INVALID_ARGUMENT", UI.t("无法识别的按键或按钮：%s") % JSON.stringify(e))
 		"project_setting.set":
 			var name := str(a.get("name", ""))
 			if name.begins_with("autoload/") or name.begins_with("input/") or name.begins_with("editor_plugins/"):
-				return ex._err("UNSUPPORTED_OPERATION", "%s 不能用 project_setting.set 修改" % name)
+				return ex._err("UNSUPPORTED_OPERATION", UI.t("%s 不能用 project_setting.set 修改") % name)
 			if not ProjectSettings.has_setting(name):
-				return ex._err("INVALID_ARGUMENT", "没有这项项目设置：%s" % name)
+				return ex._err("INVALID_ARGUMENT", UI.t("没有这项项目设置：%s") % name)
 			if typeof(a.get("value")) == TYPE_DICTIONARY and str(a["value"].get("type", "")) == "Resource":
-				return ex._err("INVALID_ARGUMENT", "项目设置不能是新建的资源")
+				return ex._err("INVALID_ARGUMENT", UI.t("项目设置不能是新建的资源"))
 			var d: Dictionary = ex._decode(a.get("value"))
 			if not d["ok"]:
 				return ex._err("INVALID_ARGUMENT", d["message"])
 			var cur = ProjectSettings.get_setting(name)
 			var numeric := [TYPE_INT, TYPE_FLOAT]
 			if cur != null and typeof(cur) != typeof(d["value"]) and not (typeof(cur) in numeric and typeof(d["value"]) in numeric):
-				return ex._err("INVALID_ARGUMENT", "%s 的类型是 %s，给的是 %s" % [name, type_string(typeof(cur)), type_string(typeof(d["value"]))])
+				return ex._err("INVALID_ARGUMENT", UI.t("%s 的类型是 %s，给的是 %s") % [name, type_string(typeof(cur)), type_string(typeof(d["value"]))])
 	return {"ok": true}
 
 
@@ -304,13 +305,13 @@ static func as_edited(disk_text: String) -> String:
 func _check_edit_text(text: String, a: Dictionary) -> Dictionary:
 	var expected := str(a.get("expected_sha256", ""))
 	if not expected.is_empty() and text.sha256_text() != expected:
-		return ex._err("EDITOR_STATE_CHANGED", "脚本在提出修改之后已经变化：%s" % str(a.get("path", "")))
+		return ex._err("EDITOR_STATE_CHANGED", UI.t("脚本在提出修改之后已经变化：%s") % str(a.get("path", "")))
 	var old_text := str(a.get("old_text", ""))
 	var n := text.count(old_text) if not old_text.is_empty() else 0
 	if n == 0:
-		return ex._err("INVALID_ARGUMENT", "old_text 在 %s 中找不到（需要逐字一致，且不含行号前缀）" % str(a.get("path", "")))
+		return ex._err("INVALID_ARGUMENT", UI.t("old_text 在 %s 中找不到（需要逐字一致，且不含行号前缀）") % str(a.get("path", "")))
 	if n > 1:
-		return ex._err("INVALID_ARGUMENT", "old_text 在 %s 中出现了 %d 次，请包含更多上下文使其唯一" % [str(a.get("path", "")), n])
+		return ex._err("INVALID_ARGUMENT", UI.t("old_text 在 %s 中出现了 %d 次，请包含更多上下文使其唯一") % [str(a.get("path", "")), n])
 	return {"ok": true}
 
 
@@ -339,7 +340,7 @@ func _perform(tool: String, a: Dictionary, label: String, scenes: Dictionary) ->
 			return _project_setting_set(a)
 	var root := _edit_scene(a, scenes)
 	if root == null:
-		return ex._err("ENGINE_ERROR", "无法在编辑器中打开场景 %s" % str(a.get("scene_path", "")))
+		return ex._err("ENGINE_ERROR", UI.t("无法在编辑器中打开场景 %s") % str(a.get("scene_path", "")))
 	var res: Dictionary
 	match tool:
 		"node.add":
@@ -391,9 +392,9 @@ static func _describe_event(ev) -> String:
 		var code: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
 		return OS.get_keycode_string(code)
 	if ev is InputEventMouseButton:
-		return MOUSE_TEXT.get(ev.button_index, "鼠标按钮 %d" % ev.button_index)
+		return UI.t(str(MOUSE_TEXT.get(ev.button_index, UI.t("鼠标按钮 %d") % ev.button_index)))
 	if ev is InputEventJoypadButton:
-		return "手柄按钮 %d" % ev.button_index
+		return UI.t("手柄按钮 %d") % ev.button_index
 	return ev.get_class() if ev != null else "?"
 
 
@@ -405,7 +406,7 @@ func _save_setting(name: String, value) -> Dictionary:
 	ProjectSettings.set_setting(name, value)
 	if ProjectSettings.save() != OK:
 		ProjectSettings.set_setting(name, old)
-		return ex._err("ENGINE_ERROR", "无法保存 project.godot")
+		return ex._err("ENGINE_ERROR", UI.t("无法保存 project.godot"))
 	return {"ok": true, "old": old, "had": had, "before_sha": before_sha, "after_sha": FileAccess.get_sha256(PROJECT_GODOT),
 		"setting": {"name": name, "before": var_to_str(old) if had else null},
 		"rollback": func():
@@ -454,7 +455,7 @@ func _script_edit(a: Dictionary) -> Dictionary:
 	var path := str(a["path"])
 	var ce := await _code_edit(path)
 	if ce == null:
-		return ex._err("ENGINE_ERROR", "无法在脚本编辑器中打开 %s" % path)
+		return ex._err("ENGINE_ERROR", UI.t("无法在脚本编辑器中打开 %s") % path)
 	var text := ce.text
 	var check := _check_edit_text(text, a)
 	if not check["ok"]:
@@ -540,12 +541,12 @@ func _node(root: Node, path: String) -> Node:
 func _node_add(root: Node, a: Dictionary, label: String) -> Dictionary:
 	var parent := _node(root, str(a.get("parent_path", ".")))
 	if parent == null:
-		return ex._err("INVALID_ARGUMENT", "父节点不存在：%s" % str(a.get("parent_path", "")))
+		return ex._err("INVALID_ARGUMENT", UI.t("父节点不存在：%s") % str(a.get("parent_path", "")))
 	var node_name := str(a["name"])
 	if node_name.validate_node_name() != node_name:
 		return ex._err("INVALID_ARGUMENT", "invalid node name: %s" % node_name)
 	if parent.has_node(NodePath(node_name)):
-		return ex._err("INVALID_ARGUMENT", "%s 下已有名为 %s 的子节点" % [str(root.get_path_to(parent)), node_name])
+		return ex._err("INVALID_ARGUMENT", UI.t("%s 下已有名为 %s 的子节点") % [str(root.get_path_to(parent)), node_name])
 	var n: Node = ClassDB.instantiate(str(a["type"]))
 	n.name = node_name
 	parent.add_child(n, true)
@@ -583,10 +584,10 @@ func _property_change(root: Node, node: Node, prop: String, old_value, new_value
 func _set_property(root: Node, a: Dictionary, label: String) -> Dictionary:
 	var node := _node(root, str(a.get("node_path", ".")))
 	if node == null:
-		return ex._err("INVALID_ARGUMENT", "节点不存在：%s" % str(a.get("node_path", "")))
+		return ex._err("INVALID_ARGUMENT", UI.t("节点不存在：%s") % str(a.get("node_path", "")))
 	var prop := str(a["property"])
 	if not ex._has_property(node, prop):
-		return ex._err("INVALID_ARGUMENT", "%s 没有属性 %s" % [node.get_class(), prop])
+		return ex._err("INVALID_ARGUMENT", UI.t("%s 没有属性 %s") % [node.get_class(), prop])
 	var new_value = ex._decode(a.get("value"))["value"]
 	var old_value = node.get(prop)
 	if new_value is Resource:
@@ -597,10 +598,10 @@ func _set_property(root: Node, a: Dictionary, label: String) -> Dictionary:
 				var bases: PackedStringArray = str(info["hint_string"]).split(",", false)
 				fits = bases.is_empty() or Array(bases).any(func(b): return new_value.is_class(b.strip_edges()))
 		if not fits:
-			return ex._err("INVALID_ARGUMENT", "%s.%s 不能是 %s" % [node.get_class(), prop, new_value.get_class()])
+			return ex._err("INVALID_ARGUMENT", UI.t("%s.%s 不能是 %s") % [node.get_class(), prop, new_value.get_class()])
 	elif old_value != null and typeof(old_value) != typeof(new_value):
 		if not (typeof(old_value) == TYPE_FLOAT and typeof(new_value) == TYPE_INT):
-			return ex._err("INVALID_ARGUMENT", "%s 的类型应为 %s" % [prop, type_string(typeof(old_value))])
+			return ex._err("INVALID_ARGUMENT", UI.t("%s 的类型应为 %s") % [prop, type_string(typeof(old_value))])
 		new_value = float(new_value)
 	var r := _property_change(root, node, prop, old_value, new_value, label)
 	r["result"]["old"] = r["result"]["diff"]["old"]
@@ -612,15 +613,15 @@ func _reparent(root: Node, a: Dictionary, label: String) -> Dictionary:
 	var node := _node(root, str(a["node_path"]))
 	var new_parent := _node(root, str(a["new_parent_path"]))
 	if node == null or new_parent == null:
-		return ex._err("INVALID_ARGUMENT", "节点不存在")
+		return ex._err("INVALID_ARGUMENT", UI.t("节点不存在"))
 	if node == root:
-		return ex._err("INVALID_ARGUMENT", "不能移动场景根节点")
+		return ex._err("INVALID_ARGUMENT", UI.t("不能移动场景根节点"))
 	if node.owner != root or not (new_parent == root or new_parent.owner == root):
-		return ex._err("UNSUPPORTED_OPERATION", "节点属于实例化的子场景，请手动处理")
+		return ex._err("UNSUPPORTED_OPERATION", UI.t("节点属于实例化的子场景，请手动处理"))
 	if new_parent == node or node.is_ancestor_of(new_parent) or new_parent == node.get_parent():
-		return ex._err("INVALID_ARGUMENT", "无效的新父节点")
+		return ex._err("INVALID_ARGUMENT", UI.t("无效的新父节点"))
 	if new_parent.has_node(NodePath(str(node.name))):
-		return ex._err("INVALID_ARGUMENT", "新父节点下已有同名节点 %s" % str(node.name))
+		return ex._err("INVALID_ARGUMENT", UI.t("新父节点下已有同名节点 %s") % str(node.name))
 	var keep := bool(a.get("keep_global_transform", true))
 	var old_parent := node.get_parent()
 	var old_index := node.get_index()
@@ -660,21 +661,21 @@ func _signal_connect(root: Node, a: Dictionary, label: String) -> Dictionary:
 	var source := _node(root, str(a["source_path"]))
 	var target := _node(root, str(a["target_path"]))
 	if source == null or target == null:
-		return ex._err("INVALID_ARGUMENT", "节点不存在")
+		return ex._err("INVALID_ARGUMENT", UI.t("节点不存在"))
 	var sig := str(a["signal"])
 	var method := str(a["method"])
 	if not source.has_signal(sig):
-		return ex._err("INVALID_ARGUMENT", "%s 没有信号 %s" % [source.get_class(), sig])
+		return ex._err("INVALID_ARGUMENT", UI.t("%s 没有信号 %s") % [source.get_class(), sig])
 	var script := target.get_script() as Script
 	var has_method := ClassDB.class_has_method(target.get_class(), method)
 	if script != null:
 		for m in script.get_script_method_list():
 			has_method = has_method or str(m["name"]) == method
 	if not has_method:
-		return ex._err("INVALID_ARGUMENT", "目标节点的脚本中没有方法 %s（请先在脚本中添加）" % method)
+		return ex._err("INVALID_ARGUMENT", UI.t("目标节点的脚本中没有方法 %s（请先在脚本中添加）") % method)
 	var callable := Callable(target, method)
 	if source.is_connected(sig, callable):
-		return ex._err("INVALID_ARGUMENT", "信号已经连接")
+		return ex._err("INVALID_ARGUMENT", UI.t("信号已经连接"))
 	source.connect(sig, callable, CONNECT_PERSIST)
 	var record := func(ur: EditorUndoRedoManager):
 		ur.add_do_method(source, "connect", sig, callable, CONNECT_PERSIST)
@@ -691,14 +692,14 @@ func _signal_connect(root: Node, a: Dictionary, label: String) -> Dictionary:
 func _script_attach(root: Node, a: Dictionary, label: String) -> Dictionary:
 	var node := _node(root, str(a["node_path"]))
 	if node == null:
-		return ex._err("INVALID_ARGUMENT", "节点不存在：%s" % str(a["node_path"]))
+		return ex._err("INVALID_ARGUMENT", UI.t("节点不存在：%s") % str(a["node_path"]))
 	var sp := str(a["script_path"])
 	var script := ResourceLoader.load(sp, "", ResourceLoader.CACHE_MODE_REPLACE) as Script
 	if script == null:
-		return ex._err("INVALID_ARGUMENT", "无法加载脚本：%s" % sp)
+		return ex._err("INVALID_ARGUMENT", UI.t("无法加载脚本：%s") % sp)
 	var base := str(script.get_instance_base_type())
 	if not base.is_empty() and not node.is_class(base):
-		return ex._err("INVALID_ARGUMENT", "脚本的基类 %s 与节点类型 %s 不兼容" % [base, node.get_class()])
+		return ex._err("INVALID_ARGUMENT", UI.t("脚本的基类 %s 与节点类型 %s 不兼容") % [base, node.get_class()])
 	var old_script = node.get_script()
 	node.set_script(script)
 	var path := str(root.get_path_to(node))
@@ -717,22 +718,22 @@ func _script_attach(root: Node, a: Dictionary, label: String) -> Dictionary:
 func _resource_assign(root: Node, a: Dictionary, label: String) -> Dictionary:
 	var node := _node(root, str(a["node_path"]))
 	if node == null:
-		return ex._err("INVALID_ARGUMENT", "节点不存在：%s" % str(a["node_path"]))
+		return ex._err("INVALID_ARGUMENT", UI.t("节点不存在：%s") % str(a["node_path"]))
 	var prop := str(a["property"])
 	var info := {}
 	for p in node.get_property_list():
 		if p["name"] == prop:
 			info = p
 	if info.is_empty() or int(info["type"]) != TYPE_OBJECT or int(info["hint"]) != PROPERTY_HINT_RESOURCE_TYPE:
-		return ex._err("INVALID_ARGUMENT", "%s 不是资源类型的属性" % prop)
+		return ex._err("INVALID_ARGUMENT", UI.t("%s 不是资源类型的属性") % prop)
 	var res := ResourceLoader.load(str(a["resource_path"]))
 	if res == null:
-		return ex._err("INVALID_ARGUMENT", "无法加载资源：%s" % str(a["resource_path"]))
+		return ex._err("INVALID_ARGUMENT", UI.t("无法加载资源：%s") % str(a["resource_path"]))
 	var fits := false
 	for t in str(info["hint_string"]).split(","):
 		fits = fits or res.is_class(t.strip_edges())
 	if not fits:
-		return ex._err("INVALID_ARGUMENT", "资源类型 %s 不适合属性 %s（需要 %s）" % [res.get_class(), prop, str(info["hint_string"])])
+		return ex._err("INVALID_ARGUMENT", UI.t("资源类型 %s 不适合属性 %s（需要 %s）") % [res.get_class(), prop, str(info["hint_string"])])
 	return _property_change(root, node, prop, node.get(prop), res, label)
 
 
@@ -777,6 +778,6 @@ func _code_edit(path: String) -> CodeEdit:
 
 func _fail(index: int, op: Dictionary, err: Dictionary) -> Dictionary:
 	var e := err.duplicate()
-	e["message"] = "第 %d 项（%s）：%s" % [index + 1, str(op.get("tool", "")), str(err.get("message", ""))]
+	e["message"] = UI.t("第 %d 项（%s）：%s") % [index + 1, str(op.get("tool", "")), str(err.get("message", ""))]
 	e["details"] = {"operation_index": index, "request_id": str(op.get("request_id", ""))}
 	return e

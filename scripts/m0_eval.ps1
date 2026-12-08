@@ -2,6 +2,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m0_eval.ps1 [-Repeat 3]
 param([int]$Repeat = 3)
 $ErrorActionPreference = "Stop"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 $root = Split-Path -Parent $PSScriptRoot
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"

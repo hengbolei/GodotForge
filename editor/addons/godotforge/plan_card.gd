@@ -105,7 +105,7 @@ func _label(t: String, color = null) -> Label:
 func summary() -> String:
 	if plan.is_empty():
 		return ""
-	return "📋 计划（%s）：%s" % [STATE_TEXT.get(state(), state()), str(plan.get("summary", ""))]
+	return UI.t("📋 计划（%s）：%s") % [UI.t(str(STATE_TEXT.get(state(), state()))), str(plan.get("summary", ""))]
 
 
 func _render() -> void:
@@ -121,9 +121,9 @@ func _render() -> void:
 	var box := VBoxContainer.new()
 	add_child(box)
 	if proposed:
-		box.add_child(UI.needs_you("确认计划" + ("（调整后的版本）" if plan.has("revision_of") else "")))
+		box.add_child(UI.needs_you(UI.t("确认计划") + (UI.t("（调整后的版本）") if plan.has("revision_of") else "")))
 	else:
-		box.add_child(UI.status_head("计划 · " + STATE_TEXT.get(state(), state()), STATE_KIND.get(state(), "off"),
+		box.add_child(UI.status_head(UI.t("计划 · ") + UI.t(str(STATE_TEXT.get(state(), state()))), STATE_KIND.get(state(), "off"),
 			str(plan.get("summary", ""))))
 	if proposed:
 		box.add_child(_label(str(plan.get("summary", ""))))
@@ -135,7 +135,7 @@ func _render() -> void:
 	if not proposed:   # once decided, the card is a compact progress view: no files, the tests as a count
 		var locked: int = plan.get("tests", []).size()
 		if locked > 0:
-			box.add_child(_label("🔒 %d 个功能测试已锁定" % locked, UI.DIM))
+			box.add_child(_label(UI.t("🔒 %d 个功能测试已锁定") % locked, UI.DIM))
 		if str(plan.get("message", "")) != "":
 			box.add_child(_label(str(plan["message"]), UI.DIM))
 		return
@@ -143,23 +143,20 @@ func _render() -> void:
 	for s in plan.get("steps", []):
 		var files: Array = s.get("files", [])
 		var detail := str(s.get("detail", ""))
-		more.add_child(_label("%d. %s%s" % [int(s.get("index", 0)), (detail + "
-   ") if detail != "" else "",
-			"文件：" + ("、".join(files) if not files.is_empty() else "（不修改文件）")], UI.DIM))
+		more.add_child(_label("%d. %s%s" % [int(s.get("index", 0)), (detail + "\n   ") if detail != "" else "",
+			UI.t("文件：") + (UI.t("、").join(files) if not files.is_empty() else UI.t("（不修改文件）"))], UI.DIM))
 	var acc: Array = plan.get("acceptance", [])
 	if not acc.is_empty():
-		more.add_child(_label("验收：
-" + "
-".join(acc.map(func(a): return "  · " + str(a))), UI.DIM))
+		more.add_child(_label(UI.t("验收：") + "\n" + "\n".join(acc.map(func(a): return "  · " + str(a))), UI.DIM))
 	var tests: Array = plan.get("tests", [])
 	if not tests.is_empty():
-		more.add_child(_label(("功能测试（确认计划后锁定，AI 不能修改；验证时在工程副本中运行）：" if proposed else "🔒 已锁定的功能测试："),
+		more.add_child(_label((UI.t("功能测试（确认计划后锁定，AI 不能修改；验证时在工程副本中运行）：") if proposed else UI.t("🔒 已锁定的功能测试：")),
 			UI.DIM))
 		for te in tests:
 			more.add_child(_label(describe_test(te), UI.DIM))
 	if proposed:
-		more.add_child(_label("确认后只会修改上面列出的文件；计划外的文件与 project.godot 仍会先问你。", UI.DIM))
-	box.add_child(UI.details(more, "文件、验收与测试"))
+		more.add_child(_label(UI.t("确认后只会修改上面列出的文件；计划外的文件与 project.godot 仍会先问你。"), UI.DIM))
+	box.add_child(UI.details(more, UI.t("文件、验收与测试")))
 	if str(plan.get("message", "")) != "":
 		box.add_child(_label(str(plan["message"]), UI.DIM))
 
@@ -167,30 +164,30 @@ func _render() -> void:
 		return
 	if _revising:
 		_feedback = TextEdit.new()
-		_feedback.placeholder_text = "要怎么调整？例如：先不要改 HUD；冲刺要有冷却"
+		_feedback.placeholder_text = UI.t("要怎么调整？例如：先不要改 HUD；冲刺要有冷却")
 		_feedback.custom_minimum_size = Vector2(0, 60)
 		_feedback.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 		box.add_child(_feedback)
-		_button(null, "send_revision", "发送调整意见", func():
+		_button(null, "send_revision", UI.t("发送调整意见"), func():
 			var t := _feedback.text.strip_edges()
 			if t.is_empty():
 				return
 			_busy = true
 			_render()
 			revise_requested.emit(plan_id(), t))
-		_button(null, "cancel_revision", "返回", func():
+		_button(null, "cancel_revision", UI.t("返回"), func():
 			_revising = false
 			_render())
 		box.add_child(UI.options([_buttons["send_revision"], _buttons["cancel_revision"]]))
 	else:
-		_button(null, "confirm", "确认计划", func():
+		_button(null, "confirm", UI.t("确认计划"), func():
 			_busy = true
 			_render()
 			confirm_requested.emit(plan_id()))
-		_button(null, "revise", "要求调整", func():
+		_button(null, "revise", UI.t("要求调整"), func():
 			_revising = true
 			_render())
-		_button(null, "reject", "拒绝", func():
+		_button(null, "reject", UI.t("拒绝"), func():
 			_busy = true
 			_render()
 			reject_requested.emit(plan_id()))
@@ -200,16 +197,16 @@ func _render() -> void:
 ## A declarative test in the developer's words: what is pressed, for how long, and what must hold.
 static func describe_test(t: Dictionary) -> String:
 	var fps := int(t.get("physics_fps", 60))
-	var lines: PackedStringArray = ["  ▸ %s（%s）" % [str(t.get("title", "")), str(t.get("scene", ""))]]
+	var lines: PackedStringArray = [UI.t("  ▸ %s（%s）") % [str(t.get("title", "")), str(t.get("scene", ""))]]
 	for s in t.get("steps", []):
 		match str(s.get("do", "")):
 			"wait":
-				lines.append("      等 %d 帧" % int(s.get("frames", 0)))
+				lines.append(UI.t("      等 %d 帧") % int(s.get("frames", 0)))
 			"press":
-				lines.append("      按住 %s %d 帧（%.2f 秒）" % ["+".join(PackedStringArray(s.get("keys", []))), int(s.get("frames", 0)),
+				lines.append(UI.t("      按住 %s %d 帧（%.2f 秒）") % ["+".join(PackedStringArray(s.get("keys", []))), int(s.get("frames", 0)),
 					float(s.get("frames", 0)) / fps])
 			"record":
-				lines.append("      记下 %s" % _ref(s))
+				lines.append(UI.t("      记下 %s") % _ref(s))
 			"assert":
 				var e = s.get("expect")
 				var expect := ""
@@ -217,12 +214,12 @@ static func describe_test(t: Dictionary) -> String:
 					expect = "%s × %s" % [_ref(e.get("from", {})), str(e.get("times", 1))]
 				elif str(s.get("op", "")) != "exists":
 					expect = str(e)
-				var op := {"eq": "=", "ne": "≠", "lt": "<", "le": "≤", "gt": ">", "ge": "≥", "approx": "≈", "exists": "存在"}.get(str(s.get("op", "")), "?")
+				var op := {"eq": "=", "ne": "≠", "lt": "<", "le": "≤", "gt": ">", "ge": "≥", "approx": "≈", "exists": UI.t("存在")}.get(str(s.get("op", "")), "?")
 				var tol := ""
 				if str(s.get("op", "")) == "approx" and s.has("tolerance"):
-					tol = "（误差 %s%s）" % [str(float(s["tolerance"]) * 100.0) + "%" if s.get("relative", false) else str(s["tolerance"]), ""]
-				var what := _ref(s) + ("的变化（相对 %s）" % str(s["minus"]) if s.has("minus") else "")
-				lines.append("      检查「%s」：%s %s %s%s" % [str(s.get("label", "")), what, op, expect, tol])
+					tol = UI.t("（误差 %s%s）") % [str(float(s["tolerance"]) * 100.0) + "%" if s.get("relative", false) else str(s["tolerance"]), ""]
+				var what := _ref(s) + (UI.t("的变化（相对 %s）") % str(s["minus"]) if s.has("minus") else "")
+				lines.append(UI.t("      检查「%s」：%s %s %s%s") % [str(s.get("label", "")), what, op, expect, tol])
 	return "\n".join(lines)
 
 

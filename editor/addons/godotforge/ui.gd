@@ -32,6 +32,58 @@ static var LIGHT := false                     # the editor theme is a light one
 static var SCALE := 1.0                       # the editor's display scale (EDSCALE)
 static var FONT := 16                         # body text, the editor's own size (already scaled)
 static var _ready := false
+
+# ---- language (M10: an English interface) ---------------------------------------------------------------------
+## The interface language: "zh" or "en". The Chinese text in the code is the key; t() returns its English entry
+## (i18n_en.gd) when the language is English. Resolved once: GODOTFORGE_LANGUAGE (zh / en; the test scripts set zh),
+## else the editor setting godotforge/interface/language (auto / zh / en), else the editor's own language
+## (zh* -> Chinese, anything else -> English). A change takes effect when the plugin is loaded again.
+const LANGUAGE_SETTING := "godotforge/interface/language"
+const _I18N := preload("res://addons/godotforge/i18n_en.gd")
+static var LANG := ""
+
+
+static func language() -> String:
+	if LANG == "":
+		LANG = resolve_language()
+	return LANG
+
+
+static func resolve_language() -> String:
+	var env := OS.get_environment("GODOTFORGE_LANGUAGE").strip_edges().to_lower()
+	if env in ["zh", "en"]:
+		return env
+	var pick := "auto"
+	if Engine.is_editor_hint():
+		var es := EditorInterface.get_editor_settings()
+		if es.has_setting(LANGUAGE_SETTING):
+			pick = str(es.get_setting(LANGUAGE_SETTING))
+	if pick in ["zh", "en"]:
+		return pick
+	# the language the editor itself is shown in (its setting may be "auto", which follows the system)
+	return "zh" if TranslationServer.get_tool_locale().begins_with("zh") else "en"
+
+
+## Tests switch the language for the controls they build next.
+static func set_language(lang: String) -> void:
+	LANG = lang
+
+
+## The text in the interface language. `text` is the Chinese source (a format template is translated before it is
+## filled: t("第 %d 步") % n).
+static func t(text: String) -> String:
+	if language() != "en":
+		return text
+	return _I18N.EN.get(text, text)
+
+
+## The editor translates control text through its own catalog ("Stop" is drawn as 停止 in a Chinese editor). In
+## English our text is already final, so a root control of ours turns that off for itself and everything under it.
+static func own_text(root: Node) -> void:
+	if language() == "en":
+		root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+
+
 const KEY_META := "gf_key"                # Button meta: the number key that presses it in a waiting card
 const PRIMARY_META := "gf_primary"        # Button meta: what Enter presses in a waiting card
 
@@ -215,7 +267,7 @@ static func status_head(tag_text: String, kind: String, title_text: String) -> V
 
 ## The head of a waiting card: "需要你决定" over what is to be decided.
 static func needs_you(text: String) -> VBoxContainer:
-	return status_head("需要你决定", "wait", text)
+	return status_head(t("需要你决定"), "wait", text)
 
 
 ## A row on the settings page (M10 phase three): flat, the same padding for every row, a faint block under the
@@ -316,10 +368,10 @@ static func key_hint(buttons: Array, enter := "") -> Label:
 			continue
 		n += 1
 		(b as Button).set_meta(KEY_META, n)
-		(b as Button).tooltip_text = ((b as Button).tooltip_text + "\n" if (b as Button).tooltip_text != "" else "") + "快捷键：%d" % n
+		(b as Button).tooltip_text = ((b as Button).tooltip_text + "\n" if (b as Button).tooltip_text != "" else "") + t("快捷键：%d") % n
 		parts.append("%d %s" % [n, (b as Button).text])
 	var l := Label.new()
-	l.text = "按键：" + " · ".join(parts) + ((" · Enter = " + enter) if enter != "" else "")
+	l.text = t("按键：") + " · ".join(parts) + ((" · Enter = " + enter) if enter != "" else "")
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(80, 0)
 	l.add_theme_color_override("font_color", DIM)
@@ -419,19 +471,21 @@ static func options(buttons: Array, primary := 0) -> VBoxContainer:
 
 
 ## A "详情 ▸" toggle and the details it shows; folded by default so a card stays small.
-static func details(content: Control, label := "详情") -> VBoxContainer:
+static func details(content: Control, label := "") -> VBoxContainer:
+	if label == "":
+		label = t("详情")
 	var box := VBoxContainer.new()
-	var t := Button.new()
-	t.flat = true
-	t.toggle_mode = true
-	t.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	t.text = label + " ▸"
-	t.add_theme_color_override("font_color", DIM)
+	var tb := Button.new()
+	tb.flat = true
+	tb.toggle_mode = true
+	tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tb.text = label + " ▸"
+	tb.add_theme_color_override("font_color", DIM)
 	content.visible = false
-	t.toggled.connect(func(on: bool):
+	tb.toggled.connect(func(on: bool):
 		content.visible = on
-		t.text = label + (" ▾" if on else " ▸"))
-	box.add_child(t)
+		tb.text = label + (" ▾" if on else " ▸"))
+	box.add_child(tb)
 	box.add_child(content)
 	return box
 

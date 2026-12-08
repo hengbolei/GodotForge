@@ -3,6 +3,7 @@ extends RefCounted
 ## Starts and supervises this editor's Agent Runtime (ROADMAP G1-2).
 ## The Runtime gets our pid and exits on its own if the editor dies or stays disconnected.
 ## Not used when GODOTFORGE_INSTANCE is set (the Runtime is then started externally).
+const UI := preload("res://addons/godotforge/ui.gd")
 
 const SETTING_PYTHON := "godotforge/runtime/python"
 const SETTING_SCRIPT := "godotforge/runtime/script"
@@ -106,17 +107,17 @@ func ensure(ipc) -> String:
 		python = shared[0]
 		script = shared[1]
 		if not FileAccess.file_exists(python) or not FileAccess.file_exists(script):
-			last_error = "找不到 Runtime %s：请运行发布包中的 install.cmd" % release_info().get("runtime", "")
+			last_error = UI.t("找不到 Runtime %s：请运行发布包中的 install.cmd") % release_info().get("runtime", "")
 			_schedule_retry(now)
 			return "missing"
 	if not FileAccess.file_exists(python) or not FileAccess.file_exists(script):
-		last_error = "找不到 Runtime（编辑器设置 %s / %s）" % [SETTING_PYTHON, SETTING_SCRIPT]
+		last_error = UI.t("找不到 Runtime（编辑器设置 %s / %s）") % [SETTING_PYTHON, SETTING_SCRIPT]
 		_schedule_retry(now)
 		return "missing"
 	pid = OS.create_process(python, [script, "--mode", "serve", "--instance", ipc.editor_instance_id,
 		"--parent-pid", str(OS.get_process_id()), "--godot", OS.get_executable_path()])
 	if pid <= 0:
-		last_error = "Runtime 进程启动失败"
+		last_error = UI.t("Runtime 进程启动失败")
 		pid = -1
 	_schedule_retry(now)
 	return "launched" if pid > 0 else "failed"

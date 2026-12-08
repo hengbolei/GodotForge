@@ -30,7 +30,8 @@ var _temps: VBoxContainer
 
 
 func _init() -> void:
-	name = "运行时"
+	name = UI.t("运行时")
+	UI.own_text(self)
 	custom_minimum_size = Vector2(0, 220)
 	var top := HBoxContainer.new()
 	_status = Label.new()
@@ -38,8 +39,8 @@ func _init() -> void:
 	_status.clip_text = true
 	top.add_child(_status)
 	_capture_btn = Button.new()
-	_capture_btn.text = "截图"
-	_capture_btn.tooltip_text = "给运行中的游戏截一张图（只显示在这里，不发给模型）"
+	_capture_btn.text = UI.t("截图")
+	_capture_btn.tooltip_text = UI.t("给运行中的游戏截一张图（只显示在这里，不发给模型）")
 	_capture_btn.pressed.connect(func(): capture_requested.emit())
 	top.add_child(_capture_btn)
 	add_child(top)
@@ -65,8 +66,8 @@ func _init() -> void:
 	body.add_child(right)
 	add_child(body)
 	keep_confirm = ConfirmationDialog.new()
-	keep_confirm.title = "保留临时修改"
-	keep_confirm.ok_button_text = "写回场景"
+	keep_confirm.title = UI.t("保留临时修改")
+	keep_confirm.ok_button_text = UI.t("写回场景")
 	keep_confirm.dialog_autowrap = true
 	keep_confirm.min_size = Vector2i(420, 0)
 	keep_confirm.confirmed.connect(func():
@@ -176,10 +177,10 @@ static func _value(v) -> String:
 
 func _render() -> void:
 	if run.is_empty():
-		_status.text = "没有正在运行的游戏"
+		_status.text = UI.t("没有正在运行的游戏")
 	else:
-		_status.text = "运行中：%s · %s启动 · 探针%s" % [str(run.get("scene", "")), "AI " if run.get("started_by") == "ai" else "开发者",
-			"已连接" if run.get("probe") == "connected" else "未连接"]
+		_status.text = UI.t("运行中：%s · %s启动 · 探针%s") % [str(run.get("scene", "")), "AI " if run.get("started_by") == "ai" else UI.t("开发者"),
+			UI.t("已连接") if run.get("probe") == "connected" else UI.t("未连接")]
 	_capture_btn.disabled = run.is_empty() or run.get("probe") != "connected"
 	for c in _charts.get_children():
 		_charts.remove_child(c)
@@ -204,26 +205,26 @@ func _render() -> void:
 		var l := Label.new()
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.clip_text = true
-		l.text = "%s%s：%s → %s%s" % ["" if t["node_path"] in ["", "."] else t["node_path"] + ".", t["property"], _value(t["old"]), _value(t["new"]),
-			{"active": "", "reverted": "（已撤销）", "kept": "（已写回）", "ended": "（运行已结束）"}[t["state"]]]
+		l.text = UI.t("%s%s：%s → %s%s") % ["" if t["node_path"] in ["", "."] else t["node_path"] + ".", t["property"], _value(t["old"]), _value(t["new"]),
+			{"active": "", "reverted": UI.t("（已撤销）"), "kept": UI.t("（已写回）"), "ended": UI.t("（运行已结束）")}[t["state"]]]
 		if t.has("note") and str(t["note"]) != "":
 			l.tooltip_text = str(t["note"])
 		row.add_child(l)
 		var rv := Button.new()
 		rv.name = "revert_" + str(t["temp_id"]).replace("-", "_")
-		rv.text = "撤销"
+		rv.text = UI.t("撤销")
 		rv.disabled = t["state"] != "active"
 		var tid := str(t["temp_id"])
 		rv.pressed.connect(func(): revert_requested.emit(tid))
 		row.add_child(rv)
 		var kb := Button.new()
 		kb.name = "keep_" + str(t["temp_id"]).replace("-", "_")
-		kb.text = "保留（写回场景）"
+		kb.text = UI.t("保留（写回场景）")
 		kb.disabled = t["state"] in ["kept", "reverted"] or str(t["scene"]) == ""
 		var temp: Dictionary = t
 		kb.pressed.connect(func():
 			_pending_keep = temp
-			keep_confirm.dialog_text = "把 %s 中 %s 的 %s 从 %s 改为 %s？\n这是一次普通的编辑器修改，可以用 Ctrl+Z 撤销；保存场景后才写入文件。" % [
+			keep_confirm.dialog_text = UI.t("把 %s 中 %s 的 %s 从 %s 改为 %s？\n这是一次普通的编辑器修改，可以用 Ctrl+Z 撤销；保存场景后才写入文件。") % [
 				temp["scene"], temp["node_path"], temp["property"], _value(temp["old"]), _value(temp["new"])]
 			keep_confirm.popup_centered())
 		row.add_child(kb)
@@ -247,7 +248,7 @@ class Chart extends Control:
 		var fs := get_theme_default_font_size()
 		draw_rect(Rect2(Vector2.ZERO, size), UI.FIELD_BG)
 		if vals.size() < 2:
-			draw_string(font, Vector2(4, fs + 2), label + "：没有数值", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.DIM)
+			draw_string(font, Vector2(4, fs + 2), label + UI.t("：没有数值"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.DIM)
 			return
 		var lo := float(vals.min())
 		var hi := float(vals.max())
@@ -258,5 +259,5 @@ class Chart extends Control:
 			var x := size.x * i / float(vals.size() - 1)
 			pts.append(Vector2(x, fs + 4 + h - (float(vals[i]) - lo) / span * h))
 		draw_polyline(pts, color, 1.5, true)
-		draw_string(font, Vector2(4, fs), "%s  最小 %s  最大 %s  最后 %s" % [label, str(snappedf(lo, 0.01)), str(snappedf(hi, 0.01)),
+		draw_string(font, Vector2(4, fs), UI.t("%s  最小 %s  最大 %s  最后 %s") % [label, str(snappedf(lo, 0.01)), str(snappedf(hi, 0.01)),
 			str(snappedf(float(vals[-1]), 0.01))], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)

@@ -53,7 +53,7 @@ func reset() -> void:
 ## The developer pressed "验证" and the request is on its way.
 func set_starting() -> void:
 	_state = "starting"
-	_progress = "正在开始验证…"
+	_progress = UI.t("正在开始验证…")
 	_render()
 
 
@@ -79,7 +79,7 @@ func update(params: Dictionary) -> void:
 			report = {}
 		report_id = id
 		_state = "running"
-		_progress = "%s：%s" % [str(params.get("level", "")), str(params.get("message", ""))]
+		_progress = UI.t("%s：%s") % [str(params.get("level", "")), str(params.get("message", ""))]
 	elif str(params.get("state", "")) == "done":
 		report_id = id
 		report = params.get("report", {}).duplicate(true)
@@ -125,7 +125,7 @@ func summary() -> String:
 	if _state != "done":
 		return ""
 	var status := str(report.get("overall_status", ""))
-	return ("✓ " if status == "passed" else "✗ ") + STATUS_TEXT.get(status, status) + "：" + str(report.get("summary", "")).left(80)
+	return ("✓ " if status == "passed" else "✗ ") + UI.t(str(STATUS_TEXT.get(status, status))) + UI.t("：") + str(report.get("summary", "")).left(80)
 
 
 func _render() -> void:
@@ -137,20 +137,20 @@ func _render() -> void:
 	var box := VBoxContainer.new()
 	add_child(box)
 	var row := HBoxContainer.new()
-	var head := UI.tag("验证", "off")   # M10 phase three: the card's status as a tag, like every other card
+	var head := UI.tag(UI.t("验证"), "off")   # M10 phase three: the card's status as a tag, like every other card
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.clip_text = true
 	row.add_child(head)
 	_run_btn = Button.new()
-	_run_btn.text = "验证"
-	_run_btn.tooltip_text = "在工程的副本中用无头 Godot 检查（L1 结构、L2 解析与加载、L3 启动主场景；本会话有已确认的测试时还有 L4）。会运行工程代码，你的工程不受影响"
+	_run_btn.text = UI.t("验证")
+	_run_btn.tooltip_text = UI.t("在工程的副本中用无头 Godot 检查（L1 结构、L2 解析与加载、L3 启动主场景；本会话有已确认的测试时还有 L4）。会运行工程代码，你的工程不受影响")
 	_run_btn.disabled = _state in ["starting", "running"]
 	_run_btn.pressed.connect(func():
 		set_starting()
 		run_requested.emit())
 	row.add_child(_run_btn)
 	_cancel_btn = Button.new()
-	_cancel_btn.text = "取消验证"
+	_cancel_btn.text = UI.t("取消验证")
 	_cancel_btn.visible = _state == "running"
 	_cancel_btn.disabled = report_id.is_empty()
 	_cancel_btn.pressed.connect(func():
@@ -161,31 +161,29 @@ func _render() -> void:
 
 	match _state:
 		"idle":
-			head.text = "验证" if _progress.is_empty() else "验证：" + _progress
+			head.text = UI.t("验证") if _progress.is_empty() else UI.t("验证：") + _progress
 			return
 		"starting", "running":
-			_set_tag(head, "验证中 · " + _progress, "run")
+			_set_tag(head, UI.t("验证中 · ") + _progress, "run")
 			return
 	var status := str(report.get("overall_status", ""))
-	_set_tag(head, STATUS_TEXT.get(status, status), STATUS_KIND.get(status, "fail"))
-	var levels := Label.new()
+	_set_tag(head, UI.t(str(STATUS_TEXT.get(status, status))), STATUS_KIND.get(status, "fail"))
+	var levels := UI.label("")   # wraps: the English level names are longer than the Dock is wide
 	var parts: PackedStringArray = []
 	for lv in ["L1", "L2", "L3", "L4"]:
 		if report.get("levels", {}).has(lv):
 			var st := str(report["levels"][lv].get("status", ""))
-			parts.append("%s %s %s" % [LEVEL_STATUS.get(st, "?"), lv, LEVEL_NAME[lv]])
+			parts.append("%s %s %s" % [LEVEL_STATUS.get(st, "?"), lv, UI.t(str(LEVEL_NAME[lv]))])
 	levels.text = "   ".join(parts)
 	box.add_child(levels)
 	if not report.get("functional_validation", false):
-		var nf := Label.new()
-		nf.text = "未做功能验证：没有运行 L4 断言"
-		nf.add_theme_color_override("font_color", UI.WARN)
+		var nf := UI.label(UI.t("未做功能验证：没有运行 L4 断言"), UI.WARN)
 		box.add_child(nf)
 	for t in report.get("tests", []):
 		for a in t.get("assertions", []):
 			if str(a.get("status", "")) != "passed":
 				var al := Label.new()
-				al.text = "✖ %s：%s" % [str(a.get("label", a.get("id", ""))), str(a.get("message", a.get("status", "")))]
+				al.text = UI.t("✖ %s：%s") % [str(a.get("label", a.get("id", ""))), str(a.get("message", a.get("status", "")))]
 				al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				box.add_child(al)
 	var shown := 0

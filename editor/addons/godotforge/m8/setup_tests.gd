@@ -74,7 +74,7 @@ func run() -> Dictionary:
 
 	# ---- ⚙: Godot's Editor Settings, section Godotforge > 设置 (FRONTEND.md 3.2, 6) -----------------------
 	var es0 := EditorInterface.get_editor_settings()
-	_check("the section's placeholder setting is registered", es0.has_setting(SettingsEditor.SETTING))
+	_check("the section's placeholder setting is registered", es0.has_setting(SettingsEditor.setting()))
 	var adv_before: bool = bool(es0.get_setting("_editor_settings_advanced_mode")) if es0.has_setting("_editor_settings_advanced_mode") else false
 	await plugin.open_settings()
 	var dlg: Window = SettingsEditor._dialog(plugin.get_tree().root)

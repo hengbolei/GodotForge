@@ -31,6 +31,7 @@
 # its suites only, so that it keeps working where it is not the main CI.
 param([ValidateSet("fast", "editor", "all")][string]$Layer = "all", [switch]$Models, [switch]$Core)
 $ErrorActionPreference = "Continue"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "runtime\.venv\Scripts\python.exe"
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
@@ -143,6 +144,8 @@ if ($Layer -in "fast", "all") {
         Write-Output ("{0} scripts checked, {1} with errors" -f $files.Count, $bad)
         $global:LASTEXITCODE = [int]($bad -gt 0)
     }
+    # M10: no Chinese string reaches the English interface untranslated (plugin and the Runtime's user-facing modules)
+    Step "i18n: every interface text has its English" { & $py (Join-Path $root "scripts\i18n_check.py") }
     Step "eval fixture: opens in Godot without script errors" {
         # Opened in the editor rather than --check-only: --check-only does not register the
         # project's autoloads, so scripts using them (Game) would fail falsely.

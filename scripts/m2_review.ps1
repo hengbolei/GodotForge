@@ -5,6 +5,7 @@
 #   -Gui  windowed editor; also saves docs/m2/review_screenshot.png
 param([switch]$Gui)
 $ErrorActionPreference = "Stop"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 $root = Split-Path -Parent $PSScriptRoot
 $editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }

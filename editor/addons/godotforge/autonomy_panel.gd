@@ -27,20 +27,20 @@ var _setting := false
 func _init() -> void:
 	name = "AutonomyPanel"
 	var head := Label.new()
-	head.text = "自主度：每类操作的处理方式（项目设置写入 godotforge.toml，可提交共享；“我的”只对你生效）。生效值取两者中更严格的一个。"
+	head.text = UI.t("自主度：每类操作的处理方式（项目设置写入 godotforge.toml，可提交共享；“我的”只对你生效）。生效值取两者中更严格的一个。")
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_theme_color_override("font_color", UI.DIM)
 	add_child(head)
 	var grid := GridContainer.new()
 	grid.columns = 4
-	for t in ["操作", "项目", "我的", "生效"]:
+	for t in [UI.t("操作"), UI.t("项目"), UI.t("我的"), UI.t("生效")]:
 		var l := Label.new()
 		l.text = t
 		l.add_theme_color_override("font_color", UI.INFO)
 		grid.add_child(l)
 	for key in KEYS:
 		var n := Label.new()
-		n.text = NAMES[key]
+		n.text = UI.t(str(NAMES[key]))
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(n)
 		for scope in ["project", "user"]:
@@ -48,9 +48,9 @@ func _init() -> void:
 			o.fit_to_longest_item = false
 			o.add_item("—")
 			o.set_item_disabled(0, true)
-			o.set_item_tooltip(0, "未设置：由另一层或内置默认值决定")
+			o.set_item_tooltip(0, UI.t("未设置：由另一层或内置默认值决定"))
 			for lv in LEVELS:
-				o.add_item(LEVEL_TEXT[lv])
+				o.add_item(UI.t(str(LEVEL_TEXT[lv])))
 			o.item_selected.connect(func(i: int):
 				if not _setting and i > 0:
 					level_changed.emit(scope, key, LEVELS[i - 1]))
@@ -82,22 +82,22 @@ var _spent: Label
 
 func _build_budget() -> void:
 	var head := Label.new()
-	head.text = "费用预算（本项目）：达到上限时任务停止并提示。0 表示不限。没有价格的模型（本地模型等）按每个任务的 token 数计。"
+	head.text = UI.t("费用预算（本项目）：达到上限时任务停止并提示。0 表示不限。没有价格的模型（本地模型等）按每个任务的 token 数计。")
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_theme_color_override("font_color", UI.DIM)
 	add_child(head)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	_task_amount = _spin(grid, "每个任务（金额）", 0.0, 1000.0, 0.01)
-	_day_amount = _spin(grid, "每天（金额）", 0.0, 10000.0, 0.01)
+	_task_amount = _spin(grid, UI.t("每个任务（金额）"), 0.0, 1000.0, 0.01)
+	_day_amount = _spin(grid, UI.t("每天（金额）"), 0.0, 10000.0, 0.01)
 	var cl := Label.new()
-	cl.text = "货币"
+	cl.text = UI.t("货币")
 	grid.add_child(cl)
 	_currency = LineEdit.new()
 	_currency.text = "USD"
 	_currency.max_length = 3
 	grid.add_child(_currency)
-	_task_tokens = _spin(grid, "每个任务（token，无价格的模型）", 0, 100000000, 1000)
+	_task_tokens = _spin(grid, UI.t("每个任务（token，无价格的模型）"), 0, 100000000, 1000)
 	add_child(grid)
 	var row := HBoxContainer.new()
 	_spent = Label.new()
@@ -105,7 +105,7 @@ func _build_budget() -> void:
 	_spent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(_spent)
 	var save := Button.new()
-	save.text = "保存预算"
+	save.text = UI.t("保存预算")
 	save.pressed.connect(func(): budget_changed.emit(limits_from_fields()))
 	row.add_child(save)
 	add_child(row)
@@ -143,7 +143,7 @@ func set_budget(state: Dictionary) -> void:
 	_task_tokens.value = float(lim["task_tokens"]) if lim.get("task_tokens") != null else 0.0
 	var today: Dictionary = budget.get("today", {})
 	var spent = today.get("spent")
-	_spent.text = "今天（%s）已用：%s，%d tokens" % [str(today.get("date", "")),
+	_spent.text = UI.t("今天（%s）已用：%s，%d tokens") % [str(today.get("date", "")),
 		("%.4f %s" % [float(spent["amount"]), str(spent["currency"])]) if spent is Dictionary else "—", int(today.get("tokens", 0))]
 
 
@@ -164,13 +164,13 @@ func set_policy(autonomy: Dictionary) -> void:
 			var lv = policy.get(scope, {}).get(key)
 			_pickers["%s:%s" % [scope, key]].select(0 if lv == null else LEVELS.find(str(lv)) + 1)
 		var eff := str(policy.get("effective", {}).get(key, ""))
-		_effective[key].text = LEVEL_TEXT.get(eff, eff)
+		_effective[key].text = UI.t(str(LEVEL_TEXT.get(eff, eff)))
 		_effective[key].add_theme_color_override("font_color",
 			{"auto": UI.OK, "ask": UI.WARN, "never": UI.ERROR}.get(eff, UI.INK))
 	_setting = false
 	var hard: Array = policy.get("hard_rules", [])
-	_hard.text = "任何设置都不能放宽：" + "、".join(hard.map(func(h): return HARD_TEXT.get(str(h), str(h)))) \
-		+ "；建议模式下每处修改都先给你看。"
+	_hard.text = UI.t("任何设置都不能放宽：") + UI.t("、").join(hard.map(func(h): return UI.t(str(HARD_TEXT.get(str(h), str(h)))))) \
+		+ UI.t("；建议模式下每处修改都先给你看。")
 
 
 func effective(key: String) -> String:

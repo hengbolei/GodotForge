@@ -76,14 +76,14 @@ func summary() -> String:
 	if question.is_empty():
 		return ""
 	if _state == "ANSWERED":
-		return "✓ %s → %s" % [_title(), _answer_text if _answer_text != "" else "已回答"]
+		return "✓ %s → %s" % [_title(), _answer_text if _answer_text != "" else UI.t("已回答")]
 	if _state == "CANCELLED":
-		return "✗ %s（已取消）" % _title()
-	return "？" + _title()
+		return UI.t("✗ %s（已取消）") % _title()
+	return UI.t("？") + _title()
 
 
 func _title() -> String:
-	return ("%d 个问题" % question["questions"].size()) if is_batch() else str(question.get("question", ""))
+	return (UI.t("%d 个问题") % question["questions"].size()) if is_batch() else str(question.get("question", ""))
 
 
 # ---- test helpers: choose without answering yet, then press_send() ------------------------------------
@@ -150,15 +150,15 @@ func _render() -> void:
 	var box := VBoxContainer.new()
 	add_child(box)
 	if not open:
-		var line := UI.label(summary() if _state != "SENDING" else "… 正在发送你的回答", UI.OK if _state == "ANSWERED" else UI.DIM)
+		var line := UI.label(summary() if _state != "SENDING" else UI.t("… 正在发送你的回答"), UI.OK if _state == "ANSWERED" else UI.DIM)
 		box.add_child(line)
 		return
 	var items: Array = question.get("questions", [])
 	var batch := not items.is_empty()
 	var q: Dictionary = items[_current] if batch else question
-	var head := CHECKPOINT_TEXT.get(str(question.get("checkpoint", "")), "回答一个问题")
+	var head := UI.t(str(CHECKPOINT_TEXT.get(str(question.get("checkpoint", "")), UI.t("回答一个问题"))))
 	if batch:
-		head += " · 问题 %d/%d" % [_current + 1, items.size()]
+		head += UI.t(" · 问题 %d/%d") % [_current + 1, items.size()]
 	box.add_child(UI.needs_you(head))
 	box.add_child(UI.label(str(q.get("question", ""))))
 
@@ -171,15 +171,17 @@ func _render() -> void:
 	for o in q.get("options", []):
 		var oid := str(o.get("id", ""))
 		var b := Button.new()
-		b.text = str(o.get("label", oid)) + ("（推荐）" if oid == recommended else "")
+		var lab := str(o.get("label", oid))
+		var says := lab.contains("推荐") or lab.to_lower().contains("recommended")   # the model wrote it already  # i18n: keep
+		b.text = lab + (UI.t("（推荐）") if oid == recommended and not says else "")
 		var tip := PackedStringArray()
 		if str(o.get("pros", "")) != "":
-			tip.append("优点：" + str(o["pros"]))
+			tip.append(UI.t("优点：") + str(o["pros"]))
 		if str(o.get("cons", "")) != "":
-			tip.append("缺点：" + str(o["cons"]))
+			tip.append(UI.t("缺点：") + str(o["cons"]))
 		b.tooltip_text = "\n".join(tip)
 		if not tip.is_empty():
-			pros.add_child(UI.label("%s：%s" % [str(o.get("label", oid)), "；".join(tip)], UI.DIM))
+			pros.add_child(UI.label(UI.t("%s：%s") % [str(o.get("label", oid)), UI.t("；").join(tip)], UI.DIM))
 		if (picked != null and str(picked) == oid) or (picked == null and oid == recommended):
 			primary = buttons.size()
 		b.pressed.connect(func(): _picked(qid, oid))
@@ -188,25 +190,25 @@ func _render() -> void:
 	var other: Button = null
 	if q.get("allow_free_text", question.get("allow_free_text", true)) and not _other:
 		other = Button.new()
-		other.text = "其他（自己写）…"
+		other.text = UI.t("其他（自己写）…")
 		other.pressed.connect(func():
 			_other = true
 			_render())
 		buttons.append(other)
 	box.add_child(UI.options(buttons, primary))
 	if pros.get_child_count() > 0:
-		box.add_child(UI.details(pros, "利弊"))
+		box.add_child(UI.details(pros, UI.t("利弊")))
 	if _other:
 		var row := HBoxContainer.new()
 		_text = LineEdit.new()
-		_text.placeholder_text = "你的回答（Enter 确定）"
+		_text.placeholder_text = UI.t("你的回答（Enter 确定）")
 		_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_text.custom_minimum_size = Vector2(60, 0)
 		_text.text = str(_item_texts.get(qid, "")) if batch else _free_text
 		_text.text_submitted.connect(func(t: String): _own_words(qid, t))
 		row.add_child(_text)
 		var ok := UI.primary(Button.new())
-		ok.text = "确定"
+		ok.text = UI.t("确定")
 		ok.pressed.connect(func(): _own_words(qid, _text.text))
 		row.add_child(ok)
 		box.add_child(row)
@@ -215,7 +217,7 @@ func _render() -> void:
 		var back := Button.new()
 		back.flat = true
 		back.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		back.text = "‹ 上一题"
+		back.text = UI.t("‹ 上一题")
 		back.add_theme_color_override("font_color", UI.DIM)
 		back.pressed.connect(func():
 			_current -= 1
@@ -280,7 +282,7 @@ func _on_send_batch() -> void:
 				label = str(o.get("label", ""))
 		parts.append(label if label != "" else t)
 	_state = "SENDING"
-	_answer_text = "；".join(parts)
+	_answer_text = UI.t("；").join(parts)
 	_render()
 	answered_batch.emit(question_id(), answers)
 
@@ -295,6 +297,6 @@ func _on_send() -> void:
 	for o in question.get("options", []):
 		if option != null and str(o.get("id", "")) == str(option):
 			label = str(o.get("label", ""))
-	_answer_text = label + ("；" if label != "" and t != "" else "") + t
+	_answer_text = label + (UI.t("；") if label != "" and t != "" else "") + t
 	_render()
 	answered.emit(question_id(), option, t)

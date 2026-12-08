@@ -85,7 +85,7 @@ func item(item_id: String) -> Dictionary:
 ## M9: who proposed the group when it was an MCP client ("" for the built-in agent).
 func source_text() -> String:
 	var source := str(step.get("source", ""))
-	return "来自 %s（MCP 客户端）" % source.trim_prefix("mcp:") if source.begins_with("mcp:") else ""
+	return UI.t("来自 %s（MCP 客户端）") % source.trim_prefix("mcp:") if source.begins_with("mcp:") else ""
 
 
 func policy_text() -> String:
@@ -94,11 +94,11 @@ func policy_text() -> String:
 		return ""
 	match str(p.get("checkpoint", "")):
 		"CP-SCOPE":
-			return "⚠ 超出已确认的计划：%s" % str(p.get("reason", ""))
+			return UI.t("⚠ 超出已确认的计划：%s") % str(p.get("reason", ""))
 		"CP-IMPACT":
-			return "⚠ 高影响操作（修改 project.godot 等），需要你确认"
+			return UI.t("⚠ 高影响操作（修改 project.godot 等），需要你确认")
 	if str(p.get("level", "")) == "auto":
-		return "按你的自主度设置自动应用（在计划内）；可以撤销"
+		return UI.t("按你的自主度设置自动应用（在计划内）；可以撤销")
 	return ""
 
 
@@ -108,16 +108,16 @@ func verification_text() -> String:
 	if not (v is Dictionary):
 		return ""
 	if not v.get("available", false):
-		return "未能验证脚本：%s" % str(v.get("message", "语言服务不可用"))
+		return UI.t("未能验证脚本：%s") % str(v.get("message", UI.t("语言服务不可用")))
 	var lines: PackedStringArray = []
 	for s in v.get("scripts", []):
-		var before := "新文件" if s.get("errors_before") == null else "应用前 %d 个错误" % int(s["errors_before"])
-		var line := "%s：%s，应用后 %d 个错误" % [str(s["path"]), before, int(s["errors_after"])]
+		var before := UI.t("新文件") if s.get("errors_before") == null else UI.t("应用前 %d 个错误") % int(s["errors_before"])
+		var line := UI.t("%s：%s，应用后 %d 个错误") % [str(s["path"]), before, int(s["errors_after"])]
 		var diags: Array = s.get("diagnostics", [])
 		if not diags.is_empty():
-			line += "（第 %d 行：%s）" % [int(diags[0]["line"]), str(diags[0]["message"])]
+			line += UI.t("（第 %d 行：%s）") % [int(diags[0]["line"]), str(diags[0]["message"])]
 		lines.append(line)
-	return ("验证：" + "\n".join(lines)) if not lines.is_empty() else ""
+	return (UI.t("验证：") + "\n".join(lines)) if not lines.is_empty() else ""
 
 
 func verification_ok() -> bool:
@@ -137,8 +137,8 @@ func api_warning_lines() -> PackedStringArray:
 	for it in step.get("items", []):
 		var path := str(it.get("proposed", {}).get("path", ""))
 		for w in it.get("api_warnings", []):
-			var where := ("第 %d 行" % int(w.get("line", 0))) if int(w.get("line", 0)) > 0 else "某行"
-			out.append("%s %s：%s" % [path, where, str(w.get("suggestion", w.get("found", "")))])
+			var where := (UI.t("第 %d 行") % int(w.get("line", 0))) if int(w.get("line", 0)) > 0 else UI.t("某行")
+			out.append(UI.t("%s %s：%s") % [path, where, str(w.get("suggestion", w.get("found", "")))])
 	return out
 
 
@@ -159,14 +159,14 @@ func semantic_summary() -> String:
 		var nodes := 0
 		for s in scenes:
 			nodes += s.get("nodes", []).size()
-		parts.append("%d 个场景 · %d 个节点" % [scenes.size(), nodes])
+		parts.append(UI.t("%d 个场景 · %d 个节点") % [scenes.size(), nodes])
 	var counts := {}
 	var order: Array = []
 	var unparsed := false
 	for sc in sem.get("scripts", []):
 		unparsed = unparsed or sc.get("unparsed", false)
 		for sym in sc.get("symbols", []):
-			var key := "%s%s" % [CHANGE_MARK.get(sym["change"], ""), SYMBOL_TEXT.get(sym["kind"], sym["kind"])]
+			var key := "%s%s" % [CHANGE_MARK.get(sym["change"], ""), UI.t(str(SYMBOL_TEXT.get(sym["kind"], sym["kind"])))]
 			if not counts.has(key):
 				order.append(key)
 				counts[key] = 0
@@ -175,12 +175,12 @@ func semantic_summary() -> String:
 		var bits: PackedStringArray = []
 		for k in order:
 			bits.append("%s %d" % [k, counts[k]])
-		parts.append("脚本：" + "、".join(bits))
+		parts.append(UI.t("脚本：") + UI.t("、").join(bits))
 	elif unparsed or not sem.get("scripts", []).is_empty():
-		parts.append("脚本：%d 个（见 diff）" % sem.get("scripts", []).size())
+		parts.append(UI.t("脚本：%d 个（见 diff）") % sem.get("scripts", []).size())
 	var total := int(sem.get("impact_total", 0))
 	if total > 0:
-		parts.append("影响 %d 个文件" % total)
+		parts.append(UI.t("影响 %d 个文件") % total)
 	return " · ".join(parts)
 
 
@@ -191,18 +191,18 @@ func semantic_lines() -> PackedStringArray:
 	if not (sem is Dictionary):
 		return out
 	for s in sem.get("scenes", []):
-		out.append("%s%s" % [str(s["path"]), "（新建）" if s.get("new", false) else ""])
+		out.append("%s%s" % [str(s["path"]), UI.t("（新建）") if s.get("new", false) else ""])
 		for n in s.get("nodes", []):
 			var bits: PackedStringArray = []
 			for c in n.get("changes", []):
 				bits.append(_change_text(c))
-			out.append("    %s：%s" % [str(n["node_path"]), "；".join(bits)])
+			out.append(UI.t("    %s：%s") % [str(n["node_path"]), UI.t("；").join(bits)])
 	for sc in sem.get("scripts", []):
-		out.append("%s%s" % [str(sc["path"]), "（新建）" if sc.get("new", false) else ""])
+		out.append("%s%s" % [str(sc["path"]), UI.t("（新建）") if sc.get("new", false) else ""])
 		if sc.get("unparsed", false):
-			out.append("    有无法解析的顶层代码，见 diff")
+			out.append(UI.t("    有无法解析的顶层代码，见 diff"))
 		for sym in sc.get("symbols", []):
-			out.append("    %s %s %s" % [CHANGE_MARK.get(sym["change"], "?"), SYMBOL_TEXT.get(sym["kind"], sym["kind"]), str(sym["name"])])
+			out.append("    %s %s %s" % [CHANGE_MARK.get(sym["change"], "?"), UI.t(str(SYMBOL_TEXT.get(sym["kind"], sym["kind"]))), str(sym["name"])])
 	return out
 
 
@@ -214,15 +214,15 @@ func impact() -> Array:
 static func _change_text(c: Dictionary) -> String:
 	match str(c.get("what", "")):
 		"added":
-			return "新增（%s）" % str(c.get("type", ""))
+			return UI.t("新增（%s）") % str(c.get("type", ""))
 		"moved":
-			return "移到 %s" % str(c.get("to", ""))
+			return UI.t("移到 %s") % str(c.get("to", ""))
 		"property":
 			return "%s = %s" % [str(c.get("property", "")), str(c.get("value", ""))]
 		"signal":
-			return "连接 %s → %s.%s()" % [str(c.get("signal", "")), str(c.get("target", "")), str(c.get("method", ""))]
+			return UI.t("连接 %s → %s.%s()") % [str(c.get("signal", "")), str(c.get("target", "")), str(c.get("method", ""))]
 		"script":
-			return "挂载 %s" % str(c.get("script", ""))
+			return UI.t("挂载 %s") % str(c.get("script", ""))
 	return str(c)
 
 
@@ -261,7 +261,7 @@ func summary() -> String:
 	if step.is_empty():
 		return ""
 	var mark := {"APPLIED": "✓", "REJECTED": "✗", "UNDONE": "↶", "SKIPPED": "↷", "TAKEN_OVER": "✎", "FAILED": "✗"}.get(state(), "·")
-	return "%s 修改组：%s（%s）" % [mark, str(step.get("title", "")), STATE_TEXT.get(state(), state())]
+	return UI.t("%s 修改组：%s（%s）") % [mark, str(step.get("title", "")), UI.t(str(STATE_TEXT.get(state(), state())))]
 
 
 func _render() -> void:
@@ -279,11 +279,11 @@ func _render() -> void:
 	UI.card_style(self, reviewing and not _busy)
 	var box := VBoxContainer.new()
 	add_child(box)
-	var where := ("计划第 %d 步：" % int(step["plan_step"])) if step.has("plan_step") else ""
+	var where := (UI.t("计划第 %d 步：") % int(step["plan_step"])) if step.has("plan_step") else ""
 	if reviewing:
-		box.add_child(UI.needs_you("审查修改 · " + where + str(step.get("title", ""))))
+		box.add_child(UI.needs_you(UI.t("审查修改 · ") + where + str(step.get("title", ""))))
 	else:
-		box.add_child(UI.status_head("按当前档位自动应用中…" if auto_applying else STATE_TEXT.get(state(), state()),
+		box.add_child(UI.status_head(UI.t("按当前档位自动应用中…") if auto_applying else UI.t(str(STATE_TEXT.get(state(), state()))),
 			"run" if auto_applying else STATE_KIND.get(state(), "off"), where + str(step.get("title", ""))))
 
 	if not source_text().is_empty():   # M9: proposed by an external agent over MCP
@@ -295,7 +295,7 @@ func _render() -> void:
 
 	var sem_line := semantic_summary()
 	if not sem_line.is_empty():   # M9 G9-1: what the group does, by scene / node and script declaration
-		var head_sem := UI.label("改动概要：" + sem_line, UI.DIM)
+		var head_sem := UI.label(UI.t("改动概要：") + sem_line, UI.DIM)
 		head_sem.name = "SemanticSummary"
 		box.add_child(head_sem)
 		var detail := VBoxContainer.new()
@@ -305,30 +305,28 @@ func _render() -> void:
 			detail.add_child(UI.label("\n".join(lines), UI.DIM))
 		var found := impact()
 		if not found.is_empty():
-			detail.add_child(UI.label("引用了这些改动的文件（可能受影响）：", UI.DIM))
+			detail.add_child(UI.label(UI.t("引用了这些改动的文件（可能受影响）："), UI.DIM))
 			for i in found.size():
 				var r: Dictionary = found[i]
 				var link := LinkButton.new()
 				link.text = str(r["path"])
-				link.tooltip_text = "%s，经由 %s；点击打开" % [KIND_TEXT.get(r.get("kind", ""), str(r.get("kind", ""))), str(r.get("via", ""))]
+				link.tooltip_text = UI.t("%s，经由 %s；点击打开") % [UI.t(str(KIND_TEXT.get(r.get("kind", ""), str(r.get("kind", ""))))), str(r.get("via", ""))]
 				link.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
 				var p := str(r["path"])
 				link.pressed.connect(func(): open_requested.emit(p))
 				detail.add_child(link)
 			var more := int(step["semantic"].get("impact_total", 0)) - found.size()
 			if more > 0:
-				detail.add_child(UI.label("另有 %d 个未列出" % more, UI.DIM))
-		box.add_child(UI.details(detail, "改动与影响"))
+				detail.add_child(UI.label(UI.t("另有 %d 个未列出") % more, UI.DIM))
+		box.add_child(UI.details(detail, UI.t("改动与影响")))
 
 	var warned := api_warning_lines()
 	if not warned.is_empty():
-		var first := UI.label("⚠ 可能不是 Godot 4 的写法（%d 处）：%s" % [warned.size(), warned[0]], UI.WARN)
-		first.tooltip_text = "
-".join(warned)
+		var first := UI.label(UI.t("⚠ 可能不是 Godot 4 的写法（%d 处）：%s") % [warned.size(), warned[0]], UI.WARN)
+		first.tooltip_text = "\n".join(warned)
 		box.add_child(first)
 		if warned.size() > 1:
-			box.add_child(UI.details(UI.label("
-".join(warned.slice(1)), UI.WARN), "其余 %d 处" % (warned.size() - 1)))
+			box.add_child(UI.details(UI.label("\n".join(warned.slice(1)), UI.WARN), UI.t("其余 %d 处") % (warned.size() - 1)))
 
 	# the items: always while it waits or something went wrong; otherwise folded away
 	var items := VBoxContainer.new()
@@ -348,9 +346,9 @@ func _render() -> void:
 		cb.disabled = not reviewing or _busy
 		_checks[it["item_id"]] = cb
 		row.add_child(cb)
-		var status := str(STATUS_TEXT.get(it.get("status", ""), it.get("status", "")))
+		var status := str(UI.t(str(STATUS_TEXT.get(it.get("status", ""), it.get("status", "")))))
 		if it.get("mismatch", false):
-			status += "（与提案不一致）"
+			status += UI.t("（与提案不一致）")
 			mismatched.append(it["item_id"])
 		if not status.is_empty() and not reviewing:
 			var s := Label.new()
@@ -362,7 +360,7 @@ func _render() -> void:
 		var view := Button.new()
 		view.text = "diff"
 		view.flat = true
-		view.tooltip_text = "在底部面板查看完整的修改"
+		view.tooltip_text = UI.t("在底部面板查看完整的修改")
 		var captured: Dictionary = it
 		view.pressed.connect(func(): diff_requested.emit(captured))
 		row.add_child(view)
@@ -371,40 +369,40 @@ func _render() -> void:
 	if not check.is_empty():
 		items.add_child(UI.label(check, UI.OK if verification_ok() else UI.WARN))
 	if not mismatched.is_empty():
-		items.add_child(UI.label("注意：%s 的实际修改与提案不一致，请查看。" % ", ".join(mismatched), UI.WARN))
+		items.add_child(UI.label(UI.t("注意：%s 的实际修改与提案不一致，请查看。") % ", ".join(mismatched), UI.WARN))
 	if not str(step.get("message", "")).is_empty():
 		items.add_child(UI.label(str(step["message"]), UI.DIM))
 	if reviewing or any_bad or state() == "FAILED":
 		box.add_child(items)
 	else:
-		box.add_child(UI.details(items, "%d 处修改" % step.get("items", []).size()))
+		box.add_child(UI.details(items, UI.t("%d 处修改") % step.get("items", []).size()))
 
 	if reviewing:
-		_add_button(null, "apply", "应用", func():
+		_add_button(null, "apply", UI.t("应用"), func():
 			var exclude: Array = []
 			for id in _checks:
 				if not _checks[id].button_pressed:
 					exclude.append(id)
 			set_busy(true)
 			apply_requested.emit(step["step_id"], exclude))
-		_add_button(null, "reject", "拒绝", func():
+		_add_button(null, "reject", UI.t("拒绝"), func():
 			set_busy(true)
 			reject_requested.emit(step["step_id"]))
 		if step.has("plan_id"):   # execute mode: go on with the next step without this one
-			_add_button(null, "skip", "跳过", func():
+			_add_button(null, "skip", UI.t("跳过"), func():
 				set_busy(true)
 				skip_requested.emit(step["step_id"]))
-		_add_button(null, "takeover", "我自己改", func():
+		_add_button(null, "takeover", UI.t("我自己改"), func():
 			set_busy(true)
 			takeover_requested.emit(step["step_id"]))
 		box.add_child(UI.options([_buttons.get("apply"), _buttons.get("reject"), _buttons.get("skip"), _buttons.get("takeover")]))
 	elif state() == "APPLIED":
 		var row := HBoxContainer.new()
-		_add_button(row, "undo", "撤销这组修改", func():
+		_add_button(row, "undo", UI.t("撤销这组修改"), func():
 			set_busy(true)
 			undo_requested.emit(step["step_id"]))
 		_buttons["undo"].flat = true
-		_buttons["undo"].tooltip_text = "场景与脚本的修改一起撤销；之后被改过的部分会跳过"
+		_buttons["undo"].tooltip_text = UI.t("场景与脚本的修改一起撤销；之后被改过的部分会跳过")
 		box.add_child(row)
 
 

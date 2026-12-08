@@ -3,7 +3,8 @@
 # editor/project.godot is saved byte for byte and restored afterwards (installing the probe writes it).
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/m6_runtime.ps1 [-Gui]
 param([switch]$Gui, [switch]$Capture)   # -Capture: the game runs with a window, so a real screenshot is checked
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
+if (-not $env:GODOTFORGE_LANGUAGE) { $env:GODOTFORGE_LANGUAGE = "zh" }   # the suites check the Chinese interface
 $root = Split-Path -Parent $PSScriptRoot
 $editorDir = if ($env:GODOTFORGE_TEST_PROJECT) { $env:GODOTFORGE_TEST_PROJECT } else { Join-Path $root "editor" }   # ci.ps1 runs suites side by side, each lane on its own copy of the project
 $exe = if ($Gui) { "Godot_v4.7.2-stable_win64.exe" } else { "Godot_v4.7.2-stable_win64_console.exe" }

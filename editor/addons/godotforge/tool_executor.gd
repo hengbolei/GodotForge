@@ -3,6 +3,7 @@ extends RefCounted
 ## ToolExecutor: executes editor tools on the main thread (called from the plugin's request queue).
 ## Edit tools go through editing.gd (change groups, one Undo action, actual diffs); a single
 ## tool.invoke of an edit tool is a group of one. Tools prefixed "debug." are for test runs only.
+const UI := preload("res://addons/godotforge/ui.gd")
 
 const Editing := preload("res://addons/godotforge/editing.gd")
 const Batch := preload("res://addons/godotforge/batch.gd")
@@ -52,7 +53,7 @@ static func test_tools_enabled() -> bool:
 func apply_group(params: Dictionary) -> Dictionary:
 	if params.has("base_epoch") and params["base_epoch"] != null and int(params["base_epoch"]) != epoch:
 		return _err("EDITOR_STATE_CHANGED", "editor_epoch is %d, the group was based on %d" % [epoch, int(params["base_epoch"])])
-	var r: Dictionary = await editing.apply(params.get("operations", []), str(params.get("undo_label", "AI: 修改")))
+	var r: Dictionary = await editing.apply(params.get("operations", []), str(params.get("undo_label", UI.t("AI: 修改"))))
 	if r.get("ok", false):
 		r["result"]["group_id"] = str(params.get("group_id", ""))
 		r["result"]["new_epoch"] = epoch
@@ -123,7 +124,7 @@ func invoke(params: Dictionary) -> Dictionary:
 			r = await _edit(params, label)
 		"game.run", "game.stop", "runtime.inspect", "runtime.sample", "runtime.inject_input", "runtime.capture", "runtime.set_temp", "runtime.revert_temp":
 			if game == null:
-				r = _err("UNSUPPORTED_OPERATION", "运行时通道不可用")
+				r = _err("UNSUPPORTED_OPERATION", UI.t("运行时通道不可用"))
 			else:
 				r = await game.call_tool(tool, args, str(params.get("session_id", "")))
 		"debug.scene_open":
@@ -194,7 +195,7 @@ func _script_read(args: Dictionary) -> Dictionary:
 	var path := str(args.get("path", ""))
 	var why: String = Editing.Paths.check_on_disk(path)
 	if not why.is_empty():
-		return _err("PATH_OUTSIDE_PROJECT", "不能读取 %s：%s" % [path, why])
+		return _err("PATH_OUTSIDE_PROJECT", UI.t("不能读取 %s：%s") % [path, why])
 	# project.godot: input map, autoloads, main scene (M2 step 7: models looked for it and gave up)
 	if not path.get_extension().to_lower() in READ_EXTENSIONS and path != "res://project.godot":
 		return _err("INVALID_ARGUMENT", "not a readable text file: %s" % path)
@@ -277,20 +278,20 @@ func _inspect_root(scene_path: String) -> Dictionary:
 	var active := EditorInterface.get_edited_scene_root()
 	if scene_path.is_empty() or (active != null and active.scene_file_path == scene_path):
 		if active == null:
-			return {"error": _err("INVALID_ARGUMENT", "没有打开的场景；请用 scene_path 指明场景")}
+			return {"error": _err("INVALID_ARGUMENT", UI.t("没有打开的场景；请用 scene_path 指明场景"))}
 		return {"root": active, "temp": false}
 	var why: String = Editing.Paths.check_on_disk(scene_path)
 	if not why.is_empty():
-		return {"error": _err("PATH_OUTSIDE_PROJECT", "不能读取 %s：%s" % [scene_path, why])}
+		return {"error": _err("PATH_OUTSIDE_PROJECT", UI.t("不能读取 %s：%s") % [scene_path, why])}
 	for r in EditorInterface.get_open_scene_roots():
 		if r != null and r.scene_file_path == scene_path:
 			return {"root": r, "temp": false}
 	if not scene_path.get_extension().to_lower() in ["tscn", "scn"] or not ResourceLoader.exists(scene_path):
-		return {"error": _err("INVALID_ARGUMENT", "场景不存在：%s" % scene_path)}
+		return {"error": _err("INVALID_ARGUMENT", UI.t("场景不存在：%s") % scene_path)}
 	var packed := ResourceLoader.load(scene_path, "PackedScene") as PackedScene
 	var inst: Node = packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE) if packed != null else null
 	if inst == null:
-		return {"error": _err("ENGINE_ERROR", "无法加载场景：%s" % scene_path)}
+		return {"error": _err("ENGINE_ERROR", UI.t("无法加载场景：%s") % scene_path)}
 	return {"root": inst, "temp": true}
 
 
@@ -390,21 +391,21 @@ const RESOURCE_DENY := ["Script", "PackedScene", "GDExtension", "Shader", "Shade
 func _new_resource(v: Dictionary) -> Dictionary:
 	var cls := str(v.get("class", ""))
 	if not ClassDB.class_exists(cls) or not ClassDB.is_parent_class(cls, "Resource") or not ClassDB.can_instantiate(cls):
-		return {"ok": false, "message": "%s 不是可以新建的资源类型" % cls}
+		return {"ok": false, "message": UI.t("%s 不是可以新建的资源类型") % cls}
 	for d in RESOURCE_DENY:
 		if cls == d or ClassDB.is_parent_class(cls, d):
-			return {"ok": false, "message": "不能用这种方式新建 %s" % cls}
+			return {"ok": false, "message": UI.t("不能用这种方式新建 %s") % cls}
 	var res: Resource = ClassDB.instantiate(cls)
 	var props = v.get("properties", {})
 	if typeof(props) != TYPE_DICTIONARY:
-		return {"ok": false, "message": "properties 必须是对象"}
+		return {"ok": false, "message": UI.t("properties 必须是对象")}
 	for key in props:
 		var prop := str(key)
 		if prop in ["script", "resource_path", "resource_local_to_scene"] or not _has_property(res, prop):
-			return {"ok": false, "message": "%s 没有可设置的属性 %s" % [cls, prop]}
+			return {"ok": false, "message": UI.t("%s 没有可设置的属性 %s") % [cls, prop]}
 		var pv = props[key]
 		if typeof(pv) == TYPE_DICTIONARY and str(pv.get("type", "")) == "Resource":
-			return {"ok": false, "message": "资源的属性不能再是新建的资源"}
+			return {"ok": false, "message": UI.t("资源的属性不能再是新建的资源")}
 		var d := _decode(pv)
 		if not d["ok"]:
 			return d
@@ -414,7 +415,7 @@ func _new_resource(v: Dictionary) -> Dictionary:
 			if typeof(cur) == TYPE_FLOAT and typeof(value) == TYPE_INT:
 				value = float(value)
 			else:
-				return {"ok": false, "message": "%s.%s 的类型应为 %s" % [cls, prop, type_string(typeof(cur))]}
+				return {"ok": false, "message": UI.t("%s.%s 的类型应为 %s") % [cls, prop, type_string(typeof(cur))]}
 		res.set(prop, value)
 	return {"ok": true, "value": res}
 
