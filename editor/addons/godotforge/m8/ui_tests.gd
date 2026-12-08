@@ -63,7 +63,7 @@ func _new_dock(size: Vector2, theme: Theme = null):
 	dock.plan_card.confirm_requested.connect(func(id): _events.append(["confirm", id]))
 	dock.question_card.answered.connect(func(id, opt, t): _events.append(["answered", opt]))
 	dock.exec_card.decided.connect(func(id, d): _events.append(["exec", d]))
-	dock.set_status("Runtime: 已连接 (0.2.0-beta) · 索引 52 个文件")
+	dock.set_status("Runtime: 已连接 (0.3.0-beta) · 索引 52 个文件")
 	dock.set_connected(true)
 	dock.set_providers([
 		{"id": "deepseek", "label": "DeepSeek", "model": "deepseek-chat", "kind": "cloud", "available": true, "egress": true},
@@ -121,7 +121,7 @@ func _fill(dock) -> void:
 
 ## M10: the same cards with English content, for the English interface.
 func _fill_en(dock) -> void:
-	dock.set_status(UI.t("Runtime: 已连接 (%s)") % "0.2.0-beta" + UI.t(" · 索引 %d 个文件") % 52)
+	dock.set_status(UI.t("Runtime: 已连接 (%s)") % "0.3.0-beta" + UI.t(" · 索引 %d 个文件") % 52)
 	dock.set_providers([
 		{"id": "deepseek", "label": "DeepSeek", "model": "deepseek-chat", "kind": "cloud", "available": true, "egress": true},
 		{"id": "local", "label": "Local model (llama.cpp / OpenAI-compatible)", "model": "qwen3.5-4b-q4km", "kind": "local",
@@ -553,7 +553,7 @@ func run() -> Dictionary:
 	_check("offline: the reason shows on the hint line, the dot's tooltip has it", d._hint.text.contains("离线（测试）")
 		and d._dot.tooltip_text.contains("离线（测试）"), d._hint.text)
 	d.set_connected(true)
-	d.set_status("Runtime: 已连接 (0.2.0-beta) · 索引 52 个文件")
+	d.set_status("Runtime: 已连接 (0.3.0-beta) · 索引 52 个文件")
 
 	# ---- new conversation and past conversations (FRONTEND.md 4.2) --------------------------------
 	var hist_events := []

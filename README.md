@@ -34,7 +34,7 @@ A real run on DeepSeek in the sample project: *"Add a double jump to the player:
 </table>
 
 > [!NOTE]
-> **0.2.0-beta, a pre-release.** Windows only for now. The interface follows the editor language (English or Chinese); the design documents are in Chinese.
+> **0.3.0-beta, a pre-release.** Windows only for now. The interface follows the editor language (English or Chinese); the design documents are in Chinese.
 
 ## What it does
 
@@ -79,7 +79,7 @@ The full guide, with troubleshooting, is [docs/alpha/INSTALL.en.md](docs/alpha/I
 
 | | |
 |---|---|
-| Version | 0.2.0-beta (pre-release) |
+| Version | 0.3.0-beta (pre-release) |
 | Tested models | DeepSeek (`deepseek-chat`) meets the evaluation thresholds. A local Qwen3.5-4B handles questions and suggestions but not multi-step tasks. The Anthropic adapter is tested offline only. |
 | Protocol | Frozen at 2.17.0; later versions only add compatible changes |
 | Milestones | M0–M9 done; M10 (beta to 1.0) in progress. See [ROADMAP](docs/ROADMAP.md) and [M10](docs/m10/README.md). |
