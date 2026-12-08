@@ -15,6 +15,8 @@ signal issue_requested(file: String, line: int)
 
 const STATUS_TEXT := {"passed": "验证通过", "failed": "验证失败", "error": "验证出错", "incomplete": "验证不完整",
 	"timed_out": "验证超时（进程树已终止）", "cancelled": "验证已取消（进程树已终止）"}
+const STATUS_KIND := {"passed": "ok", "failed": "fail", "error": "fail", "incomplete": "warn", "timed_out": "warn",
+	"cancelled": "off"}
 const LEVEL_STATUS := {"passed": "✔", "failed": "✖", "error": "⚠", "skipped": "－", "not_run": "·"}
 const LEVEL_NAME := {"L1": "结构", "L2": "引擎", "L3": "运行", "L4": "功能"}
 const MAX_ISSUES := 8
@@ -135,7 +137,7 @@ func _render() -> void:
 	var box := VBoxContainer.new()
 	add_child(box)
 	var row := HBoxContainer.new()
-	var head := Label.new()
+	var head := UI.tag("验证", "off")   # M10 phase three: the card's status as a tag, like every other card
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.clip_text = true
 	row.add_child(head)
@@ -160,15 +162,12 @@ func _render() -> void:
 	match _state:
 		"idle":
 			head.text = "验证" if _progress.is_empty() else "验证：" + _progress
-			head.add_theme_color_override("font_color", UI.DIM)
 			return
 		"starting", "running":
-			head.text = "⏳ 验证中 · " + _progress
-			head.add_theme_color_override("font_color", UI.INFO)
+			_set_tag(head, "验证中 · " + _progress, "run")
 			return
 	var status := str(report.get("overall_status", ""))
-	head.text = ("✔ " if status == "passed" else "✖ ") + STATUS_TEXT.get(status, status)
-	head.add_theme_color_override("font_color", UI.OK if status == "passed" else UI.ERROR)
+	_set_tag(head, STATUS_TEXT.get(status, status), STATUS_KIND.get(status, "fail"))
 	var levels := Label.new()
 	var parts: PackedStringArray = []
 	for lv in ["L1", "L2", "L3", "L4"]:
@@ -217,3 +216,9 @@ func _render() -> void:
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_color_override("font_color", UI.DIM)
 	box.add_child(summary)
+
+
+func _set_tag(head: Label, text: String, kind: String) -> void:
+	head.text = text
+	head.set_meta("gf_tag", kind)
+	head.add_theme_color_override("font_color", UI.tag_color(kind))

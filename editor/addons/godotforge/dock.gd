@@ -81,6 +81,7 @@ var _start_hint: HBoxContainer                # an empty chat and no model servi
 var _needs_setup := false
 const STATE_TEXT := {"WAITING_FOR_DEVELOPER": "等你决定", "ACTIVE": "进行中", "COMPLETED": "已完成", "FAILED": "未完成",
 	"CANCELLED": "已取消"}
+const STATE_KIND := {"WAITING_FOR_DEVELOPER": "wait", "ACTIVE": "run", "COMPLETED": "ok", "FAILED": "fail", "CANCELLED": "off"}
 var _providers: OptionButton
 var _new_btn: Button
 var _settings_btn: Button
@@ -417,6 +418,9 @@ func _init() -> void:
 	_mcp_option.name = "McpAccess"
 	for t in ["关闭", "只读：可以读取工程", "只读 + 建议修改：修改由你审查后应用"]:
 		_mcp_option.add_item(t)
+	_mcp_option.fit_to_longest_item = false   # M10 phase three: the longest choice must not widen the page
+	_mcp_option.clip_text = true
+	_mcp_option.custom_minimum_size.x = 80
 	_mcp_option.tooltip_text = "Claude Code、Cursor 等 MCP 客户端经 GodotForge 读取本工程；它们提出的修改和 AI 的修改一样，由你在卡片上审查"
 	_mcp_option.item_selected.connect(func(i: int):
 		if not _setting_policy:
@@ -483,6 +487,8 @@ func _init() -> void:
 	for c in page.find_children("*", "BaseButton", true, false):
 		if c is Button and not (c.get_parent() is GridContainer) and c != back:
 			_clip(c)   # long texts must not make the page (and the Dock) wider than its panel
+		if c.get_parent() == page and c.get_class() == "Button":
+			UI.setting_row(c)   # M10 phase three: the page's own rows, one flat style
 
 	# ---- past conversations (FRONTEND.md 4.2) --------------------------------------------------
 	_history = ScrollContainer.new()
@@ -660,12 +666,24 @@ static func _clip(b: Button) -> void:
 		b.tooltip_text = b.text
 
 
-func _section(text: String) -> Label:
+## A section of the settings page (M10 phase three): a thin rule over its title, body colour, a step smaller.
+func _section(text: String) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", UI.sp(4))
+	box.set_meta("gf_section", text)
+	var rule := ColorRect.new()
+	rule.color = UI.EDGE
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(rule)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", UI.INK)   # M10: section titles in the body colour, a step smaller
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(80, 0)
+	l.add_theme_color_override("font_color", UI.INK)
 	l.add_theme_font_size_override("font_size", UI.size_small())
-	return l
+	box.add_child(l)
+	return box
 
 
 func _build_egress_box() -> void:
@@ -1939,16 +1957,39 @@ func show_history(sessions: Array, next, current: String, append := false) -> vo
 		b.set_meta("current", sid == current)
 		b.pressed.connect(func(): conversation_open_requested.emit(sid))
 		box.add_child(b)
+		var st := str(s.get("state", ""))
 		var state := "等你决定" if s.get("waiting", false) else ("进行中" if s.get("running", false)
-			else STATE_TEXT.get(str(s.get("state", "")), str(s.get("state", ""))))
+			else STATE_TEXT.get(st, st))
+		var kind := "wait" if s.get("waiting", false) else ("run" if s.get("running", false) else STATE_KIND.get(st, "off"))
+		# M10 phase three: the state as a coloured tag, then when and whether it is the conversation shown now
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", UI.sp(6))
+		line.set_meta("gf_history_line", "%s · %s%s" % [_ago(str(s.get("updated_at", ""))), state, " · 当前对话" if sid == current else ""])
+		var tag := UI.tag(state, kind)
+		line.add_child(tag)
 		var meta := Label.new()
-		meta.text = "%s · %s%s" % [_ago(str(s.get("updated_at", ""))), state, " · 当前对话" if sid == current else ""]
+		meta.text = _ago(str(s.get("updated_at", ""))) + (" · 当前对话" if sid == current else "")
 		meta.clip_text = true
 		meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		meta.custom_minimum_size = Vector2(40, 0)
+		meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meta.add_theme_font_size_override("font_size", UI.size_caption())
-		meta.add_theme_color_override("font_color", UI.ACCENT_TEXT if s.get("waiting", false) else UI.DIM)
-		box.add_child(meta)
+		meta.add_theme_color_override("font_color", UI.DIM)
+		line.add_child(meta)
+		box.add_child(line)
+		if sid == current:   # the conversation shown now: a faint block, like the developer's messages
+			UI.setting_row(b)
+			var cur := StyleBoxFlat.new()
+			cur.bg_color = UI.USER_BG
+			cur.set_corner_radius_all(UI.sp(4))
+			cur.content_margin_left = UI.sp(6)
+			cur.content_margin_right = UI.sp(6)
+			cur.content_margin_top = UI.sp(3)
+			cur.content_margin_bottom = UI.sp(3)
+			b.add_theme_stylebox_override("normal", cur)
+			b.add_theme_stylebox_override("disabled", cur)   # it cannot be opened again, but still shows where you are
+		else:
+			UI.setting_row(b)
 		_history_list.add_child(box)
 		_history_rows.append(b)
 	if _history_list.get_child_count() == 0:

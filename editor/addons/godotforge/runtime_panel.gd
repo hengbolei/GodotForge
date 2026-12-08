@@ -14,8 +14,6 @@ signal revert_requested(temp_id: String)
 signal keep_requested(temp: Dictionary)
 
 const MAX_CHARTS := 8
-const COLORS := [Color(0.4, 0.75, 1.0), Color(1.0, 0.7, 0.35), Color(0.55, 0.9, 0.55), Color(0.95, 0.5, 0.6),
-	Color(0.8, 0.65, 1.0), Color(0.9, 0.9, 0.5), Color(0.5, 0.9, 0.9), Color(0.85, 0.85, 0.85)]
 
 var run: Dictionary = {}
 var series: Array = []          # the last sampling: SampleSeries dictionaries
@@ -194,7 +192,8 @@ func _render() -> void:
 	for i in mini(series.size(), MAX_CHARTS):
 		var chart := Chart.new()
 		chart.series = series[i]
-		chart.color = COLORS[i % COLORS.size()]
+		var colors := UI.chart_colors()   # M10 phase three: readable in a light theme too
+		chart.color = colors[i % colors.size()]
 		_charts.add_child(chart)
 	_shot.texture = capture
 	for c in _temps.get_children():
@@ -246,7 +245,7 @@ class Chart extends Control:
 			("." + str(series["component"])) if series.has("component") else ""]
 		var font := get_theme_default_font()
 		var fs := get_theme_default_font_size()
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.15))
+		draw_rect(Rect2(Vector2.ZERO, size), UI.FIELD_BG)
 		if vals.size() < 2:
 			draw_string(font, Vector2(4, fs + 2), label + "：没有数值", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.DIM)
 			return

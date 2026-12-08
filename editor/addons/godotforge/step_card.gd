@@ -18,6 +18,8 @@ signal open_requested(path: String)   # M9 G9-1: a file the group reaches (impac
 const STATE_TEXT := {"PROPOSED": "待审查", "APPLIED": "已应用", "REJECTED": "已拒绝", "TAKEN_OVER": "你自己修改",
 	"UNDONE": "已撤销", "PARTIALLY_UNDONE": "部分撤销", "FAILED": "应用失败，项目没有变化",
 	"CONFLICTED": "内容已变化，未应用", "SKIPPED": "已跳过"}
+const STATE_KIND := {"PROPOSED": "wait", "APPLIED": "ok", "REJECTED": "off", "TAKEN_OVER": "off", "UNDONE": "off",
+	"PARTIALLY_UNDONE": "warn", "FAILED": "fail", "CONFLICTED": "fail", "SKIPPED": "off"}
 const STATUS_TEXT := {"proposed": "", "applied": "已应用", "excluded": "已去掉", "failed": "失败",
 	"undone": "已撤销", "skipped": "未撤销"}
 
@@ -281,10 +283,8 @@ func _render() -> void:
 	if reviewing:
 		box.add_child(UI.needs_you("审查修改 · " + where + str(step.get("title", ""))))
 	else:
-		var head := UI.label("%s%s · %s" % [where, str(step.get("title", "")),
-			"按当前档位自动应用中…" if auto_applying else STATE_TEXT.get(state(), state())],
-			UI.DIM if auto_applying else (UI.OK if state() == "APPLIED" else UI.DIM))
-		box.add_child(head)
+		box.add_child(UI.status_head("按当前档位自动应用中…" if auto_applying else STATE_TEXT.get(state(), state()),
+			"run" if auto_applying else STATE_KIND.get(state(), "off"), where + str(step.get("title", ""))))
 
 	if not source_text().is_empty():   # M9: proposed by an external agent over MCP
 		box.add_child(UI.label(source_text(), UI.DIM))

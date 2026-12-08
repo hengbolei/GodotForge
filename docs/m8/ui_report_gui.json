@@ -39,7 +39,7 @@
     },
     {
       "detail": [
-        "@PanelContainer@21550"
+        "@PanelContainer@21578"
       ],
       "name": "300x540: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
@@ -107,7 +107,7 @@
     },
     {
       "detail": [
-        "@PanelContainer@22173"
+        "@PanelContainer@22226"
       ],
       "name": "340x680: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
@@ -175,7 +175,7 @@
     },
     {
       "detail": [
-        "@PanelContainer@22787"
+        "@PanelContainer@22855"
       ],
       "name": "460x860: one card is drawn as waiting - the one that waits (the change group above it waits too, unlit)",
       "ok": true
@@ -568,7 +568,7 @@
     },
     {
       "detail": {
-        "need": "(277.0, 317.0)",
+        "need": "(258.0, 317.0)",
         "unreachable": []
       },
       "name": "past conversations: every button reachable, the Dock still fits (long titles are shortened)",
@@ -676,10 +676,13 @@
       "ok": true
     },
     {
-      "detail": [
-        "OptionButton McpAccess 471「关闭」"
-      ],
+      "detail": [],
       "name": "settings: the Dock still fits its panel (needs 258 px wide)",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "settings: the page fits its width - no sideways scrolling (needs 180 px)",
       "ok": true
     },
     {
@@ -767,6 +770,73 @@
       "ok": true
     },
     {
+      "detail": [
+        [
+          "已应用",
+          "ok",
+          "加冲刺"
+        ],
+        [
+          "计划 · 已完成",
+          "ok",
+          "加冲刺"
+        ],
+        [
+          "未提交，已恢复原样",
+          "warn",
+          "AI 批量修改：重命名 Player（1 个文件）"
+        ],
+        [
+          "验证失败",
+          "fail"
+        ]
+      ],
+      "name": "cards that moved on lead with a status tag in its colour over the title (已应用 / 已完成 / 已恢复 / 验证失败)",
+      "ok": true
+    },
+    {
+      "detail": [
+        [
+          "等你决定",
+          "wait"
+        ],
+        [
+          "未完成",
+          "fail"
+        ],
+        [
+          "已完成",
+          "ok"
+        ]
+      ],
+      "name": "history: each conversation's state is a coloured tag (等你决定 / 未完成 / 已完成)",
+      "ok": true
+    },
+    {
+      "detail": [
+        6,
+        true,
+        7
+      ],
+      "name": "settings: the page's own rows share one flat style; each section has a rule over its title",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "dark theme: every text drawn in the Dock reads (4.5:1) on the ground under it (41 texts)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "light theme: every text drawn in the Dock reads (4.5:1) on the ground under it (48 texts)",
+      "ok": true
+    },
+    {
+      "detail": [],
+      "name": "light theme: the settings page reads too (30 texts)",
+      "ok": true
+    },
+    {
       "detail": [],
       "name": "the editor's theme: every text colour reads (4.5:1) on every ground it is used on",
       "ok": true
@@ -786,6 +856,6 @@
     }
   ],
   "display": "Windows",
-  "generated_at": "2026-12-07T08:15:25",
+  "generated_at": "2026-12-08T05:53:57",
   "ok": true
 }

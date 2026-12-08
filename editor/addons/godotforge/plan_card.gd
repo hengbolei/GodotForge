@@ -13,6 +13,8 @@ signal reject_requested(plan_id: String)
 
 const STATE_TEXT := {"PROPOSED": "待确认", "CONFIRMED": "执行中", "REVISION_REQUESTED": "已要求调整", "REJECTED": "已拒绝",
 	"COMPLETED": "已完成", "ABANDONED": "已放弃"}
+const STATE_KIND := {"PROPOSED": "wait", "CONFIRMED": "run", "REVISION_REQUESTED": "run", "REJECTED": "off",
+	"COMPLETED": "ok", "ABANDONED": "off"}
 const STEP_MARK := {"pending": "○", "running": "▶", "done": "✔", "skipped": "↷", "failed": "✖"}
 
 var plan: Dictionary = {}       # plan.proposed params + "state"
@@ -121,8 +123,10 @@ func _render() -> void:
 	if proposed:
 		box.add_child(UI.needs_you("确认计划" + ("（调整后的版本）" if plan.has("revision_of") else "")))
 	else:
-		box.add_child(_label("📋 计划 · %s" % STATE_TEXT.get(state(), state()), UI.DIM))
-	box.add_child(_label(str(plan.get("summary", ""))))
+		box.add_child(UI.status_head("计划 · " + STATE_TEXT.get(state(), state()), STATE_KIND.get(state(), "off"),
+			str(plan.get("summary", ""))))
+	if proposed:
+		box.add_child(_label(str(plan.get("summary", ""))))
 	# the steps: titles only; files, acceptance and tests folded away
 	for s in plan.get("steps", []):
 		var status := str(s.get("status", "pending"))

@@ -19,6 +19,7 @@ var plugin
 var checks: Array = []
 var _frame: Panel
 var _events: Array = []
+var _drawn_n := 0   # how many texts the last _drawn_contrast looked at
 
 
 func _init(p) -> void:
@@ -40,13 +41,17 @@ func _frames(n := 3) -> void:
 		await plugin.get_tree().process_frame
 
 
-func _new_dock(size: Vector2):
+func _new_dock(size: Vector2, theme: Theme = null):
 	if _frame != null:
 		_frame.queue_free()
 	_frame = Panel.new()
 	_frame.position = Vector2(40, 40)
 	_frame.size = size
 	_frame.z_index = 100
+	var ground := StyleBoxFlat.new()   # the Dock's panel: the editor's base colour (UI.SURFACE)
+	ground.bg_color = UI.SURFACE
+	_frame.add_theme_stylebox_override("panel", ground)
+	_frame.theme = theme
 	EditorInterface.get_base_control().add_child(_frame)
 	var dock = AgentDock.new()
 	dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -187,6 +192,56 @@ func _contrast_report() -> Array:
 		if r < 4.5:
 			bad.append("%s %.2f" % [p[0], r])
 	return bad
+
+
+## M10 phase three: the text as it is drawn - every visible label, button and text run in the Dock, its font colour
+## against the ground under it (its own box, else the nearest panel's, else the Dock's), below 4.5:1.
+func _drawn_contrast(dock) -> Array:
+	var bad: Array = []
+	_drawn_n = 0
+	for n in dock.find_children("*", "Control", true, false):
+		var c := n as Control
+		if not c.is_visible_in_tree():
+			continue
+		var fg: Color
+		if c is RichTextLabel:
+			if (c as RichTextLabel).get_parsed_text().strip_edges() == "":
+				continue
+			fg = c.get_theme_color("default_color")
+		elif c is Label or (c is Button and not (c as Button).disabled):
+			if str(c.get("text")).strip_edges() == "":
+				continue
+			fg = c.get_theme_color("font_color")
+		else:
+			continue
+		_drawn_n += 1
+		var bg := _ground(c, dock)
+		var r := UI.contrast(fg, bg)
+		if r < 4.5:
+			bad.append("%s %.2f「%s」" % [c.get_class(), r, str(c.get("text") if not (c is RichTextLabel) else c.get_parsed_text()).strip_edges().left(16)])
+	return bad
+
+
+func _ground(c: Control, stop: Node) -> Color:
+	var chain: Array = []
+	var n: Node = c
+	while n != null and n != stop.get_parent():
+		if n is Control:
+			var sb: StyleBox = null
+			if n is Button and not (n as Button).flat:
+				sb = (n as Control).get_theme_stylebox("normal")
+			elif n is PanelContainer or n is Panel:
+				sb = (n as Control).get_theme_stylebox("panel")
+			if sb is StyleBoxFlat and (sb as StyleBoxFlat).draw_center and (sb as StyleBoxFlat).bg_color.a > 0.0:
+				chain.append((sb as StyleBoxFlat).bg_color)
+				if (sb as StyleBoxFlat).bg_color.a >= 1.0:
+					break
+		n = n.get_parent()
+	var g := UI.SURFACE
+	for i in range(chain.size() - 1, -1, -1):
+		var b: Color = chain[i]
+		g = g.lerp(Color(b, 1.0), b.a)
+	return g
 
 
 func _scroll_parent(n: Node, stop: Node) -> ScrollContainer:
@@ -513,6 +568,8 @@ func run() -> Dictionary:
 	_check("settings: every button can be reached", bad2.is_empty(), bad2)
 	var need2: Vector2 = d.get_combined_minimum_size()
 	_check("settings: the Dock still fits its panel (needs %d px wide)" % int(need2.x), need2.x <= SIZES[1].x + 0.5, _too_wide(d, SIZES[1].x))
+	_check("settings: the page fits its width - no sideways scrolling (needs %d px)" % int(d._settings_page.get_combined_minimum_size().x),
+		d._settings_page.get_combined_minimum_size().x <= d._settings.size.x + 0.5)
 	await _shot(d, "settings_340")
 	d.press_egress(false)
 	d._settings_btn.button_pressed = false
@@ -597,6 +654,69 @@ func run() -> Dictionary:
 		and first_row != null and first_row.size.y <= 34 * UI.SCALE,
 		[caps.map(func(l): return l.text), enter_tag.size(), tag.size(), first_row.size.y if first_row != null else -1])
 	await _shot(e, "dock_phase2_340")
+
+	# ---- M10 UI phase three: one status tag on every card; settings rows; history tags; a light theme ------
+	e.card.show_step({"step_id": "s3", "title": "加冲刺", "items": [{"item_id": "i1", "tool": "script.edit",
+		"summary": "修改 player.gd", "status": "proposed"}]})
+	e.card.update_step({"step_id": "s3", "state": "APPLIED", "items": [{"item_id": "i1", "tool": "script.edit",
+		"summary": "修改 player.gd", "status": "applied"}]})
+	e.plan_card.show_plan({"plan_id": "p3", "summary": "加冲刺", "steps": [{"index": 1, "title": "实现冲刺", "status": "done"}]})
+	e.plan_card.update_plan({"plan_id": "p3", "state": "COMPLETED", "steps": [{"index": 1, "title": "实现冲刺", "status": "done"}]})
+	e.txn_card.show_txn({"txn_id": "t3", "session_id": "s", "title": "重命名 Player", "files": [{"path": "res://a.tscn", "op": "modify"}]})
+	e.txn_card.update_txn({"txn_id": "t3", "state": "ROLLED_BACK"})
+	e.validation_card.update({"report_id": "v3", "state": "done", "report": {"overall_status": "failed", "levels": {}, "summary": "L2 解析错误"}})
+	await _settle()
+	var heads := []
+	for c in [e.card, e.plan_card, e.txn_card]:
+		var hs: Array = c.find_children("*", "VBoxContainer", true, false).filter(func(h): return h.has_meta("gf_head"))
+		heads.append([str(hs[0].get_child(0).text), str(hs[0].get_meta("gf_tag")), str(hs[0].get_meta("gf_head"))] if hs.size() > 0 else [])
+	var vtag: Array = e.validation_card.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("gf_tag"))
+	heads.append([vtag[0].text, str(vtag[0].get_meta("gf_tag"))] if vtag.size() > 0 else [])
+	_check("cards that moved on lead with a status tag in its colour over the title (已应用 / 已完成 / 已恢复 / 验证失败)",
+		heads == [["已应用", "ok", "加冲刺"], ["计划 · 已完成", "ok", "加冲刺"], ["未提交，已恢复原样", "warn", "AI 批量修改：重命名 Player（1 个文件）"],
+			["验证失败", "fail"]] and vtag[0].get_theme_color("font_color") == UI.ERROR, heads)
+	e.show_history([{"session_id": "a", "title": "加冲刺", "waiting": true, "updated_at": ""},
+		{"session_id": "b", "title": "修报错", "state": "FAILED", "updated_at": ""},
+		{"session_id": "c", "title": "解释场景", "state": "COMPLETED", "updated_at": ""}], null, "c")
+	var htags: Array = e._history_list.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("gf_tag"))
+	_check("history: each conversation's state is a coloured tag (等你决定 / 未完成 / 已完成)",
+		htags.map(func(l): return [l.text, l.get_meta("gf_tag")]) == [["等你决定", "wait"], ["未完成", "fail"], ["已完成", "ok"]],
+		htags.map(func(l): return [l.text, l.get_meta("gf_tag")]))
+	var srows: Array = e._settings_page.get_children().filter(func(c): return c.has_meta("gf_setting_row"))
+	var sections: Array = e._settings_page.get_children().filter(func(c): return c.has_meta("gf_section"))
+	var flat_rows := srows.all(func(b): return b.get_theme_stylebox("normal") is StyleBoxFlat and not (b.get_theme_stylebox("normal") as StyleBoxFlat).draw_center)
+	_check("settings: the page's own rows share one flat style; each section has a rule over its title",
+		srows.size() >= 5 and flat_rows and sections.size() >= 6 and e._setup_btn in srows, [srows.size(), flat_rows, sections.size()])
+	var dark_drawn := _drawn_contrast(e)
+	_check("dark theme: every text drawn in the Dock reads (4.5:1) on the ground under it (%d texts)" % _drawn_n,
+		dark_drawn.is_empty() and _drawn_n >= 30, dark_drawn)
+
+	var lt := Theme.new()   # a light editor theme: the tokens come from it, and so do the controls' own colours
+	lt.set_color("base_color", "Editor", Color("#e6e8ec"))
+	for t in ["Label", "Button", "CheckBox", "OptionButton", "LineEdit", "TextEdit", "MenuButton"]:
+		lt.set_color("font_color", t, Color("#1f2229"))
+	lt.set_color("default_color", "RichTextLabel", Color("#1f2229"))
+	for t in ["Button", "OptionButton", "MenuButton"]:
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color("#d4d7dd")
+		lt.set_stylebox("normal", t, bsb)
+	lt.set_stylebox("normal", "CheckBox", StyleBoxEmpty.new())   # a check box draws its box, not a button
+	for t in ["LineEdit", "TextEdit"]:
+		lt.set_color("font_placeholder_color", t, Color("#5d616b"))
+	lt.default_font_size = 14
+	UI.refresh_theme(lt, 1.0)
+	var l = await _new_dock(SIZES[1], lt)
+	await _fill(l)
+	var light_drawn := _drawn_contrast(l)
+	_check("light theme: every text drawn in the Dock reads (4.5:1) on the ground under it (%d texts)" % _drawn_n,
+		light_drawn.is_empty() and _drawn_n >= 30, light_drawn)
+	await _shot(l, "dock_light_340")
+	l._settings_btn.button_pressed = true
+	await _frames(3)
+	var light_settings := _drawn_contrast(l)
+	_check("light theme: the settings page reads too (%d texts)" % _drawn_n, light_settings.is_empty() and _drawn_n >= 15, light_settings)
+	await _shot(l, "settings_light_340")
+	UI.refresh_theme()
 
 	# ---- M10 UI phase one: colours from the editor theme; text contrast in a dark and a light theme --------
 	UI.refresh_theme()

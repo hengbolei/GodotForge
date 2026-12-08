@@ -19,6 +19,9 @@ const STATE_TEXT := {"PREVIEWED": "待批准", "APPROVED": "已批准", "SNAPSHO
 	"VERIFYING": "正在核对", "COMMITTED": "已提交", "DISCARDED": "已丢弃", "CANCELLED": "已取消",
 	"ROLLING_BACK": "正在恢复", "ROLLED_BACK": "未提交，已恢复原样", "RECOVERY_REQUIRED": "需要你决定如何恢复",
 	"CONFLICTED": "内容已变化，未提交"}
+const STATE_KIND := {"PREVIEWED": "wait", "APPROVED": "run", "SNAPSHOTTED": "run", "APPLYING": "run", "VERIFYING": "run",
+	"COMMITTED": "ok", "DISCARDED": "off", "CANCELLED": "off", "ROLLING_BACK": "run", "ROLLED_BACK": "warn",
+	"RECOVERY_REQUIRED": "wait", "CONFLICTED": "fail"}
 const STATUS_TEXT := {"staged": "", "applied": "已写入", "restored": "已恢复", "kept": "保留现状", "failed": "未恢复"}
 const OP_TEXT := {"create": "新建", "modify": "修改"}
 
@@ -118,16 +121,14 @@ func _render() -> void:
 	UI.card_style(self, pending and not _busy)
 	var box := VBoxContainer.new()
 	add_child(box)
-	if pending:
-		box.add_child(UI.needs_you("批准这次批量修改" if state() == "PREVIEWED" else "决定如何恢复"))
-
-	var title := Label.new()
 	var where := (" · 计划第 %d 步" % int(txn["plan_step"])) if txn.has("plan_step") else ""
 	var files: Array = txn.get("files", [])
-	title.text = "AI 批量修改%s：%s（%d 个文件，%s）" % [where, str(txn.get("title", "")), files.size(), STATE_TEXT.get(state(), state())]
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_color_override("font_color", UI.INFO)
-	box.add_child(title)
+	var what := "AI 批量修改%s：%s（%d 个文件）" % [where, str(txn.get("title", "")), files.size()]
+	if pending:
+		box.add_child(UI.needs_you("批准这次批量修改" if state() == "PREVIEWED" else "决定如何恢复"))
+		box.add_child(UI.label(what, UI.DIM))
+	else:
+		box.add_child(UI.status_head(STATE_TEXT.get(state(), state()), STATE_KIND.get(state(), "off"), what))
 
 	for f in files:
 		var row := HBoxContainer.new()

@@ -170,25 +170,97 @@ static func is_pending(panel: Control) -> bool:
 	return panel.visible and bool(panel.get_meta("gf_pending", false))
 
 
-## The head of a waiting card (M10 phase two, one structure for every card): a small status tag "需要你决定" over
-## the card's title - the question or what is to be decided, in the body colour.
-static func needs_you(text: String) -> VBoxContainer:
+## The head of a card (M10 phase three, one structure for every card): a small status tag over the card's title in
+## the body colour. kind: wait (needs the developer, accent), run (under way, info), ok (done), fail (did not work),
+## warn (partly), off (rejected / undone / skipped - over, nothing to look at). Meta gf_head = title, gf_tag = kind.
+const TAG_KINDS := ["wait", "run", "ok", "fail", "warn", "off"]
+
+
+static func tag_color(kind: String) -> Color:
+	ensure()
+	match kind:
+		"wait": return ACCENT_TEXT
+		"run": return INFO
+		"ok": return OK
+		"fail": return ERROR
+		"warn": return WARN
+	return DIM
+
+
+static func tag(text: String, kind: String) -> Label:
+	var t := Label.new()
+	t.text = text
+	t.set_meta("gf_tag", kind)
+	t.add_theme_color_override("font_color", tag_color(kind))
+	t.add_theme_font_size_override("font_size", size_caption())
+	return t
+
+
+static func status_head(tag_text: String, kind: String, title_text: String) -> VBoxContainer:
 	ensure()
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
-	box.set_meta("gf_head", text)
-	var tag := Label.new()
-	tag.text = "需要你决定"
-	tag.add_theme_color_override("font_color", ACCENT_TEXT)
-	tag.add_theme_font_size_override("font_size", size_caption())
-	box.add_child(tag)
-	var title := Label.new()
-	title.text = text
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size = Vector2(80, 0)
-	title.add_theme_color_override("font_color", INK)
-	box.add_child(title)
+	box.set_meta("gf_head", title_text)
+	box.set_meta("gf_tag", kind)
+	box.add_child(tag(tag_text, kind))
+	if title_text != "":
+		var title := Label.new()
+		title.text = title_text
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.custom_minimum_size = Vector2(80, 0)
+		title.add_theme_color_override("font_color", INK)
+		box.add_child(title)
 	return box
+
+
+## The head of a waiting card: "需要你决定" over what is to be decided.
+static func needs_you(text: String) -> VBoxContainer:
+	return status_head("需要你决定", "wait", text)
+
+
+## A row on the settings page (M10 phase three): flat, the same padding for every row, a faint block under the
+## pointer and while a toggle row is on - a list of settings, not a stack of raised buttons.
+static func setting_row(b: BaseButton) -> void:
+	ensure()
+	if b is Button:
+		(b as Button).flat = false   # a flat button draws no stylebox at all
+	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = state in ["hover", "pressed", "hover_pressed"]
+		sb.bg_color = MAIN_ROW if state in ["pressed", "hover_pressed"] else USER_BG
+		sb.set_corner_radius_all(sp(4))
+		sb.content_margin_left = sp(6)
+		sb.content_margin_right = sp(6)
+		sb.content_margin_top = sp(3)
+		sb.content_margin_bottom = sp(3)
+		if state == "focus":
+			sb.draw_center = false
+			sb.border_color = Color(INK, 0.25)
+			sb.set_border_width_all(1)
+		b.add_theme_stylebox_override(state, sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, INK)
+	b.set_meta("gf_setting_row", true)
+
+
+## Series colours for charts (runtime panel): distinct hues, each made readable (4.5:1) on the chart's ground.
+static func chart_colors() -> Array:
+	ensure()
+	var hues := [Color(0.4, 0.75, 1.0), Color(1.0, 0.7, 0.35), Color(0.55, 0.9, 0.55), Color(0.95, 0.5, 0.6),
+		Color(0.8, 0.65, 1.0), Color(0.9, 0.9, 0.5), Color(0.5, 0.9, 0.9), Color(0.85, 0.85, 0.85)]
+	if LIGHT:
+		hues = [Color("#1f5fa8"), Color("#a0570f"), Color("#2c7a3c"), Color("#b0344f"), Color("#6a46b0"),
+			Color("#7a6a00"), Color("#16707a"), Color("#4a4d55")]
+	var out := []
+	for h in hues:
+		out.append(_readable(h, INK, [FIELD_BG, SURFACE, CARD_BG], 0.0))
+	return out
+
+
+## The mark beside lines an AI change group wrote (touchpoints, G7-2): the info hue of the current theme.
+static func ai_line() -> Color:
+	ensure()
+	return Color(INFO, 0.9)
 
 
 static func label(text: String, color = null) -> Label:

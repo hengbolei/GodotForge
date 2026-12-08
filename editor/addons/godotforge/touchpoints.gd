@@ -14,11 +14,11 @@ extends RefCounted
 signal start_requested(touchpoint: Dictionary, text: String)
 signal refused(message: String)   # the pick cannot become a task (unsaved scene, object outside the project, ...)
 
+const UI := preload("res://addons/godotforge/ui.gd")
 const PREFIX := "GodotForge："
 const ACTIONS := [["explain", "解释"], ["fix", "修复"], ["change", "改这个…"]]
 const CODE_ACTIONS := [["explain", "解释这段"], ["fix", "修复这段"], ["change", "改这段…"]]
 const MAX_CODE := 4000
-const AI_LINE := Color(0.35, 0.6, 1.0, 0.9)    # colour of the mark beside lines an AI change group wrote (G7-2)
 const MARK := "▎"
 const GUTTER := "godotforge_ai"
 const VERB := {"explain": "解释", "fix": "修复", "change": "修改"}
@@ -336,7 +336,7 @@ func mark_lines(ce: CodeEdit, from_line: int, to_line: int) -> void:
 	var lines: Array = marks.get(ce, [])
 	for l in range(from_line - 1, mini(to_line, ce.get_line_count())):
 		ce.set_line_gutter_text(l, g, MARK)
-		ce.set_line_gutter_item_color(l, g, AI_LINE)
+		ce.set_line_gutter_item_color(l, g, UI.ai_line())
 		lines.append(l)
 	marks[ce] = lines
 	# the edit's own text_changed is emitted at the end of this frame: start listening after it
