@@ -499,3 +499,13 @@ S-03 没有通过的那一次：
 | 主题检查 | 只检查颜色表 | 深浅两种主题下逐个检查 Dock 实际显示的文字（CI 中运行） |
 
 验证：`scripts/m8_ui.ps1`（无界面与有界面）全部通过，新增截图 `docs/m8/ui/dock_light_340.png`、`settings_light_340.png`。
+
+### 4.14 发布到 GitHub 前的检查（2026-12-08，开发者决定公开发布）
+
+- **提交历史**：97 个提交的作者与提交者邮箱改为 GitHub 隐私邮箱（`…@users.noreply.github.com`），代码内容不变（改写前后最新提交的树相同）。仓库的 `user.email` 同样设为隐私邮箱。
+- **发布包里的本机路径**：发布 zip 的二进制文件里有构建机器的路径（用户名与文件夹），文本文件中没有：
+  - `editor_host.dll`：rustc 为 panic 位置保留的源码路径（仓库目录、cargo 目录）。现在 `build_release.ps1` 用 `--remap-path-prefix` 把它们写成 `godotforge\...` 与 `cargo\...`。
+  - Runtime 预编译的字节码（3353 个 `.pyc`）：记录了编译时源码的完整路径。现在 `compileall -s <runtime> -p runtime`，路径写成 `runtime\lib\...`。
+  - `build_release.ps1` 新增检查：发布内容的所有文件（包括二进制）里不能出现仓库路径或用户目录，否则构建失败。
+- 重新构建：27.9 MB，SHA-256 `70A553766635DB9966C045187DA4949877FDF215EBE73BC79706619C7ECF92D8`；安装、启动、卸载检查通过。
+- README 改写为面向公开仓库：用途、状态（0.2.0-beta，只支持 Windows）、安装、从源码开发、结构与文档索引。

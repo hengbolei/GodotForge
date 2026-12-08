@@ -26,10 +26,15 @@ Write-Host "GodotForge $version -> $stage"
 # 1. EditorHost, release-built for distribution
 if (-not $SkipBuild) {
     Push-Location (Join-Path $root "editor_host")
+    # no local paths in the published binary: source paths rustc keeps (panic locations) are written relative to
+    # the repository and to cargo's own folder, not as the builder's folders (they name the user)
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+    $oldFlags = $env:RUSTFLAGS
+    $env:RUSTFLAGS = "--remap-path-prefix=$root=godotforge --remap-path-prefix=$cargoHome=cargo"
     try {
         cargo build --profile dist
         if ($LASTEXITCODE -ne 0) { throw "cargo build --profile dist failed" }
-    } finally { Pop-Location }
+    } finally { $env:RUSTFLAGS = $oldFlags; Pop-Location }
 }
 $dll = Join-Path $root "editor_host\target\dist\editor_host.dll"
 if (-not (Test-Path $dll)) { throw "no dist build of EditorHost ($dll); run without -SkipBuild" }
@@ -86,7 +91,8 @@ Copy-Item $docsZip[0].FullName (Join-Path $rt "godot_docs")
 # byte code compiled here, by the bundled Python itself: the first start on a tester's machine does not compile
 # 25 packages (it took over a minute in a fresh folder). unchecked-hash: valid whatever the files' timestamps
 # become when the zip is unpacked.
-& (Join-Path $rt "python\python.exe") -m compileall -q -j 0 --invalidation-mode unchecked-hash (Join-Path $rt "lib") (Join-Path $rt "godotforge_runtime") | Out-Null
+# -s: the byte code names each source relative to runtime/ (lib\..., godotforge_runtime\...), not the folder it was built in
+& (Join-Path $rt "python\python.exe") -m compileall -q -j 0 --invalidation-mode unchecked-hash -s $rt -p runtime (Join-Path $rt "lib") (Join-Path $rt "godotforge_runtime") | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "compileall failed" }
 
 # 2c. licenses (M10 P10-1): GodotForge's own LICENSE and THIRD_PARTY_NOTICES.md, generated from what is in the release
@@ -139,6 +145,16 @@ Write-Host ("zip: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
 # 4. check: no test suite, and the plugin loads in a brand-new project
 $bad = @($entries | Where-Object { ($_.path -match '/m\d+/' -or $_.path -match '_tests?\.gd$' -or $_.path -match 'live_test') -and $_.path -notmatch '/runtime/lib/' })
 if ($bad.Count -gt 0) { throw "test files in the release: $($bad.path -join ', ')" }
+# no local paths anywhere in the release, binaries included (the builder's folders name the user): the repository
+# and the user profile, with either slash
+$needles = @($root, $env:USERPROFILE) | ForEach-Object { $_; $_.Replace("\", "/") } | Select-Object -Unique
+$latin1 = [Text.Encoding]::GetEncoding(28591)
+$leaks = @(Get-ChildItem $stage -Recurse -File | Where-Object {
+    $t = [IO.File]::ReadAllText($_.FullName, $latin1)
+    @($needles | Where-Object { $t.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0
+})
+if ($leaks.Count -gt 0) { throw "local paths in the release: $(($leaks | Select-Object -First 5 | ForEach-Object { $_.FullName.Substring($stage.Length + 1) }) -join ', ')" }
+Write-Host "no local paths in the release"
 $godot = Join-Path $root "engine\bin\Godot_v4.7.2-stable_win64_console.exe"
 $check = Join-Path $env:TEMP ("gf_release_check_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 # the sample project, installed with install.ps1 as INSTALL.md says (the shared Runtime goes into the check's own
