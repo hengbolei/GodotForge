@@ -328,7 +328,10 @@ func _read(ref) -> Variant:
 	var prop := str(ref.get("property", ""))
 	if not prop in node:
 		return "!节点 %s 没有属性 %s" % [np.left(200), prop.left(128)]
-	return node.get(prop)
+	var v = node.get(prop)
+	if v is Callable:   # a method: the runner never calls anything named by the plan
+		return "!%s 是方法，不是属性：断言只能读属性（可以让脚本把结果存进一个变量再读它）" % prop.left(128)
+	return v
 
 
 func _component(v: Variant, comp: String) -> Variant:
@@ -359,7 +362,8 @@ func _assert(s: Dictionary) -> void:
 	if actual is String and actual.begins_with("!"):
 		_result["assertions"].append(_err(a, actual.substr(1)))
 		return
-	var expected = _expected(s.get("expect"))
+	# a change (minus) with no expect is compared with 0: "lt" = it went down, "gt" = it went up
+	var expected = _expected(s.get("expect", 0 if s.has("minus") else null))
 	if expected is String and expected.begins_with("!"):
 		_result["assertions"].append(_err(a, expected.substr(1)))
 		return
@@ -373,7 +377,9 @@ func _assert(s: Dictionary) -> void:
 			a["expected"] = ("= " if op == "eq" else "≠ ") + str(_json(expected))
 		"lt", "le", "gt", "ge":
 			if not numeric:
-				_result["assertions"].append(_err(a, "%s 需要数值，实际是 %s" % [op, type_string(typeof(actual))]))
+				var bad = expected if typeof(actual) in [TYPE_INT, TYPE_FLOAT] else actual
+				var which := "期望值" if typeof(actual) in [TYPE_INT, TYPE_FLOAT] else "实际值"
+				_result["assertions"].append(_err(a, "%s 需要数值，%s是 %s" % [op, which, type_string(typeof(bad))]))
 				return
 			ok = {"lt": actual < expected, "le": actual <= expected, "gt": actual > expected, "ge": actual >= expected}[op]
 			a["expected"] = {"lt": "< ", "le": "≤ ", "gt": "> ", "ge": "≥ "}[op] + str(_json(expected))

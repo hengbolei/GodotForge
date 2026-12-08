@@ -236,6 +236,22 @@ def test_bad_references_are_errors_not_passes(tmp_path):
     assert report["tests"][0]["status"] == "error" and code == 1
 
 
+def test_a_change_with_no_expect_is_compared_with_zero(tmp_path):
+    # models write "the change since p0 is < ..." and leave the number out; that means "it went down" (M10 run)
+    t = {**s06("D"), "test_id": "test-change", "steps": [
+        {"do": "record", "name": "p0", "node": ".", "property": "position", "component": "x"},
+        {"do": "press", "keys": ["D"], "frames": 20},
+        {"do": "assert", "id": "moved_right", "label": "向右", "node": ".", "property": "position", "component": "x", "minus": "p0", "op": "gt"},
+        {"do": "assert", "id": "not_left", "label": "不向左", "node": ".", "property": "position", "component": "x", "minus": "p0", "op": "lt"},
+        {"do": "assert", "id": "no_expect", "label": "没有期望值", "node": ".", "property": "speed", "op": "lt"},
+        {"do": "assert", "id": "method", "label": "方法", "node": ".", "property": "is_on_floor", "op": "eq", "expect": True}]}
+    report, _, _ = run(tmp_path, [t])
+    a = by_id(report["tests"][0])
+    assert {k: v["status"] for k, v in a.items()} == {"moved_right": "passed", "not_left": "failed", "no_expect": "error",
+                                                      "method": "error"}
+    assert "期望值" in a["no_expect"]["message"] and "是方法" in a["method"]["message"]
+
+
 def test_unloadable_scene_is_an_error(tmp_path):
     report, _, code = run(tmp_path, [{**s06("D"), "scene": "res://scenes/nope.tscn"}])
     t = report["tests"][0]
