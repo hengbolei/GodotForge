@@ -47,3 +47,6 @@ editor/m3_s03/
 
 # Release builds (M8, scripts/build_release.ps1)
 dist/
+
+# README screenshot runs: only the cut pictures are kept (scripts/readme_crop.ps1)
+docs/readme/*/raw/

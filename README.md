@@ -12,14 +12,29 @@ It asks before it acts, and every change it makes can be reviewed and undone.
 
 English · [简体中文](README.zh-CN.md)
 
-<img src="docs/m8/ui/dock_phase2_340.png" width="260" alt="A card waiting for the developer's decision">&nbsp;
-<img src="docs/m8/ui/dock_light_340.png" width="260" alt="The Dock in a light editor theme">&nbsp;
-<img src="docs/m8/ui/history_340.png" width="260" alt="Past conversations with their status">
+<br>
+
+<img src="docs/readme/en/hero.png" width="900" alt="The Godot editor with the GodotForge panel on the right, asking the developer to confirm a plan for a double jump">
 
 </div>
 
+### One task, start to finish
+
+A real run on DeepSeek in the sample project: *"Add a double jump to the player: one more jump in the air, reset on landing"*, in the Plan level.
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>1. It asks first.</b> Design questions come with options, a recommended answer and their pros and cons.<br><br><img src="docs/readme/en/1_ask.png" alt="A question card: how strong the mid-air jump should be, with three options"></td>
+<td width="50%" valign="top"><b>2. You confirm a plan.</b> The steps, the files they touch and the tests that will check the result.<br><br><img src="docs/readme/en/2_plan.png" alt="A plan card with Confirm the plan, Request changes and Deny"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>3. Anything outside the plan waits for you.</b> Here it wants to add a floor the plan did not mention.<br><br><img src="docs/readme/en/3_review.png" alt="A change card flagged as outside the confirmed plan, with Apply, Deny and I'll do it"></td>
+<td width="50%" valign="top"><b>4. Every line it wrote is marked.</b> In the code editor, and each change group can be undone.<br><br><img src="docs/readme/en/4_code.png" alt="player.gd in the script editor with the AI's lines marked in the gutter"></td>
+</tr>
+</table>
+
 > [!NOTE]
-> **0.2.0-beta, a pre-release.** Windows only for now. The editor interface and the design documents are in Chinese; an English interface is not available yet.
+> **0.2.0-beta, a pre-release.** Windows only for now. The interface follows the editor language (English or Chinese); the design documents are in Chinese.
 
 ## What it does
 
@@ -58,7 +73,7 @@ No Python install is needed: the release bundles its own runtime. GodotForge doe
 2. Close the project in Godot. Then drag the project folder (the one with `project.godot`) onto `install.cmd`.
 3. Open the project in Godot 4.7.2. In the GodotForge panel at the top right, click **打开设置** (*Open settings*) and choose a model service.
 
-The full guide, with troubleshooting, is [docs/alpha/INSTALL.md](docs/alpha/INSTALL.md) (Chinese). The zip includes a small sample project; [TESTING.md](docs/alpha/TESTING.md) walks through the three permission levels on it. To remove GodotForge from a project, drag the project folder onto `remove.cmd` ([UNINSTALL.md](docs/alpha/UNINSTALL.md)).
+The full guide, with troubleshooting, is [docs/alpha/INSTALL.en.md](docs/alpha/INSTALL.en.md). The zip includes a small sample project; [TESTING.en.md](docs/alpha/TESTING.en.md) walks through the three permission levels on it. To remove GodotForge from a project, drag the project folder onto `remove.cmd` ([UNINSTALL.en.md](docs/alpha/UNINSTALL.en.md)).
 
 ## Status
 
@@ -153,7 +168,7 @@ The design documents are written in Chinese.
 
 ## Feedback
 
-Bug reports and suggestions are welcome in [Issues](https://github.com/hengbolei/GodotForge/issues). [FEEDBACK.md](docs/alpha/FEEDBACK.md) lists what helps in a report.
+Bug reports and suggestions are welcome in [Issues](https://github.com/hengbolei/GodotForge/issues). [FEEDBACK.en.md](docs/alpha/FEEDBACK.en.md) lists what helps in a report.
 
 ## License
 

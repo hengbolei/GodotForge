@@ -12,14 +12,29 @@
 
 [English](README.md) · 简体中文
 
-<img src="docs/m8/ui/dock_phase2_340.png" width="260" alt="等你决定的卡片">&nbsp;
-<img src="docs/m8/ui/dock_light_340.png" width="260" alt="浅色主题下的面板">&nbsp;
-<img src="docs/m8/ui/history_340.png" width="260" alt="过去的对话与状态">
+<br>
+
+<img src="docs/readme/zh/hero.png" width="900" alt="Godot 编辑器右侧的 GodotForge 面板，正在请开发者确认二段跳的计划">
 
 </div>
 
+### 一个任务，从头到尾
+
+在示例工程里用 DeepSeek 真实运行一次：*“给玩家加一个二段跳：在空中可以再跳一次，落地后恢复”*，权限档位为“计划”。
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>1. 先问清楚。</b>设计问题附带选项、推荐答案和各自的利弊。<br><br><img src="docs/readme/zh/1_ask.png" alt="问题卡片：二段跳的力度，附带几个选项"></td>
+<td width="50%" valign="top"><b>2. 由你确认计划。</b>包括步骤、要改的文件，以及用来检查结果的测试。<br><br><img src="docs/readme/zh/2_plan.png" alt="计划卡片：确认计划、要求调整、拒绝"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>3. 计划之外的修改先等你决定。</b>这里它想加一块计划里没有的地面。<br><br><img src="docs/readme/zh/3_review.png" alt="标出“超出已确认的计划”的修改卡片：应用、拒绝、我自己改"></td>
+<td width="50%" valign="top"><b>4. 它写的每一行都有标记。</b>标记在代码编辑器里，每组修改都可以撤销。<br><br><img src="docs/readme/zh/4_code.png" alt="代码编辑器里的 player.gd，AI 写的行在行号旁有标记"></td>
+</tr>
+</table>
+
 > [!NOTE]
-> **0.2.0-beta，预发布版本。** 目前只支持 Windows。
+> **0.2.0-beta，预发布版本。** 目前只支持 Windows。界面语言跟随编辑器（中文或英文）。
 
 ## 能做什么
 
