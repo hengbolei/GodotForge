@@ -171,7 +171,7 @@ def check_plugin(problems: list, missing: set) -> None:
 RUNTIME_USER_FACING: list[str] = [
     "ipc/server.py", "policy/engine.py", "policy/paths.py", "conversations.py", "providers/openai_compat.py",
     "budget.py", "user_settings.py", "txn.py", "validation.py", "agent/verify.py", "lsp.py", "mcp/hub.py", "skills.py",
-    "agent/suggest.py", "agent/game.py", "agent/collab.py",
+    "agent/suggest.py", "agent/game.py", "agent/collab.py", "audit_report.py",
 ]
 # modules whose Chinese is mostly read by the model: only the tr(...) texts in them are checked (each needs an entry)
 RUNTIME_PARTLY: list[str] = ["agent/loop.py"]

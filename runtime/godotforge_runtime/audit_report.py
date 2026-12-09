@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 
 from . import egress
+from .i18n import tr
 
 MAX_DIFF_CHARS = 20000
 MAX_TEXT = 2000
@@ -71,7 +72,7 @@ def _audit_entries(project_data_dir: Path, session_id: str) -> list[dict]:
 
 def _without_context(text: str) -> str:
     """The developer's words: the editor context the loop puts in front of them (agent/loop.py) is not the requirement."""
-    if text.startswith("编辑器上下文：") and "\n\n" in text:
+    if text.startswith("编辑器上下文：") and "\n\n" in text:   # i18n: keep (agent/loop.py writes it for the model)
         return text.split("\n\n", 1)[1]
     return text
 
@@ -146,7 +147,7 @@ def build(store, project_data_dir: Path | None, session_id: str, *, blobs=None, 
             d = _diff_text(it, blobs)
             entry["items"].append({"tool": it.get("tool", ""), "summary": _clip(it.get("summary"), 300),
                                    "status": it.get("status", ""), "targets": it.get("targets", []),
-                                   "diff": d[:MAX_DIFF_CHARS] + ("\n…（diff 过长，已截断）" if len(d) > MAX_DIFF_CHARS else "")})
+                                   "diff": d[:MAX_DIFF_CHARS] + (tr("\n…（diff 过长，已截断）") if len(d) > MAX_DIFF_CHARS else "")})
         if st.get("txn_id") and load_txn is not None:
             t = load_txn(st["txn_id"])
             if t is not None:
@@ -197,7 +198,7 @@ def build(store, project_data_dir: Path | None, session_id: str, *, blobs=None, 
             t["calls"] += 1
             if e.get("outcome") not in ("ok", "proposed", None):
                 t["errors"][e["outcome"]] = t["errors"].get(e["outcome"], 0) + 1
-    decisions = [{"at": e.get("at"), "method": e.get("method"), "what": DECISION_TEXT.get(e.get("method"), e.get("method")),
+    decisions = [{"at": e.get("at"), "method": e.get("method"), "what": tr(DECISION_TEXT[e["method"]]) if e.get("method") in DECISION_TEXT else e.get("method"),
                   **{k: e[k] for k in ("plan_id", "step_id", "txn_id", "question_id", "option_id", "action", "request_id",
                                        "decision", "report_id", "reason", "feedback", "text") if k in e}}
                  for e in audit if e.get("kind") == "decision"]
@@ -214,7 +215,7 @@ def build(store, project_data_dir: Path | None, session_id: str, *, blobs=None, 
                                                                   for e in audit if e.get("kind") == "budget_stop"]},
         "final_answer": _clip(finals[-1] if finals else "", MAX_TEXT),
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "notes": ["不含模型的推理过程，只有它的最终回答", "已按内置规则脱敏：密钥、邮箱、本机路径"],
+        "notes": [tr("不含模型的推理过程，只有它的最终回答"), tr("已按内置规则脱敏：密钥、邮箱、本机路径")],
     }
     counts: dict[str, int] = {}
     return json.loads(egress.redact_text(json.dumps(report, ensure_ascii=False), egress.BUILTIN, counts))
@@ -225,6 +226,10 @@ STATUS_ZH = {"passed": "通过", "failed": "失败", "error": "出错", "incompl
              "skipped": "跳过", "not_run": "未运行"}
 
 
+def _status(st) -> str:
+    return tr(STATUS_ZH[st]) if st in STATUS_ZH else st
+
+
 def _fence(text: str) -> str:
     fence = "```"
     while fence in text:
@@ -233,81 +238,84 @@ def _fence(text: str) -> str:
 
 
 def markdown(r: dict) -> str:
+    """The report for reading, in the developer's language (i18n.tr; M10)."""
+    sep = tr("、")
     s = r["session"]
-    out = [f"# 审计报告：{s['session_id']}", "",
-           f"- 模式：{s['mode']}　状态：{s['state']}　模型：{s.get('provider') or '—'}",
-           f"- 开始：{s['started_at']}　最后更新：{s['updated_at']}　生成：{r['generated_at']}", "",
-           "## 需求", "", r["requirement"]["text"] or "（无）", ""]
+    out = [tr("# 审计报告：{0}", s['session_id']), "",
+           tr("- 模式：{0}　状态：{1}　模型：{2}", s['mode'], s['state'], s.get('provider') or '—'),
+           tr("- 开始：{0}　最后更新：{1}　生成：{2}", s['started_at'], s['updated_at'], r['generated_at']), "",
+           tr("## 需求"), "", r["requirement"]["text"] or tr("（无）"), ""]
     for f in r["requirement"]["follow_ups"]:
-        out.append(f"- 追问：{f}")
-    out += ["", "## 计划", ""]
+        out.append(tr("- 追问：{0}", f))
+    out += ["", tr("## 计划"), ""]
     if not r["plans"]:
-        out.append("（没有计划）")
+        out.append(tr("（没有计划）"))
     for p in r["plans"]:
-        out.append(f"### {p['summary']}（{p['state']}{'，调整后的版本' if p.get('revision_of') else ''}）")
+        out.append(tr("### {0}（{1}{2}）", p['summary'], p['state'], tr("，调整后的版本") if p.get('revision_of') else ''))
         for st in p["steps"]:
-            out.append(f"{st['index']}. {st['title']} — {st['status']}；文件：{'、'.join(st['files']) or '无'}")
+            out.append(tr("{0}. {1} — {2}；文件：{3}", st['index'], st['title'], st['status'], sep.join(st['files']) or tr("无")))
         if p["acceptance"]:
             out.append("")
-            out += [f"- 验收：{a}" for a in p["acceptance"]]
+            out += [tr("- 验收：{0}", a) for a in p["acceptance"]]
         for t in p["tests"]:
-            out.append(f"- 功能测试 {t['test_id']}「{t['title']}」（{t['scene']}）：{'；'.join(t['assertions'])}")
+            out.append(tr("- 功能测试 {0}「{1}」（{2}）：{3}", t['test_id'], t['title'], t['scene'], tr("；").join(t['assertions'])))
         out.append("")
-    out += ["## 问答", ""]
+    out += [tr("## 问答"), ""]
     if not r["questions"]:
-        out.append("（没有问题）")
+        out.append(tr("（没有问题）"))
     for q in r["questions"]:
         ans = q.get("answer")
-        a = (f"{ans['option'] or ''}{('；' + ans['text']) if ans.get('text') else ''}" if ans else q["state"])
-        out.append(f"- [{q['checkpoint']}] {q['question']}\n  - 选项：{' / '.join(q['options'])}\n  - 回答：{a}")
-    out += ["", "## 步骤与修改", ""]
+        a = (f"{ans['option'] or ''}{(tr('；') + ans['text']) if ans.get('text') else ''}" if ans else q["state"])
+        out.append(tr("- [{0}] {1}\n  - 选项：{2}\n  - 回答：{3}", q['checkpoint'], q['question'], ' / '.join(q['options']), a))
+    out += ["", tr("## 步骤与修改"), ""]
     if not r["steps"]:
-        out.append("（没有修改）")
+        out.append(tr("（没有修改）"))
     for st in r["steps"]:
-        head = f"### {st['title']}（{st['state']}，{'批量事务' if st['track'] == 'batch' else '编辑器'}）"
-        out.append(head)
+        out.append(tr("### {0}（{1}，{2}）", st['title'], st['state'], tr("批量事务") if st['track'] == 'batch' else tr("编辑器")))
         if st.get("transaction"):
             t = st["transaction"]
-            out.append(f"- 事务 {t['txn_id']}：{t['state']}，候选 Hash {t.get('candidate_sha256') or '—'}")
+            out.append(tr("- 事务 {0}：{1}，候选 Hash {2}", t['txn_id'], t['state'], t.get('candidate_sha256') or '—'))
         for it in st["items"]:
-            out.append(f"- {it['summary']}（{it['tool']}，{it['status'] or '—'}）")
+            out.append(tr("- {0}（{1}，{2}）", it['summary'], it['tool'], it['status'] or '—'))
             if it["diff"]:
                 out.append(_fence(it["diff"]))
         out.append("")
-    out += ["## 执行授权与验证", ""]
+    out += [tr("## 执行授权与验证"), ""]
     for x in r["exec_authorizations"]:
-        out.append(f"- 执行授权 {x['request_id']}（{'、'.join(x['levels'])}）：{x['state']}")
+        out.append(tr("- 执行授权 {0}（{1}）：{2}", x['request_id'], sep.join(x['levels']), x['state']))
     if not r["validations"]:
-        out.append("- 没有运行验证：**未做引擎验证**")
+        out.append(tr("- 没有运行验证：**未做引擎验证**"))
     for v in r["validations"]:
-        levels = "，".join(f"{k} {STATUS_ZH.get(st, st)}" for k, st in v["levels"].items())
-        out.append(f"- {v['at']} {'开发者' if v['requested_by'] == 'developer' else 'AI'}发起：**{STATUS_ZH.get(v['overall_status'], v['overall_status'])}**（{levels}）"
-                   + ("" if v["functional_validation"] else "；**未做功能验证**"))
+        levels = tr("，").join(f"{k} {_status(st)}" for k, st in v["levels"].items())
+        who = tr("开发者发起") if v['requested_by'] == 'developer' else tr("AI发起")
+        out.append(tr("- {0} {1}：**{2}**（{3}）", v['at'], who, _status(v['overall_status']), levels)
+                   + ("" if v["functional_validation"] else tr("；**未做功能验证**")))
         for a in v["failed_assertions"]:
-            out.append(f"  - 未通过：{a['label']} — {a['message']}")
+            out.append(tr("  - 未通过：{0} — {1}", a['label'], a['message']))
         for i in v["issues"][:10]:
             where = f"{i['file']}:{i['line']}" if i.get("line") else i.get("file", "")
             out.append(f"  - {i['level']} {i['kind']} {where} {i['message']}")
-    out += ["", "## 开发者的决定", ""]
+    out += ["", tr("## 开发者的决定"), ""]
     if not r["decisions"]:
-        out.append("（没有）")
+        out.append(tr("（没有）"))
     for d in r["decisions"]:
-        extra = "，".join(f"{k}={d[k]}" for k in ("option_id", "action", "decision", "reason", "feedback", "text") if k in d)
-        out.append(f"- {d['at']} {d['what']}" + (f"（{extra}）" if extra else ""))
-    out += ["", "## 工具调用", ""]
+        extra = tr("，").join(f"{k}={d[k]}" for k in ("option_id", "action", "decision", "reason", "feedback", "text") if k in d)
+        out.append(f"- {d['at']} {d['what']}" + (tr("（{0}）", extra) if extra else ""))
+    out += ["", tr("## 工具调用"), ""]
     for t in r["tools"]:
-        errs = "，".join(f"{k} × {n}" for k, n in t["errors"].items())
-        out.append(f"- {t['tool']} × {t['calls']}" + (f"（失败：{errs}）" if errs else ""))
+        errs = tr("，").join(f"{k} × {n}" for k, n in t["errors"].items())
+        out.append(f"- {t['tool']} × {t['calls']}" + (tr("（失败：{0}）", errs) if errs else ""))
     pv = r["providers"]
-    out += ["", "## Provider 与费用", ""]
+    out += ["", tr("## Provider 与费用"), ""]
     for m in pv["models"]:
-        out.append(f"- {m['provider']} / {m['model'] or '—'}：调用 {m['calls']} 次，输入 {m['tokens_in']} tokens"
-                   f"（缓存命中 {m['cached_in']}），输出 {m['tokens_out']} tokens，外发方式 {'、'.join(m['egress'])}")
-    out.append("- 费用：" + ("，".join(f"{v:.4f} {k}" for k, v in pv["cost"].items()) if pv["cost"] else "无（本地模型或未计价）"))
+        out.append(tr("- {0} / {1}：调用 {2} 次，输入 {3} tokens（缓存命中 {4}），输出 {5} tokens，外发方式 {6}",
+                      m['provider'], m['model'] or '—', m['calls'], m['tokens_in'], m['cached_in'], m['tokens_out'],
+                      sep.join(m['egress'])))
+    out.append(tr("- 费用：") + (tr("，").join(f"{v:.4f} {k}" for k, v in pv["cost"].items()) if pv["cost"] else tr("无（本地模型或未计价）")))
     if pv["redactions"]:
-        out.append("- 外发前脱敏：" + "，".join(f"{k} × {n}" for k, n in pv["redactions"].items()))
+        out.append(tr("- 外发前脱敏：") + tr("，").join(f"{k} × {n}" for k, n in pv["redactions"].items()))
     for b in pv["budget_stops"]:
-        out.append(f"- 预算停止：{b['at']} {b['reason']}")
-    out += ["", "## AI 的最终回答", "", r["final_answer"] or "（无）", "", "---", ""]
+        out.append(tr("- 预算停止：{0} {1}", b['at'], b['reason']))
+    out += ["", tr("## AI 的最终回答"), "", r["final_answer"] or tr("（无）"), "", "---", ""]
     out += [f"- {n}" for n in r["notes"]]
     return "\n".join(out) + "\n"

@@ -86,7 +86,7 @@ You can also start without the input box: select a few lines in the script edito
 - The AI reads and writes text: scripts, scenes, project settings. It does not edit binary assets such as images, audio or models.
 - Answer quality depends on the model. The small local model we tested (Qwen3.5-4B) answers questions and makes simple fixes, but rarely finishes tasks that need a multi-step plan; use a cloud model for those. When a model goes in circles (the same reads or the same errors again and again), GodotForge stops and says why.
 - The models tested against our evaluation are DeepSeek (`deepseek-chat`) and the local Qwen3.5-4B. Anthropic and other services can be chosen but were not evaluated the same way, so results may differ.
-- The interface is in English and Chinese. In English, a few things are still Chinese: the audit report, the installer's window, and the text that only the model reads.
+- The interface is in English and Chinese. Everything you see follows that language, the audit report and the installer included (the installer follows the Windows display language). Only text that the model alone reads stays Chinese; the model still replies in your language. The sample game's score label follows the system language.
 
 ## Feedback
 

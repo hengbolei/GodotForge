@@ -56,6 +56,40 @@ def test_the_table_is_complete_and_english():
     assert not [k for k, v in EN.items() if HAN.search(v)]
 
 
+def test_the_audit_report_in_english():
+    """M10: the audit report follows the developer's language; their own words and the model's stay as they were."""
+    from godotforge_runtime import audit_report
+    r = {"session": {"session_id": "s1", "mode": "execute", "state": "completed", "provider": "deepseek",
+                     "started_at": "t0", "updated_at": "t1"}, "generated_at": "t2",
+         "requirement": {"text": "WASD", "follow_ups": []},
+         "plans": [{"summary": "Move", "state": "COMPLETED", "revision_of": "p0",
+                    "steps": [{"index": 1, "title": "Edit", "status": "done", "files": ["a.gd", "b.gd"]}],
+                    "acceptance": ["moves"], "tests": [{"test_id": "t1", "title": "D", "scene": "m.tscn", "assertions": ["x"]}]}],
+         "questions": [{"checkpoint": "CP-CLARIFY", "question": "Speed?", "options": ["fast", "slow"], "state": "ANSWERED",
+                        "answer": {"option": "fast", "text": "ok"}}],
+         "steps": [{"title": "Edit", "state": "APPLIED", "track": "batch",
+                    "transaction": {"txn_id": "x", "state": "COMMITTED", "candidate_sha256": None},
+                    "items": [{"summary": "edit", "tool": "script.edit", "status": "applied", "diff": "-a\n+b"}]}],
+         "exec_authorizations": [{"request_id": "e1", "levels": ["L3", "L4"], "state": "GRANTED"}],
+         "validations": [{"at": "t3", "requested_by": "developer", "overall_status": "failed", "functional_validation": False,
+                          "levels": {"L1": "passed", "L4": "not_run"}, "failed_assertions": [{"label": "D", "message": "no"}],
+                          "issues": []}],
+         "decisions": [{"at": "t4", "what": _in("en", lambda: i18n.tr(audit_report.DECISION_TEXT["plan.confirm"])),
+                        "option_id": "o1"}],
+         "tools": [{"tool": "script.edit", "calls": 2, "errors": {"conflict": 1}}],
+         "providers": {"models": [{"provider": "deepseek", "model": "deepseek-chat", "calls": 3, "tokens_in": 1200,
+                                   "cached_in": 1000, "tokens_out": 50, "egress": ["cloud", "redacted"]}],
+                       "cost": {}, "redactions": {"api_key": 1}, "budget_stops": [{"at": "t5", "reason": "limit"}]},
+         "final_answer": "", "notes": []}
+    md = _in("en", lambda: audit_report.markdown(r))
+    assert not HAN.search(md), md
+    for text in ("# Audit report: s1", "## Steps and changes", "**failed** (L1 passed, L4 not run); **no functional check**",
+                 "- t4 Confirmed the plan (option_id=o1)", "1200 tokens in (1000 from cache)", "- Cost: none (a local model, or no price)",
+                 "  - Options: fast / slow"):
+        assert text in md, text
+    assert "# 审计报告：s1" in audit_report.markdown(r), "no link: Chinese, as before"
+
+
 def test_the_system_prompt():
     zh = _in("zh", lambda: loop.system_language(loop.SYSTEM + "其余"))
     assert zh == loop.SYSTEM + "其余", "Chinese: byte for byte what it was"

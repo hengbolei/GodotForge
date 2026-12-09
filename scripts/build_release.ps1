@@ -137,6 +137,19 @@ New-Item -ItemType Directory -Force $sample | Out-Null
 Get-ChildItem (Join-Path $root "benchmarks\fixtures\ask_basic") | Where-Object { $_.Name -ne ".godot" } | Copy-Item -Destination $sample -Recurse
 $pg = (Get-Content (Join-Path $sample "project.godot") -Raw -Encoding UTF8) -replace '(?m)^; .*\r?\n', "; GodotForge sample project: a tiny platformer to try the three modes on (see TESTING.md).`n" -replace 'config/name="[^"]*"', 'config/name="GodotForge Sample"'
 [System.IO.File]::WriteAllText((Join-Path $sample "project.godot"), $pg, (New-Object System.Text.UTF8Encoding $false))
+# the score label follows the system language (M10): Chinese on a Chinese system, "Score:" elsewhere. Only in the
+# release copy - the eval fixture keeps its text (its evals and recordings read it). The scene's text is the English
+# one: the game sets the label as it starts.
+$hud = Join-Path $sample "scripts\hud.gd"
+$hudText = [IO.File]::ReadAllText($hud, [Text.Encoding]::UTF8)
+$hudNew = [regex]::Replace($hudText, 'score_label\.text = "([^"]+)" % value', 'score_label.text = ("$1" if OS.get_locale_language() == "zh" else "Score: %d") % value')
+if ($hudNew -eq $hudText) { throw "sample: the score label line in scripts/hud.gd was not found" }
+[IO.File]::WriteAllText($hud, $hudNew, (New-Object System.Text.UTF8Encoding $false))
+$hudScene = Join-Path $sample "scenes\hud.tscn"
+$sceneText = [IO.File]::ReadAllText($hudScene, [Text.Encoding]::UTF8)
+$sceneNew = [regex]::Replace($sceneText, '(?m)^text = "[^"0-9]+0"$', 'text = "Score: 0"')
+if ($sceneNew -eq $sceneText) { throw "sample: the score label in scenes/hud.tscn was not found" }
+[IO.File]::WriteAllText($hudScene, $sceneNew, (New-Object System.Text.UTF8Encoding $false))
 $zip = Join-Path $root "dist\godotforge-$version.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
 # .NET's ZipFile, not Compress-Archive: the same entries (paths relative to the stage folder, forward slashes) in
