@@ -36,7 +36,7 @@ var plugin: EditorPlugin
 var menus: Array = []
 var prompt: Prompt = null
 var _pending: Dictionary = {}     # the touchpoint waiting for the prompt (改这个…)
-var marks := {}                   # CodeEdit -> [0-based lines] highlighted as written by AI
+var marks := {}                   # CodeEdit -> true: it has lines marked as written by AI (in our gutter)
 
 
 class Menu extends EditorContextMenuPlugin:
@@ -333,18 +333,20 @@ func code_error() -> Dictionary:
 func mark_lines(ce: CodeEdit, from_line: int, to_line: int) -> void:
 	if ce == null:
 		return
+	# This edit is an AI write too: an earlier AI edit's pending clear must not take it for the developer's change
+	# (M10: a repair step editing the same script again wiped every mark, its own included).
+	var clear := clear_marks.bind(ce)
+	if ce.text_changed.is_connected(clear):
+		ce.text_changed.disconnect(clear)
 	var g := _gutter(ce, true)
-	var lines: Array = marks.get(ce, [])
 	for l in range(from_line - 1, mini(to_line, ce.get_line_count())):
 		ce.set_line_gutter_text(l, g, MARK)
 		ce.set_line_gutter_item_color(l, g, UI.ai_line())
-		lines.append(l)
-	marks[ce] = lines
+	marks[ce] = true
 	# the edit's own text_changed is emitted at the end of this frame: start listening after it
 	await plugin.get_tree().process_frame
 	await plugin.get_tree().process_frame
-	var clear := clear_marks.bind(ce)
-	if marks.has(ce) and not ce.text_changed.is_connected(clear):
+	if marks.has(ce) and is_instance_valid(ce) and not ce.text_changed.is_connected(clear):
 		ce.text_changed.connect(clear, CONNECT_ONE_SHOT)
 
 
@@ -382,8 +384,15 @@ func gutter_mark(ce: CodeEdit, line: int) -> String:
 	return ce.get_line_gutter_text(line, g) if g >= 0 else ""
 
 
+## The marked lines (0-based), read from the gutter: marks move with their lines when a later edit shifts them.
 func marked_lines(ce: CodeEdit) -> Array:
-	return marks.get(ce, [])
+	var out: Array = []
+	var g := _gutter(ce, false) if marks.has(ce) and is_instance_valid(ce) else -1
+	if g >= 0:
+		for l in ce.get_line_count():
+			if ce.get_line_gutter_text(l, g) == MARK:
+				out.append(l)
+	return out
 
 
 static func value_text(v) -> String:

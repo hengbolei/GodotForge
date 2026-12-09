@@ -351,6 +351,15 @@ func run() -> Dictionary:
 	await plugin.get_tree().create_timer(3.0).timeout
 	_check("the mark is still there after the script editor re-validated the script (3 s later)",
 		plugin.touch.gutter_mark(ce, 6) == plugin.touch.MARK)
+	# a second AI write to the same script (a repair step): it is not the developer's change, so the earlier
+	# marks stay - moved with their line - and the new line is marked too (M10: the second write wiped them all)
+	ce.begin_complex_operation()
+	ce.insert_text("# AI 的第二次修改\n", 1, 0)
+	ce.end_complex_operation()
+	plugin.ai_wrote_lines(MOVER, 2, 2)
+	await _frames(4)
+	_check("a second AI write to the same script keeps the earlier mark (moved to line 8) and marks its own line",
+		plugin.touch.marked_lines(ce) == [1, 7], plugin.touch.marked_lines(ce))
 	ce.set_caret_line(2)
 	ce.set_caret_column(0)
 	ce.insert_text_at_caret("# 开发者自己的修改\n")
