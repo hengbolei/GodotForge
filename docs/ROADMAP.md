@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.2.20 |
+| 文档版本 | v0.2.21 |
 | 编制日期 | 2026-11-11（Asia/Shanghai） |
 | 状态 | 执行中：M0–M9 已完成，M10 进行中（进度见第 6 节） |
 | 关联文档 | [DESIGN.md](DESIGN.md) · [GODOT.md](design/GODOT.md) · [AGENT.md](design/AGENT.md) · [PROTOCOL.md](design/PROTOCOL.md) · [PERIPHERALS.md](design/PERIPHERALS.md) |
@@ -379,6 +379,7 @@ flowchart LR
 | 2026-11-12 | v0.2.2 | 登记 M1 完成（退出标准全部满足）；M1 遗留项转入 M2：LspClient（A2-3）、上下文选择 v1（A2-4）、`blob.get`（I2-3）、`debug.*` 只在测试构建可用（G2-1） |
 | 2026-11-30 | v0.2.19 | M10 进展：评测门槛在 DeepSeek 与本地模型上达到；A-09 作为已知限制；发布候选 0.2.0-beta 及其真实编辑器场景（[docs/m10/README.md](m10/README.md) 4.5~4.10） |
 | 2026-12-08 | v0.2.20 | M10：英文界面与协议 2.18.0；发布 0.3.0-beta，退出标准“连续两个版本无破坏性协议变更”满足（[docs/m10/README.md](m10/README.md) 4.15、4.16） |
+| 2026-12-09 | v0.2.21 | M10：发布 0.3.1-beta，修复 AI 再次修改同一脚本时代码标记消失（[docs/m10/README.md](m10/README.md) 4.17） |
 | 2026-11-29 | v0.2.18 | M10 开始：计划见 [docs/m10/README.md](m10/README.md)，G10-1 完成（装进任意工程：共用的 Runtime 与安装脚本）；A9-4 的状态改为已完成 |
 | 2026-11-24 | v0.2.17 | 登记 M9 完成：退出标准 1、2 满足；退出标准 3（Linux / macOS 核心集成测试）经开发者决定推迟到 M10，加入 M10 的工作项与退出标准；G9-2 标为部分完成（见 [docs/m9/README.md](m9/README.md) 5.9） |
 | 2026-11-22 | v0.2.16 | 登记 M8 完成：新账户安装与外部试用由开发者确认已满足；后期加入对话式面板的前端设计（FRONTEND.md）、过去的对话（协议 2.13）、引擎 API 参考与写入检查（协议 2.14，A9-4 完成，本地与 DeepSeek 对比）；G8-1 / I8-1 / A8-1 / P8-1 标为完成；A-09 等遗留见 [docs/m8/README.md](m8/README.md) 5.12 |

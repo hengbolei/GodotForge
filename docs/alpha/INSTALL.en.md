@@ -17,7 +17,7 @@ You do **not** need to install Python or anything else: the package carries what
 
 ## 2. Install
 
-1. **Unzip** `godotforge-0.3.0-beta.zip`. You get:
+1. **Unzip** `godotforge-0.3.1-beta.zip`. You get:
    - `install.cmd` / `remove.cmd`: add the plugin to a project, remove it from a project.
    - `addons/godotforge/`: the plugin.
    - `runtime/`: the Runtime and its own Python, which `install.cmd` puts on your computer.
@@ -25,14 +25,14 @@ You do **not** need to install Python or anything else: the package carries what
    - These documents; `LICENSE` (GodotForge's MIT license) and `THIRD_PARTY_NOTICES.md` (the third-party components included and their licenses).
 2. **Close the project first** (if Godot has it open, the installer stops and tells you).
 3. **Add it to the project**: **drag the project folder** (the one with `project.godot`) **onto `install.cmd`**, or double-click `install.cmd` and pick the folder. It will:
-   - the first time, install the Runtime into `%LOCALAPPDATA%\GodotForge\app\0.3.0-beta\`. Later projects skip this step.
+   - the first time, install the Runtime into `%LOCALAPPDATA%\GodotForge\app\0.3.1-beta\`. Later projects skip this step.
    - copy `addons/godotforge/` into the project and enable the plugin in `project.godot`.
    - show "完成" (done) at the end. Press any key to close the window.
 
    Repeat this step for each project you want it in. The API key and the settings are shared by all projects. To start with the sample, drag the `sample` folder onto `install.cmd`.
 4. **Open the project with Godot 4.7.2.** The first time, Godot imports the assets; give it a moment. The plugin is already enabled.
 5. **Find the GodotForge panel at the top right** (a dock, in the same group of tabs as "Scene" and "Import"). The dot at its top left turns green within a few seconds. Hover over it to see:
-   `Runtime: connected (0.3.0-beta) · N files indexed`
+   `Runtime: connected (0.3.1-beta) · N files indexed`
    The very first start can take about 10 seconds.
 
 **Language.** The interface follows the editor's language: a Chinese editor gets the Chinese interface, any other language gets English. The model answers in the same language. To choose it yourself, set **Editor Settings › Godotforge › Interface › Language** to `en` or `zh` (turn on "Advanced Settings" to see it) and restart the editor.
@@ -71,8 +71,8 @@ Next, try the three permission levels with [TESTING.en.md](TESTING.en.md).
 |---|---|
 | `install.cmd` says "失败：…" (failed) | Follow the message: close the project in Godot if it is open; pick the folder that holds `project.godot` if you chose the wrong one; if another open project is using the Runtime, close all Godot projects first |
 | Double-clicking `install.cmd` flashes a window, or security software blocks it | In the package folder, right-click → Open in Terminal, and run `powershell -ExecutionPolicy Bypass -File install.ps1 -Project "your project folder"` |
-| GodotForge is not in the plugin list | Check the folder depth: it must be `project/addons/godotforge/plugin.cfg`, not `addons/godotforge/addons/...` or `godotforge-0.3.0-beta/...`. If you copied the plugin by hand, still run `install.cmd` once, or the panel says it cannot find the Runtime |
-| The panel says "Runtime 0.3.0-beta not found: run install.cmd from the release package" | The Runtime is not on this computer yet (for example, the plugin was copied by hand): drag the project onto `install.cmd` once |
+| GodotForge is not in the plugin list | Check the folder depth: it must be `project/addons/godotforge/plugin.cfg`, not `addons/godotforge/addons/...` or `godotforge-0.3.1-beta/...`. If you copied the plugin by hand, still run `install.cmd` once, or the panel says it cannot find the Runtime |
+| The panel says "Runtime 0.3.1-beta not found: run install.cmd from the release package" | The Runtime is not on this computer yet (for example, the plugin was copied by hand): drag the project onto `install.cmd` once |
 | The dot stays orange or red, and the line under the input says "starting…" or "offline (…)" | Wait 20 seconds; if nothing changes, close and reopen the project. Please attach the reason in brackets and the newest log in `%LOCALAPPDATA%\GodotForge\logs\` to your feedback |
 | The dot is orange and the tooltip says "project index unavailable" | The plugin's editor extension did not load. Everything works, but finding files is slower. Make sure Godot is 4.7.2 standard, and attach the lines starting with GodotForge from the "Output" panel to your feedback |
 | A model is grey in the list | Hover over it to see why; usually there is no key yet, or the local service is not running. Set it up under ⚙ → 🔑 Model service and API key… |
